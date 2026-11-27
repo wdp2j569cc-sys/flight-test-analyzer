@@ -17,7 +17,10 @@ const FIELDS = [
   { key: 'lat',     label: '위도',               unit: '°',    kind: 'cont' },
   { key: 'lon',     label: '경도',               unit: '°',    kind: 'cont' },
   { key: 'radalt',  label: '레이더 고도계',      unit: 'm',    kind: 'cont' },
-  { key: 'wow',     label: 'WOW 신호',           unit: '',     kind: 'disc' },
+  { key: 'wow_n',   label: 'WOW 전륜',           unit: '',     kind: 'disc' },
+  { key: 'wow_l',   label: 'WOW 좌 주륜',        unit: '',     kind: 'disc' },
+  { key: 'wow_r',   label: 'WOW 우 주륜',        unit: '',     kind: 'disc' },
+  { key: 'brake',   label: '브레이크 해제 신호', unit: '',     kind: 'disc' },
   { key: 'mode',    label: '비행조종방식',       unit: '',     kind: 'disc' },
   { key: 'time2',   label: '보조 시간 (참고용)', unit: 's',    kind: 'cont' },
 ];
@@ -33,7 +36,10 @@ const GUESS = {
   lat:     [new RegExp(W('lat') + '|latitude|위도', 'i')],
   lon:     [new RegExp(W('lon|lng|long') + '|longitude|경도', 'i')],
   radalt:  [new RegExp(W('ra|ralt') + '|rad.?alt|radar|전파고도|레이더', 'i')],
-  wow:     [new RegExp(W('wow') + '|weight.?on|squat|접지', 'i')],
+  wow_n:   [/(wow|squat|wheel).*(nose|nlg|front|ng)|전륜/i],
+  wow_l:   [/(wow|squat|wheel).*(lmg|left|lh|lg)|좌.*(주륜|wow)|(주륜|wow).*좌/i, new RegExp(W('wow') + '|weight.?on|squat', 'i')],
+  wow_r:   [/(wow|squat|wheel).*(rmg|right|rh|rg)|우.*(주륜|wow)|(주륜|wow).*우/i],
+  brake:   [/brake|brk|브레이크/i],
   mode:    [/mode|모드|조종/i],
 };
 const PHASES = [
@@ -49,15 +55,17 @@ const PH = Object.fromEntries(PHASES.map((p, i) => [p[0], i]));
 const MODE_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22', '#7f7f7f', '#393b79', '#637939'];
 const DEF_CFG = {
   enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'elapsed', tOffset: 0,
-  tVertical: true, tReverse: false, gridHz: 10, maxGap: 0, dedupe: false,
+  tVertical: true, tReverse: true, gridHz: 0, maxGap: 0, dedupe: false,
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
+  rollRef: 'brake', brakeRel: 1, atoMode: '', tdRef: 'mainAny', bounceWin: 3,
+  rwy1Lat: '', rwy1Lon: '', rwy2Lat: '', rwy2Lon: '', rwy1Name: '', rwy2Name: '', cfgVer: 3,
 };
 
 const S = {
   text: '', file: '', headers: [], rows: [], map: {}, tmap: {}, extras: [], extraT: '',
   sig: {}, grid: null, ev: null, modes: null, timeCache: {}, t0: 0,
-  cfg: Object.assign({}, DEF_CFG, loadLS('fta.cfg', {})),
+  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; c.cfgVer = 3; return Object.assign({}, DEF_CFG, c); })(),
   modeNames: loadLS('fta.modeNames', {}),
   tsSel: null, tsModeSel: null, tsRange: null,
 };
@@ -207,7 +215,9 @@ function buildGrid() {
   let ts = Infinity, te = -Infinity;
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
   if (!isFinite(ts)) throw new Error('유효한 (시간, 값) 샘플이 없습니다. 시간 열 형식을 확인하세요.');
-  let hz = +S.cfg.gridHz || 10;
+  // 0 = 자동: 가장 빠른 신호 주기(최대 50 Hz) — WOW 등 빠른 신호의 시점 분해능 유지
+  let hz = +S.cfg.gridHz;
+  if (!(hz > 0)) { const mx = Math.max(...Object.values(S.sig).map(s => isFinite(s.hz) ? s.hz : 0)); hz = Math.min(50, Math.max(1, Math.round(mx))) || 10; }
   let N = Math.floor((te - ts) * hz) + 1;
   if (N > 3e6) { hz = 3e6 / (te - ts); N = Math.floor((te - ts) * hz) + 1; msg(`데이터가 길어 공통 시간축을 ${hz.toFixed(2)} Hz로 낮췄습니다.`); }
   const G = new Float64Array(N);
@@ -241,52 +251,130 @@ function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
   return out;
 }
 
+/* ---------- 활주로 ---------- */
+function rwyGeom() {
+  const c = S.cfg, a = [c.rwy1Lat, c.rwy1Lon, c.rwy2Lat, c.rwy2Lon].map(parseFloat);
+  if (!a.every(isFinite)) return null;
+  const [la1, lo1, la2, lo2] = a, ky = 111320, kx = 111320 * Math.cos(la1 * Math.PI / 180);
+  const en = (la, lo) => [(lo - lo1) * kx, (la - la1) * ky];
+  const p2 = en(la2, lo2), len = Math.hypot(p2[0], p2[1]);
+  if (len < 10) return null;
+  const u = [p2[0] / len, p2[1] / len];
+  const hdg = (Math.atan2(u[0], u[1]) * 180 / Math.PI + 360) % 360;
+  const nm = h => String(Math.round(h / 10) % 36 || 36).padStart(2, '0');
+  const n1 = c.rwy1Name || nm(hdg), n2 = c.rwy2Name || nm((hdg + 180) % 360);
+  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2 };
+}
+/* dir +1: 1번 끝 → 2번 끝 방향으로 사용, -1: 반대. along = 사용 시단에서 진행방향 거리, cross = 중심선 편차(진행방향 오른쪽 +) */
+function rwyPos(G, lat, lon, dir) {
+  if (!G || !isFinite(lat) || !isFinite(lon)) return { along: NaN, cross: NaN };
+  const p = G.en(lat, lon), a = p[0] * G.u[0] + p[1] * G.u[1], x = p[0] * G.u[1] - p[1] * G.u[0];
+  return dir > 0 ? { along: a, cross: x } : { along: G.len - a, cross: -x };
+}
+function rwyDir(G, i0, i1) {
+  const { lat, lon } = S.grid.v;
+  if (!G || !lat || i0 < 0 || i1 < 0) return 1;
+  const a = rwyPos(G, lat[i0], lon[i0], 1).along, b = rwyPos(G, lat[i1], lon[i1], 1).along;
+  return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
+}
+
 /* ---------- 이착륙 ---------- */
+const WHEELS = [['wow_n', '전륜'], ['wow_l', '좌 주륜'], ['wow_r', '우 주륜']];
 function computeEvents() {
-  const g = S.grid, N = g.N, V = g.v, c = S.cfg;
-  const st = new Int8Array(N).fill(-1);       // 1 지상, 0 공중, -1 모름
-  let wowSrc = 'WOW';
-  if (V.wow) for (let i = 0; i < N; i++) st[i] = isNaN(V.wow[i]) ? -1 : (Math.abs(V.wow[i] - c.wowGround) < 1e-9 ? 1 : 0);
-  else if (V.radalt) { wowSrc = '레이더고도<0.5m(WOW 대체)'; for (let i = 0; i < N; i++) st[i] = isNaN(V.radalt[i]) ? -1 : (V.radalt[i] < 0.5 ? 1 : 0); }
-  const m = Math.max(1, Math.round(c.debounce / g.dt));
-  const ph = new Int8Array(N).fill(PH.unk);
-  const lifts = [], tds = [];
-  let cur = -1;
+  const g = S.grid, N = g.N, V = g.v, c = S.cfg, dt = g.dt;
+  const eq = (a, b) => isFinite(a) && Math.abs(a - b) < 1e-9;
+  // 바퀴별 상태: 1 지상, 0 공중, -1 모름
+  const Wh = {};
+  for (const [k] of WHEELS) if (V[k]) { const a = new Int8Array(N); for (let i = 0; i < N; i++) a[i] = isNaN(V[k][i]) ? -1 : (eq(V[k][i], c.wowGround) ? 1 : 0); Wh[k] = a; }
+  let wk = Object.keys(Wh), wowSrc = 'WOW ' + wk.map(k => WHEELS.find(w => w[0] === k)[1]).join('·');
+  if (!wk.length && V.radalt) {
+    const a = new Int8Array(N); for (let i = 0; i < N; i++) a[i] = isNaN(V.radalt[i]) ? -1 : (V.radalt[i] < 0.5 ? 1 : 0);
+    Wh.ra = a; wk = ['ra']; wowSrc = '레이더고도<0.5m (WOW 대체)';
+  }
+  const mains = ['wow_l', 'wow_r'].filter(k => Wh[k]);
+  const tdKeys = c.tdRef === 'any' || !mains.length ? wk : mains;
+  const anyG = new Int8Array(N), tdC = new Int8Array(N);
   for (let i = 0; i < N; i++) {
-    const s = st[i];
-    if (s >= 0) {
-      if (cur < 0) cur = s;
-      else if (s !== cur) {
-        let ok = true;
-        for (let k = i; k < Math.min(N, i + m); k++) if (st[k] >= 0 && st[k] !== s) { ok = false; break; }
-        if (ok) { (s === 0 ? lifts : tds).push(i); cur = s; }
+    let known = 0, on = 0; for (const k of wk) { const s = Wh[k][i]; if (s >= 0) { known++; if (s === 1) on++; } }
+    anyG[i] = known ? (on ? 1 : 0) : -1;
+    let tk = 0, ton = 0; for (const k of tdKeys) { const s = Wh[k][i]; if (s >= 0) { tk++; if (s === 1) ton++; } }
+    tdC[i] = tk ? ((c.tdRef === 'mainBoth' ? ton === tk : ton > 0) ? 1 : 0) : -1;
+  }
+  const m = Math.max(1, Math.round(c.debounce / dt)), bw = Math.round(c.bounceWin / dt);
+  const lifts = [], tds = [], bounces = [];
+  let cur = -1, last = 0, init = -1;
+  for (let i = 0; i < N; i++) {
+    if (cur < 0) { if (anyG[i] >= 0) init = cur = anyG[i]; continue; }
+    if (cur === 1 && anyG[i] === 0) {           // 모든 바퀴가 떨어짐 → 이륙
+      let ok = true; for (let k = i; k < Math.min(N, i + m); k++) if (anyG[k] === 1) { ok = false; break; }
+      if (ok) { lifts.push(i); cur = 0; last = i; }
+    } else if (cur === 0 && tdC[i] === 1) {     // 접지 기준 충족 → 접지(유지 확인)
+      let ok = true; for (let k = i; k < Math.min(N, i + m); k++) if (anyG[k] === 0) { ok = false; break; }
+      if (ok) {
+        // 튀었다가 다시 닿은 경우: 직전 bounceWin 안의 첫 접촉을 접지로
+        let j = i; for (let k = Math.max(last + 1, i - bw); k < i; k++) if (tdC[k] === 1) { j = k; break; }
+        let nb = 0, air = 0, mx = 0;
+        for (let k = j + 1; k <= i; k++) { if (tdC[k] !== 1) { air++; if (tdC[k - 1] === 1) nb++; } else { mx = Math.max(mx, air); air = 0; } }
+        tds.push(j); bounces.push({ n: nb, maxAir: mx * dt, confirm: i }); cur = 1; last = i;
       }
     }
-    ph[i] = cur === 1 ? PH.taxi : cur === 0 ? PH.air : PH.unk;
   }
-  const H = V.radalt;
-  const alt = V.alt_msl || V.alt_wgs;
-  const gs = V.gs;
-  const snap = i => (i < 0 || i >= N) ? null : {
-    i, t: g.t[i], lat: V.lat?.[i], lon: V.lon?.[i], gs: gs?.[i], eas: V.eas?.[i],
-    radalt: H?.[i], alt_msl: V.alt_msl?.[i], alt_wgs: V.alt_wgs?.[i], mode: V.mode?.[i], wow: V.wow?.[i],
+  // 지상/공중 상태와 비행구간
+  const st = new Int8Array(N).fill(-1), ph = new Int8Array(N).fill(PH.unk);
+  const evs = [...lifts.map(i => [i, 0]), ...tds.map(i => [i, 1])].sort((a, b) => a[0] - b[0]);
+  let state = -1, p = 0;
+  for (let i = 0; i < N; i++) {
+    if (state < 0 && anyG[i] >= 0 && p === 0) state = init;
+    while (p < evs.length && evs[p][0] === i) state = evs[p++][1];
+    st[i] = state; ph[i] = state === 1 ? PH.taxi : state === 0 ? PH.air : PH.unk;
+  }
+  const H = V.radalt, alt = V.alt_msl || V.alt_wgs, gs = V.gs, G = rwyGeom();
+  const snap = (i, dir) => {
+    if (i < 0 || i >= N) return null;
+    const o = { i, t: g.t[i], lat: V.lat?.[i], lon: V.lon?.[i], gs: gs?.[i], eas: V.eas?.[i], radalt: H?.[i],
+      alt_msl: V.alt_msl?.[i], alt_wgs: V.alt_wgs?.[i], mode: V.mode?.[i], brake: V.brake?.[i] };
+    for (const [k] of WHEELS) o[k] = V[k]?.[i];
+    Object.assign(o, rwyPos(G, o.lat, o.lon, dir));
+    return o;
   };
+  const wheelEdge = (k, from, to, toVal, lastOne) => {      // 바퀴 k가 toVal로 바뀐 시점
+    const a = Wh[k]; if (!a) return -1;
+    let r = -1;
+    for (let i = Math.max(1, from); i <= Math.min(N - 1, to); i++) if (a[i] === toVal && a[i - 1] === 1 - toVal) { r = i; if (!lastOne) break; }
+    return r;
+  };
+  const maxCross = (a, b, dir) => {
+    if (!G || !V.lat || a < 0 || b < a) return NaN;
+    let mx = 0; for (let i = a; i <= b; i++) { const x = rwyPos(G, V.lat[i], V.lon[i], dir).cross; if (Math.abs(x) > Math.abs(mx)) mx = x; }
+    return mx;
+  };
+  const ato = c.atoMode === '' || c.atoMode === null ? NaN : parseFloat(c.atoMode);
   const TO = lifts.map((L, k) => {
     const nextTD = tds.find(d => d > L) ?? N - 1;
     const prevTD = [...tds].reverse().find(d => d < L) ?? 0;
-    let R = L;
-    if (gs) { let i = L - 1; while (i > prevTD && isFinite(gs[i]) && gs[i] > c.rollGs) i--; R = Math.min(L, i + 1); }
+    const cand = {};
+    if (V.brake) for (let i = L; i > prevTD + 1; i--) if (eq(V.brake[i], c.brakeRel) && isFinite(V.brake[i - 1]) && !eq(V.brake[i - 1], c.brakeRel)) { cand.brake = i; break; }
+    if (V.mode && isFinite(ato)) for (let i = L; i > prevTD + 1; i--) if (eq(V.mode[i], ato) && !eq(V.mode[i - 1], ato)) { cand.mode = i; break; }
+    if (gs) { let i = L - 1; while (i > prevTD && isFinite(gs[i]) && gs[i] > c.rollGs) i--; cand.gs = Math.min(L, i + 1); }
+    const order = [c.rollRef, 'brake', 'mode', 'gs'];
+    const used = order.find(o => cand[o] !== undefined);
+    const R = used ? cand[used] : L;
     const useRA = c.toRef === 'radalt' && H;
     const h = useRA ? (i => H[i]) : (alt ? (i => alt[i] - alt[L]) : null);
     let C = -1;
     if (h) for (let i = L; i < nextTD; i++) { const x = h(i); if (isFinite(x) && x >= c.toHeight) { C = i; break; } }
     for (let i = R; i < L; i++) ph[i] = PH.to_roll;
     if (C > 0) for (let i = L; i <= C; i++) ph[i] = PH.to_air;
+    const dir = rwyDir(G, R, L);
+    const wh = {};
+    for (const [wk_] of WHEELS) { const j = wheelEdge(wk_, R, L, 0, true); if (j >= 0) wh[wk_] = snap(j, dir); }
+    const pts = { R: snap(R, dir), L: snap(L, dir), C: snap(C, dir) };
+    for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snap(cand[o], dir);
     return {
-      type: 'to', k: k + 1, R, L, C, href: useRA ? '레이더고도' : '해발고도 상승량',
+      type: 'to', k: k + 1, R, L, C, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir,
       rollGS: distGS(R, L), rollGeo: distGeo(R, L), airGS: distGS(L, C), airGeo: distGeo(L, C),
-      totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: (L - R) * g.dt, airT: C > 0 ? (C - L) * g.dt : NaN,
-      pts: { R: snap(R), L: snap(L), C: snap(C) },
+      totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: (L - R) * dt, airT: C > 0 ? (C - L) * dt : NaN,
+      maxCross: maxCross(R, L, dir), pts, wh,
     };
   });
   const LD = tds.map((D, k) => {
@@ -299,17 +387,20 @@ function computeEvents() {
     if (gs) { let i = D; while (i < nextL - 1 && (!isFinite(gs[i]) || gs[i] > c.stopGs)) i++; E = i; }
     if (A > 0) for (let i = A; i < D; i++) ph[i] = PH.appr;
     for (let i = D; i <= E; i++) ph[i] = PH.ld_roll;
-    const kk = Math.max(1, Math.round(c.sinkWin / g.dt));
+    const kk = Math.max(1, Math.round(c.sinkWin / dt));
     let sink = NaN;
-    if (h && D - kk >= 0) { const a = h(D - kk), b = h(D); if (isFinite(a) && isFinite(b)) sink = (a - b) / (kk * g.dt); }
+    if (h && D - kk >= 0) { const a = h(D - kk), b = h(D); if (isFinite(a) && isFinite(b)) sink = (a - b) / (kk * dt); }
+    const dir = rwyDir(G, A > 0 ? A : Math.max(0, D - Math.round(3 / dt)), E > D ? E : D);
+    const wh = {};
+    for (const [wk_] of WHEELS) { const j = wheelEdge(wk_, Math.max(prevL + 1, D - bw), E, 1, false); if (j >= 0) wh[wk_] = snap(j, dir); }
     return {
-      type: 'ld', k: k + 1, A, D, E, href: H ? '레이더고도' : '해발고도(접지점 기준)',
+      type: 'ld', k: k + 1, A, D, E, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k],
       airGS: distGS(A, D), airGeo: distGeo(A, D), rollGS: distGS(D, E), rollGeo: distGeo(D, E),
-      totGS: distGS(A, E), rollT: (E - D) * g.dt, airT: A > 0 ? (D - A) * g.dt : NaN, sink,
-      pts: { A: snap(A), D: snap(D), E: snap(E) },
+      totGS: distGS(A, E), rollT: (E - D) * dt, airT: A > 0 ? (D - A) * dt : NaN, sink,
+      maxCross: maxCross(D, E, dir), pts: { A: snap(A, dir), D: snap(D, dir), E: snap(E, dir) }, wh,
     };
   });
-  S.ev = { st, ph, lifts, tds, TO, LD, wowSrc };
+  S.ev = { st, ph, lifts, tds, TO, LD, wowSrc, rwy: G };
 }
 
 /* ---------- 조종방식 ---------- */
@@ -416,7 +507,7 @@ function cfgFromUI() {
     else if (typeof DEF_CFG[k] === 'number') S.cfg[k] = parseFloat(el.value) || 0;
     else S.cfg[k] = el.value;
   }
-  if (!(S.cfg.gridHz > 0)) S.cfg.gridHz = 10;
+  if (!(S.cfg.gridHz >= 0)) S.cfg.gridHz = 0;
   if (S.cfg.headerRow < 1) S.cfg.headerRow = 1;
   saveLS('fta.cfg', S.cfg);
 }
@@ -448,7 +539,7 @@ function runAnalysis() {
     buildGrid();
     computeEvents();
     computeModes();
-    if (!S.tsSel) S.tsSel = ['alt_msl', 'eas', 'gs', 'radalt', 'wow', 'mode'].filter(k => S.sig[k]);
+    if (!S.tsSel) S.tsSel = ['alt_msl', 'eas', 'gs', 'radalt', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
     S.tsSel = S.tsSel.filter(k => S.sig[k]);
     if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
     S.tsModeSel = S.modes ? S.modes.values.slice() : null;
@@ -459,7 +550,8 @@ function runAnalysis() {
     $('#btnExpMode').disabled = !S.modes;
     const n = S.ev.TO.length, l = S.ev.LD.length;
     msg(`분석 완료: 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
-      + (S.sig.wow ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.'), 'ok');
+      + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
+      + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : ''), 'ok');
     showTab('ts');
   } catch (e) {
     console.error(e);
@@ -507,6 +599,7 @@ function eventMarks(only) {
   const add = (p, label, color) => { if (p) out.push({ t: p.t, label, color }); };
   for (const e of (only ? [only] : S.ev.TO)) if (e.type === 'to') { add(e.pts.R, `활주시작${e.k}`, '#188038'); add(e.pts.L, `이륙${e.k}`, '#e8710a'); add(e.pts.C, `이륙완료${e.k}`, '#f9ab00'); }
   for (const e of (only ? [only] : S.ev.LD)) if (e.type === 'ld') { add(e.pts.A, `접근${e.k}`, '#a142f4'); add(e.pts.D, `접지${e.k}`, '#d93025'); add(e.pts.E, `활주끝${e.k}`, '#5f6368'); }
+  if (only) for (const [k, nm] of WHEELS) if (only.wh[k] && Math.abs(only.wh[k].t - (only.type === 'to' ? only.pts.L : only.pts.D).t) > 0.05) add(only.wh[k], nm, '#80868b');
   return out;
 }
 /* 그래프 자리에 안내문 표시 / 제거 (Plotly 상태를 깨지 않도록 purge 후) */
@@ -530,7 +623,7 @@ function stackPlot(div, series, opt = {}) {
     const tr = { type: Y.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', name: s.name,
       line: { width: 1.3, shape: s.disc ? 'hv' : 'linear', color: s.color || MODE_COLORS[k % MODE_COLORS.length] }, connectgaps: false };
     const valAx = { domain: [Math.max(0, lo + (vert ? gap / 2 : 0)), Math.min(1, hi + (vert ? gap / 2 : 0))], title: { text: lbl, font: { size: 11 } }, zeroline: false };
-    if (s.key === 'mode' && S.modes) { valAx.tickmode = 'array'; valAx.tickvals = S.modes.values; valAx.ticktext = S.modes.values.map(modeName); }
+    if (s.key === 'mode' && S.modes) { valAx.tickmode = 'array'; valAx.tickvals = S.modes.values; valAx.ticktext = S.modes.values.map(modeName); if (S.cfg.tVertical) { valAx.tickangle = -90; valAx.tickfont = { size: 9 }; } }
     if (vert) { tr.x = Y; tr.y = TX; tr.xaxis = 'x' + ax; tr.yaxis = 'y'; layout['xaxis' + ax] = Object.assign(valAx, { anchor: 'y', side: 'top' }); }
     else { tr.x = TX; tr.y = Y; tr.xaxis = 'x'; tr.yaxis = 'y' + ax; layout['yaxis' + ax] = Object.assign(valAx, { anchor: 'x' }); }
     data.push(tr);
@@ -639,6 +732,7 @@ function renderTrack() {
   const colorBy = $('input[name=trkColor]:checked').value;
   const step = Math.max(1, Math.ceil(S.grid.N / 150000));
   const data = trackTraces(0, S.grid.N - 1, colorBy, step);
+  data.unshift(...rwyTraces());
   if ($('#trkEvents').checked) data.push(...eventPointTraces([...S.ev.TO, ...S.ev.LD]));
   const lat0 = S.grid.v.lat.find(isFinite);
   Plotly.react(div, data, geoLayout(lat0), { responsive: true, displaylogo: false, scrollZoom: true });
@@ -655,60 +749,123 @@ function renderEvt() {
   if (!v) { $('#evtKpi').innerHTML = ''; return; }
   const [ty, i] = v.split(':');
   const e = ty === 'to' ? S.ev.TO[+i] : S.ev.LD[+i];
-  const c = S.cfg, g = S.grid;
+  const c = S.cfg, g = S.grid, G = S.ev.rwy;
   const rowsK = [];
+  const sec = t => rowsK.push(`<tr><th colspan="2">${t}</th></tr>`);
   const kv = (k, val, u = '') => rowsK.push(`<tr><td>${k}</td><td class="num">${val}${u ? ' ' + u : ''}</td></tr>`);
+  const rwyName = G ? (e.dir > 0 ? G.n1 : G.n2) : '';
+  const rp = p => p && isFinite(p.along) ? `${f(p.along, 1)} m / ${p.cross >= 0 ? '우' : '좌'} ${f(Math.abs(p.cross), 1)} m` : '-';
+  const dt = (p, q) => p && q ? f(p.t - q.t, 2) + ' s' : '-';
   let keys, names, a, b;
   if (e.type === 'to') {
     $('#evtTitle').textContent = `이륙 #${e.k} 결과`;
-    kv('지상활주 시작 기준', `GS > ${c.rollGs} km/h`);
+    const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
+    sec('지상활주');
+    kv('활주 시작 기준 (사용)', RN[e.rollUsed] || '찾지 못함(이륙 시점 사용)');
+    for (const o of ['brake', 'mode', 'gs']) kv(`└ ${RN[o]} 시점`, e.pts['r_' + o] ? `${fmtT(e.pts['r_' + o].t)} (이륙 ${f(e.pts.L.t - e.pts['r_' + o].t, 1)} s 전)` : (o === 'mode' && c.atoMode === '' ? '방식 미지정' : '-'));
     kv('지상활주 시간', f(e.rollT, 2), 's');
-    kv('지상활주 거리 (GS 적분)', f(e.rollGS, 1), 'm');
-    kv('지상활주 거리 (위경도 직선)', f(e.rollGeo, 1), 'm');
-    kv('이륙 순간 GS / EAS', `${f(e.pts.L.gs, 1)} / ${f(e.pts.L.eas, 1)}`, 'km/h');
-    kv('이륙완료 기준', `${e.href} ≥ ${c.toHeight} m`);
+    kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
+    sec('바퀴별 이륙 (지상→공중)');
+    for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 떨어짐`, e.wh[k] ? `${fmtT(e.wh[k].t)} · GS ${f(e.wh[k].gs, 1)} · EAS ${f(e.wh[k].eas, 1)}` : '-');
+    kv('이륙 (모든 바퀴 공중) GS / EAS', `${f(e.pts.L.gs, 1)} / ${f(e.pts.L.eas, 1)}`, 'km/h');
+    sec('이륙완료');
+    kv('기준', `${e.href} ≥ ${c.toHeight} m`);
     kv('이륙~이륙완료 시간', f(e.airT, 2), 's');
     kv('이륙~이륙완료 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
     kv('총 이륙거리 (활주시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
-    kv('이륙완료 지점 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
-    keys = ['R', 'L', 'C']; names = ['활주시작', '이륙(WOW)', '이륙완료'];
+    kv('이륙완료 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
+    if (G) {
+      sec(`활주로 ${rwyName} 기준 (시단에서 거리 / 중심선 편차)`);
+      kv('활주 시작', rp(e.pts.R)); kv('이륙', rp(e.pts.L)); kv('이륙완료', rp(e.pts.C));
+      kv('이륙 시 남은 활주로', f(G.len - e.pts.L.along, 1), 'm');
+      kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
+    }
+    keys = ['R', 'L', 'C']; names = ['활주시작', '이륙', '이륙완료'];
     a = e.R; b = e.C > 0 ? e.C : e.L;
   } else {
     $('#evtTitle').textContent = `착륙 #${e.k} 결과`;
+    sec('접근');
     kv('접근 기준', `${e.href} ${c.ldHeight} m 통과`);
     kv('기준높이~접지 시간', f(e.airT, 2), 's');
     kv('기준높이~접지 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
-    kv('접지 지점 위도 / 경도', `${f(e.pts.D.lat, 6)} / ${f(e.pts.D.lon, 6)}`);
-    kv('접지 순간 GS / EAS', `${f(e.pts.D.gs, 1)} / ${f(e.pts.D.eas, 1)}`, 'km/h');
+    sec(`접지 (${c.tdRef === 'mainBoth' ? '주륜 둘 다' : c.tdRef === 'any' ? '아무 바퀴' : '주륜 중 먼저'} 닿은 시점)`);
+    kv('접지 시각', fmtT(e.pts.D.t));
+    kv('접지 위도 / 경도', `${f(e.pts.D.lat, 6)} / ${f(e.pts.D.lon, 6)}`);
+    kv('접지 GS / EAS', `${f(e.pts.D.gs, 1)} / ${f(e.pts.D.eas, 1)}`, 'km/h');
     kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, f(e.sink, 2), 'm/s');
-    kv('착륙활주 끝 기준', `GS < ${c.stopGs} km/h`);
-    kv('착륙 지상활주 시간', f(e.rollT, 2), 's');
-    kv('착륙 지상활주 거리 (GS 적분)', f(e.rollGS, 1), 'm');
-    kv('착륙 지상활주 거리 (위경도 직선)', f(e.rollGeo, 1), 'm');
-    keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지(WOW)', '착륙활주 끝'];
+    kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
+    for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 접지`, e.wh[k] ? `${fmtT(e.wh[k].t)} (접지 +${f(e.wh[k].t - e.pts.D.t, 2)} s)` : '-');
+    sec('착륙 지상활주');
+    kv('끝 기준', `GS < ${c.stopGs} km/h`);
+    kv('지상활주 시간', f(e.rollT, 2), 's');
+    kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
+    if (G) {
+      sec(`활주로 ${rwyName} 기준 (시단에서 거리 / 중심선 편차)`);
+      kv('접지 지점', rp(e.pts.D));
+      for (const [k, nm] of WHEELS) if (e.wh[k]) kv(`└ ${nm} 접지 지점`, rp(e.wh[k]));
+      kv('착륙활주 끝', rp(e.pts.E));
+      kv('정지 후 남은 활주로', f(G.len - e.pts.E.along, 1), 'm');
+      kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
+    }
+    keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝'];
     a = e.A > 0 ? e.A : e.D; b = e.E;
   }
+  if (!G) rowsK.push(`<tr><td colspan="2" class="hint">1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.</td></tr>`);
   $('#evtKpi').innerHTML = rowsK.join('');
   const cols = [['시각', p => fmtT(p.t)], ['위도', p => f(p.lat, 6)], ['경도', p => f(p.lon, 6)], ['GS', p => f(p.gs, 1)], ['EAS', p => f(p.eas, 1)],
-    ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)], ['WOW', p => f(p.wow, 0)], ['조종방식', p => esc(modeName(p.mode))]];
-  $('#evtPts').innerHTML = `<tr><th>지점</th>${keys.map((k, j) => `<th>${names[j]}</th>`).join('')}</tr>` +
+    ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)],
+    ...WHEELS.filter(([k]) => S.sig[k]).map(([k, nm]) => ['WOW ' + nm, p => f(p[k], 0)]),
+    ...(S.sig.brake ? [['브레이크 해제', p => f(p.brake, 0)]] : []),
+    ...(G ? [['시단 거리 m', p => f(p.along, 1)], ['중심선 편차 m', p => f(p.cross, 1)]] : []),
+    ['조종방식', p => esc(modeName(p.mode))]];
+  $('#evtPts').innerHTML = `<tr><th>지점</th>${names.map(n => `<th>${n}</th>`).join('')}</tr>` +
     cols.map(([cn, fn]) => `<tr><td>${cn}</td>${keys.map(k => `<td class="num">${e.pts[k] ? fn(e.pts[k]) : '-'}</td>`).join('')}</tr>`).join('');
   // 창 범위
   const i0 = Math.max(0, a - Math.round(c.winBefore / g.dt)), i1 = Math.min(g.N - 1, b + Math.round(c.winAfter / g.dt));
   const range = [g.t[i0], g.t[i1]];
-  // 궤적
+  // 위치도
   const tr = trackTraces(i0, i1, 'phase');
-  tr.push(...eventPointTraces([e]));
-  const lat0 = g.v.lat ? g.v.lat[e.type === 'to' ? e.L : e.D] : 0;
-  if (tr.length) clearNote($('#evtTrk')), Plotly.react($('#evtTrk'), tr, Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: 12 } }, margin: { l: 70, r: 20, t: 40, b: 50 } }), { responsive: true, displaylogo: false, scrollZoom: true });
-  else note($('#evtTrk'), '위도·경도 없음');
+  if (tr.length) {
+    tr.unshift(...rwyTraces());
+    tr.push(...eventPointTraces([e]), ...wheelPointTraces(e));
+    const lat0 = g.v.lat[e.type === 'to' ? e.L : e.D];
+    const lay = Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: 12 } }, margin: { l: 70, r: 20, t: 40, b: 50 } });
+    const lo = [], la = [];   // 활주로가 있어도 구간 위주로 확대
+    for (let j = i0; j <= i1; j++) if (isFinite(g.v.lon[j])) { lo.push(g.v.lon[j]); la.push(g.v.lat[j]); }
+    if (lo.length) { const pad = (x, y) => [x - (y - x) * 0.08 - 1e-5, y + (y - x) * 0.08 + 1e-5]; lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo)); lay.yaxis.range = pad(Math.min(...la), Math.max(...la)); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
+    clearNote($('#evtTrk'));
+    Plotly.react($('#evtTrk'), tr, lay, { responsive: true, displaylogo: false, scrollZoom: true });
+  } else note($('#evtTrk'), '위도·경도 없음');
   // 시간 그래프
-  const keysTs = ['gs', 'eas', 'radalt', 'alt_msl', 'wow', 'mode'].filter(k => S.sig[k]);
+  const keysTs = ['gs', 'eas', 'radalt', 'alt_msl', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
   const series = keysTs.map(k => sigSeries(k, 'raw', range));
-  const base = e.type === 'to' ? e.R : e.D;
-  const cd = cumDist(i0, i1), off = cd[base - i0] || 0;
-  if (g.v.gs) series.push({ key: 'dist', name: e.type === 'to' ? '활주시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T: g.t.subarray(i0, i1 + 1), Y: Float64Array.from(cd, x => x - off), color: '#202124' });
+  const T = g.t.subarray(i0, i1 + 1);
+  if (G && g.v.lat) {
+    const pos = Array.from(T, (_, j) => rwyPos(G, g.v.lat[i0 + j], g.v.lon[i0 + j], e.dir));
+    series.push({ key: 'along', name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: '#202124' });
+    series.push({ key: 'cross', name: '중심선 편차(우+)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#c5221f' });
+  } else if (g.v.gs) {
+    const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
+    series.push({ key: 'dist', name: e.type === 'to' ? '활주시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: '#202124' });
+  }
   stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range });
+}
+function rwyTraces() {
+  const G = S.ev && S.ev.rwy; if (!G) return [];
+  return [{ type: 'scatter', mode: 'lines+text', name: '활주로', x: [G.lo1, G.lo2], y: [G.la1, G.la2], text: [G.n1, G.n2], textposition: 'middle left',
+    textfont: { size: 13, color: '#3c4043' }, line: { color: '#80868b', width: 10 }, opacity: 0.45, hoverinfo: 'text',
+    hovertext: [`활주로 ${G.n1} 시단`, `활주로 ${G.n2} 시단`] }];
+}
+function wheelPointTraces(e) {
+  const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };
+  for (const [k, nm] of WHEELS) {
+    const p = e.wh[k]; if (!p || !isFinite(p.lat)) continue;
+    const lbl = `${nm} ${e.type === 'to' ? '떨어짐' : '접지'}`;
+    out.push({ type: 'scatter', mode: 'markers', name: lbl, x: [p.lon], y: [p.lat], hoverinfo: 'text',
+      hovertext: [`${lbl}<br>${fmtT(p.t)}<br>GS ${f(p.gs, 1)} km/h${isFinite(p.along) ? `<br>시단 ${f(p.along, 1)} m, 편차 ${f(p.cross, 1)} m` : ''}`],
+      marker: { symbol: sym[k], size: 11, color: '#3c4043', line: { width: 2 } } });
+  }
+  return out;
 }
 
 /* ---------- 5. 조종방식 ---------- */
@@ -719,13 +876,14 @@ function renderModes() {
     note($('#modeBar'), '비행조종방식 열을 지정하세요.'); note($('#modeGantt'), '');
     return;
   }
-  $('#modeTable').innerHTML = `<tr><th>기록값</th><th>이름</th><th class="num">사용 시간</th><th class="num">전체 %</th><th class="num">비행 중 %</th><th class="num">구간 수</th></tr>` +
+  $('#modeTable').innerHTML = `<tr><th>기록값</th><th title="이륙 지상활주 시작 판정에 사용">자동이륙</th><th>이름</th><th class="num">사용 시간</th><th class="num">전체 %</th><th class="num">비행 중 %</th><th class="num">구간 수</th></tr>` +
     M.values.map(v => {
       const s = M.stat[v];
       return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span>${S.sig.mode.labels[v] ? esc(S.sig.mode.labels[v]) : v}</td>
+        <td style="text-align:center"><input type="radio" name="atoMode" data-ato="${v}"${S.cfg.atoMode !== '' && +S.cfg.atoMode === v ? ' checked' : ''}></td>
         <td><input type="text" data-mname="${v}" value="${esc(S.modeNames[v] || '')}" placeholder="${esc(modeName(v))}" style="width:130px"></td>
         <td class="num">${fmtDur(s.tot)}</td><td class="num">${f(100 * s.tot / M.allTot, 1)}</td><td class="num">${M.airTot ? f(100 * s.air / M.airTot, 1) : '-'}</td><td class="num">${s.n}</td></tr>`;
-    }).join('') + `<tr><th>합계</th><th></th><th class="num">${fmtDur(M.allTot)}</th><th class="num">100</th><th class="num">비행 ${fmtDur(M.airTot)}</th><th></th></tr>`;
+    }).join('') + `<tr><th>합계</th><th></th><th></th><th class="num">${fmtDur(M.allTot)}</th><th class="num">100</th><th class="num">비행 ${fmtDur(M.airTot)}</th><th></th></tr>`;
   // 막대: 조종방식별 시간(비행구간별 누적)
   const names = M.values.map(modeName);
   const bars = PHASES.map((p, pi) => ({ type: 'bar', orientation: 'h', name: p[1], y: names, x: M.values.map(v => M.stat[v].pc[pi]), marker: { color: p[2] },
@@ -778,6 +936,8 @@ function renderInfo() {
     `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])} ~ ${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
 }
 
+function recompute() { computeEvents(); computeModes(); showTab(curTab); }
+
 /* ---------- 탭 ---------- */
 let curTab = 'map';
 function showTab(t) {
@@ -807,12 +967,22 @@ function exportGrid() {
   download(`${base()}_공통시간축_${g.hz}Hz.csv`, lines.join('\n'));
 }
 function exportEvents() {
-  const P = ['t', 'lat', 'lon', 'gs', 'eas', 'radalt', 'alt_msl'];
-  const head = ['구분', '번호', '지점', '시각', '경과(s)', '위도', '경도', 'GS(km/h)', 'EAS(km/h)', 'RA(m)', 'MSL(m)', '조종방식', '활주시간(s)', '활주거리GS(m)', '활주거리직선(m)', '공중구간거리GS(m)', '강하율(m/s)'];
+  const head = ['구분', '번호', '지점', '시각', '경과(s)', '위도', '경도', 'GS(km/h)', 'EAS(km/h)', 'RA(m)', 'MSL(m)', '시단거리(m)', '중심선편차(m 우+)', '조종방식', '활주시간(s)', '활주거리GS(m)', '활주거리직선(m)', '공중구간거리GS(m)', '강하율(m/s)', '바운스(회)'];
   const lines = [head.join(',')];
-  const pt = (ty, e, nm, p, extra) => { if (p) lines.push([ty, e.k, nm, fmtT(p.t), f(p.t - S.t0, 3), f(p.lat, 7), f(p.lon, 7), f(p.gs, 2), f(p.eas, 2), f(p.radalt, 2), f(p.alt_msl, 2), modeName(p.mode), ...extra].map(csvCell).join(',')); };
-  for (const e of S.ev.TO) { pt('이륙', e, '활주시작', e.pts.R, []); pt('이륙', e, '이륙(WOW)', e.pts.L, [f(e.rollT, 2), f(e.rollGS, 1), f(e.rollGeo, 1)]); pt('이륙', e, '이륙완료', e.pts.C, ['', '', '', f(e.airGS, 1)]); }
-  for (const e of S.ev.LD) { pt('착륙', e, '접근기준높이', e.pts.A, []); pt('착륙', e, '접지(WOW)', e.pts.D, ['', '', '', f(e.airGS, 1), f(e.sink, 2)]); pt('착륙', e, '활주끝', e.pts.E, [f(e.rollT, 2), f(e.rollGS, 1), f(e.rollGeo, 1)]); }
+  const pt = (ty, e, nm, p, extra = []) => { if (p) lines.push([ty, e.k, nm, fmtT(p.t), f(p.t - S.t0, 3), f(p.lat, 7), f(p.lon, 7), f(p.gs, 2), f(p.eas, 2), f(p.radalt, 2), f(p.alt_msl, 2), f(p.along, 1), f(p.cross, 2), modeName(p.mode), ...extra].map(csvCell).join(',')); };
+  const RN = { brake: '활주시작(브레이크해제)', mode: '활주시작(자동이륙진입)', gs: '활주시작(GS기준)' };
+  for (const e of S.ev.TO) {
+    for (const o of ['brake', 'mode', 'gs']) pt('이륙', e, RN[o] + (e.rollUsed === o ? '*' : ''), e.pts['r_' + o]);
+    for (const [k, nm] of WHEELS) pt('이륙', e, nm + ' 떨어짐', e.wh[k]);
+    pt('이륙', e, '이륙(모든바퀴공중)', e.pts.L, [f(e.rollT, 2), f(e.rollGS, 1), f(e.rollGeo, 1)]);
+    pt('이륙', e, '이륙완료', e.pts.C, ['', '', '', f(e.airGS, 1)]);
+  }
+  for (const e of S.ev.LD) {
+    pt('착륙', e, '접근기준높이', e.pts.A);
+    pt('착륙', e, '접지', e.pts.D, ['', '', '', f(e.airGS, 1), f(e.sink, 2), e.bounce ? e.bounce.n : '']);
+    for (const [k, nm] of WHEELS) pt('착륙', e, nm + ' 접지', e.wh[k]);
+    pt('착륙', e, '활주끝', e.pts.E, [f(e.rollT, 2), f(e.rollGS, 1), f(e.rollGeo, 1)]);
+  }
   download(`${base()}_이착륙.csv`, lines.join('\n'));
 }
 function exportModes() {
@@ -828,9 +998,9 @@ function exportModes() {
 function makeSample() {
   // 행 기준 50 Hz. 각 신호는 다른 주기로만 값이 채워짐 (빈 칸 = 그 시각에 갱신 없음)
   const dt = 0.02, lat0 = 37.8638, lon0 = 127.1760, elev = 150, rwy = 31;
-  let t = 0, x = 0, y = 0, h = 0, v = 0, hdg = 300, vs = 0, st = 'idle', ts = 0, mode = 1, bounce = -1;
+  let t = 0, x = 0, y = 0, h = 0, v = 0, hdg = 300, vs = 0, st = 'idle', ts = 0, mode = 1, bounce = -1, brake = 0, rs = null;
   const rnd = (s) => (Math.random() - 0.5) * 2 * s;
-  const head = ['UTC_TIME', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'RAD_ALT_m', 'WOW', 'FLT_CTRL_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg'];
+  const head = ['UTC_TIME', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'RAD_ALT_m', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FLT_CTRL_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg'];
   const out = [head.join(',')];
   const go = (s) => { st = s; ts = t; };
   const toward = (a, b, r) => a + Math.max(-r * dt, Math.min(r * dt, b - a));
@@ -839,33 +1009,37 @@ function makeSample() {
     const e = t - ts;
     let tr = 0;   // turn rate deg/s
     switch (st) {
-      case 'idle': mode = 1; v = 0; if (e > 20) go('taxi'); break;
-      case 'taxi': mode = 1; v = toward(v, 4.2, 0.8); tr = (rwy - hdg + 360) % 360 > 2 && e > 15 ? 2 : 0; if (e > 50) go('hold'); break;
-      case 'hold': mode = 2; v = toward(v, 0, 1.5); hdg = toward(hdg, rwy, 2); if (e > 12) go('roll'); break;
-      case 'roll': mode = 2; v += 2.4 * dt; pitch = v > 38 ? toward(pitch, 8, 3) : 0; if (v >= 42) { go('climb'); } break;
+      case 'idle': mode = 1; v = 0; brake = 0; if (e > 20) go('taxi'); break;
+      case 'taxi': mode = 1; brake = 1; v = toward(v, 4.2, 0.8); tr = (rwy - hdg + 360) % 360 > 2 && e > 15 ? 2 : 0; if (e > 50) go('hold'); break;
+      case 'hold': mode = 2; brake = 0; v = toward(v, 0, 1.5); hdg = toward(hdg, rwy, 2); if (e > 12) { go('roll'); rs = [x, y]; } break;
+      case 'roll': mode = 2; brake = 1; v += 2.4 * dt; pitch = v > 38 ? toward(pitch, 8, 3) : 0; if (v >= 42) { go('climb'); } break;
       case 'climb': mode = 3; v = toward(v, 55, 0.8); vs = toward(vs, 5, 2); pitch = toward(pitch, 9, 2); if (h > 300) go('lv1'); break;
       case 'lv1': mode = 4; vs = toward(vs, 0, 1); v = toward(v, 60, 0.5); pitch = toward(pitch, 2, 2); if (e > 40) go('turn1'); break;
       case 'turn1': mode = 5; tr = 3; if (e > 60) go('dw'); break;
-      case 'dw': mode = 6; if (e > 90) go('turn2'); break;
+      case 'dw': mode = 6; if (e > 147) go('turn2'); break;
       case 'turn2': mode = 7; tr = 3; vs = toward(vs, -2, 0.5); if (e > 60) go('final'); break;
       case 'final': mode = 8; v = toward(v, 40, 0.4); vs = toward(vs, h > 20 ? -3 : -0.8, 0.8); pitch = toward(pitch, h > 10 ? 2 : 5, 2);
-        if (h <= 0) { h = 0; vs = 0; bounce = t; go('ldroll'); } break;
-      case 'ldroll': mode = 9; v = toward(v, 0, 3); pitch = toward(pitch, 0, 3); if (v < 5.5) go('taxiin'); break;
-      case 'taxiin': mode = 9; v = toward(v, 4, 0.8); tr = e > 10 && e < 40 ? 3 : 0; if (e > 45) go('stop'); break;
-      case 'stop': mode = 1; v = toward(v, 0, 1.5); if (e > 15) go('done'); break;
+        if (h <= 0.05) { h = 0; vs = 0; bounce = t; go('ldroll'); } break;
+      case 'ldroll': mode = 9; brake = 0; v = toward(v, 0, 3); pitch = toward(pitch, 0, 3); if (v < 5.5) go('taxiin'); break;
+      case 'taxiin': mode = 9; brake = 1; v = toward(v, 4, 0.8); tr = e > 10 && e < 40 ? 3 : 0; if (e > 45) go('stop'); break;
+      case 'stop': mode = 1; brake = 0; v = toward(v, 0, 1.5); if (e > 15) go('done'); break;
     }
     hdg = (hdg + tr * dt + 360) % 360;
     roll = toward(roll, st === 'turn1' || st === 'turn2' ? 25 : 0, 8);
     h = Math.max(0, h + vs * dt);
     x += v * Math.sin(hdg * Math.PI / 180) * dt; y += v * Math.cos(hdg * Math.PI / 180) * dt;
-    const air = h > 0.05;
-    let wow = air ? 0 : 1;
-    if (bounce > 0 && t - bounce > 0.3 && t - bounce < 0.5) wow = 0;   // 접지 직후 튐(디바운스 시험)
+    if (st === 'final') { x += 0.15 * Math.sin((rwy + 90) * Math.PI / 180) * dt; y += 0.15 * Math.cos((rwy + 90) * Math.PI / 180) * dt; }   // 측풍 편류
+    const air = h > 0.05 || st === 'final';
+    let wl = air ? 0 : 1, wr = wl, wn = air || pitch > 1.5 ? 0 : 1;
+    if (bounce > 0) {
+      if (t - bounce < 0.15) wr = 0;                                   // 좌 주륜 먼저 접지
+      if (t - bounce > 0.3 && t - bounce < 0.5) wl = wr = 0;           // 접지 직후 튐(바운스)
+    }
     const lat = lat0 + y / 111320, lon = lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180));
     const sod = 2 * 3600 + 15 * 60 + t;
     const hh = Math.floor(sod / 3600), mm = Math.floor(sod % 3600 / 60), ss = sod % 60;
     const r = new Array(head.length).fill('');
-    r[0] = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss.toFixed(3).padStart(6, '0')}`;
+    r[0] = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss.toFixed(2).padStart(5, '0')}`;
     if (k % 10 === 0) {   // GPS 5 Hz
       r[1] = (4 * 86400 + sod + 18).toFixed(1); r[2] = (lat + rnd(2e-6)).toFixed(7); r[3] = (lon + rnd(2e-6)).toFixed(7);
       r[4] = (elev + 25.4 + h + rnd(0.8)).toFixed(2); r[5] = Math.max(0, v * 3.6 + rnd(0.3)).toFixed(2);
@@ -876,13 +1050,18 @@ function makeSample() {
       r[7] = (eas < 40 ? 0 : eas + rnd(0.5)).toFixed(2);
     }
     if (k % 5 === 0 && h < 700) r[8] = (h + 0.4 + rnd(0.1)).toFixed(2);  // 레이더고도 10 Hz
-    r[9] = wow;                                                              // WOW 50 Hz
-    if (k % 25 === 0) r[10] = mode;                                          // 조종방식 2 Hz
-    r[11] = (pitch + rnd(0.1)).toFixed(2); r[12] = (roll + rnd(0.1)).toFixed(2); r[13] = hdg.toFixed(2);
+    r[9] = wn; r[10] = wl; r[11] = wr;                                       // WOW 50 Hz
+    if (k % 5 === 0) r[12] = brake;                                          // 브레이크 10 Hz
+    if (k % 25 === 0) r[13] = mode;                                          // 조종방식 2 Hz
+    r[14] = (pitch + rnd(0.1)).toFixed(2); r[15] = (roll + rnd(0.1)).toFixed(2); r[16] = hdg.toFixed(2);
     out.push(r.join(','));
     t += dt; k++;
   }
-  return out.join('\n');
+  // 샘플용 활주로: 활주 시작 40 m 뒤 ~ 2400 m
+  const c = Math.cos(lat0 * Math.PI / 180), ux = Math.sin(rwy * Math.PI / 180), uy = Math.cos(rwy * Math.PI / 180);
+  const ll = (px, py) => [(lat0 + py / 111320).toFixed(7), (lon0 + px / (111320 * c)).toFixed(7)];
+  const p1 = ll(rs[0] - 40 * ux, rs[1] - 40 * uy), p2 = ll(rs[0] + 2360 * ux, rs[1] + 2360 * uy);
+  return { text: out.join('\n'), rwy: { rwy1Lat: p1[0], rwy1Lon: p1[1], rwy2Lat: p2[0], rwy2Lon: p2[1] } };
 }
 
 /* ---------- 이벤트 연결 ---------- */
@@ -912,8 +1091,13 @@ function init() {
   document.body.addEventListener('dragover', e => e.preventDefault());
   document.body.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
   $('#btnSample').addEventListener('click', () => {
-    S.text = makeSample();
+    const smp = makeSample();
+    S.text = smp.text;
     afterLoad('sample_flight.csv');
+    if (!rwyGeom()) Object.assign(S.cfg, smp.rwy);
+    if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
+    saveLS('fta.cfg', S.cfg); cfgToUI();
+    msg('샘플을 불러왔습니다. 샘플용 활주로 좌표와 자동이륙 방식(2)을 설정 칸에 넣었습니다 — 실제 자료에서는 바꿔 주세요.', 'ok');
     if (confirm('샘플 CSV 파일도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) download('sample_flight.csv', S.text);
   });
   $('#btnApply').addEventListener('click', runAnalysis);
@@ -929,6 +1113,10 @@ function init() {
   $('#tab-trk').addEventListener('change', renderTrack);
   $('#evtSel').addEventListener('change', renderEvt);
   $('#modeTable').addEventListener('change', e => {
+    if (e.target.dataset.ato !== undefined) {
+      S.cfg.atoMode = e.target.dataset.ato; saveLS('fta.cfg', S.cfg); cfgToUI(); recompute();
+      msg(`자동이륙 방식을 "${modeName(+S.cfg.atoMode)}"(으)로 지정했습니다. 이륙 판정을 다시 계산했습니다.`, 'ok'); return;
+    }
     const v = e.target.dataset.mname; if (v === undefined) return;
     if (e.target.value.trim()) S.modeNames[v] = e.target.value.trim(); else delete S.modeNames[v];
     saveLS('fta.modeNames', S.modeNames); renderModes();
