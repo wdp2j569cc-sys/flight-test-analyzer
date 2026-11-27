@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.10.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -9,39 +9,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 /* ---------- 정의 ---------- */
-const FIELDS = [
-  { key: 'alt_msl', label: '해발고도 (MSL)',     unit: 'm',    kind: 'cont' },
-  { key: 'alt_wgs', label: '고도 (WGS-84)',      unit: 'm',    kind: 'cont' },
-  { key: 'eas',     label: '대기속도 EAS',       unit: 'km/h', kind: 'cont' },
-  { key: 'gs',      label: 'Ground Speed',       unit: 'km/h', kind: 'cont' },
-  { key: 'lat',     label: '위도',               unit: '°',    kind: 'cont' },
-  { key: 'lon',     label: '경도',               unit: '°',    kind: 'cont' },
-  { key: 'radalt',  label: '레이더 고도계',      unit: 'm',    kind: 'cont' },
-  { key: 'wow_n',   label: 'WOW 전륜',           unit: '',     kind: 'disc' },
-  { key: 'wow_l',   label: 'WOW 좌 주륜',        unit: '',     kind: 'disc' },
-  { key: 'wow_r',   label: 'WOW 우 주륜',        unit: '',     kind: 'disc' },
-  { key: 'brake',   label: '브레이크 해제 신호', unit: '',     kind: 'disc' },
-  { key: 'mode',    label: '비행조종방식',       unit: '',     kind: 'disc' },
-  { key: 'time2',   label: '보조 시간 (참고용)', unit: 's',    kind: 'cont' },
-];
+/* 항목 = params.js 의 파라미터 사전 (core: 이착륙·조종방식 판정, extra: 추가 비행 파라미터) */
+const FIELDS = PARAMS.map(p => ({ key: p.key, label: p.label, unit: p.qty ? UNITS[p.qty].base : '', kind: p.kind, qty: p.qty || null, group: p.group }));
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
-const GUESS = {
-  time:    [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')],
-  time2:   [/gps.*(time|tow|sec)|gps.*시간/i],
-  alt_msl: [new RegExp(W('msl|baro') + '|press.*alt|해발|기압고도', 'i')],
-  alt_wgs: [new RegExp(W('wgs|wgs84|hae') + '|ellip|gps.*alt|타원체', 'i')],
-  eas:     [new RegExp(W('eas') + '|equiv|등가', 'i'), new RegExp(W('ias|cas') + '|air.?speed|대기속도', 'i')],
-  gs:      [new RegExp(W('gs|gnd.?spd') + '|ground.?sp|gnd.?sp|지상속도|대지속도', 'i')],
-  lat:     [new RegExp(W('lat') + '|latitude|위도', 'i')],
-  lon:     [new RegExp(W('lon|lng|long') + '|longitude|경도', 'i')],
-  radalt:  [new RegExp(W('ra|ralt') + '|rad.?alt|radar|전파고도|레이더', 'i')],
-  wow_n:   [/(wow|squat|wheel).*(nose|nlg|front|ng)|전륜/i],
-  wow_l:   [/(wow|squat|wheel).*(lmg|left|lh|lg)|좌.*(주륜|wow)|(주륜|wow).*좌/i, new RegExp(W('wow') + '|weight.?on|squat', 'i')],
-  wow_r:   [/(wow|squat|wheel).*(rmg|right|rh|rg)|우.*(주륜|wow)|(주륜|wow).*우/i],
-  brake:   [/brake|brk|브레이크/i],
-  mode:    [/mode|모드|조종/i],
-};
+const GUESS = { time: [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')] };
 const PHASES = [
   ['taxi',    '지상(택시·정지)',          '#9aa0a6'],
   ['to_roll', '이륙 지상활주',             '#e8710a'],
@@ -249,7 +221,7 @@ function num(s) {
 /* ---------- 신호 추출 ---------- */
 const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : 0}`;
 const HIGH_PREC = new Set(['lat', 'lon', 'time2']);
-function buildSignal(Ms, ci, tci, kind, label, unit, key) {
+function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
   const pk = pairKey(ci, tci, kind), labels = {};
   const parts = Ms.map(F => ({ F, c: F.cache[pk] })).filter(x => x.c);
   let tot = 0, missT = 0;
@@ -260,6 +232,7 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key) {
     for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] + off; v[o++] = c.v[i]; }
     if (c.t.length) { const a = c.t[0] + off, b = c.t[c.t.length - 1] + off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
   }
+  if (conv) { const [a, b] = conv.k; for (let i = 0; i < v.length; i++) v[i] = v[i] * a + b; }   // CSV 단위 → 기준 단위
   if (S.cfg.dedupe && t.length) {
     const keep = [0]; for (let i = 1; i < v.length; i++) if (v[i] !== v[i - 1]) keep.push(i);
     t = Float64Array.from(keep, i => t[i]); v = Float64Array.from(keep, i => v[i]);
@@ -278,7 +251,7 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key) {
   const mdt = dts.length ? dts[dts.length >> 1] : NaN;
   const F0 = Ms[0], off0 = F0.toff || 0;
   return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, back, dup,
-    col: `${groupName(F0)}: ${F0.headers[ci]}`, tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
+    col: `${groupName(F0)}: ${F0.headers[ci]}` + (conv ? ` (${conv.from}→${unit})` : ''), tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
 }
 /* ---------- 공통 시간축 ---------- */
 function resample(sig, G, gridDt, Type = Float64Array) {
@@ -653,8 +626,8 @@ function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
     return multi ? `<optgroup label="${esc(groupName(F))}">${opts}</optgroup>` : opts;
   }).join('');
 }
-function guessMapping() {
-  const saved = loadLS('fta.mapping', {});
+function guessMapping(fresh = false) {
+  const saved = fresh ? {} : loadLS('fta.mapping', {});
   // 파일별 기본 시간 열
   for (const F of S.files) {
     if (F.tcol && F.headers.includes(F.tcol)) continue;
@@ -664,26 +637,31 @@ function guessMapping() {
   const used = new Set();
   for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
   const valid = r => !!unref(r);
+  S.guess = S.guess || {}; S.umap = S.umap || {};
   for (const fd of FIELDS) {
-    if (!valid(S.map[fd.key])) S.map[fd.key] = '';
+    if (!valid(S.map[fd.key])) { S.map[fd.key] = ''; delete S.guess[fd.key]; }
     if (!valid(S.tmap[fd.key])) S.tmap[fd.key] = '';
-    if (!S.map[fd.key] && saved.map?.[fd.key]) S.map[fd.key] = findRef(saved.map[fd.key]);
+    if (!S.map[fd.key] && saved.map?.[fd.key]) {
+      S.map[fd.key] = findRef(saved.map[fd.key]);
+      if (S.map[fd.key]) { S.guess[fd.key] = { conf: '저장', why: ['지난번에 지정한 열 이름'] }; if (saved.units?.[fd.key]) S.umap[fd.key] = saved.units[fd.key]; }
+    }
     if (!S.tmap[fd.key] && saved.tmap?.[fd.key] && S.map[fd.key]) {
       const u = unref(S.map[fd.key]); if (u.F.headers.includes(saved.tmap[fd.key])) S.tmap[fd.key] = ref(u.fi, saved.tmap[fd.key]);
     }
     if (S.map[fd.key]) used.add(S.map[fd.key]);
   }
+  // 나머지는 열 이름·단위·값으로 판단 (params.js)
+  const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
+  const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);
   for (const fd of FIELDS) {
-    if (S.map[fd.key]) continue;
-    for (const re of GUESS[fd.key] || []) {
-      let hit = '';
-      for (const [fi, F] of S.files.entries()) { if (!isRep(F)) continue; const h = F.headers.find(h => !used.has(ref(fi, h)) && re.test(h)); if (h) { hit = ref(fi, h); break; } }
-      if (hit) { S.map[fd.key] = hit; used.add(hit); break; }
-    }
+    const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
+    S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
+    S.umap[fd.key] = g.unit || (fd.qty ? Object.keys(UNITS[fd.qty].list)[0] : '');
   }
+  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) S.umap[fd.key] = Object.keys(UNITS[fd.qty].list)[0];
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
-  S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F));
-  for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r)) S.extras.push(r); }
+  S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
+  for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
 }
 function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
 function renderFiles() {
@@ -710,14 +688,21 @@ function tmapOptions(key) {
 }
 function renderMapping() {
   renderFiles();
-  const rows = FIELDS.map(fd => {
-    const sig = S.sig[fd.key];
+  const confCol = { 높음: '#137333', 보통: '#b06000', 저장: '#1a73e8', 직접: '#5f6368' };
+  const row = fd => {
+    const sig = S.sig[fd.key], g = S.guess && S.guess[fd.key];
     const info = sig ? `${sig.n.toLocaleString()}개 · ${f(sig.hz, sig.hz < 10 ? 2 : 1)} Hz` : '';
+    const units = fd.qty ? `<select data-unit="${fd.key}">${Object.keys(UNITS[fd.qty].list).map(u => `<option${S.umap[fd.key] === u ? ' selected' : ''}>${u}</option>`).join('')}</select>` : '<span class="muted">-</span>';
+    const why = S.map[fd.key] && g ? `<span class="conf" style="background:${confCol[g.conf] || '#5f6368'}">${g.conf}</span> <span class="hint">${esc((g.why || []).join(' · '))}</span>` : (S.map[fd.key] ? '' : '<span class="hint">못 찾음</span>');
     return `<tr><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
       <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
-      <td><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
-  }).join('');
-  $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>이 항목의 시간 열</th><th>샘플 수 · 주기</th></tr>${rows}`;
+      <td><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td>${units}</td><td>${why}</td><td class="muted">${info}</td></tr>`;
+  };
+  const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
+  $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>시간 열</th><th>CSV 단위</th><th>자동 판단 (신뢰도 · 근거)</th><th>샘플 · 주기</th></tr>` +
+    FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
+    `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·옆미끄럼각·자세·하중계수·엔진 등, 찾은 것 ${nExtra}개 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
+    FIELDS.filter(fd => fd.group === 'extra').map(row).join('');
   renderExtraList();
   renderPreview();
 }
@@ -729,6 +714,8 @@ function renderExtraList() {
     for (const h of F.headers) {
       if (q && !h.toLowerCase().includes(q)) continue;
       const r = ref(fi, h);
+      const asg = FIELDS.find(fd => S.map[fd.key] === r);
+      if (asg) { items.push(`<label class="chk muted"><input type="checkbox" disabled> ${multi ? `${esc(groupName(F))}: ` : ''}${esc(h)} → ${esc(asg.label)}</label>`); continue; }
       items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(groupName(F))}:</span> ` : ''}${esc(h)}</label>`);
     }
   }
@@ -737,6 +724,7 @@ function renderExtraList() {
 function readMapping() {
   for (const s of $$('[data-map]')) S.map[s.dataset.map] = s.value;
   for (const s of $$('[data-tmap]')) S.tmap[s.dataset.tmap] = s.value;
+  for (const s of $$('[data-unit]')) S.umap[s.dataset.unit] = s.value;
   for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
   for (const s of $$('[data-foff]')) S.files[+s.dataset.foff].toff = parseFloat(s.value) || 0;
   const name = r => unref(r)?.h || '';
@@ -744,6 +732,7 @@ function readMapping() {
   saveLS('fta.mapping', {
     map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
     tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
+    units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
     extras: S.extras.map(name),
     ftime: [...new Set([...S.files.map(F => F.tcol).filter(Boolean), ...(prev.ftime || [])])].slice(0, 20),
     foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
@@ -819,7 +808,8 @@ async function applyProfile(p) {
 
 /* ---------- 데이터 품질 점검 ---------- */
 const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [0, 1500], gs: [0, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
-  wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1] };
+  wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1], cas: [0, 1500], tas: [0, 2500], mach: [0, 5], aoa: [-90, 90], aos: [-90, 90],
+  pitch: [-90, 90], roll: [-180, 180], hdg: [-180, 360], vs: [-200, 200], nz: [-10, 15], oat: [-90, 80] };
 function computeQuality() {
   const rows = [], g = S.grid, V = g.v, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
   for (const [k, s] of Object.entries(S.sig)) {
@@ -1057,7 +1047,8 @@ async function runAnalysis() {
     const plan = [];
     for (const fd of FIELDS) {
       const u = unref(S.map[fd.key]); if (!u) continue;
-      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit });
+      const cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null;
+      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from: S.umap[fd.key] } : null });
     }
     for (const r of S.extras) {
       const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
@@ -1090,7 +1081,7 @@ async function runAnalysis() {
     }
     for (const F of S.files) F.range = null;
     S.sig = {};
-    for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key);
+    for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) delete S.sig[k];
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
     // 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
@@ -1210,12 +1201,13 @@ function note(div, t) { Plotly.purge(div); div.innerHTML = t ? `<p class="muted"
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* 시간 = 세로축(공통). 칸(패널)마다 파라미터 여러 개를 겹쳐 그림. 파라미터마다 가로 눈금(위·아래 번갈아)과 색 */
 const PARAM_COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#7f7f7f', '#bcbd22'];
-const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 2, eas: 3, gs: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 5, mode: 6, lat: 7, lon: 8, time2: 9 };
+const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 2, eas: 3, gs: 3, cas: 3, tas: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 5, mode: 6, lat: 7, lon: 8, time2: 9,
+  aoa: 10, aos: 10, pitch: 11, roll: 11, hdg: 12, vs: 13, nz: 14, mach: 15, oat: 16, rpm: 17, trq: 17, thr: 18, elev: 19, ail: 19, rud: 19 };
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];
   if (DEFAULT_PANEL[k]) return DEFAULT_PANEL[k];
   const ex = Object.keys(S.sig).filter(x => x.startsWith('x:'));
-  return 10 + Math.max(0, ex.indexOf(k));
+  return 20 + Math.max(0, ex.indexOf(k));
 }
 function spTraces(series, range, byMode) {
   let reduced = false;
@@ -1535,7 +1527,8 @@ function renderTrack() {
     legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: S.sig[altK].label + ' (m)' } } }, cfg);
 }
 /* ---------- 교차 그래프 (X-Y) ---------- */
-const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas', 'EAS-GS'], ['radalt', 'gs', '레이더고도-GS (이착륙)'], ['alt_msl', 'gs', '고도-GS']];
+const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas', 'EAS-GS'], ['radalt', 'gs', '레이더고도-GS (이착륙)'], ['alt_msl', 'gs', '고도-GS'],
+  ['aoa', 'eas', '받음각-EAS'], ['nz', 'eas', '하중계수-EAS (V-n)'], ['aos', 'roll', '옆미끄럼각-롤각'], ['aoa', 'pitch', '받음각-피치각']];
 function renderXY() {
   const g = S.grid, V = g.v, keys = Object.keys(V);
   const r = fillRangeSel($('#xyRange'));
@@ -2045,7 +2038,7 @@ function filesChanged(note) {
   showTab('map');
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
-function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; }
+function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; }
 async function addFile(name, blob) {
   const saved = loadLS('fta.mapping', {});
   const F = { name, blob, enc: S.cfg.enc, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
@@ -2089,8 +2082,22 @@ function init() {
   });
   $('#mapTable').addEventListener('change', e => {
     const k = e.target.dataset.map; if (k === undefined) return;
-    S.map[k] = e.target.value; setAutoTmap(k);
-    $(`[data-tmap="${k}"]`).innerHTML = tmapOptions(k);
+    readMapping();
+    setAutoTmap(k);
+    const u = unref(S.map[k]), fd = FIELD[k];
+    if (u) {
+      const H = headerInfo(u.h);
+      S.guess[k] = { conf: '직접', why: ['직접 지정'].concat(H.unit ? [`이름의 단위 ${H.unit[1]}`] : []) };
+      if (fd.qty) S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : Object.keys(UNITS[fd.qty].list)[0];
+      // 다른 항목에 쓰이던 열이면 그쪽은 비움
+      for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
+    } else delete S.guess[k];
+    renderMapping();
+  });
+  $('#btnReguess').addEventListener('click', () => {
+    resetMapping(); guessMapping(true); renderMapping();
+    const n = FIELDS.filter(fd => S.map[fd.key]).length;
+    msg(`열 이름·단위·값으로 다시 판단했습니다: ${n}개 항목을 찾았습니다. 신뢰도 '보통'인 것은 확인하세요.`, 'ok');
   });
   $('#previewSel').addEventListener('change', renderPreview);
   $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });

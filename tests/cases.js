@@ -41,7 +41,7 @@ const clock = s => {
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}`;
 };
-/* opt: start(시각 초), bounce(접지 후 튐), noWow, twoTime(GPS 행 따로·시간 열 따로), delim, quote */
+/* opt: start(시각 초), bounce(접지 후 튐), noWow, twoTime(GPS 행 따로·시간 열 따로), delim, quote, imperial(GS kt·고도 ft) */
 function makeFlight(opt = {}) {
   const start = opt.start ?? 9 * 3600, d = opt.delim || ',';
   const H = ['TIME', 'GPS_TIME', 'GPS_LAT', 'GPS_LON', 'GPS_GS_KMH', 'ALT_MSL', 'EAS_KMH', 'RAD_ALT', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FCS_MODE'];
@@ -54,11 +54,11 @@ function makeFlight(opt = {}) {
     let on = h <= 0 ? 1 : 0, lm = on, rm = on;
     if (opt.bounce && t > T_TD + 0.3 && t < T_TD + 0.5) lm = rm = 0;
     if (!opt.noWow) { r[8] = on; r[9] = lm; r[10] = rm; }
-    if (k % 2 === 0) { r[5] = (150 + h).toFixed(3); r[6] = (v * 3.6).toFixed(3); }
+    if (k % 2 === 0) { r[5] = ((150 + h) / (opt.imperial ? 0.3048 : 1)).toFixed(3); r[6] = (v * 3.6).toFixed(3); }
     if (k % 5 === 0) { r[7] = h.toFixed(3); r[11] = t >= T_REL && t < T_TD ? 1 : 0; }
     if (k % 25 === 0) r[12] = modeAt(t);
     const gps = k % 10 === 0;
-    if (gps) { r[1] = clock(start + t); r[2] = latOf(y).toFixed(8); r[3] = LON0.toFixed(8); r[4] = (v * 3.6).toFixed(3); }
+    if (gps) { r[1] = clock(start + t); r[2] = latOf(y).toFixed(8); r[3] = LON0.toFixed(8); r[4] = (v * 3.6 / (opt.imperial ? 1.852 : 1)).toFixed(4); }
     if (opt.twoTime && gps) {          // GPS 는 별도 행 + 자기 시간 열만 채움
       const g = new Array(H.length).fill(''); g[1] = r[1]; g[2] = r[2]; g[3] = r[3]; g[4] = r[4];
       r[1] = r[2] = r[3] = r[4] = '';
@@ -66,6 +66,7 @@ function makeFlight(opt = {}) {
     } else rows.push([t, r]);
   }
   if (opt.noWow) H.splice(8, 3, 'X1', 'X2', 'X3');
+  if (opt.imperial) { H[4] = 'GPS_GS_KT'; H[5] = 'ALT_MSL_FT'; }
   const q = x => opt.quote ? `"${x}"` : x;
   const head = H.map(q).join(d);
   return { head, rows: rows.map(([t, r]) => [t, r.join(d)]), H };
