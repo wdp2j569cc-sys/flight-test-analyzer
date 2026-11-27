@@ -1447,6 +1447,88 @@ function renderModes() {
       <td>${sg.pc.map((c, pi) => c ? `${PHASES[pi][1]} ${f(c * g.dt, 1)}s` : '').filter(Boolean).join(', ')}</td></tr>`).join('');
 }
 function fmtDur(s) { if (!isFinite(s)) return '-'; s = Math.round(s * 10) / 10; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}시간 ${m}분 ${f(x, 0)}초` : m ? `${m}분 ${f(x, 1)}초` : `${f(x, 1)}초`; }
+/* ---------- 비행시간 · 조종방식 사용 시간표 ---------- */
+/* 비행 = 이륙(모든 바퀴 공중) ~ 접지. 시각은 원본 WOW 샘플 기준 */
+function flightList() {
+  return S.ev.TO.map(e => {
+    const ld = S.ev.LD.find(l => l.D > e.L);
+    return { k: e.k, t0: e.pts.L.t, t1: ld ? ld.pts.D.t : NaN, r0: e.pts.R.t, r1: ld ? ld.pts.E.t : NaN, end: !ld };
+  });
+}
+/* 조종방식 구간을 [a, b] 시각 범위로 자름 */
+function modeIntervals(a, b) {
+  const g = S.grid, out = [];
+  for (const sg of S.modes.segs) {
+    const s0 = Math.max(g.t[sg.s], a), s1 = Math.min(g.t[sg.e] + g.dt, b);
+    if (s1 > s0) out.push({ val: sg.val, t0: s0, t1: s1, dur: s1 - s0 });
+  }
+  return out;
+}
+function mtRanges() {
+  const g = S.grid, R = [{ label: '전체 기록', a: g.t[0], b: g.t[g.N - 1] + g.dt }];
+  for (const fl of flightList()) {
+    const b = isFinite(fl.t1) ? fl.t1 : g.t[g.N - 1] + g.dt;
+    R.push({ label: `비행 #${fl.k} 공중 (이륙 ${fmtT(fl.t0)} ~ ${isFinite(fl.t1) ? '접지 ' + fmtT(fl.t1) : '자료 끝'})`, a: fl.t0, b });
+    if (isFinite(fl.r1)) R.push({ label: `비행 #${fl.k} 활주 포함 (${fmtT(fl.r0)} ~ ${fmtT(fl.r1)})`, a: fl.r0, b: fl.r1 });
+  }
+  return R;
+}
+function renderModeTimes() {
+  const box = $('#mtBox');
+  if (!S.modes) { box.innerHTML = '<p class="muted">비행조종방식 열을 지정하세요.</p>'; }
+  const g = S.grid, FL = flightList();
+  // 비행시간 요약
+  const tot = FL.reduce((a, fl) => a + (isFinite(fl.t1) ? fl.t1 - fl.t0 : 0), 0);
+  $('#mtFlights').innerHTML = `<div class="kpis">
+      <div><span>총 기록 시간</span><b>${hms(g.t[g.N - 1] + g.dt - g.t[0], 1)}</b></div>
+      <div><span>비행 횟수</span><b>${FL.length}회</b></div>
+      <div><span>총 비행시간 (이륙~접지 합)</span><b>${hms(tot, 1)}</b><i>${fmtDur(tot)}</i></div>
+    </div>
+    <table class="mt"><tr><th>비행</th><th>이륙 (모든 바퀴 공중)</th><th>접지</th><th class="num">비행시간</th><th>지상활주 시작</th><th>착륙활주 끝</th><th class="num">활주 포함 시간</th></tr>` +
+    (FL.map(fl => `<tr><td>#${fl.k}</td><td>${fmtT(fl.t0)}</td><td>${fl.end ? '<span class="muted">자료 끝까지 착륙 없음</span>' : fmtT(fl.t1)}</td>
+      <td class="num"><b>${isFinite(fl.t1) ? hms(fl.t1 - fl.t0, 1) : '-'}</b></td><td>${fmtT(fl.r0)}</td><td>${isFinite(fl.r1) ? fmtT(fl.r1) : '-'}</td>
+      <td class="num">${isFinite(fl.r1) ? hms(fl.r1 - fl.r0, 1) : '-'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">이륙이 없습니다(WOW 확인).</td></tr>') +
+    (FL.length > 1 ? `<tr><th colspan="3">합계</th><th class="num">${hms(tot, 1)}</th><th colspan="3"></th></tr>` : '') + '</table>';
+  if (!S.modes) return;
+  // 조종방식별 사용 시각 (구간 선택)
+  const sel = $('#mtRange'), v0 = sel.value, R = mtRanges();
+  sel.innerHTML = R.map((r, i) => `<option value="${i}">${esc(r.label)}</option>`).join('');
+  if (v0 && +v0 < R.length) sel.value = v0;
+  const r = R[+sel.value || 0], minD = Math.max(0, +$('#mtMin').value || 0);
+  const iv = modeIntervals(r.a, r.b), span = r.b - r.a;
+  const used = S.modes.values.filter(v => iv.some(x => x.val === v));
+  let hidden = 0;
+  const rows = used.map(v => {
+    const mine = iv.filter(x => x.val === v), sum = mine.reduce((a, x) => a + x.dur, 0);
+    const shown = mine.filter(x => x.dur >= minD); hidden += mine.length - shown.length;
+    return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span><b>${esc(modeName(v))}</b></td>
+      <td>${shown.map(x => `${fmtT(x.t0)} ~ ${fmtT(x.t1)} <span class="muted">(${hms(x.dur, 1)})</span>`).join('<br>') || '<span class="muted">(짧은 구간만)</span>'}</td>
+      <td class="num">${mine.length}</td><td class="num"><b>${hms(sum, 1)}</b></td><td class="num">${f(100 * sum / span, 1)}%</td></tr>`;
+  });
+  const sumAll = iv.reduce((a, x) => a + x.dur, 0);
+  box.innerHTML = `<table class="mt" id="mtTable"><tr><th>비행조종방식</th><th>사용 시각 (시작 ~ 끝, 지속)</th><th class="num">구간 수</th><th class="num">사용 시간 합</th><th class="num">비율</th></tr>${rows.join('')}
+    <tr><th>합계</th><th>${esc(r.label)}</th><th class="num">${iv.length}</th><th class="num">${hms(sumAll, 1)}</th><th class="num">${f(100 * sumAll / span, 1)}%</th></tr></table>` +
+    (hidden ? `<p class="hint">${minD}초 미만 짧은 구간 ${hidden}개는 목록에서만 숨겼습니다(합계에는 포함).</p>` : '') +
+    (sumAll < span - 0.5 ? `<p class="hint">조종방식 기록이 없는 시간 ${hms(span - sumAll, 1)}은 합계에서 빠집니다.</p>` : '');
+}
+/* 표를 클립보드로(엑셀·한글에 붙여넣기) */
+function copyTables(ids) {
+  const html = ids.map(id => $(id).outerHTML).join('<br>');
+  const text = ids.map(id => Array.from($(id).querySelectorAll('tr')).map(tr => Array.from(tr.cells).map(c => c.innerText.replace(/\n/g, ' / ')).join('\t')).join('\n')).join('\n\n');
+  const done = () => msg('표를 복사했습니다. 엑셀·한글에 붙여넣기 하세요.', 'ok');
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).then(done, () => fallback());
+      return;
+    }
+  } catch (e) {}
+  fallback();
+  function fallback() {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); done();
+  }
+}
+
 /* ---------- 6. 정보 ---------- */
 function renderInfo() {
   $('#infoTable').innerHTML = `<tr><th>신호</th><th>값 열</th><th>시간 열</th><th class="num">샘플 수</th><th class="num">주기 (Hz)</th><th class="num">간격 중앙값 (s)</th><th class="num">최대 공백 (s)</th><th>시작</th><th>끝</th></tr>` +
@@ -1468,7 +1550,7 @@ function showTab(t) {
   if (t === 'trk') renderTrack();
   if (t === 'xy') renderXY();
   if (t === 'evt') { const v = $('#evtSel').value; renderEvtSelect(); if (v && $(`#evtSel option[value="${v}"]`)) $('#evtSel').value = v; renderEvt(); }
-  if (t === 'mode') renderModes();
+  if (t === 'mode') { renderModeTimes(); renderModes(); }
   if (t === 'info') renderInfo();
 }
 
@@ -1517,6 +1599,13 @@ function exportModes() {
   for (const v of M.values) { const s = M.stat[v]; lines.push([v, modeName(v), f(s.tot, 2), f(100 * s.tot / M.allTot, 2), M.airTot ? f(100 * s.air / M.airTot, 2) : '', s.n, ...s.pc.map(x => f(x, 2))].map(csvCell).join(',')); }
   lines.push('', '[구간 목록]', ['No', '기록값', '이름', '시작', '끝', '시작경과(s)', '끝경과(s)', '지속(s)', ...PHASES.map(p => p[1] + '(s)')].map(csvCell).join(','));
   M.segs.forEach((sg, k) => lines.push([k + 1, sg.val, modeName(sg.val), fmtT(g.t[sg.s]), fmtT(g.t[sg.e] + g.dt), f(g.t[sg.s] - S.t0, 2), f(g.t[sg.e] + g.dt - S.t0, 2), f(sg.dur, 2), ...sg.pc.map(c => f(c * g.dt, 2))].map(csvCell).join(',')));
+  const FL = flightList();
+  lines.push('', '[비행시간]', ['비행', '이륙', '접지', '비행시간', '비행시간(s)', '활주시작', '착륙활주끝', '활주포함(s)'].map(csvCell).join(','));
+  for (const fl of FL) lines.push([fl.k, fmtT(fl.t0), isFinite(fl.t1) ? fmtT(fl.t1) : '착륙 없음', isFinite(fl.t1) ? hms(fl.t1 - fl.t0, 1) : '', f(fl.t1 - fl.t0, 2), fmtT(fl.r0), isFinite(fl.r1) ? fmtT(fl.r1) : '', f(fl.r1 - fl.r0, 2)].map(csvCell).join(','));
+  lines.push(['합계', '', '', hms(FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0), 1)].map(csvCell).join(','));
+  lines.push('', '[조종방식별 사용 시각 - 전체 기록]', ['조종방식', '시작', '끝', '지속', '지속(s)'].map(csvCell).join(','));
+  const g2 = S.grid, ivs = modeIntervals(g2.t[0], g2.t[g2.N - 1] + g2.dt);
+  for (const v of M.values) for (const x of ivs.filter(x => x.val === v)) lines.push([modeName(v), fmtT(x.t0), fmtT(x.t1), hms(x.dur, 1), f(x.dur, 2)].map(csvCell).join(','));
   download(`${base()}_modes.csv`, lines.join('\n'));
 }
 
@@ -1690,8 +1779,11 @@ function init() {
     }
     const v = e.target.dataset.mname; if (v === undefined) return;
     if (e.target.value.trim()) S.modeNames[v] = e.target.value.trim(); else delete S.modeNames[v];
-    saveLS('fta.modeNames', S.modeNames); renderModes();
+    saveLS('fta.modeNames', S.modeNames); renderModeTimes(); renderModes();
   });
+  $('#mtRange').addEventListener('change', renderModeTimes);
+  $('#mtMin').addEventListener('input', renderModeTimes);
+  $('#mtCopy').addEventListener('click', () => copyTables(['#mtFlights table', '#mtTable'].filter(id => $(id))));
   $('#modeSegs').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-seg]'); if (!tr) return;
     const sg = S.modes.segs[+tr.dataset.seg], g = S.grid, pad = Math.max(5, sg.dur * 0.1);
