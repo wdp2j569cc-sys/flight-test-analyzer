@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '0.12.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1239,11 +1239,111 @@ function spTraces(series, range, byMode) {
           else if (prev) { xs.push(null); ys.push(null); }
           prev = inn;
         }
-        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 1.8, color: modeColor(v), dash: s.dash, shape: s.disc ? 'vh' : 'linear' } }));
+        if (any) data.push(Object.assign({}, base, { meta: { name: s.name, unit: s.unit, key: s.key }, name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 1.8, color: modeColor(v), dash: s.dash, shape: s.disc ? 'vh' : 'linear' } }));
       }
-    } else data.push(Object.assign(base, { name: s.name, x: Y, y: X, line: { width: 1.4, shape: s.disc ? 'vh' : 'linear', color: s.color } }));
+    } else data.push(Object.assign(base, { meta: { name: s.name, unit: s.unit, key: s.key }, name: s.name, x: Y, y: X, line: { width: 1.4, shape: s.disc ? 'vh' : 'linear', color: s.color } }));
   }
   return { data, reduced };
+}
+/* ---------- 그래프 공통: 그림 저장(PNG·SVG) · 데이터 레이블(점을 누르면 값 표시, 엑셀처럼) ---------- */
+const PLOT_NAMES = { tsPlot: 'timeseries', trkPlot: 'track', trk3d: 'track3d', trkProf: 'altitude_profile', xyPlot: 'xy', evtTrk: 'event_map', evtProf: 'event_side_profile',
+  evtTs: 'event_timeseries', modeBar: 'mode_time', modeGantt: 'mode_timeline' };
+S.clickMode = 'label';                 // 'label' = 값 표시, 'cursor' = 커서 A·B (시간 그래프)
+const imgName = div => `${base()}_${PLOT_NAMES[div.id] || div.id}`;
+function plotConfig(div) {
+  return { responsive: true, displaylogo: false, scrollZoom: !div._is3d, modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+    toImageButtonOptions: { format: 'png', filename: imgName(div), scale: 2 }, edits: { annotationTail: true } };
+}
+function ensureToolbar(div, cursor = false) {
+  if (div._tb) return;
+  const tb = document.createElement('div'); tb.className = 'ptool';
+  tb.innerHTML = `<button class="btn sub" data-img="png" title="고해상도 그림(2배)">PNG 저장</button><button class="btn sub" data-img="svg" title="확대해도 깨지지 않는 그림(보고서·한글·파워포인트)">SVG 저장</button>` +
+    `<button class="btn sub" data-lbclear>값 표시 지우기</button>` +
+    (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B (두 점 비교)</label></span>` : '') +
+    `<span class="hint">점을 누르면 그 값이 옆에 표시됩니다 — 다시 누르면 지움, 표시 글상자는 끌어서 옮길 수 있음.</span>`;
+  div.parentNode.insertBefore(tb, div); div._tb = tb;
+  tb.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.img) Plotly.downloadImage(div, { format: b.dataset.img, filename: imgName(div), scale: b.dataset.img === 'png' ? 2 : 1,
+      width: div.clientWidth || 1000, height: (div._fullLayout && div._fullLayout.height) || div.clientHeight || 600 });
+    if (b.dataset.lbclear !== undefined) { div._labels = []; applyLabels(div); }
+  });
+  tb.addEventListener('change', e => {
+    if (!e.target.name || !e.target.name.startsWith('cm_')) return;
+    S.clickMode = e.target.value;
+    for (const r of $$(`.ptool input[value="${S.clickMode}"]`)) r.checked = true;
+    for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'y unified' : 'closest' });
+    msg(S.clickMode === 'cursor' ? '그래프를 누르면 커서 A, 한 번 더 누르면 B 를 찍어 두 시각의 값과 차이를 봅니다.' : '그래프의 점을 누르면 그 값이 옆에 표시됩니다.', 'ok');
+  });
+}
+/* 기본 표시 글: 시간 그래프(세로 시간축)는 '신호 값 단위 / 시각', 나머지는 마우스를 올렸을 때 글의 앞부분 */
+function labelText(div, pt) {
+  const tr = pt.data, m = tr.meta || {};
+  if (div._sp) {
+    const t = fromTx(pt.y), v = pt.x;
+    return `<b>${esc(m.name || tr.name)}</b> ${m.key === 'mode' ? esc(modeName(v)) : f(v, Math.abs(v) >= 1000 ? 1 : 3)}${m.unit ? ' ' + esc(m.unit) : ''}<br>${fmtT(t)}`;
+  }
+  const tx_ = pt.text || pt.hovertext;
+  if ((div.id === 'evtProf' || div.id === 'trkProf') && typeof pt.text === 'string' && pt.text) {   // 측면·고도 프로필: 거리·높이 중심
+    const L = pt.text.split('<br>');
+    const xy_ = div.id === 'evtProf' ? `시단 거리 <b>${f(pt.x, 1)} m</b> · 높이 <b>${f(pt.y, 1)} m</b>` : `이동 거리 <b>${f(pt.x, 2)} km</b> · 고도 <b>${f(pt.y, 1)} m</b>`;
+    return [L[0], xy_, L[3], L[L.length - 1]].filter(Boolean).join('<br>');
+  }
+  if (typeof tx_ === 'string' && tx_) { const L = tx_.split('<br>'); return L.length > 4 ? [...L.slice(0, 3), L[L.length - 1]].join('<br>') : tx_; }
+  const nm = tr.name ? `<b>${esc(tr.name)}</b><br>` : '';
+  const fv = v => typeof v === 'number' ? f(v, Math.abs(v) >= 1000 ? 1 : 3) : esc(String(v));
+  return div._is3d ? `${nm}${fv(pt.x)}, ${fv(pt.y)}, ${fv(pt.z)}` : `${nm}${fv(pt.x)} / ${fv(pt.y)}`;
+}
+function addLabel(div, pt) {
+  const L = div._labels || (div._labels = []);
+  const same = a => a.x === pt.x && a.y === pt.y && (!div._is3d || a.z === pt.z);
+  const i = L.findIndex(same);
+  if (i >= 0) L.splice(i, 1);           // 같은 점을 다시 누르면 지움
+  else {
+    const col = (pt.data.line && typeof pt.data.line.color === 'string' && pt.data.line.color) || (pt.data.marker && typeof pt.data.marker.color === 'string' && pt.data.marker.color) || '#202124';
+    const a = { x: pt.x, y: pt.y, text: labelText(div, pt), showarrow: true, arrowhead: 2, arrowsize: 0.8, arrowcolor: col, ax: 45, ay: -35, align: 'left',
+      bgcolor: 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 3, font: { size: 11, color: '#202124' }, _lbl: true };
+    if (div._is3d) a.z = pt.z; else { a.xref = pt.data.xaxis || 'x'; a.yref = pt.data.yaxis || 'y'; }
+    L.push(a);
+  }
+  applyLabels(div);
+}
+function applyLabels(div) {
+  if (!div.data) return;
+  const L = div._labels || [];
+  if (div._is3d) return Plotly.relayout(div, { 'scene.annotations': L });
+  const baseA = div._sp ? div._sp.ann.concat(cursorDeco(div._cur).ann) : (div._baseAnn || []);
+  const upd = { annotations: baseA.concat(L) };
+  // 표시 글상자 때문에 축 범위가 넓어지지 않게: 그 축의 지금 범위를 고정 (모두 지우면 되돌림)
+  div._frozen = div._frozen || new Set();
+  const fl = div._fullLayout;
+  for (const a of L) for (const ref of [a.xref, a.yref]) {
+    const nm = ref.replace(/^x/, 'xaxis').replace(/^y/, 'yaxis'), ax = fl[nm === 'xaxis1' ? 'xaxis' : nm];
+    if (ax && ax.autorange && !div._frozen.has(nm)) { upd[nm + '.range'] = ax.range.slice(); upd[nm + '.autorange'] = false; div._frozen.add(nm); }
+  }
+  if (!L.length && div._frozen.size && !div._sp) { for (const nm of div._frozen) upd[nm + '.autorange'] = true; div._frozen.clear(); }
+  return Plotly.relayout(div, upd);
+}
+function bindLabelClick(div) {
+  if (div._lbBound) return;
+  div._lbBound = true;
+  div.on('plotly_click', ev => {
+    if (div._sp && div._sp.opt.cursorEl && S.clickMode === 'cursor') return;     // 커서 모드는 stackPlot 이 처리
+    const pt = ev.points && ev.points[0]; if (!pt || pt.x === undefined || pt.x === null) return;
+    addLabel(div, pt);
+  });
+  div.on('plotly_clickannotation', ev => {
+    const a = ev.annotation; if (!a || !a._lbl) return;
+    div._labels = (div._labels || []).filter(l => !(l.x === a.x && l.y === a.y)); applyLabels(div);
+  });
+}
+/* 공통 그리기: 도구줄 + 저장 설정 + 남아 있는 값 표시 + 클릭 연결 */
+function drawPlot(div, data, layout) {
+  div._is3d = !!layout.scene;
+  ensureToolbar(div);
+  div._baseAnn = layout.annotations || [];
+  if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
+  return Plotly.react(div, data, layout, plotConfig(div)).then(() => bindLabelClick(div));
 }
 /* 데이터 커서: 그래프를 클릭하면 A, 한 번 더 클릭하면 B. 두 시각의 모든 신호 값과 차이 */
 const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', '╍', '─·'];
@@ -1258,7 +1358,7 @@ function cursorDeco(cur = {}) {
 function drawCursor(div) {
   const sp = div._sp; if (!sp) return;
   const cd = cursorDeco(div._cur);
-  Plotly.relayout(div, { shapes: sp.shapes.concat(cd.shapes), annotations: sp.ann.concat(cd.ann) });
+  Plotly.relayout(div, { shapes: sp.shapes.concat(cd.shapes), annotations: sp.ann.concat(cd.ann, div._labels || []) });
   renderCursor(div);
 }
 function seriesAt(s, t) {
@@ -1273,7 +1373,7 @@ function seriesAt(s, t) {
 function renderCursor(div) {
   const sp = div._sp, el = sp && sp.opt.cursorEl; if (!el) return;
   const cur = div._cur || {};
-  if (cur.A == null) { el.innerHTML = '<span class="hint">📍 그래프를 클릭하면 커서 A, 한 번 더 클릭하면 커서 B — 두 시각의 모든 신호 값과 차이(Δ)를 여기 보여 줍니다. 세 번째 클릭은 A부터 다시.</span>'; return; }
+  if (cur.A == null) { el.innerHTML = S.clickMode === 'cursor' ? '<span class="hint">📍 그래프를 클릭하면 커서 A, 한 번 더 클릭하면 커서 B — 두 시각의 모든 신호 값과 차이(Δ)를 여기 보여 줍니다. 세 번째 클릭은 A부터 다시.</span>' : ''; return; }
   const ts = [cur.A, cur.B];
   const fv = (s, v) => s.key === 'mode' ? esc(modeName(v)) : s.disc ? f(v, 0) : f(v, Math.abs(v) >= 1000 ? 1 : 3);
   const row = (nm, vals, d) => `<tr><td>${nm}</td>${vals.map(v => `<td class="num">${v}</td>`).join('')}<td class="num">${d}</td></tr>`;
@@ -1300,7 +1400,7 @@ function stackPlot(div, series, opt = {}) {
   const yDom = [nBot * H, 1 - nTop * H];
   const shapes = [], ann = [];
   const layout = { height, margin: { l: 72, r: 16, t: mt, b: mb }, showlegend: false, shapes, annotations: ann,
-    hovermode: 'y unified', dragmode: 'zoom', uirevision: Math.random() };
+    hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'y unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
   let ai = 0, ci = 0;
   panels.forEach((ps, pi) => {
     const lo = pi / np + gap / 2, hi = (pi + 1) / np - gap / 2;
@@ -1336,14 +1436,16 @@ function stackPlot(div, series, opt = {}) {
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice() };
   const cdeco = cursorDeco(div._cur);
-  layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann);
+  layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
+  div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
   if (opt.hint) opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 확대하면 원본 샘플로 다시 그립니다.' : '';
-  Plotly.react(div, data, layout, { responsive: true, displaylogo: false, scrollZoom: true }).then(() => {
+  Plotly.react(div, data, layout, plotConfig(div)).then(() => {
     renderCursor(div);
+    bindLabelClick(div);
     if (div._spBound) return;
     div._spBound = true;
     div.on('plotly_click', ev => {
-      const sp = div._sp; if (!sp || !sp.opt.cursorEl || !ev.points || !ev.points.length) return;
+      const sp = div._sp; if (!sp || !sp.opt.cursorEl || S.clickMode !== 'cursor' || !ev.points || !ev.points.length) return;
       const t = fromTx(ev.points[0].y), c = div._cur || (div._cur = {});
       if (c.A == null || c.B != null) { c.A = t; c.B = null; } else c.B = t;
       drawCursor(div);
@@ -1492,7 +1594,7 @@ function renderTrack() {
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
-    Plotly.react($('#trkPlot'), data, lay, cfg);
+    drawPlot($('#trkPlot'), data, lay);
     // ② 3D 경로
     if (!alt) note($('#trk3d'), '고도 열이 없습니다.');
     else {
@@ -1514,11 +1616,11 @@ function renderTrack() {
         if (ps.length) d3.push({ type: 'scatter3d', mode: 'markers', name: nm, x: ps.map(p => p.lon), y: ps.map(p => p.lat), z: ps.map(p => p[altK]),
           hovertext: ps.map(p => `${nm}<br>${fmtT(p.t)}`), hoverinfo: 'text', marker: { size: 5, color: col } });
       }
-      Plotly.react($('#trk3d'), d3, {
+      drawPlot($('#trk3d'), d3, {
         margin: { l: 0, r: 0, t: 34, b: 0 }, title: { text: `3D 경로 (수직 ${ex}배 과장)`, font: { size: 12 } }, showlegend: false,
         scene: { aspectmode: 'manual', aspectratio: { x: dx / mx, y: dy / mx, z: Math.max(dz / mx, 0.05) },
           xaxis: { title: { text: '경도' }, tickformat: '.3f' }, yaxis: { title: { text: '위도' }, tickformat: '.3f' }, zaxis: { title: { text: S.sig[altK].label + ' (m)' } } },
-      }, { responsive: true, displaylogo: false });
+      });
     }
   }
   // ③ 고도 프로필 (가로 = 이동 거리)
@@ -1532,8 +1634,8 @@ function renderTrack() {
     const ps = evs.map(e => e.pts[k]).filter(p => p && p.i >= r.a && p.i <= r.b);
     if (ps.length) data.push({ type: 'scatter', mode: 'markers', name: nm, x: ps.map(p => cd[p.i - r.a] / 1000), y: ps.map(p => p[altK]), hovertext: ps.map(p => `${nm}<br>${fmtT(p.t)}`), hoverinfo: 'text', marker: { symbol: sym, size: 11, color: col } });
   }
-  Plotly.react($('#trkProf'), data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest',
-    legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: S.sig[altK].label + ' (m)' } } }, cfg);
+  drawPlot($('#trkProf'), data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest',
+    legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: S.sig[altK].label + ' (m)' } } });
 }
 /* ---------- 교차 그래프 (X-Y) ---------- */
 const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas', 'EAS-GS'], ['radalt', 'gs', '레이더고도-GS (이착륙)'], ['alt_msl', 'gs', '고도-GS'],
@@ -1558,8 +1660,8 @@ function renderXY() {
       line: { width: 1, color: '#9aa0a6' } }];
   } else data = groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scattergl', mode, msize: 3, width: 1.5 });
   const t = k => S.sig[k].label + (S.sig[k].unit ? ` (${S.sig[k].unit})` : '');
-  Plotly.react($('#xyPlot'), data, { margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.15, itemsizing: 'constant' },
-    xaxis: { title: { text: t(xk) } }, yaxis: { title: { text: t(yk) } } }, { responsive: true, displaylogo: false, scrollZoom: true });
+  drawPlot($('#xyPlot'), data, { margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.15, itemsizing: 'constant' },
+    xaxis: { title: { text: t(xk) } }, yaxis: { title: { text: t(yk) } } });
 }
 /* ---------- 이착륙 측면 프로필: 높이 vs 활주로 거리, 기준높이·활공각 ---------- */
 function renderSideProfile(e, i0, i1) {
@@ -1594,9 +1696,8 @@ function renderSideProfile(e, i0, i1) {
     data.push({ type: 'scatter', mode: 'markers+text', name: nm, x: [xp(p)], y: [p[hk] - ref], text: [nm], textposition: 'top center', textfont: { size: 10, color: col },
       hovertext: [`${nm}<br>${fmtT(p.t)}<br>${f(xp(p), 1)} m, 높이 ${f(p[hk] - ref, 1)} m`], hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col } });
   }
-  Plotly.react(div, data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: `측면 프로필 (${hk === 'radalt' ? '레이더 고도' : S.sig[hk].label + ' − 지면'}, 색 = 조종방식)`, font: { size: 12 } },
-    hovermode: 'closest', legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: xTitle } }, yaxis: { title: { text: '높이 (m)' }, rangemode: 'tozero' } },
-    { responsive: true, displaylogo: false, scrollZoom: true });
+  drawPlot(div, data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: `측면 프로필 (${hk === 'radalt' ? '레이더 고도' : S.sig[hk].label + ' − 지면'}, 색 = 조종방식)`, font: { size: 12 } },
+    hovermode: 'closest', legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: xTitle } }, yaxis: { title: { text: '높이 (m)' }, rangemode: 'tozero' } });
 }
 /* ---------- 4. 이착륙 상세 ---------- */
 function renderEvtSelect() {
@@ -1694,7 +1795,7 @@ function renderEvt() {
     for (let j = i0; j <= i1; j++) if (isFinite(g.v.lon[j])) { lo.push(g.v.lon[j]); la.push(g.v.lat[j]); }
     if (lo.length) { const pad = (x, y) => [x - (y - x) * 0.08 - 1e-5, y + (y - x) * 0.08 + 1e-5]; lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo)); lay.yaxis.range = pad(Math.min(...la), Math.max(...la)); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
     clearNote($('#evtTrk'));
-    Plotly.react($('#evtTrk'), tr, lay, { responsive: true, displaylogo: false, scrollZoom: true });
+    drawPlot($('#evtTrk'), tr, lay);
   } else note($('#evtTrk'), '위도·경도 없음');
   // 시간 그래프
   const keysTs = ['gs', 'eas', 'radalt', 'alt_msl', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
@@ -1750,8 +1851,8 @@ function renderModes() {
   const bars = PHASES.map((p, pi) => ({ type: 'bar', orientation: 'h', name: p[1], y: names, x: M.values.map(v => M.stat[v].pc[pi]), marker: { color: p[2] },
     hovertemplate: '%{y}<br>' + p[1] + ': %{x:.1f} s<extra></extra>' })).filter(t => t.x.some(x => x > 0));
   clearNote($('#modeBar')); clearNote($('#modeGantt'));
-  Plotly.react($('#modeBar'), bars, { barmode: 'stack', margin: { l: 120, r: 20, t: 30, b: 40 }, title: { text: '조종방식별 사용 시간 (비행구간별)', font: { size: 13 } },
-    xaxis: { title: { text: '시간 (s)' } }, yaxis: { autorange: 'reversed' }, legend: { orientation: 'h', y: -0.2 } }, { responsive: true, displaylogo: false });
+  drawPlot($('#modeBar'), bars, { barmode: 'stack', margin: { l: 120, r: 20, t: 30, b: 40 }, title: { text: '조종방식별 사용 시간 (비행구간별)', font: { size: 13 } },
+    xaxis: { title: { text: '시간 (s)' } }, yaxis: { autorange: 'reversed' }, legend: { orientation: 'h', y: -0.2 } });
   // 타임라인 (시간 = 세로축): 왼쪽 고도, 오른쪽 조종방식·비행구간 막대
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
@@ -1773,12 +1874,12 @@ function renderModes() {
   }
   const cats = ['비행구간 ▶', ...names];
   const ta = timeAxis(); if (S.cfg.tReverse) ta.autorange = 'reversed';
-  Plotly.react($('#modeGantt'), data, {
+  drawPlot($('#modeGantt'), data, {
     height: Math.max(650, window.innerHeight - 170), margin: { l: 72, r: 20, t: 90, b: 20 }, title: { text: '시간에 따른 조종방식과 비행구간', font: { size: 13 }, y: 0.99 },
     showlegend: false, hovermode: 'closest', yaxis: ta,
     xaxis: { domain: [0, 0.2], side: 'top', title: { text: alt ? S.sig[alt].label + ' [m]' : '' } },
     xaxis2: { domain: [0.25, 1], side: 'top', anchor: 'y', type: 'category', categoryarray: cats, categoryorder: 'array', tickangle: -30 },
-  }, { responsive: true, displaylogo: false, scrollZoom: true });
+  });
   // 조종방식 × 비행구간
   const usedPh = PHASES.map((p, pi) => pi).filter(pi => M.values.some(v => M.stat[v].pc[pi] > 0));
   $('#modePhase').innerHTML = `<tr><th>조종방식</th>${usedPh.map(pi => `<th class="num"><span class="sw" style="background:${PHASES[pi][2]}"></span>${PHASES[pi][1]}</th>`).join('')}<th class="num">합계</th></tr>` +
