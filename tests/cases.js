@@ -41,7 +41,25 @@ const clock = s => {
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}`;
 };
-/* opt: start(시각 초), bounce(접지 후 튐), noWow, twoTime(GPS 행 따로·시간 열 따로), delim, quote, imperial(GS kt·고도 ft) */
+/* opt: start(시각 초), bounce(접지 후 튐), noWow, twoTime(GPS 행 따로·시간 열 따로), delim, quote, imperial(GS kt·고도 ft), stanag(STANAG 4586 이름·SI 단위) */
+const STANAG_MODE_OF = { 1: 0, 2: 21, 3: 11, 4: 19, 5: 0 };   // 생성 모드 → #106 값 (0 No Mode, 21 Launch, 11 Waypoint, 19 Autoland Engage)
+const EPOCH0 = Date.UTC(2026, 10, 27, 9, 0, 0) / 1000;
+function makeStanag() {
+  const H = ['Time Stamp', 'Latitude', 'Longitude', 'U_Ground', 'V_Ground', 'Barometric Altitude', 'AGL Altitude', 'Indicated Airspeed', 'Angle of Attack', 'Phi', 'Theta', 'Psi',
+    'Select Flight Path Control Mode', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL'];
+  const rows = [], n = Math.round(END / DT), R = Math.PI / 180;
+  for (let k = 0; k <= n; k++) {
+    const t = +(k * DT).toFixed(2), h = hAt(t), v = vAt(t), y = yAt(t), r = new Array(H.length).fill('');
+    r[0] = (EPOCH0 + t).toFixed(2);
+    if (k % 10 === 0) { r[1] = (latOf(y) * R).toFixed(12); r[2] = (LON0 * R).toFixed(12); r[3] = v.toFixed(4); r[4] = '0'; }
+    if (k % 2 === 0) { r[5] = (150 + h).toFixed(3); r[7] = v.toFixed(4); r[8] = (h > 0 ? 0.05 : 0).toFixed(4); r[9] = r[10] = r[11] = '0'; }
+    if (k % 5 === 0) { r[6] = h.toFixed(3); r[16] = t >= T_REL && t < T_TD ? 1 : 0; }
+    if (k % 25 === 0) r[12] = STANAG_MODE_OF[modeAt(t)];
+    const on = h <= 0 ? 1 : 0; r[13] = r[14] = r[15] = on;
+    rows.push([t, r.join(',')]);
+  }
+  return { head: H.join(','), rows, H };
+}
 function makeFlight(opt = {}) {
   const start = opt.start ?? 9 * 3600, d = opt.delim || ',';
   const H = ['TIME', 'GPS_TIME', 'GPS_LAT', 'GPS_LON', 'GPS_GS_KMH', 'ALT_MSL', 'EAS_KMH', 'RAD_ALT', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FCS_MODE'];
@@ -73,4 +91,4 @@ function makeFlight(opt = {}) {
 }
 const toCsv = (f, rows = f.rows) => f.head + '\n' + rows.map(x => x[1]).join('\n') + '\n';
 
-module.exports = { makeFlight, toCsv, EXPECT, RUNWAYS, clock, T_TD, T_LO };
+module.exports = { makeStanag, STANAG_MODE_OF, makeFlight, toCsv, EXPECT, RUNWAYS, clock, T_TD, T_LO };

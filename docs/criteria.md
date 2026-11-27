@@ -1,6 +1,6 @@
 # 비행시험 데이터 분석기 — 판정 기준서 (초안)
 
-- 대상 버전: 0.10.0
+- 대상 버전: 0.11.0
 - 목적: 프로그램이 숫자를 **어떤 신호로, 어떤 조건으로** 계산하는지 적어 둔다. 결과를 검토·검증할 때 이 문서와 대조한다.
 - 표기: `t` 시각(초), `dt` 공통 시간축 간격, `[ ]` 안은 설정 이름(1번 탭 "분석 설정")과 기본값.
 
@@ -46,6 +46,40 @@
 | 각도 | ° | rad ×57.29578 |
 | 온도 | °C | K −273.15, °F (x−32)×5/9 |
 | 가속도 | g | m/s² ÷9.80665 |
+
+### 1.3 STANAG 4586 형식
+근거: STANAG 4586 Edition 2 공개본, Annex B Appendix 1 — §1.7.2 Units, 메시지 #101~#106 필드 표.
+
+- **STANAG 파일 판단**: STANAG 고유 이름 또는 필드 ID(`0101.04` 등)가 3개 이상이면 STANAG 파일로 본다. 고유 이름 예: Phi, Theta, Psi, U_Speed, U_Ground, Angle of Attack, Time Stamp, Altitude Type, Vehicle ID.
+- **이름 형식**: 그대로 쓴 것(`Angle of Attack`), 메시지 접두어(`AirAndGroundRelativeStates.AngleOfAttack`, `Msg102_…`), 필드 ID(`0102.04`)를 모두 알아본다. STANAG 이름과 맞으면 점수 20으로 일반 판단보다 우선한다.
+- **단위(§1.7.2)**: 위경도를 포함한 모든 각도는 rad, 속도 m/s, 고도 m, 외기온도 K, 시간은 1970-01-01 UTC 부터 초.
+  - STANAG 파일에서 단위 표시가 없으면 이 단위로 보고 바꾼다.
+  - STANAG 파일이 아니면 위경도만 값 범위로 rad/deg 를 정한다(|값| > π 이면 deg). 나머지는 일반 기본 단위로 본다.
+
+| 필드 | 이름 | 항목 | 처리 |
+|---|---|---|---|
+| 0101.04/05 | Latitude / Longitude | 위도 / 경도 | rad → ° |
+| 0101.06(+07) | Altitude (+ Altitude Type) | Type 0·1 → 기압고도, 2 → 레이더 고도 대용(AGL), 3 → WGS-84 | |
+| 0101.08/09 | U_Speed / V_Speed | GS 북·동 성분 | STANAG 파일에서만 |
+| 0101.10 | W_Speed | 수직 속도 | +아래 → 부호 바꿈 |
+| 0101.14/15/16 | Phi / Theta / Psi | 롤 / 피치 / 기수 방위 | rad → ° |
+| 0102.04/05 | Angle of Attack / Sideslip | 받음각 / 옆미끄럼각 | rad → ° |
+| 0102.06/07 | True / Indicated Airspeed | TAS / CAS·IAS | m/s → km/h |
+| 0102.08 | Outside Air Temp | 외기 온도 | K → °C |
+| 0102.12/14 | Barometric / Pressure Altitude | 해발/기압 고도 | 기압고도(Baro) 우선 |
+| 0102.13 | Barometric Altitude Rate | 수직 속도(+위) | W_Speed 보다 우선 |
+| 0102.15 | AGL Altitude | 레이더 고도 대용 | |
+| 0102.16 | WGS-84 Altitude | WGS-84 고도 | |
+| 0102.17/18 | U_Ground / V_Ground | GS 북·동 성분 | #101 U/V_Speed 보다 우선 |
+| 0103.06 | Z_Body_Accel | 하중계수 Nz | m/s², +아래 → −a/9.80665 g |
+| 0104.12, 0105.07 | Power Level, Engine Power Setting | 스로틀 % | |
+| 0105.08 | Engine Speed | 엔진 회전수 | rad/s → rpm |
+| 0106.04 | Select Flight Path Control Mode | 비행조종방식 | 값 이름을 기본 이름으로 사용 |
+
+- **GS 합성**: GS 열이 없고 북·동 성분이 있으면 GS = √(U² + V²)로 계산한다. 동쪽 성분은 북쪽 성분 시각으로 보간한다.
+- **조종방식 값 이름(표 B1-30)**: 0 No Mode, 2 Flight Director, 11 Waypoint, 12 Loiter, 15 Autopilot, 16 Terrain Avoidance, 17 NavAid, 19 Autoland Engage, 20 Autoland Wave-off, 21 Launch, 22 Slave to Sensor, 32~255 기체 고유. 사용자가 붙인 이름이 우선한다.
+- **WOW 는 STANAG 4586 에 없다**(#104 Landing Gear State 는 내림/올림 상태뿐). 접지 판정용 WOW·브레이크는 기체 고유 자료의 열을 지정해야 한다.
+- **판(Edition) 차이**: 확인한 것은 Edition 2 의 메시지 번호(#101~#106)와 필드 ID 다. 이후 판에서 번호가 바뀌었을 수 있으므로, 필드 ID 판단은 Ed.2 번호만 쓴다. 이름 판단은 판과 관계없이 쓴다.
 
 ## 2. 시간
 
@@ -200,7 +234,7 @@
 
 ## 12. 한계와 주의
 
-1. **실제 비행시험 자료로 검증되지 않았다.** 정답을 아는 가상 자료로 만든 회귀 시험(`tests/run.js`, 13개 사례 305개 항목)만 통과했다. 실제 자료 검증(2단계) 전에는 공식 결과로 쓰지 않는다.
+1. **실제 비행시험 자료로 검증되지 않았다.** 정답을 아는 가상 자료로 만든 회귀 시험(`tests/run.js`, 15개 사례 378개 항목)만 통과했다. 실제 자료 검증(2단계) 전에는 공식 결과로 쓰지 않는다.
 2. **표준 조건 보정이 없다.** 거리는 측정값 그대로다. 바람·기온·기압고도·중량·경사 보정은 하지 않는다.
 3. GS 적분 거리는 지면 위 경로 길이다. 휘어진 활주에서는 직선거리보다 길다.
 4. 이착륙 시각 분해능은 WOW 기록 주기다. 지점 값(속도·위치)은 원본 샘플을 보간한 값이다.

@@ -3,7 +3,7 @@
  * 정답을 아는 가상 자료로 판정·거리·시간·자정 넘김·파일 분할·여러 시간 열·공백·순서 뒤섞임·구분자·재현 확인을 검사한다. */
 const path = require('path');
 const { chromium } = require('playwright');
-const { makeFlight, toCsv, EXPECT: X, RUNWAYS } = require('./cases');
+const { makeFlight, makeStanag, toCsv, EXPECT: X, RUNWAYS } = require('./cases');
 
 const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const results = [];
@@ -27,7 +27,7 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null } =
     if (!record) {
       Object.assign(S.cfg, { runways: RUNWAYS, atoMode: '2', rollRef: 'brake' }, cfg);
       cfgToUI();
-      for (const F of S.files) F.tcol = 'TIME';
+      for (const F of S.files) if (F.headers.includes('TIME')) F.tcol = 'TIME';
       if (map) {
         const want = { lat: 'GPS_LAT', lon: 'GPS_LON', gs: 'GPS_GS_KMH', alt_msl: 'ALT_MSL', eas: 'EAS_KMH', radalt: 'RAD_ALT', wow_n: 'WOW_NLG', wow_l: 'WOW_LMG', wow_r: 'WOW_RMG', brake: 'BRAKE_REL', mode: 'FCS_MODE' };
         S.map = {}; S.tmap = {}; S.extras = [];
@@ -47,6 +47,8 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null } =
       ldRollDist: LD && LD.rollGS, ldRollEnd: LD && rel(LD.pts.E.t), ldRunway: LD && LD.rwy && LD.rwy.label, tdAlong: LD && LD.pts.D.along, tdCross: LD && LD.pts.D.cross,
       flight: flightList().map(fl => fl.t1 - fl.t0),
       modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [v, S.modes.stat[v].tot])) : null,
+      modeNames: S.modes ? Object.fromEntries(S.modes.values.map(v => [v, modeName(v)])) : null, stanag: !!S.stanag,
+      units: S.umap, gsLabel: S.sig.gs && S.sig.gs.label,
       quality: S.quality.summary, qrows: S.quality.rows.filter(r => r.status !== '정상').map(r => r.status + ' ' + r.sig + ': ' + r.note),
       repro: S.repro ? { ok: S.repro.ok, n: S.repro.n, diff: S.repro.rows.filter(r => !r[4]).map(r => r.join(' ')) } : null,
       record: analysisRecord(),
@@ -78,7 +80,7 @@ function checkCore(r, opt = {}) {
   near('이륙 지점 시단 거리 m', r.toAlong, X.toAlong, 3 + (opt.distTol || 0));
   near('접지 지점 시단 거리 m', r.tdAlong, X.tdAlong, 3);
   near('접지 지점 중심선 편차 m', r.tdCross, 0, 0.5);
-  for (const [v, sec] of Object.entries(X.modes)) near(`조종방식 ${v} 사용 시간 s`, r.modes && r.modes[v], sec, 0.6);
+  if (!opt.skipModes) for (const [v, sec] of Object.entries(X.modes)) near(`조종방식 ${v} 사용 시간 s`, r.modes && r.modes[v], sec, 0.6);
 }
 
 (async () => {
@@ -164,6 +166,52 @@ function checkCore(r, opt = {}) {
     }, { name: T.file, text });
     is(`${T.file}: JS 오류 없음`, errs, []);
     for (const [k, h] of Object.entries(T.expect)) is(`${T.file}: ${k} → ${h || '(없음)'}`, got.map[k], h);
+    for (const [k, u] of Object.entries(T.units)) is(`${T.file}: ${k} 단위`, got.units[k], u);
+    const wrong = Object.entries(got.map).filter(([k, h]) => h && T.expect[k] === undefined).map(([k, h]) => `${k}=${h}`);
+    is(`${T.file}: 기대 밖 지정 없음`, wrong, []);
+    await page.close();
+  }
+
+  cur = '14 STANAG 4586 형식 (rad·m/s, U/V 성분, epoch 시간, 열 지정 없이)';
+  r = await analyze(browser, [['stanag.csv', toCsv(makeStanag())]], { map: false }); checkCore(r, { skipModes: true });
+  is('STANAG 파일로 판단', r.stanag, true);
+  is('위경도 단위 rad', [r.units.lat, r.units.lon], ['rad', 'rad']);
+  is('GS 를 U·V 성분으로 합성', r.gsLabel, 'Ground Speed (북·동 성분 합성)');
+  is('조종방식 이름 = #106 값 이름', [r.modeNames[21], r.modeNames[11], r.modeNames[19]], ['Launch', 'Waypoint', 'Autoland Engage']);
+  near('조종방식 Launch(21) 사용 시간 s', r.modes && r.modes[21], X.modes[2], 0.6);
+
+  cur = '15 STANAG 이름 형식: 메시지 접두어 / 필드 ID';
+  const SIDENT = [
+    { file: 'stanag_prefix.csv', cols: [
+      ['InertialStates.TimeStamp', '1795770000.00'], ['InertialStates.Latitude', '0.6545'], ['InertialStates.Longitude', '2.2165'], ['InertialStates.Altitude', '175.4'], ['InertialStates.AltitudeType', '3'],
+      ['InertialStates.U_Speed', '0.1'], ['InertialStates.V_Speed', '0.0'], ['InertialStates.W_Speed', '0.0'], ['InertialStates.Phi', '0.01'], ['InertialStates.Theta', '0.02'], ['InertialStates.Psi', '0.54'],
+      ['InertialStates.Phi_dot', '0.0'], ['AirAndGroundRelativeStates.AngleOfAttack', '0.03'], ['AirAndGroundRelativeStates.AngleOfSideslip', '0.00'], ['AirAndGroundRelativeStates.TrueAirspeed', '0'],
+      ['AirAndGroundRelativeStates.IndicatedAirspeed', '0'], ['AirAndGroundRelativeStates.OutsideAirTemp', '288.15'], ['AirAndGroundRelativeStates.BarometricAltitude', '150'],
+      ['AirAndGroundRelativeStates.BarometricAltitudeRate', '0'], ['AirAndGroundRelativeStates.AGLAltitude', '0.4'], ['AirAndGroundRelativeStates.U_Ground', '0.1'], ['AirAndGroundRelativeStates.V_Ground', '0.0'],
+      ['BodyRelativeSensedStates.Z_Body_Accel', '-9.8'], ['EngineOperatingStates.EngineSpeed', '600'], ['VehicleOperatingModeReport.SelectFlightPathControlMode', '11']],
+      expect: { lat: 'InertialStates.Latitude', lon: 'InertialStates.Longitude', alt_wgs: 'InertialStates.Altitude', alt_msl: 'AirAndGroundRelativeStates.BarometricAltitude',
+        vs: 'AirAndGroundRelativeStates.BarometricAltitudeRate', gs_n: 'AirAndGroundRelativeStates.U_Ground', gs_e: 'AirAndGroundRelativeStates.V_Ground', roll: 'InertialStates.Phi',
+        pitch: 'InertialStates.Theta', hdg: 'InertialStates.Psi', aoa: 'AirAndGroundRelativeStates.AngleOfAttack', aos: 'AirAndGroundRelativeStates.AngleOfSideslip',
+        tas: 'AirAndGroundRelativeStates.TrueAirspeed', cas: 'AirAndGroundRelativeStates.IndicatedAirspeed', oat: 'AirAndGroundRelativeStates.OutsideAirTemp',
+        radalt: 'AirAndGroundRelativeStates.AGLAltitude', nz: 'BodyRelativeSensedStates.Z_Body_Accel', rpm: 'EngineOperatingStates.EngineSpeed', mode: 'VehicleOperatingModeReport.SelectFlightPathControlMode' },
+      units: { lat: 'rad', aoa: 'rad', hdg: 'rad', cas: 'm/s', oat: 'K', nz: 'm/s² (+아래)', rpm: 'rad/s', alt_wgs: 'm' } },
+    { file: 'stanag_id.csv', cols: [['0101.01 Time Stamp', '1795770000.0'], ['0101.04', '0.6545'], ['0101.05', '2.2165'], ['0102.04', '0.03'], ['0102.05', '0.0'], ['0102.07', '0'], ['0102.17', '0.1'], ['0102.18', '0.0'], ['0106.04', '15']],
+      expect: { lat: '0101.04', lon: '0101.05', aoa: '0102.04', aos: '0102.05', cas: '0102.07', gs_n: '0102.17', gs_e: '0102.18', mode: '0106.04' },
+      units: { lat: 'rad', aoa: 'rad', cas: 'm/s' } },
+    { file: 'plain_aoa.csv', cols: [['TIME', '12:00:00.00'], ['AOA', '2.1'], ['Latitude', '37.5'], ['Longitude', '127.0']],
+      expect: { aoa: 'AOA', lat: 'Latitude', lon: 'Longitude' }, units: { aoa: 'deg', lat: 'deg', lon: 'deg' } },
+  ];
+  IDENT.push(...SIDENT);
+  for (const T of SIDENT) {
+    const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(URL);
+    const text = T.cols.map(c => c[0]).join(',') + '\n' + [0, 1, 2].map(() => T.cols.map(c => c[1]).join(',')).join('\n') + '\n';
+    const got = await page.evaluate(async ({ name, text }) => {
+      await addFile(name, new Blob([text])); filesChanged();
+      return { map: Object.fromEntries(FIELDS.map(fd => [fd.key, unref(S.map[fd.key])?.h || ''])), units: S.umap };
+    }, { name: T.file, text });
+    is(`${T.file}: JS 오류 없음`, errs, []);
+    for (const [k, h] of Object.entries(T.expect)) is(`${T.file}: ${k} → ${h}`, got.map[k], h);
     for (const [k, u] of Object.entries(T.units)) is(`${T.file}: ${k} 단위`, got.units[k], u);
     const wrong = Object.entries(got.map).filter(([k, h]) => h && T.expect[k] === undefined).map(([k, h]) => `${k}=${h}`);
     is(`${T.file}: 기대 밖 지정 없음`, wrong, []);

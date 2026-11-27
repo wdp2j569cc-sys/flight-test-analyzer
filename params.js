@@ -11,10 +11,11 @@
 const UNITS = {
   speed:  { base: 'km/h', list: { 'km/h': [1, 0], kt: [1.852, 0], 'm/s': [3.6, 0], mph: [1.609344, 0] } },
   len:    { base: 'm',    list: { m: [1, 0], ft: [0.3048, 0] } },
-  vspeed: { base: 'm/s',  list: { 'm/s': [1, 0], 'ft/min': [0.00508, 0], 'm/min': [1 / 60, 0] } },
+  vspeed: { base: 'm/s',  list: { 'm/s': [1, 0], 'ft/min': [0.00508, 0], 'm/min': [1 / 60, 0], 'm/s (+아래)': [-1, 0] } },
   angle:  { base: '°',    list: { deg: [1, 0], rad: [180 / Math.PI, 0] } },
   temp:   { base: '°C',   list: { '°C': [1, 0], K: [1, -273.15], '°F': [5 / 9, -32 * 5 / 9] } },
-  accel:  { base: 'g',    list: { g: [1, 0], 'm/s²': [1 / 9.80665, 0] } },
+  accel:  { base: 'g',    list: { g: [1, 0], 'm/s²': [1 / 9.80665, 0], 'm/s² (+아래)': [-1 / 9.80665, 0] } },
+  rot:    { base: 'rpm·%', list: { 'rpm·%': [1, 0], 'rad/s': [60 / (2 * Math.PI), 0] } },
 };
 /* 단위 표기 → [종류, 단위] */
 const UNIT_WORDS = {
@@ -47,6 +48,10 @@ const PARAMS = [
   { key: 'gs', label: 'Ground Speed', qty: 'speed', kind: 'cont', group: 'core', range: [-5, 2000],
     strong: ['gs', 'gspd', 'gndspd', 'gndspeed', 'groundspeed', 'gnd_spd', ['ground', 'speed'], ['gnd', 'spd'], ['gnd', 'speed'], '지상속도', '대지속도'],
     weak: [['gps', 'speed'], ['gps', 'spd'], ['gnss', 'speed']], neg: ['air', 'eas', 'cas', 'ias', 'tas', 'vertical', 'vs', '대기'] },
+  { key: 'gs_n', label: 'GS 북쪽 성분 (U)', qty: 'speed', kind: 'cont', group: 'core', range: [-2000, 2000],
+    strong: ['uground', ['u', 'ground'], ['ground', 'north'], ['gnd', 'north'], ['vel', 'north'], ['velocity', 'north'], 'vnorth', '북쪽속도'], weak: [], neg: ['wind', 'air', 'cmd'] },
+  { key: 'gs_e', label: 'GS 동쪽 성분 (V)', qty: 'speed', kind: 'cont', group: 'core', range: [-2000, 2000],
+    strong: ['vground', ['v', 'ground'], ['ground', 'east'], ['gnd', 'east'], ['vel', 'east'], ['velocity', 'east'], 'veast', '동쪽속도'], weak: [], neg: ['wind', 'air', 'cmd'] },
   { key: 'lat', label: '위도', qty: 'angle', kind: 'cont', group: 'core', range: [-90, 90],
     strong: ['lat', 'latitude', 'lat_deg', '위도'], weak: [], neg: ['lateral', 'accel', 'acc', 'ny', 'dev', 'error', 'cmd', '가속'] },
   { key: 'lon', label: '경도', qty: 'angle', kind: 'cont', group: 'core', range: [-180, 360],
@@ -90,7 +95,7 @@ const PARAMS = [
     neg: ['rate', 'p', 'dot', 'trim', 'stick', 'cmd', 'command', 'tgt', 'acc', 'accel', 'out', 'servo', '레이트', '각속도', '명령'] },
   { key: 'hdg', label: '기수 방위 (Heading)', qty: 'angle', kind: 'cont', group: 'extra', range: [-180, 360],
     strong: ['hdg', 'heading', 'psi', 'yaw', 'thdg', 'mhdg', ['true', 'heading'], ['mag', 'heading'], ['yaw', 'angle'], '기수방위', '방위각', '방위', '기수각'], weak: [],
-    neg: ['rate', 'r', 'dot', 'cmd', 'sel', 'bug', 'tgt', 'track', 'trk', 'damper', 'trim', 'stick', 'pedal', '레이트', '각속도', '명령'] },
+    neg: ['rate', 'r', 'dot', 'cmd', 'sel', 'bug', 'tgt', 'track', 'trk', 'damper', 'trim', 'stick', 'pedal', 'press', 'pressure', 'oil', 'fuel', 'hyd', 'tire', '레이트', '각속도', '명령'] },
   { key: 'vs', label: '수직 속도', qty: 'vspeed', kind: 'cont', group: 'extra', range: [-200, 200],
     strong: ['vs', 'vspd', 'vsi', 'hdot', 'vvi', 'roc', 'rod', 'vz', 'vspeed', ['vertical', 'speed'], ['vert', 'spd'], ['vert', 'speed'], ['v', 'speed'], ['climb', 'rate'], ['vertical', 'velocity'], '수직속도', '상승률', '강하율', '승강률'],
     weak: [], neg: ['cmd', 'sel', 'tgt', 'target', '목표'] },
@@ -99,7 +104,7 @@ const PARAMS = [
   { key: 'oat', label: '외기 온도', qty: 'temp', kind: 'cont', group: 'extra', range: [-90, 80],
     strong: ['oat', 'sat', 'tat', 'airtemp', ['outside', 'air', 'temp'], ['static', 'air', 'temp'], ['air', 'temp'], '외기온도', '외부온도', '대기온도', '기온'], weak: ['temp', 'temperature', '온도'],
     neg: ['eng', 'engine', 'oil', 'egt', 'itt', 'tot', 'fuel', 'cht', 'batt', 'battery', 'cabin', 'cpu', 'box', 'gps', 'gnss', 'num', 'nsat', 'count', 'cnt', 'used', 'vis', '엔진', '오일', '배기', '연료', '배터리', '위성'] },
-  { key: 'rpm', label: '엔진 회전수', kind: 'cont', group: 'extra',
+  { key: 'rpm', label: '엔진 회전수', qty: 'rot', kind: 'cont', group: 'extra',
     strong: ['rpm', 'n1', 'n2', 'ng', 'np', 'nr', 'nh', 'nl', ['eng', 'speed'], ['engine', 'speed'], '회전수', '엔진회전수'], weak: [], neg: ['cmd', 'limit', 'max', 'lim'] },
   { key: 'trq', label: '엔진 토크', kind: 'cont', group: 'extra',
     strong: ['trq', 'torque', 'tq', '토크'], weak: [], neg: ['cmd', 'limit', 'max', 'lim'] },
@@ -191,11 +196,116 @@ function scoreColumn(P, H, st) {
   }
   return { sc, why };
 }
+
+/* ---------- STANAG 4586 (무인기 지상통제 데이터 링크 인터페이스) ----------
+ * 근거: STANAG 4586 Edition 2 (공개본) Annex B Appendix 1, §1.7.2 Units, 메시지 #101~#106 필드 표.
+ *  - 단위는 SI: 모든 각도(위경도 포함) rad, 속도 m/s, 고도 m, 외기온도 K, 시간 = 1970-01-01 UTC 부터 초
+ *  - W_Speed·Z_Body_Accel 은 +아래 → 부호를 바꿈. WOW 필드는 없음(기체 고유 자료로 받아야 함)
+ * [필드 ID, 이름(붙여쓴 소문자), 항목, 단위, 우선순위 가점, 설명]   ctx = STANAG 파일일 때만 (일반 이름과 겹침)
+ */
+const STANAG_FIELDS = [
+  ['0101.04', ['latitude'], 'lat', 'rad', 0, '#101 Inertial States'],
+  ['0101.05', ['longitude'], 'lon', 'rad', 0, '#101 Inertial States'],
+  ['0101.06', ['altitude'], '@alt', 'm', -1, '#101 Inertial States (Altitude Type 에 따름)'],
+  ['0101.08', ['uspeed'], 'gs_n', 'm/s', 0, '#101 Inertial States, 북쪽 성분', 'ctx'],
+  ['0101.09', ['vspeed'], 'gs_e', 'm/s', 0, '#101 Inertial States, 동쪽 성분', 'ctx'],
+  ['0101.10', ['wspeed'], 'vs', 'm/s (+아래)', -1, '#101 Inertial States, +아래 → 부호 바꿈', 'ctx'],
+  ['0101.14', ['phi'], 'roll', 'rad', 0, '#101 Inertial States (Euler)'],
+  ['0101.15', ['theta'], 'pitch', 'rad', 0, '#101 Inertial States (Euler)'],
+  ['0101.16', ['psi'], 'hdg', 'rad', 0, '#101 Inertial States (Euler yaw)', 'ctx'],
+  ['0102.04', ['angleofattack'], 'aoa', 'rad', 0, '#102 Air and Ground Relative States'],
+  ['0102.05', ['angleofsideslip'], 'aos', 'rad', 0, '#102 Air and Ground Relative States'],
+  ['0102.06', ['trueairspeed'], 'tas', 'm/s', 0, '#102 Air and Ground Relative States'],
+  ['0102.07', ['indicatedairspeed'], 'cas', 'm/s', 0, '#102 Air and Ground Relative States'],
+  ['0102.08', ['outsideairtemp', 'outsideairtemperature'], 'oat', 'K', 0, '#102 Air and Ground Relative States'],
+  ['0102.12', ['barometricaltitude'], 'alt_msl', 'm', 1, '#102 Air and Ground Relative States'],
+  ['0102.13', ['barometricaltituderate'], 'vs', 'm/s', 1, '#102 Air and Ground Relative States (+위)'],
+  ['0102.14', ['pressurealtitude'], 'alt_msl', 'm', 0, '#102 Air and Ground Relative States'],
+  ['0102.15', ['aglaltitude'], 'radalt', 'm', 0, '#102 AGL 고도 (레이더 고도 대신 사용)'],
+  ['0102.16', ['wgs84altitude'], 'alt_wgs', 'm', 0, '#102 Air and Ground Relative States'],
+  ['0102.17', ['uground'], 'gs_n', 'm/s', 1, '#102 Air and Ground Relative States, 북쪽 성분'],
+  ['0102.18', ['vground'], 'gs_e', 'm/s', 1, '#102 Air and Ground Relative States, 동쪽 성분'],
+  ['0103.06', ['zbodyaccel'], 'nz', 'm/s² (+아래)', 0, '#103 Body-Relative Sensed States, +아래 → 부호 바꿈'],
+  ['0104.12', ['powerlevel'], 'thr', null, 1, '#104 Vehicle Operating States (평균 스로틀 %)'],
+  ['0105.07', ['enginepowersetting'], 'thr', null, 0, '#105 Engine Operating States (%)'],
+  ['0105.08', ['enginespeed'], 'rpm', 'rad/s', 0, '#105 Engine Operating States'],
+  ['0106.04', ['selectflightpathcontrolmode', 'flightpathcontrolmode'], 'mode', null, 0, '#106 Vehicle Operating Mode Report'],
+];
+/* STANAG 파일인지 판단할 때 쓰는 이름 (일반 CSV 에는 잘 안 나옴) */
+const STANAG_MARKS = ['uspeed', 'vspeed', 'wspeed', 'phi', 'theta', 'psi', 'phidot', 'thetadot', 'psidot', 'angleofattack', 'angleofsideslip', 'uground', 'vground', 'uwind', 'vwind',
+  'zbodyaccel', 'xbodyaccel', 'ybodyaccel', 'selectflightpathcontrolmode', 'altitudetype', 'cucsid', 'vehicleid', 'timestamp', 'aglaltitude', 'wgs84altitude', 'barometricaltitude',
+  'altimetersetting', 'magneticvariation', 'landinggearstate', 'powerlevel'];
+/* #106 Select Flight Path Control Mode 값 (Ed.2 표 B1-30) */
+const STANAG_MODES = { 0: 'No Mode', 2: 'Flight Director (수동)', 11: 'Waypoint', 12: 'Loiter', 15: 'Autopilot', 16: 'Terrain Avoidance', 17: 'NavAid', 19: 'Autoland Engage', 20: 'Autoland Wave-off', 21: 'Launch', 22: 'Slave to Sensor' };
+function stanagModeName(v) { return STANAG_MODES[v] || (v >= 32 && v <= 255 ? `기체 고유 ${v}` : null); }
+const STANAG_PREFIX = /^(inertialstates|airandgroundrelativestates|bodyrelativesensedstates|vehicleoperatingstates|engineoperatingstates|vehicleoperatingmodereport|msg\d{2,4}|message\d{2,4}|m\d{3,4}|0?1\d{2}|\d{4})+/;
+const STANAG_UNIT_SUFFIX = /(rad|rads|radps|deg|m|ms|mps|k|degk|pa|s|sec|pct|percent|ms2)$/;
+/* 열 이름 → STANAG 필드 (없으면 null) */
+function stanagMatch(h) {
+  const id = h.match(/(?:^|[^0-9])0?(10[1-6])[._](\d{1,2})(?![0-9])/);
+  if (id) { const fid = `0${id[1]}.${id[2].padStart(2, '0')}`; const e = STANAG_FIELDS.find(x => x[0] === fid); if (e) return { e, by: `필드 ID ${fid}` }; }
+  const c0 = h.replace(/[\[(（][^\])）]*[\])）]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const c of [c0, c0.replace(STANAG_PREFIX, ''), c0.replace(STANAG_UNIT_SUFFIX, ''), c0.replace(STANAG_PREFIX, '').replace(STANAG_UNIT_SUFFIX, '')]) {
+    if (!c) continue;
+    const e = STANAG_FIELDS.find(x => x[1].includes(c));
+    if (e) return { e, by: `이름 ${e[1][0]}` };
+  }
+  return null;
+}
+function isStanagName(h) {
+  const c0 = h.replace(/[\[(（][^\])）]*[\])）]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const c = c0.replace(STANAG_PREFIX, '').replace(STANAG_UNIT_SUFFIX, '');
+  return /(?:^|[^0-9])0?10[1-6][._]\d{1,2}(?![0-9])/.test(h) || STANAG_MARKS.includes(c0) || STANAG_MARKS.includes(c);
+}
+/* STANAG 후보 (파일이 STANAG 형식이면 ctx 필드·SI 기본 단위까지) */
+function stanagCandidates(F, fi, refOf, exclude, skip) {
+  const out = [], marks = F.headers.filter(isStanagName).length, isFile = marks >= 3;
+  const typeCol = F.headers.findIndex(h => /altitudetype$/.test(h.toLowerCase().replace(/[^a-z0-9]/g, '')));
+  F.headers.forEach((h, ci) => {
+    const r = refOf(fi, h); if (exclude.has(r)) return;
+    const m = stanagMatch(h); if (!m) return;
+    let [fid, , key, unit, pri, note, ctx] = m.e;
+    if (ctx && !isFile) return;
+    const why = [`STANAG 4586 ${fid} ${note}`, m.by];
+    if (key === '@alt') {                       // #101 Altitude: Altitude Type 열의 값으로 종류 결정
+      if (typeCol < 0) { key = 'alt_msl'; why.push('Altitude Type 열 없음 → 기압고도로 봄'); pri -= 3; }
+      else {
+        const st = colStats(F.sample || [], typeCol), t = Math.round(st.mn);
+        key = { 0: 'alt_msl', 1: 'alt_msl', 2: 'radalt', 3: 'alt_wgs' }[t] || 'alt_msl';
+        why.push(`Altitude Type = ${t} (${['Pressure', 'Baro', 'AGL', 'WGS-84'][t] || '?'})`);
+      }
+    }
+    if (skip.has(key)) return;
+    const P = PARAMS.find(x => x.key === key);
+    const H = headerInfo(h);
+    if (H.unit && P.qty && H.unit[0] === P.qty) { unit = H.unit[1]; why.push(`이름의 단위 ${unit}`); }   // 열 이름에 단위가 있으면 그것을 따름
+    else if (!isFile && P.qty) {
+      // STANAG 파일로 보기 어려운데 단위 표시도 없음: 위경도만 값으로 rad/deg 추정, 나머지는 일반 기본 단위
+      const st = colStats(F.sample || [], ci);
+      if (key === 'lat' || key === 'lon') { unit = st.numeric && Math.max(Math.abs(st.mn), Math.abs(st.mx)) > Math.PI ? 'deg' : 'rad'; why.push(`단위 표시 없음 → 값 범위로 ${unit}`); }
+      else { unit = Object.keys(UNITS[P.qty].list)[0]; why.push(`단위 표시 없음 → ${unit} 로 봄(다르면 바꾸세요)`); pri -= 2; }
+    }
+    let sc = 20 + pri;
+    const st = colStats(F.sample || [], ci);
+    if (P.range && st.numeric) {
+      const k = unit && P.qty && UNITS[P.qty].list[unit] ? UNITS[P.qty].list[unit] : [1, 0];
+      const lo = Math.min(st.mn * k[0] + k[1], st.mx * k[0] + k[1]), hi = Math.max(st.mn * k[0] + k[1], st.mx * k[0] + k[1]);
+      if (lo >= P.range[0] && hi <= P.range[1]) why.push(`값 ${+st.mn.toFixed(4)}~${+st.mx.toFixed(4)}${unit && unit !== UNITS[P.qty].base ? ` (${unit})` : ''}`);
+      else { sc -= 12; why.push(`값 ${+st.mn.toFixed(4)}~${+st.mx.toFixed(4)} 범위 밖`); }
+    }
+    if (unit && P.qty && UNITS[P.qty].list[unit] && unit !== UNITS[P.qty].base) why.push(`${unit} → ${UNITS[P.qty].base} 변환`);
+    out.push({ key, ref: r, sc, why, unit: P.qty ? unit : null, col: h, stanag: true });
+  });
+  return { out, isFile };
+}
 /* 여러 파일의 열을 한꺼번에 판단. exclude: 시간 열 등 제외할 ref 집합. 반환: {key: {ref, sc, conf, why, unit}} */
 function identifyColumns(files, exclude, refOf, skip = new Set()) {
   const cands = [];
   files.forEach((F, fi) => {
     if (!F.rep) return;
+    const sg = stanagCandidates(F, fi, refOf, exclude, skip);
+    cands.push(...sg.out);
+    if (sg.isFile) files.stanag = true;
     F.headers.forEach((h, ci) => {
       const r = refOf(fi, h);
       if (exclude.has(r)) return;
@@ -204,7 +314,11 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
         if (skip.has(P.key)) continue;
         if (P.key !== 'time2' && TIME_LIKE.test(h) && !P.strong.some(s => synHit(s, H))) continue;
         const { sc, why } = scoreColumn(P, H, st);
-        if (sc >= 10) cands.push({ key: P.key, ref: r, sc, why, unit: H.unit && P.qty && H.unit[0] === P.qty ? H.unit[1] : null, col: h });
+        if (sc < 10) continue;
+        // STANAG 파일인데 단위 표시가 없으면 SI 기본(rad·m/s·m·K)
+        let unit = H.unit && P.qty && H.unit[0] === P.qty ? H.unit[1] : null;
+        if (!unit && sg.isFile && P.qty) { unit = { angle: 'rad', speed: 'm/s', len: 'm', temp: 'K', vspeed: 'm/s', accel: 'm/s²' }[P.qty] || null; if (unit) why.push(`STANAG 파일 → 기본 단위 ${unit}`); }
+        if (sc >= 10) cands.push({ key: P.key, ref: r, sc, why, unit, col: h });
       }
     });
   });
@@ -215,6 +329,7 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
     out[c.key] = Object.assign(c, { conf: c.sc >= 14 ? '높음' : '보통' });
     usedRef.add(c.ref);
   }
+  out._stanag = !!files.stanag;
   return out;
 }
 const TIME_LIKE = /(^|[^a-z])(time|utc|tow|irig|stamp|timestamp|sec|msec|date)([^a-z]|$)|시간|시각|일시/i;

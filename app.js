@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -528,7 +528,7 @@ function computeEvents() {
 /* ---------- 조종방식 ---------- */
 function modeName(v) {
   if (!isFinite(v)) return '(없음)';
-  return S.modeNames[v] || S.sig.mode?.labels?.[v] || `방식 ${v}`;
+  return S.modeNames[v] || S.sig.mode?.labels?.[v] || (S.modeEnum && stanagModeName(v)) || `방식 ${v}`;
 }
 function modeColor(v) {
   const i = S.modes ? S.modes.values.indexOf(v) : -1;
@@ -653,6 +653,7 @@ function guessMapping(fresh = false) {
   // 나머지는 열 이름·단위·값으로 판단 (params.js)
   const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
   const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);
+  S.stanag = ids._stanag;
   for (const fd of FIELDS) {
     const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
     S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
@@ -693,12 +694,13 @@ function renderMapping() {
     const sig = S.sig[fd.key], g = S.guess && S.guess[fd.key];
     const info = sig ? `${sig.n.toLocaleString()}개 · ${f(sig.hz, sig.hz < 10 ? 2 : 1)} Hz` : '';
     const units = fd.qty ? `<select data-unit="${fd.key}">${Object.keys(UNITS[fd.qty].list).map(u => `<option${S.umap[fd.key] === u ? ' selected' : ''}>${u}</option>`).join('')}</select>` : '<span class="muted">-</span>';
-    const why = S.map[fd.key] && g ? `<span class="conf" style="background:${confCol[g.conf] || '#5f6368'}">${g.conf}</span> <span class="hint">${esc((g.why || []).join(' · '))}</span>` : (S.map[fd.key] ? '' : '<span class="hint">못 찾음</span>');
+    const why = fd.key === 'gs' && !S.map.gs && S.map.gs_n && S.map.gs_e ? '<span class="conf" style="background:#1a73e8">합성</span> <span class="hint">아래 북·동 성분으로 GS = √(U² + V²) 계산</span>' : S.map[fd.key] && g ? `<span class="conf" style="background:${confCol[g.conf] || '#5f6368'}">${g.conf}</span> <span class="hint">${esc((g.why || []).join(' · '))}</span>` : (S.map[fd.key] ? '' : '<span class="hint">못 찾음</span>');
     return `<tr><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
       <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
       <td><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td>${units}</td><td>${why}</td><td class="muted">${info}</td></tr>`;
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
+  $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
   $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>시간 열</th><th>CSV 단위</th><th>자동 판단 (신뢰도 · 근거)</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
     `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·옆미끄럼각·자세·하중계수·엔진 등, 찾은 것 ${nExtra}개 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
@@ -1083,6 +1085,13 @@ async function runAnalysis() {
     S.sig = {};
     for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) delete S.sig[k];
+    if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
+      const N = S.sig.gs_n, E = S.sig.gs_e;
+      const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
+      S.sig.gs = Object.assign({}, N, { v, label: 'Ground Speed (북·동 성분 합성)', col: `√(${N.col}² + ${E.col}²)`, missT: 0, back: 0, dup: 0 });
+    }
+    const um = unref(S.map.mode);
+    S.modeEnum = !!(um && stanagMatch(um.h) && stanagMatch(um.h).e[2] === 'mode');
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
     // 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
     const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))] } : null; }).filter(Boolean);
@@ -1201,7 +1210,7 @@ function note(div, t) { Plotly.purge(div); div.innerHTML = t ? `<p class="muted"
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* 시간 = 세로축(공통). 칸(패널)마다 파라미터 여러 개를 겹쳐 그림. 파라미터마다 가로 눈금(위·아래 번갈아)과 색 */
 const PARAM_COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#7f7f7f', '#bcbd22'];
-const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 2, eas: 3, gs: 3, cas: 3, tas: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 5, mode: 6, lat: 7, lon: 8, time2: 9,
+const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 2, eas: 3, gs: 3, cas: 3, tas: 3, gs_n: 3, gs_e: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 5, mode: 6, lat: 7, lon: 8, time2: 9,
   aoa: 10, aos: 10, pitch: 11, roll: 11, hdg: 12, vs: 13, nz: 14, mach: 15, oat: 16, rpm: 17, trq: 17, thr: 18, elev: 19, ail: 19, rud: 19 };
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];
