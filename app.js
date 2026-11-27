@@ -107,7 +107,7 @@ function parseFile(F) {
     if (l.trim() === '') continue;
     F.rows.push(split(l));
   }
-  F.timeCache = {};
+  F.timeCache = {}; F._tc = null;
 }
 
 /* ---------- 시간/숫자 ---------- */
@@ -153,12 +153,12 @@ function extractSignal(F, ci, tci, kind, label, unit) {
   const tA = getTimeArray(F, tci), off = F.toff || 0;
   let T = [], V = [];
   const codes = {}, labels = {};
-  let nextCode = 1;
+  let nextCode = 1, missT = 0;
   for (let i = 0; i < F.rows.length; i++) {
     const raw = F.rows[i][ci];
     if (raw === undefined) continue;
     const t = tA[i] + off;
-    if (!isFinite(t)) continue;
+    if (!isFinite(t)) { if (raw.trim()) missT++; continue; }
     let v = num(raw);
     if (isNaN(v)) {
       if (kind !== 'disc') continue;
@@ -186,7 +186,7 @@ function extractSignal(F, ci, tci, kind, label, unit) {
   const sample = dts.length > 20000 ? dts.filter((_, i) => i % Math.ceil(dts.length / 20000) === 0) : dts;
   sample.sort((a, b) => a - b);
   const mdt = sample.length ? sample[sample.length >> 1] : NaN;
-  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, col: `${F.name}: ${F.headers[ci]}`, tcol: F.headers[tci] + (off ? ` (${off > 0 ? '+' : ''}${off} s)` : ''), file: F.name };
+  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, col: `${F.name}: ${F.headers[ci]}`, tcol: F.headers[tci] + (off ? ` (${off > 0 ? '+' : ''}${off} s)` : ''), file: F.name };
 }
 
 /* ---------- 공통 시간축 ---------- */
@@ -443,6 +443,43 @@ function computeModes() {
   S.modes = { values, segs, stat, airTot, allTot };
 }
 
+/* ---------- 파일 안 시간 열이 여러 개일 때: 항목별 시간 열 자동 선택 ----------
+ * 값이 있는 행에 함께 채워져 있는 시간 열을 고름(같은 주기 묶음). 같으면 이름 앞부분이 같은 열(ADC_TIME ↔ ADC_EAS), 그다음 파일 기본 시간 열 */
+const TIME_HDR = /time|시간|시각|utc|tow|irig|stamp/i;
+function timeCols(F) {
+  if (F._tc) return F._tc;
+  const out = [];
+  F.headers.forEach((h, ci) => {
+    if (h === F.tcol || TIME_HDR.test(h)) { out.push(ci); return; }
+    let n = 0, ok = 0;
+    for (let i = 0; i < F.rows.length && n < 50; i++) { const v = F.rows[i][ci]; if (v && v.trim()) { n++; if (/\d:\d{2}:\d{2}/.test(v)) ok++; } }
+    if (n && ok === n) out.push(ci);
+  });
+  return (F._tc = out);
+}
+function prefixLen(a, b) { a = a.toUpperCase(); b = b.toUpperCase(); let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
+function autoTime(F, ci) {
+  const def = F.headers.indexOf(F.tcol), tcs = timeCols(F).filter(tc => tc !== ci);
+  if (tcs.length <= 1) return tcs.length ? (def >= 0 ? def : tcs[0]) : def;
+  const step = Math.max(1, Math.floor(F.rows.length / 20000));
+  let best = def, bs = -1;
+  for (const tc of tcs) {
+    let cov = 0;
+    for (let i = 0; i < F.rows.length; i += step) {
+      const v = F.rows[i][ci]; if (v === undefined || !v.trim()) continue;
+      const t = F.rows[i][tc]; if (t !== undefined && t.trim()) cov++;
+    }
+    const sc = cov * 1000 + prefixLen(F.headers[tc], F.headers[ci]) + (tc === def ? 0.5 : 0);
+    if (sc > bs) { bs = sc; best = tc; }
+  }
+  return best;
+}
+function setAutoTmap(key) {      // 기본 시간 열과 다른 열이 더 맞으면 그 열을 미리 골라 둠
+  const u = unref(S.map[key]); if (!u) return;
+  const tc = autoTime(u.F, u.ci);
+  S.tmap[key] = tc >= 0 && u.F.headers[tc] !== u.F.tcol ? ref(u.fi, u.F.headers[tc]) : '';
+}
+
 /* ---------- 매핑 UI (여러 파일) ----------
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음 */
 const ref = (fi, h) => `${fi}::${h}`;
@@ -491,6 +528,7 @@ function guessMapping() {
       if (hit) { S.map[fd.key] = hit; used.add(hit); break; }
     }
   }
+  for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
   S.extras = S.extras.filter(valid);
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r)) S.extras.push(r); }
 }
@@ -583,7 +621,7 @@ function runAnalysis() {
     const timeIdx = (u, tref) => {
       const t = unref(tref);
       if (t && t.fi === u.fi) return t.ci;
-      const ci = u.F.headers.indexOf(u.F.tcol);
+      const ci = autoTime(u.F, u.ci);
       if (ci < 0) throw new Error(`"${u.F.name}" 파일의 기본 시간 열을 지정하세요.`);
       return ci;
     };
@@ -619,6 +657,8 @@ function runAnalysis() {
     msg(`분석 완료: 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
       + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : ''), 'ok');
+    const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
+    if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')} → 그 항목의 시간 열을 확인하세요.`, 'err');
     if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
     showTab('ts');
   } catch (e) {
@@ -1069,7 +1109,8 @@ function makeSample() {
   let t = 0, x = 0, y = 0, h = 0, v = 0, hdg = 300, vs = 0, st = 'idle', ts = 0, mode = 1, bounce = -1, brake = 0, rs = null;
   const rnd = (s) => (Math.random() - 0.5) * 2 * s;
   const head = ['TIME_UTC', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'RAD_ALT_m', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FLT_CTRL_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg'];
-  const FC = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], GP = [1, 2, 3, 4, 5];
+  const FC = [0, 17, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], GP = [1, 2, 3, 4, 5];
+  head[17] = 'ADC_TIME';
   const fcc = [FC.map(i => head[i]).join(',')], gps = [['GPS_TIME', ...GP.map(i => head[i])].join(',')];
   const go = (s) => { st = s; ts = t; };
   const toward = (a, b, r) => a + Math.max(-r * dt, Math.min(r * dt, b - a));
@@ -1113,7 +1154,8 @@ function makeSample() {
       r[1] = (4 * 86400 + sod + 18).toFixed(1); r[2] = (lat + rnd(2e-6)).toFixed(7); r[3] = (lon + rnd(2e-6)).toFixed(7);
       r[4] = (elev + 25.4 + h + rnd(0.8)).toFixed(2); r[5] = Math.max(0, v * 3.6 + rnd(0.3)).toFixed(2);
     }
-    if (k % 2 === 0) {    // 대기자료 25 Hz
+    if (k % 2 === 0) {    // 대기자료 25 Hz (자기 시간 열 ADC_TIME)
+      r[17] = r[0];
       r[6] = (elev + h + rnd(0.3)).toFixed(2);
       const eas = v * 3.6 + 18 * Math.cos((hdg - rwy) * Math.PI / 180);
       r[7] = (eas < 40 ? 0 : eas + rnd(0.5)).toFixed(2);
@@ -1179,10 +1221,15 @@ function init() {
     resetMapping();      // 파일 번호가 바뀌므로 저장된 열 이름으로 다시 찾음
     filesChanged();
   });
-  $('#fileTable').addEventListener('change', e => { if (e.target.dataset.ftime !== undefined) { readMapping(); renderMapping(); } });
+  $('#fileTable').addEventListener('change', e => {
+    if (e.target.dataset.ftime === undefined) return;
+    readMapping(); const F = S.files[+e.target.dataset.ftime]; F._tc = null;
+    for (const fd of FIELDS) { const u = unref(S.map[fd.key]); if (u && u.F === F) setAutoTmap(fd.key); }
+    renderMapping();
+  });
   $('#mapTable').addEventListener('change', e => {
     const k = e.target.dataset.map; if (k === undefined) return;
-    S.map[k] = e.target.value; S.tmap[k] = '';
+    S.map[k] = e.target.value; setAutoTmap(k);
     $(`[data-tmap="${k}"]`).innerHTML = tmapOptions(k);
   });
   $('#previewSel').addEventListener('change', renderPreview);
