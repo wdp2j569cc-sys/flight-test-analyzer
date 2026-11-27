@@ -77,6 +77,7 @@
         <h2>파일 <span class="hint">(고도·속도 등이 서로 다른 CSV에 있어도 됩니다. 각 파일의 시간 열로 한 시간축에 맞춥니다)</span></h2>
         <table id="fileTable"></table>
         <p class="hint">시각 보정: 그 파일의 시간에 더할 초. 예) 이 파일 시간이 GPS 시각이고 다른 파일이 UTC면 -18. 시간 열 이름별로 기억합니다.</p>
+        <label id="concatBox" style="margin-right:12px"><input type="checkbox" data-cfg="concatSame"> 열 구성이 같은 파일은 한 묶음으로 이어 붙이기 (시간대별로 나뉜 기록 파일)</label>
         <button class="btn sub" id="btnClear">파일 모두 빼기</button>
       </div>
       <div class="card">
@@ -92,7 +93,7 @@
         <div class="row">
           <div class="fill">
             <input type="text" id="extraFilter" placeholder="열 이름 검색" style="width:240px">
-            <span class="hint" style="margin-left:10px">추가 신호는 그 파일의 기본 시간 열을 씁니다.</span>
+            <span class="hint" style="margin-left:10px">추가 신호는 그 파일의 기본 시간 열을 씁니다. 긴 시험에서는 필요한 신호만 고르면 빨라지고 메모리를 덜 씁니다.</span>
             <div class="scroll" id="extraList" style="margin-top:6px"></div>
           </div>
         </div>
@@ -112,9 +113,11 @@
         </fieldset>
         <fieldset><legend>시간</legend>
           <label>숫자 시간 단위 <select data-cfg="tUnit"><option value="1">초</option><option value="0.001">ms</option><option value="0.000001">µs</option></select></label>
-          <label>그래프 시간 표시 <select data-cfg="timeDisp"><option value="elapsed">경과시간(초)</option><option value="clock">시각(HH:MM:SS)</option></select></label>
+          <label>그래프 시간 표시 <select data-cfg="timeDisp"><option value="clock">시각(HH:MM:SS)</option><option value="hms">경과(시:분:초)</option><option value="elapsed">경과시간(초)</option></select></label>
           <label>시각 보정(초) <input type="number" data-cfg="tOffset" step="1"></label>
           <div class="hint">GPS 시각을 UTC로 보려면 -18 (2017년 이후 윤초), KST는 +32400.</div>
+          <label>자정 넘김 자동 맞춤(밤샘 시험) <input type="checkbox" data-cfg="dayAlign"></label>
+          <div class="hint">시각만 있는 자료(날짜 없음)에서 한 열 안의 자정 넘김은 항상 이어 붙이고, 이 옵션은 자정 이후에 시작한 파일·열을 다음 날로 맞춥니다.</div>
           <label>시간축을 세로축으로 <input type="checkbox" data-cfg="tVertical"></label>
           <label>세로 시간축: 위→아래로 흐름 <input type="checkbox" data-cfg="tReverse"></label>
         </fieldset>
@@ -189,7 +192,7 @@
       </div>
       <button class="btn" id="tsDraw" style="width:100%">다시 그리기</button>
     </div>
-    <div class="fill card"><div id="tsPlot" class="plot"></div></div>
+    <div class="fill card"><div id="tsHint" class="hint"></div><div id="tsPlot" class="plot"></div></div>
   </div>
 </section>
 

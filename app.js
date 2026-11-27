@@ -53,7 +53,7 @@ const PHASES = [
 const PH = Object.fromEntries(PHASES.map((p, i) => [p[0], i]));
 const MODE_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22', '#7f7f7f', '#393b79', '#637939'];
 const DEF_CFG = {
-  enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'elapsed', tOffset: 0,
+  enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'clock', tOffset: 0, dayAlign: true, concatSame: true,
   tVertical: true, tReverse: true, gridHz: 0, maxGap: 0, dedupe: false,
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
@@ -87,29 +87,91 @@ function splitQuoted(line, d) {
   }
   out.push(cur); return out;
 }
-function parseFile(F) {
-  let text = F.text;
+/* 큰 파일 대응: 열 때는 앞부분(2 MB)만 읽어 열 이름·미리보기를 만들고, 분석할 때 필요한 열만 파일 전체를 조각(16 MB)으로 읽음 */
+const HEAD_BYTES = 2 << 20, CHUNK = 16 << 20;
+async function parseFile(F) {
+  const buf = await F.blob.slice(0, HEAD_BYTES).arrayBuffer();
+  let text = new TextDecoder(F.enc).decode(buf);
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   const lines = text.split(/\r?\n/);
-  const hi = Math.max(0, (S.cfg.headerRow | 0) - 1);
-  const hl = lines[hi] || '';
+  const whole = F.blob.size <= HEAD_BYTES;
+  if (!whole) lines.pop();                                   // 잘린 마지막 줄
+  const hi = Math.max(0, (S.cfg.headerRow | 0) - 1), hl = lines[hi] || '';
   const delim = [',', ';', '\t'].map(d => [d, hl.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
+  F.split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
   const seen = {};
-  F.headers = split(hl).map((h, i) => {
+  F.headers = F.split(hl).map((h, i) => {
     let n = h.trim() || `col${i + 1}`;
     if (seen[n]) n = `${n} #${++seen[n]}`; else seen[n] = 1;
     return n;
   });
-  F.rows = [];
-  for (let i = hi + 1 + (S.cfg.skipRows | 0); i < lines.length; i++) {
-    const l = lines[i];
-    if (l.trim() === '') continue;
-    F.rows.push(split(l));
+  F.start = hi + 1 + (S.cfg.skipRows | 0);
+  F.sample = [];
+  let cnt = 0, chars = 0;
+  for (let i = F.start; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    cnt++; chars += lines[i].length + 1;
+    if (F.sample.length < 5000) F.sample.push(F.split(lines[i]));
   }
-  F.timeCache = {}; F._tc = null;
+  F.rowCount = whole ? cnt : null;
+  F.rowsEst = whole || !cnt ? cnt : Math.round(F.blob.size / (chars / cnt));
+  F.cache = {}; F._tc = null;
 }
-
+class Grow {
+  constructor(T) { this.T = T; this.a = new T(1 << 14); this.n = 0; }
+  push(x) { if (this.n === this.a.length) { const b = new this.T(this.n * 2); b.set(this.a); this.a = b; } this.a[this.n++] = x; }
+  done() { return this.a.slice(0, this.n); }
+}
+/* 파일을 한 번 훑어 여러 (값 열, 시간 열) 쌍의 샘플을 뽑음. 시간 열마다 자정 넘김을 이어 붙임 */
+async function extractPairs(F, pairs, prog) {
+  const tcis = [...new Set(pairs.map(p => p.tci))];
+  const tk = pairs.map(p => tcis.indexOf(p.tci));
+  const tst = tcis.map(() => ({ add: 0, prev: NaN }));
+  const tv = new Float64Array(tcis.length);
+  const out = pairs.map(() => ({ t: new Grow(Float64Array), v: new Grow(Float64Array), missT: 0, codes: {}, labels: {}, next: 1 }));
+  const dec = new TextDecoder(F.enc), size = F.blob.size;
+  let rest = '', line = 0, rows = 0;
+  const doLine = l => {
+    if (line++ < F.start) return;
+    if (l.charCodeAt(l.length - 1) === 13) l = l.slice(0, -1);
+    if (!l || !l.trim()) return;
+    rows++;
+    const r = F.split(l);
+    for (let k = 0; k < tcis.length; k++) {
+      let v = parseTime(r[tcis[k]]);
+      if (isFinite(v)) { const s = tst[k]; if (isFinite(s.prev) && v + s.add < s.prev - 43200) s.add += 86400; v += s.add; s.prev = v; }
+      tv[k] = v;
+    }
+    for (let p = 0; p < pairs.length; p++) {
+      const raw = r[pairs[p].ci]; if (raw === undefined) continue;
+      const o = out[p];
+      let v = num(raw);
+      if (isNaN(v)) {
+        if (!pairs[p].disc) continue;
+        const s = raw.trim().replace(/"/g, ''); if (!s) continue;
+        const u = s.toUpperCase();
+        if (u === 'TRUE' || u === 'ON') v = 1; else if (u === 'FALSE' || u === 'OFF') v = 0;
+        else { if (!(s in o.codes)) { o.codes[s] = 1000 + o.next++; o.labels[o.codes[s]] = s; } v = o.codes[s]; }
+      }
+      const t = tv[tk[p]];
+      if (!isFinite(t)) { o.missT++; continue; }
+      o.t.push(t); o.v.push(v);
+    }
+  };
+  for (let pos = 0; pos < size || pos === 0; pos += CHUNK) {
+    const last = pos + CHUNK >= size;
+    let txt = rest + dec.decode(await F.blob.slice(pos, pos + CHUNK).arrayBuffer(), { stream: !last });
+    if (pos === 0 && txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
+    const ls = txt.split('\n');
+    rest = last ? '' : ls.pop();
+    for (let i = 0; i < ls.length; i++) doLine(ls[i]);
+    prog(Math.min(1, (pos + CHUNK) / Math.max(1, size)));
+    await new Promise(r => setTimeout(r, 0));     // 화면 갱신(진행률)
+    if (last) break;
+  }
+  F.rowCount = rows;
+  pairs.forEach((p, k) => { const o = out[k]; F.cache[p.key] = { t: o.t.done(), v: o.v.done(), missT: o.missT, labels: o.labels }; });
+}
 /* ---------- 시간/숫자 ---------- */
 const NUM_RE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 function parseTime(s) {
@@ -126,20 +188,6 @@ function parseTime(s) {
     return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 0) / 1000 + parseFloat(m[6]);
   return NaN;
 }
-function getTimeArray(F, ci) {
-  if (F.timeCache[ci]) return F.timeCache[ci];
-  const n = F.rows.length, a = new Float64Array(n);
-  let add = 0, prev = NaN;
-  for (let i = 0; i < n; i++) {
-    let v = parseTime(F.rows[i][ci]);
-    if (isFinite(v)) {
-      if (isFinite(prev) && v + add < prev - 43200) add += 86400;   // 자정 넘김
-      v += add; prev = v;
-    }
-    a[i] = v;
-  }
-  return (F.timeCache[ci] = a);
-}
 function num(s) {
   if (s === undefined) return NaN;
   s = s.trim();
@@ -149,49 +197,42 @@ function num(s) {
 }
 
 /* ---------- 신호 추출 ---------- */
-function extractSignal(F, ci, tci, kind, label, unit) {
-  const tA = getTimeArray(F, tci), off = F.toff || 0;
-  let T = [], V = [];
-  const codes = {}, labels = {};
-  let nextCode = 1, missT = 0;
-  for (let i = 0; i < F.rows.length; i++) {
-    const raw = F.rows[i][ci];
-    if (raw === undefined) continue;
-    const t = tA[i] + off;
-    if (!isFinite(t)) { if (raw.trim()) missT++; continue; }
-    let v = num(raw);
-    if (isNaN(v)) {
-      if (kind !== 'disc') continue;
-      const s = raw.trim().replace(/"/g, '');
-      if (!s) continue;
-      const u = s.toUpperCase();
-      if (u === 'TRUE' || u === 'ON') v = 1;
-      else if (u === 'FALSE' || u === 'OFF') v = 0;
-      else { if (!(s in codes)) { codes[s] = 1000 + nextCode++; labels[codes[s]] = s; } v = codes[s]; }
-    }
-    if (S.cfg.dedupe && V.length && v === V[V.length - 1]) continue;
-    T.push(t); V.push(v);
+const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : 0}`;
+const HIGH_PREC = new Set(['lat', 'lon', 'time2']);
+function buildSignal(Ms, ci, tci, kind, label, unit, key) {
+  const pk = pairKey(ci, tci, kind), labels = {};
+  const parts = Ms.map(F => ({ F, c: F.cache[pk] })).filter(x => x.c);
+  let tot = 0, missT = 0;
+  for (const x of parts) { tot += x.c.t.length; missT += x.c.missT; Object.assign(labels, x.c.labels); }
+  let t = new Float64Array(tot), v = new Float64Array(tot), o = 0;
+  for (const { F, c } of parts) {           // 파일별 시각 보정 + 자정 맞춤 후 이어 붙임
+    const off = (F.toff || 0) + (F.dayShift || 0);
+    for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] + off; v[o++] = c.v[i]; }
+    if (c.t.length) { const a = c.t[0] + off, b = c.t[c.t.length - 1] + off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
   }
-  // 시간 순 정렬
+  if (S.cfg.dedupe && t.length) {
+    const keep = [0]; for (let i = 1; i < v.length; i++) if (v[i] !== v[i - 1]) keep.push(i);
+    t = Float64Array.from(keep, i => t[i]); v = Float64Array.from(keep, i => v[i]);
+  }
   let sorted = true;
-  for (let i = 1; i < T.length; i++) if (T[i] < T[i - 1]) { sorted = false; break; }
-  if (!sorted) {
-    const idx = T.map((_, i) => i).sort((a, b) => T[a] - T[b]);
-    T = idx.map(i => T[i]); V = idx.map(i => V[i]);
-  }
-  const t = Float64Array.from(T), v = Float64Array.from(V);
+  for (let i = 1; i < t.length; i++) if (t[i] < t[i - 1]) { sorted = false; break; }
+  if (!sorted) { const idx = Array.from(t, (_, i) => i).sort((a, b) => t[a] - t[b]); t = Float64Array.from(idx, i => t[i]); v = Float64Array.from(idx, i => v[i]); }
+  // 메모리 절약: 위경도·큰 값이 아니면 4바이트로
+  let mx = 0; for (let i = 0; i < v.length; i += 97) mx = Math.max(mx, Math.abs(v[i]) || 0);
+  if (!HIGH_PREC.has(key) && mx < 1e5) v = Float32Array.from(v);
   const dts = [];
   let maxGap = 0;
-  for (let i = 1; i < t.length; i++) { const d = t[i] - t[i - 1]; if (d > 0) dts.push(d); if (d > maxGap) maxGap = d; }
-  const sample = dts.length > 20000 ? dts.filter((_, i) => i % Math.ceil(dts.length / 20000) === 0) : dts;
-  sample.sort((a, b) => a - b);
-  const mdt = sample.length ? sample[sample.length >> 1] : NaN;
-  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, col: `${F.name}: ${F.headers[ci]}`, tcol: F.headers[tci] + (off ? ` (${off > 0 ? '+' : ''}${off} s)` : ''), file: F.name };
+  const st = Math.max(1, Math.floor(t.length / 20000));
+  for (let i = 1; i < t.length; i++) { const d = t[i] - t[i - 1]; if (d > maxGap) maxGap = d; if (i % st === 0 && d > 0) dts.push(d); }
+  dts.sort((a, b) => a - b);
+  const mdt = dts.length ? dts[dts.length >> 1] : NaN;
+  const F0 = Ms[0], off0 = F0.toff || 0;
+  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT,
+    col: `${groupName(F0)}: ${F0.headers[ci]}`, tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
 }
-
 /* ---------- 공통 시간축 ---------- */
-function resample(sig, G, gridDt) {
-  const out = new Float64Array(G.length).fill(NaN);
+function resample(sig, G, gridDt, Type = Float64Array) {
+  const out = new Type(G.length).fill(NaN);
   const T = sig.t, V = sig.v, n = T.length;
   if (!n) return out;
   const gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (sig.mdt || 0), 2 * gridDt);
@@ -211,23 +252,28 @@ function resample(sig, G, gridDt) {
   }
   return out;
 }
+const GRID_MAX = 1.5e6;   // 공통 시간축 최대 점 수 (12시간 시험이면 약 34 Hz)
 function buildGrid() {
   let ts = Infinity, te = -Infinity;
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
   if (!isFinite(ts)) throw new Error('유효한 (시간, 값) 샘플이 없습니다. 시간 열 형식을 확인하세요.');
-  // 0 = 자동: 가장 빠른 신호 주기(최대 50 Hz) — WOW 등 빠른 신호의 시점 분해능 유지
+  const dur = Math.max(te - ts, 1);
+  if (dur > 3 * 86400) throw new Error(`자료 길이가 ${f(dur / 3600, 0)}시간입니다. 시간 열·시각 보정이 맞는지 확인하세요.`);
+  // 0 = 자동: 가장 빠른 신호 주기(최대 50 Hz), 단 긴 시험은 점 수 제한. 이착륙 시각은 원본 WOW 샘플로 따로 다듬음
   let hz = +S.cfg.gridHz;
-  if (!(hz > 0)) { const mx = Math.max(...Object.values(S.sig).map(s => isFinite(s.hz) ? s.hz : 0)); hz = Math.min(50, Math.max(1, Math.round(mx))) || 10; }
-  let N = Math.floor((te - ts) * hz) + 1;
-  if (N > 3e6) { hz = 3e6 / (te - ts); N = Math.floor((te - ts) * hz) + 1; msg(`데이터가 길어 공통 시간축을 ${hz.toFixed(2)} Hz로 낮췄습니다.`); }
+  if (!(hz > 0)) {
+    const mx = Math.max(...Object.values(S.sig).map(s => isFinite(s.hz) ? s.hz : 0));
+    hz = Math.min(50, Math.max(1, Math.round(mx)) || 10, Math.max(1, Math.floor(GRID_MAX / dur)));
+  }
+  if (dur * hz > 3e6) hz = 3e6 / dur;
+  const N = Math.floor(dur * hz) + 1;
   const G = new Float64Array(N);
   for (let i = 0; i < N; i++) G[i] = ts + i / hz;
   const v = {};
-  for (const [k, s] of Object.entries(S.sig)) v[k] = resample(s, G, 1 / hz);
-  S.grid = { t: G, dt: 1 / hz, hz, v, N };
+  for (const [k, s] of Object.entries(S.sig)) v[k] = resample(s, G, 1 / hz, HIGH_PREC.has(k) || s.v instanceof Float64Array ? Float64Array : Float32Array);
+  S.grid = { t: G, dt: 1 / hz, hz: +hz.toFixed(3), v, N };
   S.t0 = ts;
 }
-
 /* ---------- 거리 ---------- */
 function hav(la1, lo1, la2, lo2) {
   const R = 6371008.8, r = Math.PI / 180;
@@ -276,6 +322,24 @@ function rwyDir(G, i0, i1) {
   if (!G || !lat || i0 < 0 || i1 < 0) return 1;
   const a = rwyPos(G, lat[i0], lon[i0], 1).along, b = rwyPos(G, lat[i1], lon[i1], 1).along;
   return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
+}
+
+/* 원본 샘플 값(연속값=선형보간, 상태값=직전값) */
+function sigAt(key, t) {
+  const s = S.sig[key]; if (!s || !s.n || !isFinite(t)) return NaN;
+  const j = lowerBound(s.t, t);
+  if (j < s.n && s.t[j] === t) return s.v[j];
+  if (s.kind === 'disc') return j > 0 ? s.v[j - 1] : NaN;
+  if (j === 0 || j >= s.n) return NaN;
+  const t0 = s.t[j - 1], t1 = s.t[j], gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s.mdt || 0), 0.2);
+  if (t1 - t0 > gap) return NaN;
+  return s.v[j - 1] + (s.v[j] - s.v[j - 1]) * (t - t0) / (t1 - t0);
+}
+/* 원본 샘플에서 상태가 isNew 로 바뀐 시각들 (바뀐 뒤 첫 샘플 시각) */
+function rawEdges(key, t0, t1, isNew) {
+  const s = S.sig[key], out = []; if (!s) return out;
+  for (let j = Math.max(1, lowerBound(s.t, t0)); j < s.n && s.t[j] <= t1; j++) if (isNew(s.v[j]) && !isNew(s.v[j - 1])) out.push(s.t[j]);
+  return out;
 }
 
 /* ---------- 이착륙 ---------- */
@@ -329,20 +393,17 @@ function computeEvents() {
     st[i] = state; ph[i] = state === 1 ? PH.taxi : state === 0 ? PH.air : PH.unk;
   }
   const H = V.radalt, alt = V.alt_msl || V.alt_wgs, gs = V.gs, G = rwyGeom();
-  const snap = (i, dir) => {
-    if (i < 0 || i >= N) return null;
-    const o = { i, t: g.t[i], lat: V.lat?.[i], lon: V.lon?.[i], gs: gs?.[i], eas: V.eas?.[i], radalt: H?.[i],
-      alt_msl: V.alt_msl?.[i], alt_wgs: V.alt_wgs?.[i], mode: V.mode?.[i], brake: V.brake?.[i] };
-    for (const [k] of WHEELS) o[k] = V[k]?.[i];
+  // 지점 값은 원본 샘플에서 (공통 시간축보다 정밀)
+  const SNAPK = ['lat', 'lon', 'gs', 'eas', 'radalt', 'alt_msl', 'alt_wgs', 'mode', 'brake', ...WHEELS.map(w => w[0])];
+  const snapT = (t, dir, i) => {
+    if (!isFinite(t)) return null;
+    const o = { i: i ?? Math.round((t - g.t[0]) / dt), t };
+    for (const k of SNAPK) o[k] = sigAt(k, t);
     Object.assign(o, rwyPos(G, o.lat, o.lon, dir));
     return o;
   };
-  const wheelEdge = (k, from, to, toVal, lastOne) => {      // 바퀴 k가 toVal로 바뀐 시점
-    const a = Wh[k]; if (!a) return -1;
-    let r = -1;
-    for (let i = Math.max(1, from); i <= Math.min(N - 1, to); i++) if (a[i] === toVal && a[i - 1] === 1 - toVal) { r = i; if (!lastOne) break; }
-    return r;
-  };
+  const snap = (i, dir) => (i < 0 || i >= N) ? null : snapT(g.t[i], dir, i);
+  const onG = v => eq(v, c.wowGround);
   const maxCross = (a, b, dir) => {
     if (!G || !V.lat || a < 0 || b < a) return NaN;
     let mx = 0; for (let i = a; i <= b; i++) { const x = rwyPos(G, V.lat[i], V.lon[i], dir).cross; if (Math.abs(x) > Math.abs(mx)) mx = x; }
@@ -366,14 +427,26 @@ function computeEvents() {
     for (let i = R; i < L; i++) ph[i] = PH.to_roll;
     if (C > 0) for (let i = L; i <= C; i++) ph[i] = PH.to_air;
     const dir = rwyDir(G, R, L);
-    const wh = {};
-    for (const [wk_] of WHEELS) { const j = wheelEdge(wk_, R, L, 0, true); if (j >= 0) wh[wk_] = snap(j, dir); }
-    const pts = { R: snap(R, dir), L: snap(L, dir), C: snap(C, dir) };
-    for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snap(cand[o], dir);
+    // 바퀴별 떨어진 시각(원본 WOW) → 이륙 = 마지막 바퀴가 떨어진 시각
+    const wh = {}, offs = [];
+    for (const [wk_] of WHEELS) {
+      const e = rawEdges(wk_, g.t[R] - 1, g.t[L] + 2 * dt, v => !onG(v));
+      if (e.length) { const te = e[e.length - 1]; wh[wk_] = snapT(te, dir); offs.push(te); }
+    }
+    const tL = offs.length ? Math.max(...offs) : g.t[L];
+    const candT = {};
+    for (const o of ['brake', 'mode']) if (cand[o] !== undefined) {
+      const isNew = o === 'brake' ? (v => eq(v, c.brakeRel)) : (v => eq(v, ato));
+      const e = rawEdges(o, g.t[cand[o]] - 2 * dt, g.t[cand[o]] + dt, isNew);
+      candT[o] = e.length ? e[e.length - 1] : g.t[cand[o]];
+    }
+    if (cand.gs !== undefined) candT.gs = g.t[cand.gs];
+    const pts = { R: snapT(used ? candT[used] : g.t[R], dir, R), L: snapT(tL, dir, L), C: snap(C, dir) };
+    for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snapT(candT[o], dir, cand[o]);
     return {
       type: 'to', k: k + 1, R, L, C, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir,
       rollGS: distGS(R, L), rollGeo: distGeo(R, L), airGS: distGS(L, C), airGeo: distGeo(L, C),
-      totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: (L - R) * dt, airT: C > 0 ? (C - L) * dt : NaN,
+      totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: pts.L.t - pts.R.t, airT: C > 0 ? g.t[C] - pts.L.t : NaN,
       maxCross: maxCross(R, L, dir), pts, wh,
     };
   });
@@ -391,13 +464,19 @@ function computeEvents() {
     let sink = NaN;
     if (h && D - kk >= 0) { const a = h(D - kk), b = h(D); if (isFinite(a) && isFinite(b)) sink = (a - b) / (kk * dt); }
     const dir = rwyDir(G, A > 0 ? A : Math.max(0, D - Math.round(3 / dt)), E > D ? E : D);
+    // 접지 시각을 원본 WOW 샘플로 다듬음
+    const firsts = tdKeys.filter(k => S.sig[k]).map(k => rawEdges(k, g.t[D] - 2 * dt, g.t[D] + dt, onG)[0]).filter(x => x !== undefined);
+    const tD = firsts.length ? (c.tdRef === 'mainBoth' ? Math.max(...firsts) : Math.min(...firsts)) : g.t[D];
     const wh = {};
-    for (const [wk_] of WHEELS) { const j = wheelEdge(wk_, Math.max(prevL + 1, D - bw), E, 1, false); if (j >= 0) wh[wk_] = snap(j, dir); }
+    for (const [wk_] of WHEELS) {
+      const e = rawEdges(wk_, Math.max(g.t[prevL], tD - (c.tdRef === 'mainBoth' ? c.bounceWin : 2 * dt)), g.t[E] + dt, onG);
+      if (e.length) wh[wk_] = snapT(e[0], dir);
+    }
     return {
       type: 'ld', k: k + 1, A, D, E, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k],
       airGS: distGS(A, D), airGeo: distGeo(A, D), rollGS: distGS(D, E), rollGeo: distGeo(D, E),
-      totGS: distGS(A, E), rollT: (E - D) * dt, airT: A > 0 ? (D - A) * dt : NaN, sink,
-      maxCross: maxCross(D, E, dir), pts: { A: snap(A, dir), D: snap(D, dir), E: snap(E, dir) }, wh,
+      totGS: distGS(A, E), rollT: g.t[E] - tD, airT: A > 0 ? tD - g.t[A] : NaN, sink,
+      maxCross: maxCross(D, E, dir), pts: { A: snap(A, dir), D: snapT(tD, dir, D), E: snap(E, dir) }, wh,
     };
   });
   S.ev = { st, ph, lifts, tds, TO, LD, wowSrc, rwy: G };
@@ -452,7 +531,7 @@ function timeCols(F) {
   F.headers.forEach((h, ci) => {
     if (h === F.tcol || TIME_HDR.test(h)) { out.push(ci); return; }
     let n = 0, ok = 0;
-    for (let i = 0; i < F.rows.length && n < 50; i++) { const v = F.rows[i][ci]; if (v && v.trim()) { n++; if (/\d:\d{2}:\d{2}/.test(v)) ok++; } }
+    for (let i = 0; i < F.sample.length && n < 50; i++) { const v = F.sample[i][ci]; if (v && v.trim()) { n++; if (/\d:\d{2}:\d{2}/.test(v)) ok++; } }
     if (n && ok === n) out.push(ci);
   });
   return (F._tc = out);
@@ -461,13 +540,12 @@ function prefixLen(a, b) { a = a.toUpperCase(); b = b.toUpperCase(); let i = 0; 
 function autoTime(F, ci) {
   const def = F.headers.indexOf(F.tcol), tcs = timeCols(F).filter(tc => tc !== ci);
   if (tcs.length <= 1) return tcs.length ? (def >= 0 ? def : tcs[0]) : def;
-  const step = Math.max(1, Math.floor(F.rows.length / 20000));
   let best = def, bs = -1;
   for (const tc of tcs) {
     let cov = 0;
-    for (let i = 0; i < F.rows.length; i += step) {
-      const v = F.rows[i][ci]; if (v === undefined || !v.trim()) continue;
-      const t = F.rows[i][tc]; if (t !== undefined && t.trim()) cov++;
+    for (const r of F.sample) {
+      const v = r[ci]; if (v === undefined || !v.trim()) continue;
+      const t = r[tc]; if (t !== undefined && t.trim()) cov++;
     }
     const sc = cov * 1000 + prefixLen(F.headers[tc], F.headers[ci]) + (tc === def ? 0.5 : 0);
     if (sc > bs) { bs = sc; best = tc; }
@@ -482,6 +560,11 @@ function setAutoTmap(key) {      // 기본 시간 열과 다른 열이 더 맞�
 
 /* ---------- 매핑 UI (여러 파일) ----------
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음 */
+/* 열 구성이 같은 파일(시간대별로 나뉜 기록 등)은 한 묶음으로 보고 시간 순으로 이어 붙임 */
+const gkey = F => F.headers.join('\u0001');
+function members(F) { return S.cfg.concatSame ? S.files.filter(G => gkey(G) === gkey(F)) : [F]; }
+const isRep = F => members(F)[0] === F;
+function groupName(F) { const m = members(F); return m.length > 1 ? `${m[0].name} 외 ${m.length - 1}개(이어 붙임)` : F.name; }
 const ref = (fi, h) => `${fi}::${h}`;
 function unref(r) {
   if (!r) return null;
@@ -491,13 +574,13 @@ function unref(r) {
   return ci < 0 ? null : { F, fi: +r.slice(0, k), h, ci };
 }
 const refName = r => { const u = unref(r); return u ? `${u.F.name}: ${u.h}` : ''; };
-function findRef(h) { const fi = S.files.findIndex(F => F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
+function findRef(h) { const fi = S.files.findIndex(F => isRep(F) && F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
 function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
-  const multi = S.files.length > 1;
+  const multi = S.files.filter(isRep).length > 1;
   return `<option value="">${noneLabel}</option>` + S.files.map((F, fi) => {
-    if (onlyFi >= 0 && fi !== onlyFi) return '';
+    if ((onlyFi >= 0 && fi !== onlyFi) || (onlyFi < 0 && !isRep(F))) return '';
     const opts = F.headers.map(h => { const r = ref(fi, h); return `<option value="${esc(r)}"${r === sel ? ' selected' : ''}>${esc(h)}</option>`; }).join('');
-    return multi ? `<optgroup label="${esc(F.name)}">${opts}</optgroup>` : opts;
+    return multi ? `<optgroup label="${esc(groupName(F))}">${opts}</optgroup>` : opts;
   }).join('');
 }
 function guessMapping() {
@@ -524,29 +607,32 @@ function guessMapping() {
     if (S.map[fd.key]) continue;
     for (const re of GUESS[fd.key] || []) {
       let hit = '';
-      for (const [fi, F] of S.files.entries()) { const h = F.headers.find(h => !used.has(ref(fi, h)) && re.test(h)); if (h) { hit = ref(fi, h); break; } }
+      for (const [fi, F] of S.files.entries()) { if (!isRep(F)) continue; const h = F.headers.find(h => !used.has(ref(fi, h)) && re.test(h)); if (h) { hit = ref(fi, h); break; } }
       if (hit) { S.map[fd.key] = hit; used.add(hit); break; }
     }
   }
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
-  S.extras = S.extras.filter(valid);
+  S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F));
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r)) S.extras.push(r); }
 }
+function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
 function renderFiles() {
-  $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
-    S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td class="num">${F.rows.length.toLocaleString()}</td><td class="num">${F.headers.length}</td>
-      <td><select data-ftime="${fi}"><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
+  $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
+    S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
+      <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
+      <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"></td>
-      <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])}` : ''}</td>
+      <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}">빼기</button></td></tr>`).join('')
     : '<tr><td class="muted">위에서 CSV 파일을 여세요(여러 개를 한 번에 골라도 되고, 나눠서 추가해도 됩니다).</td></tr>';
   $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
-  $('#fileInfo').textContent = S.files.length ? `파일 ${S.files.length}개 · ${S.files.reduce((a, F) => a + F.rows.length, 0).toLocaleString()}행` : '';
+  const tot = S.files.reduce((a, F) => a + F.blob.size, 0);
+  $('#fileInfo').textContent = S.files.length ? `파일 ${S.files.length}개 · ${fmtSize(tot)}` : '';
 }
 function renderPreview() {
   const F = S.files[+$('#previewSel').value || 0];
   if (!F) { $('#preview').innerHTML = ''; return; }
-  $('#preview').innerHTML = `<table><tr>${F.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${F.rows.slice(0, 8).map(r => `<tr>${F.headers.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('#preview').innerHTML = `<table><tr>${F.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${F.sample.slice(0, 8).map(r => `<tr>${F.headers.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 function tmapOptions(key) {
   const u = unref(S.map[key]);
@@ -566,12 +652,15 @@ function renderMapping() {
   renderPreview();
 }
 function renderExtraList() {
-  const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.length > 1;
+  const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.filter(isRep).length > 1;
   const items = [];
-  for (const [fi, F] of S.files.entries()) for (const h of F.headers) {
-    if (q && !h.toLowerCase().includes(q)) continue;
-    const r = ref(fi, h);
-    items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(F.name)}:</span> ` : ''}${esc(h)}</label>`);
+  for (const [fi, F] of S.files.entries()) {
+    if (!isRep(F)) continue;
+    for (const h of F.headers) {
+      if (q && !h.toLowerCase().includes(q)) continue;
+      const r = ref(fi, h);
+      items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(groupName(F))}:</span> ` : ''}${esc(h)}</label>`);
+    }
   }
   $('#extraList').innerHTML = items.join('') || '<span class="muted">없음</span>';
 }
@@ -610,13 +699,16 @@ function cfgFromUI() {
 }
 
 /* ---------- 분석 실행 ---------- */
-function runAnalysis() {
+async function runAnalysis() {
+  if (S.busy) return;
+  S.busy = true; $('#btnApply').disabled = true;
+  const t0 = performance.now();
   try {
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
     readMapping();
     cfgFromUI();
-    if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { S.files.forEach(parseFile); guessMapping(); renderMapping(); readMapping(); }
-    if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.timeCache = {};
+    if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { await Promise.all(S.files.map(parseFile)); guessMapping(); renderMapping(); readMapping(); }
+    if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.cache = {};
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
     const timeIdx = (u, tref) => {
       const t = unref(tref);
@@ -625,22 +717,49 @@ function runAnalysis() {
       if (ci < 0) throw new Error(`"${u.F.name}" 파일의 기본 시간 열을 지정하세요.`);
       return ci;
     };
-    S.sig = {};
+    // 읽을 열 계획
+    const plan = [];
     for (const fd of FIELDS) {
       const u = unref(S.map[fd.key]); if (!u) continue;
-      S.sig[fd.key] = extractSignal(u.F, u.ci, timeIdx(u, S.tmap[fd.key]), fd.kind, fd.label, fd.unit);
+      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit });
     }
     for (const r of S.extras) {
       const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
-      S.sig['x:' + r] = extractSignal(u.F, u.ci, timeIdx(u, ''), 'cont', S.files.length > 1 ? `${u.h} (${u.F.name})` : u.h, '');
+      plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: timeIdx(u, ''), kind: 'cont', label: S.files.length > 1 ? `${u.h} (${u.F.name})` : u.h, unit: '' });
     }
+    // 파일마다 필요한 열만 한 번에 읽기 (이미 읽은 열은 재사용)
+    for (const [fi, F] of S.files.entries()) {
+      const mine = plan.filter(p => members(p.F).includes(F));
+      const keep = new Set(mine.map(p => pairKey(p.ci, p.tci, p.kind)));
+      for (const k of Object.keys(F.cache)) if (!keep.has(k)) delete F.cache[k];
+      const need = [...new Map(mine.filter(p => !F.cache[pairKey(p.ci, p.tci, p.kind)])
+        .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc' }])).values()];
+      if (need.length) await extractPairs(F, need, x => msg(`읽는 중 (${fi + 1}/${S.files.length}) ${F.name} · ${fmtSize(F.blob.size)} · ${Math.round(x * 100)}%`));
+    }
+    msg('계산 중…'); await new Promise(r => setTimeout(r, 0));
+    // 밤샘 시험: 시각(HH:MM:SS)만 있는 파일끼리 자정 전후로 하루 어긋난 것을 맞춤 (기준 = 파일 시작시각의 중앙값)
+    const starts = [];
+    for (const F of S.files) {
+      F.dayShift = 0; F._st = Infinity;
+      for (const c of Object.values(F.cache)) if (c.t.length) F._st = Math.min(F._st, c.t[0] + (F.toff || 0));
+      if (isFinite(F._st)) starts.push(F._st);
+    }
+    starts.sort((a, b) => a - b);
+    const refT = starts[starts.length >> 1];
+    let dayNote = '';
+    if (S.cfg.dayAlign && starts.length && Math.abs(refT) < 3 * 86400) {
+      const moved = [];
+      for (const F of S.files) if (isFinite(F._st)) { const k = Math.round((refT - F._st) / 86400); if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); } }
+      if (moved.length) dayNote = ` · 자정 넘김 맞춤: ${moved.join(', ')}`;
+    }
+    for (const F of S.files) F.range = null;
+    S.sig = {};
+    for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key);
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) delete S.sig[k];
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
-    // 파일별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
-    for (const F of S.files) F.range = null;
-    for (const s of Object.values(S.sig)) { const F = S.files.find(x => x.name === s.file); if (F) F.range = F.range ? [Math.min(F.range[0], s.t[0]), Math.max(F.range[1], s.t[s.n - 1])] : [s.t[0], s.t[s.n - 1]]; }
-    const used = S.files.filter(F => F.range);
-    const noOv = used.filter(F => used.some(G => G !== F && (F.range[1] < G.range[0] || G.range[1] < F.range[0])));
+    // 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
+    const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))] } : null; }).filter(Boolean);
+    const noOv = used.filter(a => used.some(b => b !== a && (a.r[1] < b.r[0] || b.r[1] < a.r[0]))).map(a => ({ name: groupName(a.F) }));
     buildGrid();
     computeEvents();
     computeModes();
@@ -653,33 +772,45 @@ function runAnalysis() {
     for (const b of $$('#tabs button')) b.disabled = false;
     for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode']) $(id).disabled = false;
     $('#btnExpMode').disabled = !S.modes;
-    const n = S.ev.TO.length, l = S.ev.LD.length;
-    msg(`분석 완료: 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
+    const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
+    msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
-      + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : ''), 'ok');
+      + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : '') + dayNote, 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
     if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')} → 그 항목의 시간 열을 확인하세요.`, 'err');
     if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
     showTab('ts');
   } catch (e) {
     console.error(e);
-    msg('오류: ' + e.message, 'err');
+    msg('오류: ' + (e && e.name === 'RangeError' ? '메모리가 부족합니다. 추가 신호를 줄이거나 공통 시간축 주기를 낮춰 보세요. (' + e.message + ')' : e.message), 'err');
+  } finally {
+    S.busy = false; $('#btnApply').disabled = !S.files.length;
   }
 }
-
 /* ---------- 그래프 공통 ---------- */
-const tx = t => (S.cfg.timeDisp === 'clock' ? (t + S.cfg.tOffset) * 1000 : t - S.t0);
+/* 시간 표시: elapsed = 경과 초, hms = 경과 시:분:초, clock = 시각 */
+const tx = t => (S.cfg.timeDisp === 'clock' ? (t + S.cfg.tOffset) * 1000 : S.cfg.timeDisp === 'hms' ? (t - S.t0) * 1000 : t - S.t0);
+function fromTx(x) {
+  if (S.cfg.timeDisp === 'elapsed') return +x + S.t0;
+  let ms = x;
+  if (typeof x !== 'number') { let s = String(x).replace(' ', 'T'); if (s.length <= 10) s += 'T00:00:00'; ms = Date.parse(s + 'Z'); }
+  return S.cfg.timeDisp === 'clock' ? ms / 1000 - S.cfg.tOffset : ms / 1000 + S.t0;
+}
+function hms(x, d = 2) {
+  const neg = x < 0; x = Math.abs(x);
+  const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x % 60;
+  return `${neg ? '-' : ''}${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
+}
 function fmtT(t) {
   if (!isFinite(t)) return '-';
-  if (S.cfg.timeDisp !== 'clock') return f(t - S.t0, 2) + ' s';
-  let x = ((t + S.cfg.tOffset) % 86400 + 86400) % 86400;
-  const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x % 60;
-  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
+  if (S.cfg.timeDisp === 'clock') return hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400);
+  if (S.cfg.timeDisp === 'hms') return '+' + hms(t - S.t0);
+  return f(t - S.t0, 2) + ' s';
 }
 function timeAxis(range) {
-  const a = S.cfg.timeDisp === 'clock'
-    ? { type: 'date', tickformat: '%H:%M:%S', hoverformat: '%H:%M:%S.%L', title: { text: '시각' } }
-    : { type: 'linear', title: { text: '경과시간 (s)' }, hoverformat: '.2f' };
+  const a = S.cfg.timeDisp === 'elapsed'
+    ? { type: 'linear', title: { text: '경과시간 (s)' }, hoverformat: '.2f' }
+    : { type: 'date', tickformat: '%H:%M:%S', hoverformat: '%H:%M:%S.%L', title: { text: S.cfg.timeDisp === 'clock' ? '시각' : '경과시간 (시:분:초)' } };
   if (range) a.range = range.map(tx);
   return a;
 }
@@ -700,7 +831,28 @@ function sigSeries(key, src, range) {
   let T, Y;
   if (src === 'grid') { T = S.grid.t; Y = S.grid.v[key]; } else { T = s.t; Y = s.v; }
   if (range) { const a = Math.max(0, lowerBound(T, range[0]) - 1), b = Math.min(T.length, lowerBound(T, range[1]) + 1); T = T.subarray(a, b); Y = Y.subarray(a, b); }
-  return { key, name: s.label, unit: s.unit, T, Y, disc: s.kind === 'disc' };
+  return { key, name: s.label, unit: s.unit, T, Y, disc: s.kind === 'disc', gap: src === 'grid' ? Infinity : Math.max(5 * (s.mdt || 0), 0.5) };
+}
+/* 긴 자료: 화면에 보이는 구간을 구간별 최소·최대값으로 줄여 그림 (확대하면 원본 해상도로 다시 그림) */
+const MAXPTS = 5000;
+function decim(T, Y, a, b, gap = Infinity) {
+  const n = b - a, X = [], V = [];
+  if (n <= MAXPTS * 2) {
+    for (let i = a; i < b; i++) {
+      if (i > a && T[i] - T[i - 1] > gap) { X.push(tx((T[i] + T[i - 1]) / 2)); V.push(NaN); }   // 자료 끊김은 선을 끊음
+      X.push(tx(T[i])); V.push(Y[i]);
+    }
+    return [X, V, false];
+  }
+  const step = n / MAXPTS;
+  for (let k = 0; k < MAXPTS; k++) {
+    const s = a + Math.floor(k * step), e = Math.min(b, a + Math.floor((k + 1) * step));
+    let mi = -1, ma = -1;
+    for (let i = s; i < e; i++) { const y = Y[i]; if (y !== y) continue; if (mi < 0 || y < Y[mi]) mi = i; if (ma < 0 || y > Y[ma]) ma = i; }
+    if (mi < 0) { X.push(tx(T[s])); V.push(NaN); continue; }
+    for (const i of mi < ma ? [mi, ma] : mi > ma ? [ma, mi] : [mi]) { X.push(tx(T[i])); V.push(Y[i]); }
+  }
+  return [X, V, true];
 }
 function eventMarks(only) {
   const out = [];
@@ -713,28 +865,40 @@ function eventMarks(only) {
 /* 그래프 자리에 안내문 표시 / 제거 (Plotly 상태를 깨지 않도록 purge 후) */
 function note(div, t) { Plotly.purge(div); div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
-/* 여러 신호를 시간축을 공유해 쌓아 그림. 시간축 세로/가로 선택 */
+/* 여러 신호를 시간축을 공유해 쌓아 그림. 시간축 세로/가로 선택. 확대/이동하면 그 구간을 다시 그림 */
+function spTraces(series, range) {
+  const vert = S.cfg.tVertical;
+  let reduced = false;
+  const data = series.map((s, k) => {
+    const ax = k === 0 ? '' : String(k + 1);
+    let a = 0, b = s.T.length;
+    if (range) { a = Math.max(0, lowerBound(s.T, range[0]) - 1); b = Math.min(s.T.length, lowerBound(s.T, range[1]) + 1); }
+    const [X, Y, red] = decim(s.T, s.Y, a, b, s.gap);
+    reduced = reduced || red;
+    const tr = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', name: s.name,
+      line: { width: 1.3, shape: s.disc ? 'hv' : 'linear', color: s.color || MODE_COLORS[k % MODE_COLORS.length] }, connectgaps: false };
+    if (vert) { tr.x = Y; tr.y = X; tr.xaxis = 'x' + ax; tr.yaxis = 'y'; }
+    else { tr.x = X; tr.y = Y; tr.xaxis = 'x'; tr.yaxis = 'y' + ax; }
+    return tr;
+  });
+  return { data, reduced };
+}
 function stackPlot(div, series, opt = {}) {
   const n = series.length;
   if (!n) { note(div, '신호를 선택하세요.'); return; }
   clearNote(div);
   const vert = S.cfg.tVertical, gap = 0.03;
-  const data = [], shapes = [], ann = [];
+  const shapes = [], ann = [];
   const layout = { margin: { l: 70, r: 20, t: vert ? 70 : 20, b: 50 }, showlegend: false, shapes, annotations: ann,
-    hovermode: vert ? 'y unified' : 'x unified', hoversubplots: 'axis', dragmode: 'zoom' };
+    hovermode: vert ? 'y unified' : 'x unified', hoversubplots: 'axis', dragmode: 'zoom', uirevision: Math.random() };
   series.forEach((s, k) => {
     const ax = k === 0 ? '' : String(k + 1);
     const lo = vert ? k / n : 1 - (k + 1) / n, hi = lo + 1 / n - gap;
-    const TX = Array.from(s.T, tx);
-    const Y = s.Y;
     const lbl = s.unit ? `${s.name} [${s.unit}]` : s.name;
-    const tr = { type: Y.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', name: s.name,
-      line: { width: 1.3, shape: s.disc ? 'hv' : 'linear', color: s.color || MODE_COLORS[k % MODE_COLORS.length] }, connectgaps: false };
     const valAx = { domain: [Math.max(0, lo + (vert ? gap / 2 : 0)), Math.min(1, hi + (vert ? gap / 2 : 0))], title: { text: lbl, font: { size: 11 } }, zeroline: false };
     if (s.key === 'mode' && S.modes) { valAx.tickmode = 'array'; valAx.tickvals = S.modes.values; valAx.ticktext = S.modes.values.map(modeName); if (S.cfg.tVertical) { valAx.tickangle = -90; valAx.tickfont = { size: 9 }; } }
-    if (vert) { tr.x = Y; tr.y = TX; tr.xaxis = 'x' + ax; tr.yaxis = 'y'; layout['xaxis' + ax] = Object.assign(valAx, { anchor: 'y', side: 'top' }); }
-    else { tr.x = TX; tr.y = Y; tr.xaxis = 'x'; tr.yaxis = 'y' + ax; layout['yaxis' + ax] = Object.assign(valAx, { anchor: 'x' }); }
-    data.push(tr);
+    if (vert) layout['xaxis' + ax] = Object.assign(valAx, { anchor: 'y', side: 'top' });
+    else layout['yaxis' + ax] = Object.assign(valAx, { anchor: 'x' });
   });
   const ta = timeAxis(opt.range);
   if (vert) { if (S.cfg.tReverse) ta.autorange = opt.range ? undefined : 'reversed'; if (S.cfg.tReverse && ta.range) ta.range = ta.range.slice().reverse(); layout.yaxis = ta; }
@@ -753,9 +917,27 @@ function stackPlot(div, series, opt = {}) {
       [tRef]: tx(e.t), [oRef]: vert ? 0 : 1, [vert ? 'xanchor' : 'yanchor']: vert ? 'left' : 'bottom', [vert ? 'yanchor' : 'xanchor']: vert ? 'bottom' : 'left', textangle: vert ? 0 : -90 });
   }
   layout.height = vert ? Math.max(650, window.innerHeight - 170) : Math.max(380, n * 150 + 80);
-  Plotly.react(div, data, layout, { responsive: true, displaylogo: false, scrollZoom: true });
+  const { data, reduced } = spTraces(series, opt.range);
+  div._sp = { series, opt, busy: false };
+  if (opt.hint) opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 확대하면 원본 샘플로 다시 그립니다.' : '';
+  Plotly.react(div, data, layout, { responsive: true, displaylogo: false, scrollZoom: true }).then(() => {
+    if (div._spBound) return;
+    div._spBound = true;
+    div.on('plotly_relayout', ev => {
+      const sp = div._sp; if (!sp || sp.busy) return;
+      const ax = S.cfg.tVertical ? 'yaxis' : 'xaxis';
+      let r;
+      if (ev[ax + '.autorange']) r = sp.opt.range || null;
+      else if (ev[ax + '.range[0]'] !== undefined) r = [fromTx(ev[ax + '.range[0]']), fromTx(ev[ax + '.range[1]'])].sort((a, b) => a - b);
+      else if (ev[ax + '.range']) r = ev[ax + '.range'].map(fromTx).sort((a, b) => a - b);
+      else return;
+      const { data, reduced } = spTraces(sp.series, r);
+      if (sp.opt.hint) sp.opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
+      sp.busy = true;
+      Plotly.react(div, data, div.layout).then(() => { sp.busy = false; });
+    });
+  });
 }
-
 /* ---------- 2. 시간 그래프 ---------- */
 function renderTsControls() {
   $('#tsSignals').innerHTML = Object.entries(S.sig).map(([k, s]) =>
@@ -770,18 +952,16 @@ function renderTs() {
   const src = $('input[name=tsSrc]:checked').value;
   const filt = S.modes && S.tsModeSel.length < S.modes.values.length;
   const series = S.tsSel.map(k => {
-    const s = sigSeries(k, src, S.tsRange);
+    const s = sigSeries(k, src, null);
     if (filt) {
-      const md = modeAtTimes(s.T);
-      const keep = new Set(S.tsModeSel);
+      const md = modeAtTimes(s.T), keep = new Set(S.tsModeSel);
       s.Y = Float64Array.from(s.Y, (y, i) => keep.has(md[i]) ? y : NaN);
     }
     return s;
   });
-  stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange });
+  stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint') });
   S.tsRange = null;
 }
-
 /* ---------- 3. 궤적 ---------- */
 function trackTraces(a, b, colorBy, step = 1) {
   const g = S.grid, V = g.v, out = [];
@@ -838,7 +1018,7 @@ function renderTrack() {
   if (!S.grid.v.lat || !S.grid.v.lon) { note(div, '위도·경도 열을 지정하세요.'); return; }
   clearNote(div);
   const colorBy = $('input[name=trkColor]:checked').value;
-  const step = Math.max(1, Math.ceil(S.grid.N / 150000));
+  const step = Math.max(1, Math.ceil(S.grid.N / 60000));
   const data = trackTraces(0, S.grid.N - 1, colorBy, step);
   data.unshift(...rwyTraces());
   if ($('#trkEvents').checked) data.push(...eventPointTraces([...S.ev.TO, ...S.ev.LD]));
@@ -1002,7 +1182,7 @@ function renderModes() {
   // 타임라인
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  if (alt) { const s = S.sig[alt]; data.push({ type: s.n > 15000 ? 'scattergl' : 'scatter', mode: 'lines', x: Array.from(s.t, tx), y: s.v, name: s.label, line: { color: '#5f6368', width: 1.2 }, xaxis: 'x', yaxis: 'y2' }); }
+  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: '#5f6368', width: 1.2 }, xaxis: 'x', yaxis: 'y2' }); }
   for (const v of M.values) {
     const x = [], y = [];
     for (const sg of M.segs) if (sg.val === v) { x.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); y.push(modeName(v), modeName(v), null); }
@@ -1034,8 +1214,7 @@ function renderModes() {
       <td>${fmtT(g.t[sg.s])}</td><td>${fmtT(g.t[sg.e] + g.dt)}</td><td class="num">${f(sg.dur, 1)}</td>
       <td>${sg.pc.map((c, pi) => c ? `${PHASES[pi][1]} ${f(c * g.dt, 1)}s` : '').filter(Boolean).join(', ')}</td></tr>`).join('');
 }
-function fmtDur(s) { if (!isFinite(s)) return '-'; const m = Math.floor(s / 60); return m ? `${m}분 ${f(s % 60, 1)}초` : `${f(s, 1)}초`; }
-
+function fmtDur(s) { if (!isFinite(s)) return '-'; s = Math.round(s * 10) / 10; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}시간 ${m}분 ${f(x, 0)}초` : m ? `${m}분 ${f(x, 1)}초` : `${f(x, 1)}초`; }
 /* ---------- 6. 정보 ---------- */
 function renderInfo() {
   $('#infoTable').innerHTML = `<tr><th>신호</th><th>값 열</th><th>시간 열</th><th class="num">샘플 수</th><th class="num">주기 (Hz)</th><th class="num">간격 중앙값 (s)</th><th class="num">최대 공백 (s)</th><th>시작</th><th>끝</th></tr>` +
@@ -1070,9 +1249,15 @@ const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function exportGrid() {
   const g = S.grid, keys = Object.keys(g.v);
-  const lines = [['time_abs_s', 'time_elapsed_s', 'phase', ...keys.map(k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : ''))].map(csvCell).join(',')];
-  for (let i = 0; i < g.N; i++) lines.push([g.t[i].toFixed(4), (g.t[i] - S.t0).toFixed(4), PHASES[S.ev.ph[i]][0], ...keys.map(k => isFinite(g.v[k][i]) ? +g.v[k][i].toFixed(7) : '')].join(','));
-  download(`${base()}_공통시간축_${g.hz}Hz.csv`, lines.join('\n'));
+  const parts = ['\uFEFF' + ['time_abs_s', 'time', 'phase', ...keys.map(k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : ''))].map(csvCell).join(',') + '\n'];
+  let buf = [];
+  for (let i = 0; i < g.N; i++) {
+    buf.push([g.t[i].toFixed(4), fmtT(g.t[i]), PHASES[S.ev.ph[i]][0], ...keys.map(k => isFinite(g.v[k][i]) ? +g.v[k][i].toFixed(HIGH_PREC.has(k) ? 8 : 4) : '')].join(','));
+    if (buf.length === 20000) { parts.push(buf.join('\n') + '\n'); buf = []; }
+  }
+  if (buf.length) parts.push(buf.join('\n') + '\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'text/csv;charset=utf-8' }));
+  a.download = `${base()}_grid_${g.hz}Hz.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function exportEvents() {
   const head = ['구분', '번호', '지점', '시각', '경과(s)', '위도', '경도', 'GS(km/h)', 'EAS(km/h)', 'RA(m)', 'MSL(m)', '시단거리(m)', '중심선편차(m 우+)', '조종방식', '활주시간(s)', '활주거리GS(m)', '활주거리직선(m)', '공중구간거리GS(m)', '강하율(m/s)', '바운스(회)'];
@@ -1091,7 +1276,7 @@ function exportEvents() {
     for (const [k, nm] of WHEELS) pt('착륙', e, nm + ' 접지', e.wh[k]);
     pt('착륙', e, '활주끝', e.pts.E, [f(e.rollT, 2), f(e.rollGS, 1), f(e.rollGeo, 1)]);
   }
-  download(`${base()}_이착륙.csv`, lines.join('\n'));
+  download(`${base()}_events.csv`, lines.join('\n'));
 }
 function exportModes() {
   const M = S.modes, g = S.grid;
@@ -1099,7 +1284,7 @@ function exportModes() {
   for (const v of M.values) { const s = M.stat[v]; lines.push([v, modeName(v), f(s.tot, 2), f(100 * s.tot / M.allTot, 2), M.airTot ? f(100 * s.air / M.airTot, 2) : '', s.n, ...s.pc.map(x => f(x, 2))].map(csvCell).join(',')); }
   lines.push('', '[구간 목록]', ['No', '기록값', '이름', '시작', '끝', '시작경과(s)', '끝경과(s)', '지속(s)', ...PHASES.map(p => p[1] + '(s)')].map(csvCell).join(','));
   M.segs.forEach((sg, k) => lines.push([k + 1, sg.val, modeName(sg.val), fmtT(g.t[sg.s]), fmtT(g.t[sg.e] + g.dt), f(g.t[sg.s] - S.t0, 2), f(g.t[sg.e] + g.dt - S.t0, 2), f(sg.dur, 2), ...sg.pc.map(c => f(c * g.dt, 2))].map(csvCell).join(',')));
-  download(`${base()}_조종방식.csv`, lines.join('\n'));
+  download(`${base()}_modes.csv`, lines.join('\n'));
 }
 
 /* ---------- 샘플 데이터 (가상) ---------- */
@@ -1189,10 +1374,10 @@ function filesChanged(note) {
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
 function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; }
-function addFile(name, text) {
+async function addFile(name, blob) {
   const saved = loadLS('fta.mapping', {});
-  const F = { name, text, headers: [], rows: [], timeCache: {}, tcol: '', toff: 0 };
-  parseFile(F);
+  const F = { name, blob, enc: S.cfg.enc, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
+  await parseFile(F);
   const old = S.files.findIndex(x => x.name === name);
   if (old >= 0) S.files[old] = F; else S.files.push(F);
   // 시간 열 · 보정값 기억
@@ -1204,7 +1389,7 @@ async function loadFiles(list) {
   if (!list.length) return;
   msg('읽는 중…');
   S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg);
-  for (const fl of list) addFile(fl.name, new TextDecoder(S.cfg.enc).decode(await fl.arrayBuffer()));
+  for (const fl of list) await addFile(fl.name, fl);
   filesChanged();
 }
 function init() {
@@ -1233,11 +1418,12 @@ function init() {
     $(`[data-tmap="${k}"]`).innerHTML = tmapOptions(k);
   });
   $('#previewSel').addEventListener('change', renderPreview);
-  $('#btnSample').addEventListener('click', () => {
+  $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });
+  $('#btnSample').addEventListener('click', async () => {
     const smp = makeSample();
     S.files = []; resetMapping();
-    addFile('sample_fcc.csv', smp.fcc);
-    addFile('sample_gps.csv', smp.gps);
+    await addFile('sample_fcc.csv', new Blob([smp.fcc]));
+    await addFile('sample_gps.csv', new Blob([smp.gps]));
     S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
     if (!rwyGeom()) Object.assign(S.cfg, smp.rwy);
     if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
@@ -1276,7 +1462,7 @@ function init() {
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
   $('#btnSaveMap').addEventListener('click', () => { if (S.files.length) readMapping(); cfgFromUI();
-    download('분석설정.json', JSON.stringify({ mapping: loadLS('fta.mapping', {}), cfg: S.cfg, modeNames: S.modeNames }, null, 2), 'application/json'); });
+    download('flight_analyzer_settings.json', JSON.stringify({ mapping: loadLS('fta.mapping', {}), cfg: S.cfg, modeNames: S.modeNames }, null, 2), 'application/json'); });
   $('#btnLoadMap').addEventListener('click', () => $('#mapFile').click());
   $('#mapFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
@@ -1285,7 +1471,7 @@ function init() {
       if (j.mapping) saveLS('fta.mapping', j.mapping);
       if (j.cfg) { S.cfg = Object.assign({}, DEF_CFG, j.cfg); saveLS('fta.cfg', S.cfg); cfgToUI(); }
       if (j.modeNames) { S.modeNames = j.modeNames; saveLS('fta.modeNames', S.modeNames); }
-      if (S.files.length) { S.files.forEach(parseFile); resetMapping(); for (const F of S.files) F.tcol = ''; guessMapping(); renderMapping(); }
+      if (S.files.length) { await Promise.all(S.files.map(parseFile)); resetMapping(); for (const F of S.files) F.tcol = ''; guessMapping(); renderMapping(); }
       msg('설정 파일을 불러왔습니다.', 'ok');
     } catch (er) { msg('설정 파일 오류: ' + er.message, 'err'); }
     e.target.value = '';
