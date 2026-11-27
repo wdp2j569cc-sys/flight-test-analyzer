@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION = '0.9.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -58,13 +59,13 @@ const DEF_CFG = {
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3,
-  rwy1Lat: '', rwy1Lon: '', rwy2Lat: '', rwy2Lon: '', rwy1Name: '', rwy2Name: '', cfgVer: 3,
+  runways: [], cfgVer: 4,
 };
 
 const S = {
   files: [], map: {}, tmap: {}, extras: [],
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
-  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; c.cfgVer = 3; return Object.assign({}, DEF_CFG, c); })(),
+  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; return Object.assign({}, DEF_CFG, c); })(),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels', {}),
   tsSel: null, tsModeSel: null, tsRange: null,
@@ -159,9 +160,12 @@ async function extractPairs(F, pairs, prog) {
       o.t.push(t); o.v.push(v);
     }
   };
+  const hash = new Sha256();
   for (let pos = 0; pos < size || pos === 0; pos += CHUNK) {
     const last = pos + CHUNK >= size;
-    let txt = rest + dec.decode(await F.blob.slice(pos, pos + CHUNK).arrayBuffer(), { stream: !last });
+    const bytes = new Uint8Array(await F.blob.slice(pos, pos + CHUNK).arrayBuffer());
+    hash.update(bytes);
+    let txt = rest + dec.decode(bytes, { stream: !last });
     if (pos === 0 && txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
     const ls = txt.split('\n');
     rest = last ? '' : ls.pop();
@@ -171,8 +175,53 @@ async function extractPairs(F, pairs, prog) {
     if (last) break;
   }
   F.rowCount = rows;
+  F.sha256 = hash.hex();
   pairs.forEach((p, k) => { const o = out[k]; F.cache[p.key] = { t: o.t.done(), v: o.v.done(), missT: o.missT, labels: o.labels }; });
 }
+/* ---------- SHA-256 (파일 지문: 같은 파일인지 확인. 조각 단위로 계산) ---------- */
+class Sha256 {
+  constructor() {
+    this.h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    this.buf = new Uint8Array(64); this.bl = 0; this.len = 0; this.w = new Uint32Array(64);
+  }
+  static K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  block(d, o) {
+    const w = this.w, K = Sha256.K, h = this.h;
+    for (let i = 0; i < 16; i++) w[i] = (d[o + 4 * i] << 24) | (d[o + 4 * i + 1] << 16) | (d[o + 4 * i + 2] << 8) | d[o + 4 * i + 3];
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3), s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let A = h[0], B = h[1], C = h[2], D = h[3], E = h[4], F = h[5], G = h[6], H = h[7];
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((E >>> 6) | (E << 26)) ^ ((E >>> 11) | (E << 21)) ^ ((E >>> 25) | (E << 7)), ch = (E & F) ^ (~E & G);
+      const t1 = (H + S1 + ch + K[i] + w[i]) | 0;
+      const S0 = ((A >>> 2) | (A << 30)) ^ ((A >>> 13) | (A << 19)) ^ ((A >>> 22) | (A << 10)), mj = (A & B) ^ (A & C) ^ (B & C);
+      const t2 = (S0 + mj) | 0;
+      H = G; G = F; F = E; E = (D + t1) | 0; D = C; C = B; B = A; A = (t1 + t2) | 0;
+    }
+    h[0] += A; h[1] += B; h[2] += C; h[3] += D; h[4] += E; h[5] += F; h[6] += G; h[7] += H;
+  }
+  update(d) {
+    let i = 0; this.len += d.length;
+    if (this.bl) { while (this.bl < 64 && i < d.length) this.buf[this.bl++] = d[i++]; if (this.bl === 64) { this.block(this.buf, 0); this.bl = 0; } }
+    for (; i + 64 <= d.length; i += 64) this.block(d, i);
+    while (i < d.length) this.buf[this.bl++] = d[i++];
+    return this;
+  }
+  hex() {
+    const bits = this.len * 8, pad = new Uint8Array(((this.bl + 9 + 63) >> 6) * 64 - this.bl);
+    pad[0] = 0x80;
+    const dv = new DataView(pad.buffer); dv.setUint32(pad.length - 8, Math.floor(bits / 2 ** 32)); dv.setUint32(pad.length - 4, bits >>> 0);
+    this.update(pad);
+    return Array.from(this.h, x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+}
+
 /* ---------- 시간/숫자 ---------- */
 const NUM_RE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 function parseTime(s) {
@@ -215,9 +264,9 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key) {
     const keep = [0]; for (let i = 1; i < v.length; i++) if (v[i] !== v[i - 1]) keep.push(i);
     t = Float64Array.from(keep, i => t[i]); v = Float64Array.from(keep, i => v[i]);
   }
-  let sorted = true;
-  for (let i = 1; i < t.length; i++) if (t[i] < t[i - 1]) { sorted = false; break; }
-  if (!sorted) { const idx = Array.from(t, (_, i) => i).sort((a, b) => t[a] - t[b]); t = Float64Array.from(idx, i => t[i]); v = Float64Array.from(idx, i => v[i]); }
+  let back = 0, dup = 0;
+  for (let i = 1; i < t.length; i++) { if (t[i] < t[i - 1]) back++; else if (t[i] === t[i - 1]) dup++; }
+  if (back) { const idx = Array.from(t, (_, i) => i).sort((a, b) => t[a] - t[b]); t = Float64Array.from(idx, i => t[i]); v = Float64Array.from(idx, i => v[i]); }
   // 메모리 절약: 위경도·큰 값이 아니면 4바이트로
   let mx = 0; for (let i = 0; i < v.length; i += 97) mx = Math.max(mx, Math.abs(v[i]) || 0);
   if (!HIGH_PREC.has(key) && mx < 1e5) v = Float32Array.from(v);
@@ -228,7 +277,7 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key) {
   dts.sort((a, b) => a - b);
   const mdt = dts.length ? dts[dts.length >> 1] : NaN;
   const F0 = Ms[0], off0 = F0.toff || 0;
-  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT,
+  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, back, dup,
     col: `${groupName(F0)}: ${F0.headers[ci]}`, tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
 }
 /* ---------- 공통 시간축 ---------- */
@@ -299,8 +348,8 @@ function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
 }
 
 /* ---------- 활주로 ---------- */
-function rwyGeom() {
-  const c = S.cfg, a = [c.rwy1Lat, c.rwy1Lon, c.rwy2Lat, c.rwy2Lon].map(parseFloat);
+function rwyGeomOf(r) {
+  const a = [r.lat1, r.lon1, r.lat2, r.lon2].map(parseFloat);
   if (!a.every(isFinite)) return null;
   const [la1, lo1, la2, lo2] = a, ky = 111320, kx = 111320 * Math.cos(la1 * Math.PI / 180);
   const en = (la, lo) => [(lo - lo1) * kx, (la - la1) * ky];
@@ -309,8 +358,20 @@ function rwyGeom() {
   const u = [p2[0] / len, p2[1] / len];
   const hdg = (Math.atan2(u[0], u[1]) * 180 / Math.PI + 360) % 360;
   const nm = h => String(Math.round(h / 10) % 36 || 36).padStart(2, '0');
-  const n1 = c.rwy1Name || nm(hdg), n2 = c.rwy2Name || nm((hdg + 180) % 360);
-  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2 };
+  const n1 = r.n1 || nm(hdg), n2 = r.n2 || nm((hdg + 180) % 360);
+  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
+}
+function allRunways() { return (S.cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
+function rwyGeom() { return allRunways()[0] || null; }
+/* 이벤트 위치에서 가장 가까운 활주로 (중심선에서 300 m 이내, 활주로 앞뒤 1 km 이내) */
+function pickRunwayAt(lat, lon) {
+  let best = null, bx = 300;
+  for (const G of allRunways()) {
+    const p = rwyPos(G, lat, lon, 1);
+    if (!isFinite(p.along) || p.along < -1000 || p.along > G.len + 1000) continue;
+    if (Math.abs(p.cross) < bx) { bx = Math.abs(p.cross); best = G; }
+  }
+  return best;
 }
 /* dir +1: 1번 끝 → 2번 끝 방향으로 사용, -1: 반대. along = 사용 시단에서 진행방향 거리, cross = 중심선 편차(진행방향 오른쪽 +) */
 function rwyPos(G, lat, lon, dir) {
@@ -378,8 +439,12 @@ function computeEvents() {
       if (ok) {
         // 튀었다가 다시 닿은 경우: 직전 bounceWin 안의 첫 접촉을 접지로
         let j = i; for (let k = Math.max(last + 1, i - bw); k < i; k++) if (tdC[k] === 1) { j = k; break; }
-        let nb = 0, air = 0, mx = 0;
-        for (let k = j + 1; k <= i; k++) { if (tdC[k] !== 1) { air++; if (tdC[k - 1] === 1) nb++; } else { mx = Math.max(mx, air); air = 0; } }
+        // 바운스: 첫 접촉 뒤 bounceWin 안에서 주륜(접지 기준)이 떨어졌다가 다시 닿은 횟수 (전륜은 닿아 있어도 셈)
+        let nb = 0, air = 0, mx = 0, inAir = false;
+        for (let k = j + 1; k < Math.min(N, j + bw + 1); k++) {
+          if (tdC[k] === 0 && tdC[k - 1] === 1) { inAir = true; air = 0; }
+          if (inAir) { if (tdC[k] === 1) { nb++; mx = Math.max(mx, air); inAir = false; } else air++; }
+        }
         tds.push(j); bounces.push({ n: nb, maxAir: mx * dt, confirm: i }); cur = 1; last = i;
       }
     }
@@ -393,7 +458,9 @@ function computeEvents() {
     while (p < evs.length && evs[p][0] === i) state = evs[p++][1];
     st[i] = state; ph[i] = state === 1 ? PH.taxi : state === 0 ? PH.air : PH.unk;
   }
-  const H = V.radalt, alt = V.alt_msl || V.alt_wgs, gs = V.gs, G = rwyGeom();
+  const H = V.radalt, alt = V.alt_msl || V.alt_wgs, gs = V.gs;
+  let G = null;                    // 이벤트마다 가장 가까운 활주로로 바뀜
+  const pickG = i => (G = V.lat && i >= 0 ? pickRunwayAt(V.lat[i], V.lon[i]) : null);
   // 지점 값은 원본 샘플에서 (공통 시간축보다 정밀)
   const SNAPK = ['lat', 'lon', 'gs', 'eas', 'radalt', 'alt_msl', 'alt_wgs', 'mode', 'brake', ...WHEELS.map(w => w[0])];
   const snapT = (t, dir, i) => {
@@ -412,6 +479,7 @@ function computeEvents() {
   };
   const ato = c.atoMode === '' || c.atoMode === null ? NaN : parseFloat(c.atoMode);
   const TO = lifts.map((L, k) => {
+    pickG(L);
     const nextTD = tds.find(d => d > L) ?? N - 1;
     const prevTD = [...tds].reverse().find(d => d < L) ?? 0;
     const cand = {};
@@ -445,13 +513,14 @@ function computeEvents() {
     const pts = { R: snapT(used ? candT[used] : g.t[R], dir, R), L: snapT(tL, dir, L), C: snap(C, dir) };
     for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snapT(candT[o], dir, cand[o]);
     return {
-      type: 'to', k: k + 1, R, L, C, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir,
+      type: 'to', k: k + 1, R, L, C, rwy: G, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir,
       rollGS: distGS(R, L), rollGeo: distGeo(R, L), airGS: distGS(L, C), airGeo: distGeo(L, C),
       totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: pts.L.t - pts.R.t, airT: C > 0 ? g.t[C] - pts.L.t : NaN,
       maxCross: maxCross(R, L, dir), pts, wh,
     };
   });
   const LD = tds.map((D, k) => {
+    pickG(D);
     const prevL = [...lifts].reverse().find(l => l < D) ?? 0;
     const nextL = lifts.find(l => l > D) ?? N - 1;
     const h = H ? (i => H[i]) : (alt ? (i => alt[i] - alt[D]) : null);
@@ -474,13 +543,13 @@ function computeEvents() {
       if (e.length) wh[wk_] = snapT(e[0], dir);
     }
     return {
-      type: 'ld', k: k + 1, A, D, E, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k],
+      type: 'ld', k: k + 1, A, D, E, rwy: G, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k],
       airGS: distGS(A, D), airGeo: distGeo(A, D), rollGS: distGS(D, E), rollGeo: distGeo(D, E),
       totGS: distGS(A, E), rollT: g.t[E] - tD, airT: A > 0 ? tD - g.t[A] : NaN, sink,
       maxCross: maxCross(D, E, dir), pts: { A: snap(A, dir), D: snapT(tD, dir, D), E: snap(E, dir) }, wh,
     };
   });
-  S.ev = { st, ph, lifts, tds, TO, LD, wowSrc, rwy: G };
+  S.ev = { st, ph, lifts, tds, TO, LD, wowSrc, rwys: allRunways() };
 }
 
 /* ---------- 조종방식 ---------- */
@@ -686,6 +755,20 @@ function cfgToUI() {
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
   }
   $('#enc').value = S.cfg.enc;
+  renderRunwayUI();
+  renderProfileUI();
+}
+const RWY_F = [['name', '메모(비행장)', '포천'], ['lat1', '1번 끝 위도', '37.8638'], ['lon1', '1번 끝 경도', '127.1760'], ['lat2', '2번 끝 위도', ''], ['lon2', '2번 끝 경도', ''], ['n1', '1→2 방향 이름', '자동'], ['n2', '2→1 방향 이름', '자동']];
+function renderRunwayUI() {
+  const rs = S.cfg.runways || [];
+  $('#rwyList').innerHTML = rs.map((r, i) => `<div class="rwy"><b>활주로 ${i + 1}</b> <button class="btn sub" data-rwydel="${i}" style="float:right;padding:2px 8px">삭제</button>` +
+    RWY_F.map(([k, nm, ph]) => `<label>${nm} <input type="text" data-rwy="${i}:${k}" value="${esc(r[k] || '')}" placeholder="${ph}" style="width:110px"></label>`).join('') + '</div>').join('')
+    || '<div class="hint">등록된 활주로 없음</div>';
+}
+function readRunwayUI() {
+  const rs = (S.cfg.runways || []).map(r => Object.assign({}, r));
+  for (const el of $$('[data-rwy]')) { const [i, k] = el.dataset.rwy.split(':'); if (rs[+i]) rs[+i][k] = el.value.trim(); }
+  S.cfg.runways = rs;
 }
 function cfgFromUI() {
   for (const el of $$('[data-cfg]')) {
@@ -695,8 +778,260 @@ function cfgFromUI() {
     else S.cfg[k] = el.value;
   }
   if (!(S.cfg.gridHz >= 0)) S.cfg.gridHz = 0;
+  readRunwayUI();
   if (S.cfg.headerRow < 1) S.cfg.headerRow = 1;
   saveLS('fta.cfg', S.cfg);
+}
+
+/* ---------- 기체 프로파일: 기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·칸 배치를 묶어 저장 ---------- */
+function currentProfile(name) {
+  if (S.files.length) readMapping();
+  cfgFromUI();
+  const cfg = Object.assign({}, S.cfg); delete cfg.enc;
+  return { type: 'flight-test-analyzer-profile', name, appVersion: APP_VERSION, saved: new Date().toISOString(),
+    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels };
+}
+function profiles() { return loadLS('fta.profiles', {}); }
+function renderProfileUI() {
+  const P = profiles(), cur = loadLS('fta.profileCur', '');
+  $('#profSel').innerHTML = '<option value="">(선택)</option>' + Object.keys(P).sort().map(n => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  $('#profName').value = cur;
+  $('#profInfo').textContent = cur && P[cur] ? `적용 중: ${cur} (저장 ${P[cur].saved ? P[cur].saved.slice(0, 16).replace('T', ' ') : '-'})` : '';
+}
+async function applyProfile(p) {
+  // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
+  if (p.cfg) S.cfg = Object.assign({}, DEF_CFG, p.cfg, { enc: S.cfg.enc });
+  if ((S.cfg.cfgVer || 0) < 4 && S.cfg.rwy1Lat) S.cfg.runways = [{ name: '', lat1: S.cfg.rwy1Lat, lon1: S.cfg.rwy1Lon, lat2: S.cfg.rwy2Lat, lon2: S.cfg.rwy2Lon, n1: S.cfg.rwy1Name || '', n2: S.cfg.rwy2Name || '' }];
+  S.cfg.cfgVer = 4;
+  saveLS('fta.cfg', S.cfg);
+  if (p.mapping) saveLS('fta.mapping', p.mapping);
+  if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
+  if (p.panels) { S.panels = p.panels; saveLS('fta.panels', S.panels); }
+  if (p.name) saveLS('fta.profileCur', p.name);
+  cfgToUI();
+  if (S.files.length) {
+    await Promise.all(S.files.map(parseFile));
+    resetMapping(); for (const F of S.files) { F.tcol = ''; F.toff = 0; }
+    for (const F of S.files) { const sv = p.mapping || {}; F.tcol = (sv.ftime || []).find(h => F.headers.includes(h)) || ''; F.toff = F.tcol && sv.foff && isFinite(sv.foff[F.tcol]) ? sv.foff[F.tcol] : 0; }
+    filesChanged(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다. 열 지정을 확인하고 분석하세요.`);
+  } else msg(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다.`, 'ok');
+}
+
+/* ---------- 데이터 품질 점검 ---------- */
+const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [0, 1500], gs: [0, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
+  wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1] };
+function computeQuality() {
+  const rows = [], g = S.grid, V = g.v, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
+  for (const [k, s] of Object.entries(S.sig)) {
+    const T = s.t, Y = s.v, n = s.n, gapT = Math.max(5 * (s.mdt || 0), 0.5);
+    let gaps = 0, gapSum = 0, longest = 0, longAt = NaN, jit = 0, normal = 0;
+    for (let i = 1; i < n; i++) {
+      const d = T[i] - T[i - 1];
+      if (d > gapT) { gaps++; gapSum += d; if (d > longest) { longest = d; longAt = T[i - 1]; } }
+      else if (d > 0) { normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) jit++; }
+    }
+    const lim = LIMITS[k]; let oor = 0, firstOor = NaN;
+    if (lim) for (let i = 0; i < n; i++) if (Y[i] < lim[0] || Y[i] > lim[1]) { oor++; if (!isFinite(firstOor)) firstOor = T[i]; }
+    // 튐: 앞뒤로 크게 튀었다가 돌아오는 점 (차분의 상위 1% 크기의 10배 넘게)
+    let spikes = 0, spikeAt = NaN;
+    if (s.kind === 'cont' && n > 20) {
+      const st = Math.max(1, Math.floor(n / 20000)), ds = [];
+      for (let i = 1; i < n; i += st) ds.push(Math.abs(Y[i] - Y[i - 1]));
+      ds.sort((a, b) => a - b);
+      const thr = 10 * (ds[Math.floor(ds.length * 0.99)] || ds[ds.length - 1] || 0);
+      if (thr > 0) for (let i = 1; i < n - 1; i++) {
+        const a = Y[i] - Y[i - 1], b = Y[i + 1] - Y[i];
+        if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b)) { spikes++; if (!isFinite(spikeAt)) spikeAt = T[i]; }
+      }
+    }
+    const missP = s.missT / Math.max(1, n + s.missT) * 100, jitP = normal ? jit / normal * 100 : 0;
+    const issues = [];
+    let st = '정상';
+    const bump = lv => { if (lv === '경고' || (lv === '주의' && st === '정상')) st = lv; };
+    if (missP > 5) { issues.push(`시간 칸 빔 ${f(missP, 1)}%`); bump('경고'); } else if (s.missT) { issues.push(`시간 칸 빔 ${s.missT}개`); bump('주의'); }
+    if (oor) { issues.push(`범위 밖 ${oor}개 (${lim[0]}~${lim[1]}, 처음 ${fmtT(firstOor)})`); bump('경고'); }
+    if (s.back) { issues.push(`시간 역순 ${s.back}곳 (정렬해서 사용)`); bump('경고'); }
+    if (s.dup) { issues.push(`같은 시각 중복 ${s.dup}개`); bump('주의'); }
+    if (gaps) { issues.push(`공백 ${gaps}곳, 합 ${f(gapSum, 1)} s, 최대 ${f(longest, 1)} s (${fmtT(longAt)})`); bump(longest > 5 ? '경고' : '주의'); }
+    if (jitP > 10) { issues.push(`주기 흔들림 ${f(jitP, 0)}%`); bump('주의'); }
+    if (spikes) { issues.push(`튐 ${spikes}개 (처음 ${fmtT(spikeAt)})`); bump('주의'); }
+    add('신호', s.label, `${n.toLocaleString()}개 · ${f(s.hz, 2)} Hz`, st, issues.join(' / ') || '이상 없음');
+  }
+  // 교차 점검
+  for (const e of [...S.ev.TO, ...S.ev.LD]) {
+    if (!isFinite(e.rollGS) || !isFinite(e.rollGeo) || e.rollGeo < 20) continue;
+    const dp = (e.rollGS - e.rollGeo) / e.rollGeo * 100;
+    add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 지상활주 거리`, `GS 적분 ${f(e.rollGS, 1)} m / 직선 ${f(e.rollGeo, 1)} m (${dp > 0 ? '+' : ''}${f(dp, 1)}%)`,
+      Math.abs(dp) > 5 ? '주의' : '정상', Math.abs(dp) > 5 ? 'GS 단위·시간 보정·위치 잡음 또는 휘어진 활주를 확인하세요.' : 'GS 적분과 위치 변화가 맞음');
+  }
+  if (V.radalt && S.ev) {
+    let onHigh = 0, airLow = 0;
+    for (let i = 0; i < g.N; i++) {
+      const r = V.radalt[i]; if (!isFinite(r)) continue;
+      if (S.ev.st[i] === 1 && r > 5) onHigh++;
+      if (S.ev.st[i] === 0 && r < 0.3 && isFinite(V.gs?.[i]) && V.gs[i] > 60) airLow++;
+    }
+    add('교차', 'WOW ↔ 레이더 고도', `지상인데 RA > 5 m: ${f(onHigh * g.dt, 1)} s · 공중인데 RA < 0.3 m: ${f(airLow * g.dt, 1)} s`,
+      onHigh * g.dt > 2 || airLow * g.dt > 5 ? '주의' : '정상', onHigh * g.dt > 2 || airLow * g.dt > 5 ? 'WOW 값(접지=?)·레이더 고도 오프셋을 확인하세요.' : 'WOW와 레이더 고도가 맞음');
+  }
+  if (V.alt_msl && V.alt_wgs) {
+    let n = 0, m = 0, m2 = 0;
+    for (let i = 0; i < g.N; i += 5) { const d = V.alt_wgs[i] - V.alt_msl[i]; if (isFinite(d)) { n++; m += d; m2 += d * d; } }
+    if (n) { m /= n; const sd = Math.sqrt(Math.max(0, m2 / n - m * m)); add('교차', '해발고도 ↔ WGS-84 고도', `차이 평균 ${f(m, 1)} m, 표준편차 ${f(sd, 1)} m`, sd > 30 ? '주의' : '정상', sd > 30 ? '두 고도의 차이가 크게 흔들립니다(기압고도 설정·GPS 품질 확인).' : '평균 차이는 지오이드 높이 등 고정 차이'); }
+  }
+  for (const [k, nm] of WHEELS) {
+    const s = S.sig[k]; if (!s) continue;
+    let tr = 0; for (let i = 1; i < s.n; i++) if (s.v[i] !== s.v[i - 1]) tr++;
+    const exp = 2 * Math.max(1, S.ev.TO.length + S.ev.LD.length);
+    add('교차', `WOW ${nm} 변화 횟수`, `${tr}회 (이착륙 ${S.ev.TO.length + S.ev.LD.length}회)`, tr > exp + 10 ? '주의' : '정상', tr > exp + 10 ? '센서 떨림이 많습니다. 유지시간(디바운스) 설정을 확인하세요.' : '');
+  }
+  if (S.modes && V.mode) {
+    let miss = 0; for (let i = 0; i < g.N; i++) if (S.ev.st[i] === 0 && !isFinite(V.mode[i])) miss++;
+    if (miss) add('교차', '비행 중 조종방식 기록 없음', `${f(miss * g.dt, 1)} s`, '주의', '조종방식 시간표 합계가 비행시간보다 짧아집니다.');
+  }
+  const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
+  S.quality = { rows, summary: { warn, caution, items: rows.length } };
+}
+function renderQuality() {
+  const Q = S.quality; if (!Q) { $('#qualityBox').innerHTML = ''; return; }
+  const col = { 정상: '#137333', 주의: '#b06000', 경고: '#c5221f' };
+  $('#qualityBox').innerHTML = `<p>경고 <b style="color:${col.경고}">${Q.summary.warn}</b> · 주의 <b style="color:${col.주의}">${Q.summary.caution}</b> · 점검 ${Q.summary.items}항목</p>
+    <table><tr><th>구분</th><th>대상</th><th>값</th><th>판정</th><th>내용</th></tr>` +
+    Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('') + '</table>' +
+    '<p class="hint">기준: 시간 칸 빔 5% 초과·범위 밖 값·시간 역순·5 s 넘는 공백 = 경고 / 그 밖의 공백·같은 시각 중복·주기 흔들림 10% 초과·튐·교차 점검 불일치 = 주의.</p>';
+}
+
+/* ---------- 보고서: 분석 정보·품질·비행시간·이착륙 결과·조종방식 시간표·그림을 한 페이지로 (인쇄 → PDF) ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function snapPlot(id, w = 1000, h) {
+  const d = $(id); if (!d || !d.data || d.dataset.note) return null;
+  try { return await Plotly.toImage(d, { format: 'png', width: w, height: h || d._fullLayout?.height || 500, scale: 1.5 }); } catch (e) { console.warn(e); return null; }
+}
+async function makeReport() {
+  const w = window.open('', '_blank');
+  if (!w) { msg('팝업이 차단되었습니다. 브라우저에서 이 페이지의 팝업을 허용하세요.', 'err'); return; }
+  w.document.write('<meta charset="utf-8"><p style="font-family:sans-serif">보고서를 만드는 중입니다… (그림을 그리느라 잠시 걸립니다)</p>');
+  const back = curTab, evtVal = $('#evtSel').value;
+  try {
+    msg('보고서 만드는 중…');
+    const img = { ev: [] };
+    showTab('trk'); $('#trkRange').value = '0'; renderTrack(); await sleep(300);
+    img.track = await snapPlot('#trkPlot', 900, 650); img.prof = await snapPlot('#trkProf', 1000, 380);
+    showTab('evt');
+    const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
+    for (const [v, e] of evs) {
+      $('#evtSel').value = v; renderEvt(); await sleep(300);
+      img.ev.push({ e, title: $('#evtTitle').textContent, kpi: $('#evtKpi').outerHTML, pts: $('#evtPts').outerHTML,
+        side: await snapPlot('#evtProf', 1000, 380), map: await snapPlot('#evtTrk', 700, 500), ts: await snapPlot('#evtTs', 1000, 650) });
+    }
+    showTab('mode'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(200);
+    const flights = $('#mtFlights').innerHTML, mtable = $('#mtBox').innerHTML;
+    img.gantt = await snapPlot('#modeGantt', 1000, 650);
+    const c = S.cfg, Q = S.quality, rec = analysisRecord();
+    const fig = (src, cap) => src ? `<figure><img src="${src}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
+    const cfgRows = [['WOW 접지 값', c.wowGround], ['상태 변화 유지시간', c.debounce + ' s'], ['접지 판정', { mainAny: '주륜 중 먼저', mainBoth: '주륜 둘 다', any: '아무 바퀴' }[c.tdRef]],
+      ['바운스 확인 구간', c.bounceWin + ' s'], ['지상활주 시작 기준', { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: 'GS 기준값' }[c.rollRef]], ['브레이크 해제 값', c.brakeRel],
+      ['자동이륙 방식', c.atoMode === '' ? '-' : modeName(+c.atoMode)], ['GS 기준값', c.rollGs + ' km/h'], ['이륙완료', `${c.toRef === 'radalt' ? '레이더 고도' : '해발고도 상승량'} ${c.toHeight} m`],
+      ['착륙 접근 기준 높이', c.ldHeight + ' m'], ['착륙활주 끝', `GS < ${c.stopGs} km/h`], ['접지 강하율 구간', c.sinkWin + ' s'], ['활공각 / 조준점', `${c.gsAngle}° / ${c.gsAim} m`],
+      ['공통 시간축', `${S.grid.hz} Hz (${c.gridHz ? '지정' : '자동'})`], ['활주로', allRunways().map(G => `${G.label} (${f(G.len, 0)} m)`).join(', ') || '-']];
+    const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>비행시험 분석 보고서 - ${esc(base())}</title><style>
+      body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#202124;max-width:1050px;margin:20px auto;padding:0 16px}
+      h1{font-size:20px;border-bottom:2px solid #202124;padding-bottom:6px} h2{font-size:15px;margin-top:26px;border-left:4px solid #1a73e8;padding-left:8px} h3{font-size:13px} h2,h3{page-break-after:avoid;break-after:avoid}
+      table{border-collapse:collapse;margin:6px 0;width:auto} th,td{border:1px solid #c0c4ca;padding:3px 8px;text-align:left;vertical-align:top} th{background:#f1f3f4}
+      td.num,th.num{text-align:right} .muted,.hint{color:#5f6368;font-size:11px} .sw{display:inline-block;width:10px;height:10px;margin-right:4px}
+      figure{margin:8px 0;page-break-inside:avoid} img{max-width:100%;border:1px solid #e0e0e0} figcaption{font-size:11px;color:#5f6368}
+      .kpis{display:flex;gap:10px} .kpis div{border:1px solid #c0c4ca;padding:6px 12px} .kpis span{display:block;font-size:11px;color:#5f6368} .kpis b{font-size:17px} .kpis i{display:block;font-size:10px;font-style:normal;color:#5f6368}
+      .ev{page-break-before:always} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
+      .bar button{font-size:13px;padding:6px 14px;margin-right:6px} @media print{.bar{display:none} body{margin:0}} .ok{color:#137333} .bad{color:#c5221f} .cau{color:#b06000}
+    </style></head><body>
+    <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';a.click();})()">HTML 파일로 저장</button></div>
+    <h1>비행시험 분석 보고서</h1>
+    <table><tr><th>자료</th><td>${S.files.filter(F => F.range).map(F => esc(F.name)).join(', ')}</td></tr>
+      <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])} ~ ${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
+      <tr><th>기체 프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr>
+      <tr><th>보고서 작성</th><td>${new Date().toLocaleString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
+      <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, 7장)` : '-'}</td></tr></table>
+    <h2>1. 비행시간</h2>${flights}
+    <h2>2. 이륙·착륙 결과 요약</h2>
+    <table><tr><th>구분</th><th>시각</th><th>활주로</th><th class="num">지상활주 거리 (m)</th><th class="num">지상활주 시간 (s)</th><th>시단 거리 / 중심선 편차</th><th>비고</th></tr>
+    ${img.ev.map(({ e }) => e.type === 'to'
+      ? `<tr><td>이륙 #${e.k}</td><td>${fmtT(e.pts.L.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.L.along) ? `이륙 ${f(e.pts.L.along, 1)} m / ${f(e.pts.L.cross, 1)} m` : '-'}</td><td>이륙완료까지 ${f(e.totGS, 1)} m</td></tr>`
+      : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
+    <h2>3. 비행조종방식 사용 시각 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}
+    <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
+    ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<h3>주요 지점 값</h3>${x.pts}${fig(x.side, '측면 프로필 (색 = 조종방식)')}${fig(x.map, '구간 위치')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
+    <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
+      <table><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256</th><th>시간 열 / 보정</th></tr>${rec.files.filter(x => x.used).map(x => `<tr><td>${esc(x.name)}</td><td class="num">${fmtSize(x.size)}</td><td class="num">${(x.rows || 0).toLocaleString()}</td><td style="font-family:monospace;font-size:10px">${x.sha256 || '-'}</td><td>${esc(x.timeColumn)} / ${x.timeOffset} s${x.dayShift ? ` (${x.dayShift > 0 ? '+' : ''}${x.dayShift / 86400}일)` : ''}</td></tr>`).join('')}</table>
+      <h3>판정 설정</h3><table>${cfgRows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+      <h3>신호와 열</h3><table><tr><th>신호</th><th>열</th><th>시간 열</th><th class="num">샘플</th><th class="num">주기</th></tr>${Object.values(S.sig).map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.col)}</td><td>${esc(x.tcol)}</td><td class="num">${x.n.toLocaleString()}</td><td class="num">${f(x.hz, 2)} Hz</td></tr>`).join('')}</table>
+      <h3>데이터 품질 점검</h3><table><tr><th>구분</th><th>대상</th><th>값</th><th>판정</th><th>내용</th></tr>${Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td class="${r.status === '경고' ? 'bad' : r.status === '주의' ? 'cau' : 'ok'}">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>
+      <p class="hint">같은 결과를 다시 얻으려면: 분석기에서 "분석 기록 열기"로 함께 저장한 분석 기록(.json)을 열고 위 파일로 분석하면 결과가 같은지 자동으로 확인합니다.</p></div>
+    </body></html>`;
+    w.document.open(); w.document.write(html); w.document.close();
+    msg('보고서를 새 창에 만들었습니다. 그 창에서 "인쇄 / PDF로 저장"을 누르세요.', 'ok');
+  } catch (e) {
+    console.error(e); msg('보고서 오류: ' + e.message, 'err');
+    try { w.document.body.innerHTML = '<p>보고서를 만들지 못했습니다: ' + esc(e.message) + '</p>'; } catch (x) {}
+  } finally {
+    showTab(back); if (evtVal) { $('#evtSel').value = evtVal; if (back === 'evt') renderEvt(); }
+  }
+}
+
+/* ---------- 분석 기록: 무엇으로(파일 지문) 어떻게(버전·설정) 계산했는지 남기고, 다시 열어 같은 결과가 나오는지 확인 ---------- */
+function resultsSummary() {
+  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
+  const P = p => p ? { t: r(p.t), clock: fmtClock(p.t), lat: r(p.lat), lon: r(p.lon), gs: r(p.gs), eas: r(p.eas), along: r(p.along), cross: r(p.cross) } : null;
+  return {
+    grid: { hz: S.grid.hz, points: S.grid.N, start: r(S.grid.t[0]) },
+    signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
+    takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
+      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS) })),
+    landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo) })),
+    flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
+    modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [modeName(v), { value: v, seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
+    quality: S.quality ? S.quality.summary : null,
+  };
+}
+function fmtClock(t) { return isFinite(t) ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
+function analysisRecord() {
+  const prof = currentProfile(loadLS('fta.profileCur', '') || '(저장 안 한 설정)');
+  return {
+    type: 'flight-test-analysis-record', appVersion: APP_VERSION, created: new Date().toISOString(),
+    files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
+      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range })),
+    profile: prof, results: resultsSummary(),
+  };
+}
+/* 기록과 지금 결과 비교 (같은 버전·같은 파일·같은 설정이면 모두 같아야 함) */
+function compareRecord(rec) {
+  const rows = [], cur = analysisRecord();
+  for (const rf of rec.files) {
+    const F = S.files.find(x => x.name === rf.name);
+    if (!F) { rows.push(['파일', rf.name, '없음', '열리지 않음', false]); continue; }
+    const same = rf.sha256 && F.sha256 ? rf.sha256 === F.sha256 : rf.size === F.blob.size;
+    rows.push(['파일', rf.name, rf.sha256 ? rf.sha256.slice(0, 16) + '…' : rf.size + ' B', F.sha256 ? F.sha256.slice(0, 16) + '…' : F.blob.size + ' B', same]);
+  }
+  if (rec.appVersion !== APP_VERSION) rows.push(['버전', '프로그램', rec.appVersion, APP_VERSION, false]);
+  // 설정 차이 (원인 찾기용)
+  const rc = (rec.profile && rec.profile.cfg) || {}, cc = cur.profile.cfg;
+  for (const k of new Set([...Object.keys(rc), ...Object.keys(cc)])) {
+    if (k === 'enc') continue;
+    const x = JSON.stringify(rc[k]), y = JSON.stringify(cc[k]);
+    if (x !== y) rows.push(['설정', k, x ?? '-', y ?? '-', false]);
+  }
+  const flat = (o, pre = '', out = {}) => { if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) flat(v, pre ? pre + '.' + k : k, out); } else out[pre] = o; return out; };
+  const a = flat(rec.results), b = flat(cur.results);
+  let diff = 0, n = 0;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (k.startsWith('quality')) continue;
+    n++;
+    const x = a[k], y = b[k];
+    const eqv = x === y || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(x)));
+    if (!eqv) { diff++; if (diff <= 30) rows.push(['결과', k, String(x), String(y), false]); }
+  }
+  const ok = rows.every(r => r[4]) && diff === 0;
+  return { ok, n, diff, rows, recCreated: rec.created };
 }
 
 /* ---------- 분석 실행 ---------- */
@@ -764,6 +1099,7 @@ async function runAnalysis() {
     buildGrid();
     computeEvents();
     computeModes();
+    computeQuality();
     if (!S.tsSel) S.tsSel = ['alt_msl', 'eas', 'gs', 'radalt', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
     S.tsSel = S.tsSel.filter(k => S.sig[k]);
     if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
@@ -776,10 +1112,16 @@ async function runAnalysis() {
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
     msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
-      + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : '') + dayNote, 'ok');
+      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote, 'ok');
+    if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
     if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')} → 그 항목의 시간 열을 확인하세요.`, 'err');
     if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
+    if (S.pendingRecord) {
+      S.repro = compareRecord(S.pendingRecord); S.pendingRecord = null;
+      msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개 → 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
+    }
+    $('#btnRecSave').disabled = false; $('#btnReport').disabled = false;
     showTab('ts');
   } catch (e) {
     console.error(e);
@@ -1219,7 +1561,7 @@ function renderXY() {
 }
 /* ---------- 이착륙 측면 프로필: 높이 vs 활주로 거리, 기준높이·활공각 ---------- */
 function renderSideProfile(e, i0, i1) {
-  const div = $('#evtProf'), g = S.grid, V = g.v, G = S.ev.rwy, c = S.cfg;
+  const div = $('#evtProf'), g = S.grid, V = g.v, G = e.rwy, c = S.cfg;
   const hk = V.radalt ? 'radalt' : V.alt_msl ? 'alt_msl' : V.alt_wgs ? 'alt_wgs' : null;
   if (!hk) { note(div, '높이(레이더 고도·고도) 열이 없습니다.'); return; }
   const ref = hk === 'radalt' ? 0 : V[hk][e.type === 'to' ? e.L : e.D];
@@ -1265,7 +1607,7 @@ function renderEvt() {
   if (!v) { $('#evtKpi').innerHTML = ''; return; }
   const [ty, i] = v.split(':');
   const e = ty === 'to' ? S.ev.TO[+i] : S.ev.LD[+i];
-  const c = S.cfg, g = S.grid, G = S.ev.rwy;
+  const c = S.cfg, g = S.grid, G = e.rwy;
   const rowsK = [];
   const sec = t => rowsK.push(`<tr><th colspan="2">${t}</th></tr>`);
   const kv = (k, val, u = '') => rowsK.push(`<tr><td>${k}</td><td class="num">${val}${u ? ' ' + u : ''}</td></tr>`);
@@ -1326,7 +1668,7 @@ function renderEvt() {
     keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝'];
     a = e.A > 0 ? e.A : e.D; b = e.E;
   }
-  if (!G) rowsK.push(`<tr><td colspan="2" class="hint">1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.</td></tr>`);
+  if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
   $('#evtKpi').innerHTML = rowsK.join('');
   const cols = [['시각', p => fmtT(p.t)], ['위도', p => f(p.lat, 6)], ['경도', p => f(p.lon, 6)], ['GS', p => f(p.gs, 1)], ['EAS', p => f(p.eas, 1)],
     ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)],
@@ -1369,10 +1711,9 @@ function renderEvt() {
   renderSideProfile(e, i0, i1);
 }
 function rwyTraces() {
-  const G = S.ev && S.ev.rwy; if (!G) return [];
-  return [{ type: 'scatter', mode: 'lines+text', name: '활주로', x: [G.lo1, G.lo2], y: [G.la1, G.la2], text: [G.n1, G.n2], textposition: 'middle left',
+  return allRunways().map(G => ({ type: 'scatter', mode: 'lines+text', name: '활주로 ' + G.label, x: [G.lo1, G.lo2], y: [G.la1, G.la2], text: [G.n1, G.n2], textposition: 'middle left',
     textfont: { size: 13, color: '#3c4043' }, line: { color: '#80868b', width: 10 }, opacity: 0.45, hoverinfo: 'text',
-    hovertext: [`활주로 ${G.n1} 시단`, `활주로 ${G.n2} 시단`] }];
+    hovertext: [`활주로 ${G.n1} 시단`, `활주로 ${G.n2} 시단`], showlegend: false }));
 }
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };
@@ -1531,13 +1872,18 @@ function copyTables(ids) {
 
 /* ---------- 6. 정보 ---------- */
 function renderInfo() {
+  $('#infoMeta').innerHTML = `<table><tr><th>프로그램</th><td>비행시험 데이터 분석기 ${APP_VERSION}</td></tr><tr><th>프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr></table>
+    <table style="margin-top:6px"><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256 (파일 지문)</th><th>시간 열 / 보정</th><th>분석에 사용</th></tr>` +
+    S.files.map(F => `<tr><td>${esc(F.name)}</td><td class="num">${fmtSize(F.blob.size)}</td><td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '-'}</td><td style="font-family:monospace;font-size:11px">${F.sha256 || '-'}</td><td>${esc(F.tcol || '-')} / ${F.toff || 0} s${F.dayShift ? ` (${F.dayShift > 0 ? '+' : ''}${F.dayShift / 86400}일)` : ''}</td><td>${F.range ? '예' : '아니오'}</td></tr>`).join('') + '</table>' +
+    (S.repro ? `<h2 style="margin-top:10px">재현 확인 ${S.repro.ok ? '<span style="color:#137333">✔ 일치</span>' : '<span style="color:#c5221f">✖ 차이 있음</span>'}</h2><p class="hint">분석 기록 ${esc(S.repro.recCreated)}과 비교, 결과 ${S.repro.n}개 항목</p>` +
+      (S.repro.rows.length ? `<table><tr><th>구분</th><th>항목</th><th>기록</th><th>지금</th><th></th></tr>${S.repro.rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4] ? '✔' : '✖'}</td></tr>`).join('')}</table>` : '') : '');
   $('#infoTable').innerHTML = `<tr><th>신호</th><th>값 열</th><th>시간 열</th><th class="num">샘플 수</th><th class="num">주기 (Hz)</th><th class="num">간격 중앙값 (s)</th><th class="num">최대 공백 (s)</th><th>시작</th><th>끝</th></tr>` +
     Object.values(S.sig).map(s => `<tr><td>${esc(s.label)}</td><td>${esc(s.col)}</td><td>${esc(s.tcol)}</td><td class="num">${s.n.toLocaleString()}</td>
       <td class="num">${f(s.hz, 2)}</td><td class="num">${f(s.mdt, 4)}</td><td class="num">${f(s.maxGap, 2)}</td><td>${fmtT(s.t[0])}</td><td>${fmtT(s.t[s.n - 1])}</td></tr>`).join('') +
     `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])} ~ ${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
 }
 
-function recompute() { computeEvents(); computeModes(); showTab(curTab); }
+function recompute() { computeEvents(); computeModes(); computeQuality(); showTab(curTab); }
 
 /* ---------- 탭 ---------- */
 let curTab = 'map';
@@ -1551,7 +1897,7 @@ function showTab(t) {
   if (t === 'xy') renderXY();
   if (t === 'evt') { const v = $('#evtSel').value; renderEvtSelect(); if (v && $(`#evtSel option[value="${v}"]`)) $('#evtSel').value = v; renderEvt(); }
   if (t === 'mode') { renderModeTimes(); renderModes(); }
-  if (t === 'info') renderInfo();
+  if (t === 'info') { renderInfo(); renderQuality(); }
 }
 
 /* ---------- 내보내기 ---------- */
@@ -1574,9 +1920,13 @@ function exportGrid() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'text/csv;charset=utf-8' }));
   a.download = `${base()}_grid_${g.hz}Hz.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+function metaLines() {
+  return ['[분석 정보]', `프로그램,비행시험 데이터 분석기 ${APP_VERSION}`, `분석 시각,${new Date().toISOString()}`, `프로파일,${csvCell(loadLS('fta.profileCur', '') || '-')}`,
+    ...S.files.map(F => ['파일', F.name, F.blob.size + ' B', 'SHA-256 ' + (F.sha256 || '-'), '시간 열 ' + (F.tcol || '-'), '보정 ' + (F.toff || 0) + ' s'].map(csvCell).join(',')), ''];
+}
 function exportEvents() {
   const head = ['구분', '번호', '지점', '시각', '경과(s)', '위도', '경도', 'GS(km/h)', 'EAS(km/h)', 'RA(m)', 'MSL(m)', '시단거리(m)', '중심선편차(m 우+)', '조종방식', '활주시간(s)', '활주거리GS(m)', '활주거리직선(m)', '공중구간거리GS(m)', '강하율(m/s)', '바운스(회)'];
-  const lines = [head.join(',')];
+  const lines = [...metaLines(), '[이착륙 결과]', head.join(',')];
   const pt = (ty, e, nm, p, extra = []) => { if (p) lines.push([ty, e.k, nm, fmtT(p.t), f(p.t - S.t0, 3), f(p.lat, 7), f(p.lon, 7), f(p.gs, 2), f(p.eas, 2), f(p.radalt, 2), f(p.alt_msl, 2), f(p.along, 1), f(p.cross, 2), modeName(p.mode), ...extra].map(csvCell).join(',')); };
   const RN = { brake: '활주시작(브레이크해제)', mode: '활주시작(자동이륙진입)', gs: '활주시작(GS기준)' };
   for (const e of S.ev.TO) {
@@ -1595,7 +1945,7 @@ function exportEvents() {
 }
 function exportModes() {
   const M = S.modes, g = S.grid;
-  const lines = ['[조종방식별 요약]', ['기록값', '이름', '사용시간(s)', '전체%', '비행중%', '구간수', ...PHASES.map(p => p[1] + '(s)')].map(csvCell).join(',')];
+  const lines = [...metaLines(), '[조종방식별 요약]', ['기록값', '이름', '사용시간(s)', '전체%', '비행중%', '구간수', ...PHASES.map(p => p[1] + '(s)')].map(csvCell).join(',')];
   for (const v of M.values) { const s = M.stat[v]; lines.push([v, modeName(v), f(s.tot, 2), f(100 * s.tot / M.allTot, 2), M.airTot ? f(100 * s.air / M.airTot, 2) : '', s.n, ...s.pc.map(x => f(x, 2))].map(csvCell).join(',')); }
   lines.push('', '[구간 목록]', ['No', '기록값', '이름', '시작', '끝', '시작경과(s)', '끝경과(s)', '지속(s)', ...PHASES.map(p => p[1] + '(s)')].map(csvCell).join(','));
   M.segs.forEach((sg, k) => lines.push([k + 1, sg.val, modeName(sg.val), fmtT(g.t[sg.s]), fmtT(g.t[sg.e] + g.dt), f(g.t[sg.s] - S.t0, 2), f(g.t[sg.e] + g.dt - S.t0, 2), f(sg.dur, 2), ...sg.pc.map(c => f(c * g.dt, 2))].map(csvCell).join(',')));
@@ -1705,6 +2055,8 @@ async function addFile(name, blob) {
   // 시간 열 · 보정값 기억
   F.tcol = (saved.ftime || []).find(h => F.headers.includes(h)) || '';
   F.toff = F.tcol && saved.foff && isFinite(saved.foff[F.tcol]) ? saved.foff[F.tcol] : 0;
+  const rf = S.pendingRecord && S.pendingRecord.files.find(x => x.name === name);
+  if (rf) { F.tcol = rf.timeColumn; F.toff = rf.timeOffset; }
 }
 async function loadFiles(list) {
   list = Array.from(list || []).filter(Boolean);
@@ -1715,6 +2067,7 @@ async function loadFiles(list) {
   filesChanged();
 }
 function init() {
+  $('#appVer').textContent = 'v' + APP_VERSION;
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
   $('#enc').addEventListener('change', () => { S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg); msg('인코딩은 이후에 여는 파일부터 적용됩니다. 깨진 파일은 다시 여세요.', 'ok'); });
@@ -1747,7 +2100,7 @@ function init() {
     await addFile('sample_fcc.csv', new Blob([smp.fcc]));
     await addFile('sample_gps.csv', new Blob([smp.gps]));
     S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
-    if (!rwyGeom()) Object.assign(S.cfg, smp.rwy);
+    if (!allRunways().length) S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }];
     if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
     saveLS('fta.cfg', S.cfg); cfgToUI();
     filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로 좌표와 자동이륙 방식(2)도 넣었습니다 — 실제 자료에서는 바꿔 주세요.');
@@ -1793,20 +2146,49 @@ function init() {
   $('#btnExpGrid').addEventListener('click', exportGrid);
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
-  $('#btnSaveMap').addEventListener('click', () => { if (S.files.length) readMapping(); cfgFromUI();
-    download('flight_analyzer_settings.json', JSON.stringify({ mapping: loadLS('fta.mapping', {}), cfg: S.cfg, modeNames: S.modeNames }, null, 2), 'application/json'); });
-  $('#btnLoadMap').addEventListener('click', () => $('#mapFile').click());
-  $('#mapFile').addEventListener('change', async e => {
+  $('#btnRecSave').addEventListener('click', () => download(`${base()}_record.json`, JSON.stringify(analysisRecord(), null, 2), 'application/json'));
+  $('#btnReport').addEventListener('click', makeReport);
+  $('#btnRecOpen').addEventListener('click', () => $('#recFile').click());
+  $('#recFile').addEventListener('change', async e => {
+    const fl = e.target.files[0]; if (!fl) return;
+    try {
+      const rec = JSON.parse(await fl.text());
+      if (rec.type !== 'flight-test-analysis-record') throw new Error('분석 기록 파일이 아닙니다.');
+      await applyProfile(rec.profile);
+      S.pendingRecord = rec;
+      // 파일별 시간 열·보정은 기록 그대로
+      for (const rf of rec.files) { const F = S.files.find(x => x.name === rf.name); if (F) { F.tcol = rf.timeColumn; F.toff = rf.timeOffset; } }
+      renderMapping();
+      const need = rec.files.filter(rf => rf.used).map(rf => rf.name), have = S.files.map(F => F.name);
+      const miss = need.filter(n => !have.includes(n));
+      msg(`분석 기록(${rec.created.slice(0, 16).replace('T', ' ')}, 버전 ${rec.appVersion})의 설정을 적용했습니다. ` + (miss.length ? `기록의 파일을 여세요: ${miss.join(', ')}. ` : '') + '"열 지정 적용 & 분석"을 누르면 기록과 결과를 비교합니다.', 'ok');
+    } catch (er) { msg('분석 기록 오류: ' + er.message, 'err'); }
+    e.target.value = '';
+  });
+  $('#profApply').addEventListener('click', () => { const n = $('#profSel').value, P = profiles(); if (!n || !P[n]) return msg('적용할 프로파일을 고르세요.', 'err'); applyProfile(P[n]); });
+  $('#profSave').addEventListener('click', () => {
+    const n = $('#profName').value.trim(); if (!n) return msg('프로파일 이름을 넣으세요(예: 기체 이름).', 'err');
+    const P = profiles(); P[n] = currentProfile(n); saveLS('fta.profiles', P); saveLS('fta.profileCur', n); renderProfileUI();
+    msg(`현재 설정을 프로파일 "${n}"으로 저장했습니다.`, 'ok');
+  });
+  $('#profDel').addEventListener('click', () => { const n = $('#profSel').value, P = profiles(); if (!n) return; delete P[n]; saveLS('fta.profiles', P); if (loadLS('fta.profileCur', '') === n) saveLS('fta.profileCur', ''); renderProfileUI(); msg(`프로파일 "${n}"을 지웠습니다.`, 'ok'); });
+  $('#profExport').addEventListener('click', () => {
+    const n = $('#profName').value.trim() || $('#profSel').value || '기체';
+    download('aircraft_profile.json', JSON.stringify(currentProfile(n), null, 2), 'application/json');
+  });
+  $('#profImport').addEventListener('click', () => $('#profFile').click());
+  $('#profFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
     try {
       const j = JSON.parse(await fl.text());
-      if (j.mapping) saveLS('fta.mapping', j.mapping);
-      if (j.cfg) { S.cfg = Object.assign({}, DEF_CFG, j.cfg); saveLS('fta.cfg', S.cfg); cfgToUI(); }
-      if (j.modeNames) { S.modeNames = j.modeNames; saveLS('fta.modeNames', S.modeNames); }
-      if (S.files.length) { await Promise.all(S.files.map(parseFile)); resetMapping(); for (const F of S.files) F.tcol = ''; guessMapping(); renderMapping(); }
-      msg('설정 파일을 불러왔습니다.', 'ok');
-    } catch (er) { msg('설정 파일 오류: ' + er.message, 'err'); }
+      if (!j.cfg && !j.mapping) throw new Error('프로파일 파일이 아닙니다.');
+      const n = j.name || fl.name.replace(/\.json$/i, '');
+      j.name = n; const P = profiles(); P[n] = j; saveLS('fta.profiles', P);
+      await applyProfile(j);
+    } catch (er) { msg('프로파일 파일 오류: ' + er.message, 'err'); }
     e.target.value = '';
   });
+  $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
+  $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); saveLS('fta.cfg', S.cfg); });
 }
 init();
