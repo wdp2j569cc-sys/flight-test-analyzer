@@ -85,6 +85,7 @@ function makeFlight(opt = {}) {
   }
   if (opt.noWow) H.splice(8, 3, 'X1', 'X2', 'X3');
   if (opt.imperial) { H[4] = 'GPS_GS_KT'; H[5] = 'ALT_MSL_FT'; }
+  if (opt.rename) H.forEach((h, i) => { if (opt.rename[h]) H[i] = opt.rename[h]; });   // ICD 시험: 알아보기 힘든 열 이름
   const q = x => opt.quote ? `"${x}"` : x;
   const head = H.map(q).join(d);
   return { head, rows: rows.map(([t, r]) => [t, r.join(d)]), H };

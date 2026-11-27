@@ -3,7 +3,12 @@
  * 정답을 아는 가상 자료로 판정·거리·시간·자정 넘김·파일 분할·여러 시간 열·공백·순서 뒤섞임·구분자·재현 확인을 검사한다. */
 const path = require('path');
 const { chromium } = require('playwright');
+const fs = require('fs');
 const { makeFlight, makeStanag, toCsv, EXPECT: X, RUNWAYS } = require('./cases');
+const { ICD_RENAME, ICD_MODES } = require('./icd_fixture');
+const FIX = path.join(__dirname, 'fixtures');
+const sortObj = o => Object.fromEntries(Object.entries(o).sort());
+const b64 = f => [path.basename(f), fs.readFileSync(f).toString('base64')];
 
 const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const results = [];
@@ -12,13 +17,14 @@ const near = (name, got, exp, tol) => results.push({ c: cur, name, got, exp, tol
 const is = (name, got, exp) => results.push({ c: cur, name, got, exp, tol: '=', ok: JSON.stringify(got) === JSON.stringify(exp) });
 
 /* 페이지에서 파일을 열고 열을 지정해 분석, 요약을 돌려받음 */
-async function analyze(browser, files, { cfg = {}, map = true, record = null } = {}) {
+async function analyze(browser, files, { cfg = {}, map = true, record = null, icd = null } = {}) {
   const page = await browser.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.dismiss());
   await page.goto(URL);
-  const out = await page.evaluate(async ({ files, cfg, map, RUNWAYS, record }) => {
+  const out = await page.evaluate(async ({ files, cfg, map, RUNWAYS, record, icd }) => {
+    if (icd) await icdOpen(icd.map(([n, b]) => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n)));
     if (record) await applyProfile(record.profile);
     for (const [name, text] of files) await addFile(name, new Blob([text]));
     if (record) { S.pendingRecord = record; for (const rf of record.files) { const F = S.files.find(x => x.name === rf.name); if (F) { F.tcol = rf.timeColumn; F.toff = rf.timeOffset; } } }
@@ -52,8 +58,10 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null } =
       quality: S.quality.summary, qrows: S.quality.rows.filter(r => r.status !== '정상').map(r => r.status + ' ' + r.sig + ': ' + r.note),
       repro: S.repro ? { ok: S.repro.ok, n: S.repro.n, diff: S.repro.rows.filter(r => !r[4]).map(r => r.join(' ')) } : null,
       record: analysisRecord(),
+      map: Object.fromEntries(Object.entries(S.map).filter(([, x]) => x).map(([k, x]) => [k, unref(x).h])), conf: Object.fromEntries(Object.entries(S.guess || {}).map(([k, g]) => [k, g.conf])),
+      icd: ICD.dict ? { n: ICD.dict.list.length, tables: ICD.dict.tables.map(t => `${t.name}:${t.use}`), mode: icdFind('FC_MD') && icdFind('FC_MD').e } : null,
     };
-  }, { files, cfg, map, RUNWAYS, record });
+  }, { files, cfg, map, RUNWAYS, record, icd });
   out.errs = errs;
   await page.close();
   return out;
@@ -217,6 +225,32 @@ function checkCore(r, opt = {}) {
     is(`${T.file}: 기대 밖 지정 없음`, wrong, []);
     await page.close();
   }
+
+  // ---- ICD 사전 ----
+  const cryptic = [['flight_icd.csv', toCsv(makeFlight({ imperial: true, rename: ICD_RENAME }))]];
+  const wantMap = { lat: 'NV_P1', lon: 'NV_P2', gs: 'NV_VG', alt_msl: 'AD_HB', eas: 'AD_VE', radalt: 'RA_HT', wow_n: 'LG_S1', wow_l: 'LG_S2', wow_r: 'LG_S3', brake: 'BK_RL', mode: 'FC_MD' };
+  cur = '16 ICD 없이: 알아보기 힘든 열 이름은 거의 못 찾음 (대조군)';
+  r = await analyze(browser, cryptic, { map: false });
+  is('고도·속도·WOW·조종방식 못 찾음', ['alt_msl', 'eas', 'gs', 'wow_n', 'mode'].filter(k => r.map[k]), []);
+
+  cur = '17 ICD 사전 (Access .accdb 바로 읽기) → 열 자동 판단·단위·조종방식 이름·범위 점검';
+  r = await analyze(browser, cryptic, { map: false, icd: [b64(path.join(FIX, 'esicd_sample.accdb'))] });
+  checkCore(r);
+  is('ICD 표 쓰임 자동 판단', r.icd && r.icd.tables, ['TB_ENUM:enum', 'TB_MESSAGE:none', 'TB_PARAMETER:param', 'TB_REVISION:none']);
+  is('ICD 파라미터 수', r.icd && r.icd.n, 3012);
+  is('열 11개 모두 ICD 설명으로 판단', sortObj(r.map), sortObj(wantMap));
+  is('신뢰도 모두 높음', Object.keys(wantMap).filter(k => r.conf[k] !== '높음'), []);
+  is('ICD 단위 (ft·kt·km/h·m·deg)', [r.units.alt_msl, r.units.gs, r.units.eas, r.units.radalt, r.units.lat], ['ft', 'kt', 'km/h', 'm', 'deg']);
+  is('조종방식 이름 = ICD 열거값', [1, 2, 3, 4, 5].map(v => r.modeNames[v]), [1, 2, 3, 4, 5].map(v => ICD_MODES[v]));
+  is('ICD 범위 밖 검출 (EAS 최대 120 km/h)', r.qrows.filter(x => /ICD 범위/.test(x)).map(x => x.split(':')[0]), ['주의 대기속도 EAS']);
+  is('분석 기록에 ICD', r.record.icd && [r.record.icd.files[0].name, r.record.icd.params], ['esicd_sample.accdb', 3012]);
+
+  cur = '18 ICD 표를 CSV 로 내보낸 파일 (EUC-KR, 한글 열 이름, 열거값이 한 칸에)';
+  r = await analyze(browser, cryptic, { map: false, icd: [b64(path.join(FIX, 'icd_export_euckr.csv'))] });
+  checkCore(r);
+  is('열 11개 모두 판단', sortObj(r.map), sortObj(wantMap));
+  is('한 칸 열거값 "1:지상대기, 2:자동이륙…"', r.icd && r.icd.mode && [r.icd.mode[1], r.icd.mode[2]], ['지상대기', '자동이륙']);
+  is('조종방식 이름', r.modeNames[2], '자동이륙');
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.14.0';
+const APP_VERSION = '0.15.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -31,7 +31,7 @@ const DEF_CFG = {
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3,
-  runways: [], cfgVer: 4,
+  runways: [], cfgVer: 4, icdScale: false,
 };
 
 const S = {
@@ -528,7 +528,8 @@ function computeEvents() {
 /* ---------- 조종방식 ---------- */
 function modeName(v) {
   if (!isFinite(v)) return '(없음)';
-  return S.modeNames[v] || S.sig.mode?.labels?.[v] || (S.modeEnum && stanagModeName(v)) || `방식 ${v}`;
+  const ie = typeof icdEnumOf === 'function' ? icdEnumOf('mode') : null;
+  return S.modeNames[v] || S.sig.mode?.labels?.[v] || (ie && ie[v]) || (S.modeEnum && stanagModeName(v)) || `방식 ${v}`;
 }
 function modeColor(v) {
   const i = S.modes ? S.modes.values.indexOf(v) : -1;
@@ -704,6 +705,10 @@ function renderMapping() {
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
   $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
+  if (typeof ICD !== 'undefined' && ICD.dict && S.files.length) {
+    const m = icdMatchStats();
+    $('#stanagNote').innerHTML += `<div><b>ICD 사전 사용</b> (${esc(ICD.dict.files.map(x => x.name).join(', ') || '가져온 사전')}): CSV 열 ${m.tot}개 중 ${m.hit}개를 ICD에서 찾아 설명·단위로 판단했습니다. 단위는 ICD 단위를 따릅니다(열 이름에 괄호 단위가 있으면 그것이 먼저). 자세한 것은 왼쪽 <b>ICD 사전</b>.</div>`;
+  }
   $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>시간 열</th><th>CSV 단위</th><th>자동 판단 (신뢰도 · 근거)</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
     `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·옆미끄럼각·자세·하중계수·엔진 등, 찾은 것 ${nExtra}개 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
@@ -717,11 +722,12 @@ function renderExtraList() {
   for (const [fi, F] of S.files.entries()) {
     if (!isRep(F)) continue;
     for (const h of F.headers) {
-      if (q && !h.toLowerCase().includes(q)) continue;
+      const ds = typeof icdDescLabel === 'function' ? icdDescLabel(h) : '';
+      if (q && !h.toLowerCase().includes(q) && !ds.toLowerCase().includes(q)) continue;
       const r = ref(fi, h);
       const asg = FIELDS.find(fd => S.map[fd.key] === r);
       if (asg) { items.push(`<label class="chk muted"><input type="checkbox" disabled> ${multi ? `${esc(groupName(F))}: ` : ''}${esc(h)} → ${esc(asg.label)}</label>`); continue; }
-      items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(groupName(F))}:</span> ` : ''}${esc(h)}</label>`);
+      items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(groupName(F))}:</span> ` : ''}${esc(h)}${ds ? ` <span class="hint">${esc(ds)}</span>` : ''}</label>`);
     }
   }
   $('#extraList').innerHTML = items.join('') || '<span class="muted">없음</span>';
@@ -831,6 +837,15 @@ function computeQuality() {
     }
     const lim = LIMITS[k]; let oor = 0, firstOor = NaN;
     if (lim) for (let i = 0; i < n; i++) if (Y[i] < lim[0] || Y[i] > lim[1]) { oor++; if (!isFinite(firstOor)) firstOor = T[i]; }
+    // ICD 최소·최대 (ICD 단위 → 분석 단위로 바꿔 비교)
+    let icdOor = 0, icdAt = NaN, icdMax = NaN, icdLim = null;
+    const r0 = k.startsWith('x:') ? k.slice(2) : S.map[k], ie = r0 && typeof icdOfRef === 'function' ? icdOfRef(r0) : null;
+    if (ie && isFinite(ie.lo) && isFinite(ie.hi) && ie.hi > ie.lo) {
+      const fd = FIELD[k], cv = fd && fd.qty && S.umap[k] ? UNITS[fd.qty].list[S.umap[k]] : [1, 0];
+      const a = ie.lo * cv[0] + cv[1], b = ie.hi * cv[0] + cv[1], lo = Math.min(a, b), hi = Math.max(a, b), tol = (hi - lo) * 1e-6;
+      icdLim = [lo, hi, fd && fd.qty ? fd.unit : ie.u];
+      for (let i = 0; i < n; i++) { const y = Y[i]; if (y < lo - tol || y > hi + tol) { icdOor++; if (!isFinite(icdAt)) icdAt = T[i]; if (!isFinite(icdMax) || Math.abs(y - (lo + hi) / 2) > Math.abs(icdMax - (lo + hi) / 2)) icdMax = y; } }
+    }
     // 튐: 앞뒤로 크게 튀었다가 돌아오는 점 (차분의 상위 1% 크기의 10배 넘게)
     let spikes = 0, spikeAt = NaN;
     if (s.kind === 'cont' && n > 20) {
@@ -854,6 +869,7 @@ function computeQuality() {
     if (gaps) { issues.push(`공백 ${gaps}곳, 합 ${f(gapSum, 1)} s, 최대 ${f(longest, 1)} s (${fmtT(longAt)})`); bump(longest > 5 ? '경고' : '주의'); }
     if (jitP > 10) { issues.push(`주기 흔들림 ${f(jitP, 0)}%`); bump('주의'); }
     if (spikes) { issues.push(`튐 ${spikes}개 (처음 ${fmtT(spikeAt)})`); bump('주의'); }
+    if (icdOor) { issues.push(`ICD 범위 ${+icdLim[0].toPrecision(6)}~${+icdLim[1].toPrecision(6)}${icdLim[2] ? ' ' + icdLim[2] : ''} 밖 ${icdOor.toLocaleString()}개 (처음 ${fmtT(icdAt)}, 가장 먼 값 ${+icdMax.toPrecision(6)})`); bump('주의'); }
     add('신호', s.label, `${n.toLocaleString()}개 · ${f(s.hz, 2)} Hz`, st, issues.join(' / ') || '이상 없음');
   }
   // 교차 점검
@@ -1003,6 +1019,7 @@ function analysisRecord() {
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
       sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range })),
     profile: prof, results: resultsSummary(), marks: S.marks,
+    icd: typeof ICD !== 'undefined' && ICD.dict ? { files: ICD.dict.files, params: ICD.dict.list.length, made: ICD.dict.made, scale: !!S.cfg.icdScale } : null,
   };
 }
 /* 기록과 지금 결과 비교 (같은 버전·같은 파일·같은 설정이면 모두 같아야 함) */
@@ -1059,12 +1076,17 @@ async function runAnalysis() {
     const plan = [];
     for (const fd of FIELDS) {
       const u = unref(S.map[fd.key]); if (!u) continue;
-      const cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null;
-      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from: S.umap[fd.key] } : null });
+      let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
+      const sc = typeof icdScaleOf === 'function' ? icdScaleOf(S.map[fd.key]) : null;     // ICD LSB·오프셋 → 공학값 → 기준 단위
+      if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `ICD×${+sc[0].toPrecision(6)}${sc[1] ? `+${sc[1]}` : ''}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
+      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null });
     }
     for (const r of S.extras) {
       const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
-      plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: timeIdx(u, ''), kind: 'cont', label: S.files.length > 1 ? `${u.h} (${u.F.name})` : u.h, unit: '' });
+      const ie = typeof icdFind === 'function' ? icdFind(u.h) : null, sc = typeof icdScaleOf === 'function' ? icdScaleOf(r) : null;
+      const lab = u.h + (ie && ie.d ? ` · ${ie.d.length > 24 ? ie.d.slice(0, 23) + '…' : ie.d}` : '');
+      plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: timeIdx(u, ''), kind: ie && ie.e ? 'disc' : 'cont', label: S.files.length > 1 ? `${lab} (${u.F.name})` : lab, unit: ie && ie.u ? ie.u : '',
+        conv: sc ? { k: sc, from: `ICD×${+sc[0].toPrecision(6)}` } : null });
     }
     // 파일마다 필요한 열만 한 번에 읽기 (이미 읽은 열은 재사용)
     for (const [fi, F] of S.files.entries()) {
@@ -2140,7 +2162,8 @@ function themeLayout(L) {
 /* ---- 사이드바 아래 요약 ---- */
 function renderSideFoot() {
   const el = $('#sideFoot'); if (!el) return;
-  if (!S.files.length) { el.innerHTML = '<div>자료를 여세요</div><div class="hint">왼쪽 위 <b>열기</b> 또는 파일을 끌어다 놓기</div>'; return; }
+  const icdLine = typeof ICD !== 'undefined' && ICD.dict ? `<div class="row2"><span>ICD</span><b title="${esc(ICD.dict.files.map(x => x.name).join(', '))}">${ICD.dict.list.length.toLocaleString()}개</b></div>` : '';
+  if (!S.files.length) { el.innerHTML = '<div>자료를 여세요</div><div class="hint">왼쪽 위 <b>열기</b> 또는 파일을 끌어다 놓기</div>' + icdLine; return; }
   const tot = S.files.reduce((a, F) => a + F.blob.size, 0), prof = loadLS('fta.profileCur', '');
   let h = `<div><b>${S.files.length}개 파일</b> · ${fmtSize(tot)}</div>`;
   if (S.grid) {
@@ -2150,7 +2173,7 @@ function renderSideFoot() {
   } else h += '<div class="hint">분석 전</div>';
   if (prof) h += `<div class="row2"><span>기체</span><b>${esc(prof)}</b></div>`;
   if (S.stanag) h += '<div class="row2"><span>형식</span><b>STANAG 4586</b></div>';
-  el.innerHTML = h;
+  el.innerHTML = h + icdLine;
 }
 
 /* ---- 보기 구간(타임라인 선택) ---- */
@@ -2366,7 +2389,8 @@ function bindChrome() {
     if (mod) return;
     if (e.key === 'Escape') { for (const m of $$('.menu.open')) m.classList.remove('open'); if (S.view) setView(null); return; }
     if ((e.key === 'm' || e.key === 'M') && S.grid) { addMark(S.curT); return; }
-    if (/^[1-8]$/.test(e.key)) { const b = $$('#tabs button')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
+    if (/^[1-8]$/.test(e.key)) { const b = $$('#tabs button:not([data-tab=icd])')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
+    if (e.key === 'i' || e.key === 'I') showTab('icd');
   });
 }
 
@@ -2378,6 +2402,7 @@ function showTab(t) {
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;
   renderSideFoot();
   for (const s of $$('section.tab')) s.classList.toggle('on', s.id === 'tab-' + t);
+  if (t === 'icd') renderIcd();
   if (!S.grid) return;
   if (t === 'ts') { renderTsControls(); renderTs(); }
   if (t === 'ov') renderOverview();
@@ -2530,7 +2555,7 @@ function filesChanged(note) {
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length;
   $('#timeline').classList.remove('on'); S.view = null; S.curT = NaN;
   S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
-  for (const b of $$('#tabs button')) b.disabled = b.dataset.tab !== 'map';
+  for (const b of $$('#tabs button')) b.disabled = b.dataset.tab !== 'map' && b.dataset.tab !== 'icd';
   for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode']) $(id).disabled = true;
   showTab('map');
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
@@ -2550,6 +2575,8 @@ async function addFile(name, blob) {
 }
 async function loadFiles(list) {
   list = Array.from(list || []).filter(Boolean);
+  const icdF = list.filter(f => /\.(accdb|mdb|accde|mde)$/i.test(f.name) || /icd.*\.json$/i.test(f.name));
+  if (icdF.length) { list = list.filter(f => !icdF.includes(f)); showTab('icd'); await icdOpen(icdF); }
   if (!list.length) return;
   msg('읽는 중…');
   S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg);
@@ -2557,7 +2584,7 @@ async function loadFiles(list) {
   filesChanged();
 }
 function init() {
-  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles();
+  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });

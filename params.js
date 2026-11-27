@@ -309,11 +309,20 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
     F.headers.forEach((h, ci) => {
       const r = refOf(fi, h);
       if (exclude.has(r)) return;
-      const H = headerInfo(h), st = colStats(F.sample || [], ci);
+      const H0 = headerInfo(h), st = colStats(F.sample || [], ci);
+      // ICD 사전에 있는 열: 설명·약어를 이름처럼 보고, 단위는 ICD 단위 (열 이름 괄호 단위가 있으면 그것이 먼저)
+      const E = typeof icdFind === 'function' ? icdFind(h) : null;
+      let HI = null;
+      if (E) { HI = headerInfo(`${E.d || ''} ${E.n || ''}`.replace(/[\[(（][^\])）]*[\])）]/g, ' ')); HI.unit = (H0.unitText && H0.unit) || icdUnit(E.u) || null; if (E.e) HI.toks.add('_enum'); }
       for (const P of PARAMS) {
         if (skip.has(P.key)) continue;
-        if (P.key !== 'time2' && TIME_LIKE.test(h) && !P.strong.some(s => synHit(s, H))) continue;
-        const { sc, why } = scoreColumn(P, H, st);
+        let H = H0, r1 = (P.key !== 'time2' && TIME_LIKE.test(h) && !P.strong.some(s => synHit(s, H0))) ? { sc: -99 } : scoreColumn(P, H0, st);
+        if (HI) {
+          const r2 = scoreColumn(P, HI, st);
+          if (r2.sc > -99) { r2.sc += 3; r2.why.unshift(`ICD ${E.n || E.id}${E.d ? ` "${E.d}"` : ''}${E.u ? ` [${E.u}]` : ''}`); }
+          if (r2.sc >= r1.sc) { r1 = r2; H = HI; }
+        }
+        const { sc, why } = r1;
         if (sc < 10) continue;
         // STANAG 파일인데 단위 표시가 없으면 SI 기본(rad·m/s·m·K)
         let unit = H.unit && P.qty && H.unit[0] === P.qty ? H.unit[1] : null;
