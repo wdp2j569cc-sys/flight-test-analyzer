@@ -2,91 +2,219 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>비행시험 데이터 분석기 (초안)</title>
+<title>비행시험 데이터 분석기</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <script src="vendor/plotly.min.js"></script>
 <style>
-  :root { --bd:#d0d4da; --bg:#f5f6f8; --ac:#1a73e8; --tx:#202124; --mu:#5f6368; }
+  /* ===== macOS 스타일 (라이트 / 다크) ===== */
+  :root {
+    --bg:#f5f5f7; --win:#ececee; --card:#ffffff; --field:#ffffff; --text:#1d1d1f; --mu:#6e6e73; --line:rgba(0,0,0,.08); --line2:rgba(0,0,0,.14);
+    --side:rgba(232,232,237,.82); --tool:rgba(246,246,248,.86); --hover:rgba(0,0,0,.05); --sel:rgba(0,122,255,.14);
+    --ac:#007aff; --ac2:#0063d1; --ok:#248a3d; --warn:#b25000; --bad:#d70015; --shadow:0 1px 2px rgba(0,0,0,.05), 0 1px 8px rgba(0,0,0,.04);
+    --btn:linear-gradient(#ffffff,#f6f6f6); --th:#f5f5f7; --zebra:rgba(0,0,0,.018);
+    --bd:var(--line2); --tx:var(--text);
+  }
+  html[data-theme="dark"] {
+    --bg:#1c1c1e; --win:#161618; --card:#262628; --field:#1f1f21; --text:#e8e8ed; --mu:#98989f; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
+    --side:rgba(36,36,38,.86); --tool:rgba(38,38,40,.86); --hover:rgba(255,255,255,.06); --sel:rgba(10,132,255,.24);
+    --ac:#0a84ff; --ac2:#409cff; --ok:#30d158; --warn:#ff9f0a; --bad:#ff453a; --shadow:0 1px 2px rgba(0,0,0,.4);
+    --btn:linear-gradient(#3a3a3c,#323234); --th:#2c2c2e; --zebra:rgba(255,255,255,.025);
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; font-size:13px; color:var(--tx); background:var(--bg); }
-  header { background:#fff; border-bottom:1px solid var(--bd); padding:8px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-  header h1 { font-size:16px; margin:0 12px 0 0; }
-  header .grow { flex:1; }
-  nav { display:flex; gap:2px; background:#fff; border-bottom:1px solid var(--bd); padding:0 10px; }
-  nav button { border:0; background:none; padding:9px 14px; cursor:pointer; font-size:13px; border-bottom:3px solid transparent; color:var(--mu); }
-  nav button.on { border-bottom-color:var(--ac); color:var(--ac); font-weight:bold; }
-  nav button:disabled { color:#bbb; cursor:default; }
-  main { padding:12px 14px; }
-  section.tab { display:none; } section.tab.on { display:block; }
-  .card { background:#fff; border:1px solid var(--bd); border-radius:6px; padding:12px; margin-bottom:12px; }
-  .card h2 { font-size:14px; margin:0 0 8px; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; }
-  .side { width:250px; flex:none; }
+  html, body { height:100%; }
+  body { margin:0; font:13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+    color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  .app { display:flex; height:100vh; overflow:hidden; }
+  /* 사이드바 */
+  .sidebar { width:236px; flex:none; background:var(--side); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px);
+    border-right:1px solid var(--line); display:flex; flex-direction:column; padding:14px 10px 10px; }
+  .brand { display:flex; align-items:center; gap:8px; padding:4px 8px 14px; font-weight:700; font-size:14px; letter-spacing:-.01em; }
+  .brand .logo { width:26px; height:26px; border-radius:7px; background:linear-gradient(135deg,#0a84ff,#5e5ce6); display:grid; place-items:center; color:#fff; font-size:14px; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  .brand small { display:block; font-weight:400; color:var(--mu); font-size:11px; }
+  #tabs { display:flex; flex-direction:column; gap:1px; }
+  .navsec { font-size:11px; font-weight:600; color:var(--mu); padding:10px 10px 4px; }
+  #tabs button { display:flex; align-items:center; gap:9px; border:0; background:none; color:var(--text); text-align:left; font:inherit; padding:6px 10px; border-radius:7px; cursor:pointer; }
+  #tabs button svg { width:17px; height:17px; flex:none; fill:none; stroke:var(--ac); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #tabs button span { flex:1; }
+  #tabs button kbd { font:11px -apple-system, sans-serif; color:var(--mu); opacity:.7; }
+  #tabs button:hover:not(:disabled) { background:var(--hover); }
+  #tabs button.on { background:var(--sel); font-weight:600; }
+  #tabs button:disabled { color:var(--mu); opacity:.45; cursor:default; }
+  #tabs button:disabled svg { stroke:var(--mu); }
+  .side-foot { margin-top:auto; padding:10px 8px 2px; border-top:1px solid var(--line); font-size:12px; color:var(--mu); }
+  .side-foot b { color:var(--text); font-weight:600; }
+  .side-foot .row2 { display:flex; justify-content:space-between; align-items:center; margin-top:6px; }
+  /* 오른쪽 본문 */
+  .mainwrap { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .toolbar { height:52px; flex:none; display:flex; align-items:center; gap:8px; padding:0 16px; background:var(--tool); backdrop-filter:saturate(180%) blur(20px);
+    -webkit-backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--line); position:relative; z-index:20; }
+  .toolbar h1 { font-size:15px; font-weight:700; margin:0 10px 0 0; letter-spacing:-.01em; white-space:nowrap; }
+  .toolbar .grow { flex:1; }
+  .toolbar .sep { width:1px; height:22px; background:var(--line2); margin:0 4px; }
+  #msg { margin:10px 18px 0; padding:0; font-size:12px; border-radius:9px; }
+  #msg:not(:empty) { padding:7px 12px; }
+  #msg.err { background:rgba(255,59,48,.10); color:var(--bad); } #msg.ok { background:rgba(52,199,89,.12); color:var(--ok); }
+  main { flex:1; overflow:auto; padding:14px 18px 18px; }
+  section.tab { display:none; } section.tab.on { display:block; animation:fade .15s ease; }
+  @keyframes fade { from { opacity:.4; } to { opacity:1; } }
+  /* 카드 · 배치 */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:14px; box-shadow:var(--shadow); }
+  .card h2 { font-size:13px; font-weight:700; margin:0 0 10px; letter-spacing:-.005em; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
+  .side { width:262px; flex:none; position:sticky; top:0; }
   .fill { flex:1; min-width:0; }
-  table { border-collapse:collapse; width:100%; }
-  th, td { border:1px solid var(--bd); padding:4px 6px; text-align:left; vertical-align:middle; }
-  th { background:#f1f3f4; font-weight:600; }
-  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  select, input[type=text], input[type=number] { font-size:12px; padding:3px 4px; border:1px solid var(--bd); border-radius:3px; max-width:100%; }
-  input[type=number] { width:80px; }
-  button.btn { background:var(--ac); color:#fff; border:0; border-radius:4px; padding:6px 12px; cursor:pointer; font-size:12px; }
-  button.btn.sub { background:#fff; color:var(--ac); border:1px solid var(--ac); }
-  .muted { color:var(--mu); }
-  .hint { color:var(--mu); font-size:11px; }
-  .chk { display:block; margin:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .scroll { max-height:300px; overflow:auto; border:1px solid var(--bd); padding:4px; }
-  .sw { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:middle; margin-right:4px; }
-  .cfg label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:3px 0; }
-  .cfg fieldset { border:1px solid var(--bd); border-radius:4px; margin:0 0 8px; padding:6px 8px; }
-  .cfg legend { font-weight:600; }
-  #msg { padding:6px 14px; font-size:12px; }
-  #msg.err { background:#fce8e6; color:#c5221f; } #msg.ok { background:#e6f4ea; color:#137333; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  @media (max-width:1250px) { .grid2, .grid3 { grid-template-columns:minmax(0,1fr); } }
+  /* 표 */
+  table { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:5px 8px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line); }
+  th { background:var(--th); font-weight:600; font-size:12px; color:var(--mu); position:sticky; top:0; z-index:1; white-space:nowrap; }
+  tr:nth-child(even) td { background:var(--zebra); }
+  td.num, th.num { text-align:right; }
+  /* 입력 · 버튼 (macOS) */
+  select, input[type=text], input[type=number] { font:inherit; font-size:12.5px; color:var(--text); background:var(--field); padding:4px 8px; border:1px solid var(--line2);
+    border-radius:6px; max-width:100%; outline:none; transition:box-shadow .12s; }
+  select:focus, input[type=text]:focus, input[type=number]:focus { border-color:var(--ac); box-shadow:0 0 0 3px rgba(0,122,255,.25); }
+  input[type=number] { width:84px; }
+  input[type=checkbox], input[type=radio] { accent-color:var(--ac); }
+  button.btn, label.btn { font:inherit; font-size:12.5px; display:inline-flex; align-items:center; gap:5px; color:#fff; background:var(--ac); border:1px solid transparent;
+    border-radius:7px; padding:5px 12px; cursor:pointer; box-shadow:0 1px 1px rgba(0,0,0,.12); white-space:nowrap; transition:filter .1s; }
+  button.btn:hover, label.btn:hover { filter:brightness(1.06); } button.btn:active { filter:brightness(.94); }
+  button.btn.sub, label.btn.sub { color:var(--text); background:var(--btn); border-color:var(--line2); box-shadow:0 .5px 1px rgba(0,0,0,.08); }
+  button.btn:disabled { opacity:.45; cursor:default; filter:none; }
+  .btn svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .muted { color:var(--mu); } .hint { color:var(--mu); font-size:11.5px; }
+  .chk { display:block; margin:3px 0; }
+  .scroll { max-height:300px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 6px; background:var(--field); }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:5px; }
+  /* 설정 (시스템 설정 느낌) */
+  .cfg fieldset { border:0; background:var(--th); border-radius:10px; margin:0 0 10px; padding:8px 10px 6px; }
+  .cfg legend { font-weight:700; font-size:12px; padding:0; margin-bottom:2px; float:left; width:100%; }
+  .cfg label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:4px 0; clear:both; }
   .kpi td:first-child { width:46%; }
-  tr.click { cursor:pointer; } tr.click:hover { background:#e8f0fe; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--sel); }
   .plot { width:100%; }
-  .ptab td, .ptab th { border:0; padding:1px 3px; font-size:12px; }
-  .ptab select { padding:1px; }
-  .rwy { border:1px dashed var(--bd); border-radius:4px; padding:4px 6px; margin:4px 0; }
-  .conf { color:#fff; border-radius:3px; padding:0 5px; font-size:11px; }
-  .ptool { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 4px; }
-  .ptool .btn { padding:3px 9px; }
-  .ptool .cm { font-size:12px; border-left:1px solid var(--bd); padding-left:8px; }
-  table.cur { width:auto; }
-  table.mt { width:auto; min-width:60%; } table.mt td, table.mt th { padding:4px 10px; }
-  .kpis { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
-  .kpis div { border:1px solid var(--bd); border-radius:6px; padding:8px 14px; min-width:160px; }
-  .kpis span { display:block; color:var(--mu); font-size:12px; } .kpis b { font-size:20px; font-variant-numeric:tabular-nums; } .kpis i { display:block; font-style:normal; color:var(--mu); font-size:11px; } table.cur td, table.cur th { padding:2px 8px; font-size:12px; }
+  .ptab td, .ptab th { border:0; padding:1px 3px; font-size:12px; position:static; background:none; }
+  .ptab select { padding:1px 4px; }
+  .rwy { border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin:5px 0; background:var(--card); }
+  .conf { color:#fff; border-radius:4px; padding:0 6px; font-size:11px; }
+  .ptool { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 6px; }
+  .ptool .btn { padding:3px 9px; font-size:12px; }
+  .ptool .cm { font-size:12px; border-left:1px solid var(--line2); padding-left:8px; }
+  table.cur { width:auto; } table.cur td, table.cur th { padding:2px 8px; font-size:12px; position:static; }
+  table.mt { width:auto; min-width:60%; }
+  /* KPI 카드 */
+  .kpis { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .kpis div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; min-width:150px; box-shadow:var(--shadow); }
+  .kpis span { display:block; color:var(--mu); font-size:11.5px; } .kpis b { font-size:21px; font-weight:650; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .kpis i { display:block; font-style:normal; color:var(--mu); font-size:11px; }
+  .kpis .good b { color:var(--ok); } .kpis .warn b { color:var(--warn); } .kpis .bad b { color:var(--bad); }
+  /* 메뉴 (내보내기 등) */
+  .menu { position:relative; }
+  .menu > .pop { display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:230px; background:var(--card); border:1px solid var(--line2); border-radius:10px;
+    box-shadow:0 10px 30px rgba(0,0,0,.18); padding:5px; z-index:50; }
+  .menu.open > .pop { display:block; }
+  .pop button, .pop label { display:flex; width:100%; align-items:center; gap:8px; font:inherit; color:var(--text); background:none; border:0; text-align:left; padding:6px 10px; border-radius:6px; cursor:pointer; }
+  .pop button:hover:not(:disabled), .pop label:hover { background:var(--ac); color:#fff; }
+  .pop button:disabled { color:var(--mu); cursor:default; }
+  .pop hr { border:0; border-top:1px solid var(--line); margin:4px 6px; }
+  .seg { display:inline-flex; background:var(--hover); border-radius:7px; padding:2px; gap:2px; }
+  .seg button { border:0; background:none; color:var(--text); font:inherit; font-size:12px; padding:3px 9px; border-radius:5px; cursor:pointer; }
+  .seg button.on { background:var(--card); box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  /* 타임라인 (아래) */
+  #timeline { flex:none; border-top:1px solid var(--line); background:var(--tool); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:6px 18px 8px; display:none; }
+  #timeline.on { display:block; }
+  #timeline .tlbar { display:flex; align-items:center; gap:10px; font-size:12px; margin-bottom:4px; }
+  #timeline .tlbar b { font-variant-numeric:tabular-nums; }
+  #tlCanvas { width:100%; height:64px; display:block; cursor:crosshair; border-radius:6px; }
+  #ovNow table td, #ovNow table th { padding:3px 8px; position:static; }
+  .evcard { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .evcard:hover { background:var(--hover); }
+  .evcard .t { font-weight:650; } .evcard .v { font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:0 7px; border-radius:10px; font-size:11px; background:var(--hover); color:var(--mu); }
+  ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:rgba(128,128,128,.35); border-radius:6px; border:2px solid transparent; background-clip:padding-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  .empty { text-align:center; color:var(--mu); padding:60px 20px; }
+  .empty .big { font-size:40px; } .empty h3 { color:var(--text); margin:10px 0 4px; }
+  .drop { border:2px dashed var(--line2); border-radius:14px; padding:34px 20px; text-align:center; color:var(--mu); }
+  .drop h3 { color:var(--text); font-size:17px; margin:8px 0 4px; } .drop .big { font-size:34px; }
+  body.dragover .drop { border-color:var(--ac); background:var(--sel); }
 </style>
 </head>
 <body>
-<header>
-  <h1>✈ 비행시험 데이터 분석기 <span class="muted" style="font-weight:normal" id="appVer"></span></h1>
-  <label class="btn" style="cursor:pointer">CSV 파일 열기(여러 개 가능)<input type="file" id="file" accept=".csv,.txt" multiple hidden></label>
-  <label>인코딩 <select id="enc"><option value="utf-8">UTF-8</option><option value="euc-kr">EUC-KR(CP949)</option></select></label>
-  <button class="btn sub" id="btnSample" title="여러 주기가 섞인 가상 비행 데이터로 기능을 시험합니다">샘플 데이터로 시험</button>
-  <span class="grow"></span>
-  <span id="fileInfo" class="muted"></span>
-  <button class="btn" id="btnReport" disabled title="분석 결과를 인쇄·PDF용 보고서로">보고서</button>
-  <button class="btn sub" id="btnRecOpen" title="저장한 분석 기록의 설정을 적용하고, 같은 파일로 분석하면 결과가 같은지 확인합니다">분석 기록 열기</button>
-  <input type="file" id="recFile" accept=".json" hidden>
-  <button class="btn sub" id="btnRecSave" disabled title="버전·파일 지문·설정·결과를 저장">분석 기록 저장</button>
-  <button class="btn sub" id="btnExpGrid" disabled>공통시간축 CSV</button>
-  <button class="btn sub" id="btnExpEv" disabled>이착륙 결과 CSV</button>
-  <button class="btn sub" id="btnExpMode" disabled>조종방식 요약 CSV</button>
-</header>
-<nav id="tabs">
-  <button data-tab="map" class="on">1. 데이터 열 지정</button>
-  <button data-tab="ts" disabled>2. 시간 그래프</button>
-  <button data-tab="trk" disabled>3. 비행경로·고도</button>
-  <button data-tab="xy" disabled>4. 교차 그래프(X-Y)</button>
-  <button data-tab="evt" disabled>5. 이륙·착륙 상세</button>
-  <button data-tab="mode" disabled>6. 비행조종방식</button>
-  <button data-tab="info" disabled>7. 데이터 정보</button>
-</nav>
-<div id="msg"></div>
-<main>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">✈</div><div>비행시험 분석기<small id="appVer"></small></div></div>
+    <nav id="tabs">
+<div class="navsec">자료</div>
+<button data-tab="map" class="on" title="자료 · 열 지정 (1)"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" fill="none"/><path d="M4 9h16M9 9v11" /></svg><span>자료 · 열 지정</span><kbd>1</kbd></button>
+<div class="navsec">분석</div>
+<button data-tab="ov" disabled title="개요 (2)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>개요</span><kbd>2</kbd></button>
+<button data-tab="ts" disabled title="시간 그래프 (3)"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7 15l3-4 3 2 4-6"/></svg><span>시간 그래프</span><kbd>3</kbd></button>
+<button data-tab="trk" disabled title="비행경로 · 고도 (4)"><svg viewBox="0 0 24 24"><path d="M5 19c3-1 3-6 7-7s4-6 7-7"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/></svg><span>비행경로 · 고도</span><kbd>4</kbd></button>
+<button data-tab="xy" disabled title="교차 그래프 (X-Y) (5)"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><circle cx="9" cy="14" r="1.2"/><circle cx="12" cy="11" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="18" cy="6" r="1.2"/></svg><span>교차 그래프 (X-Y)</span><kbd>5</kbd></button>
+<button data-tab="evt" disabled title="이륙 · 착륙 (6)"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M5 18l9-9 3 1-8 8"/></svg><span>이륙 · 착륙</span><kbd>6</kbd></button>
+<button data-tab="mode" disabled title="비행조종방식 (7)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="4" rx="1.5"/><rect x="8" y="11" width="9" height="4" rx="1.5"/><rect x="13" y="17" width="8" height="3" rx="1.5"/></svg><span>비행조종방식</span><kbd>7</kbd></button>
+<div class="navsec">점검</div>
+<button data-tab="info" disabled title="품질 · 분석 정보 (8)"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><span>품질 · 분석 정보</span><kbd>8</kbd></button>
+    </nav>
+    <div class="side-foot" id="sideFoot"><div>자료를 여세요</div></div>
+  </aside>
+  <div class="mainwrap">
 
-<!-- 1. 매핑 -->
+  <header class="toolbar">
+    <h1 id="pageTitle">자료 · 열 지정</h1>
+    <label class="btn sub" title="CSV 파일 열기 (Ctrl+O) — 여러 개를 한 번에 골라도 됩니다"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>열기<input type="file" id="file" accept=".csv,.txt" multiple hidden></label>
+    <div class="menu" id="mOpen"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="pop">
+        <button id="btnSample">샘플 데이터로 시험</button>
+        <button id="btnRecOpen">분석 기록 열기 (재현 확인)…</button>
+        <hr><label style="justify-content:space-between">인코딩 <select id="enc"><option value="utf-8">UTF-8</option><option value="euc-kr">EUC-KR (CP949)</option></select></label>
+      </div>
+      <input type="file" id="recFile" accept=".json" hidden>
+    </div>
+    <div class="grow"></div>
+    <span id="fileInfo" class="hint"></span>
+    <button class="btn" id="btnRun" disabled title="열 지정 적용 & 분석 (Ctrl+Enter)"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>분석</button>
+    <div class="sep"></div>
+    <button class="btn sub" id="btnReport" disabled title="인쇄·PDF용 보고서"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>보고서</button>
+    <div class="menu" id="mExport"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>내보내기</button>
+      <div class="pop">
+        <button id="btnExpEv" disabled>이착륙 결과 CSV</button>
+        <button id="btnExpMode" disabled>조종방식 요약 · 비행시간 CSV</button>
+        <button id="btnExpGrid" disabled>공통 시간축 자료 CSV</button>
+        <hr><button id="btnRecSave" disabled>분석 기록 저장 (재현용 .json)</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="seg" id="themeSeg" title="화면 밝기">
+      <button data-theme="auto" title="시스템 설정 따름">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button>
+    </div>
+  </header>
+
+    <div id="msg"></div>
+    <main>
+
+<!-- 개요 -->
+<section class="tab" id="tab-ov">
+  <div class="kpis" id="ovKpis"></div>
+  <div class="grid2">
+    <div class="card"><h2>비행경로 <span class="hint">— 오른쪽 그래프나 아래 타임라인에 마우스를 올리면 그 시각의 위치가 ● 로 표시됩니다</span></h2><div id="ovMap" class="plot" style="height:460px"></div></div>
+    <div class="card"><h2>고도 · 속도 <span class="hint">(시간 = 세로축)</span></h2><div id="ovAlt" class="plot" style="height:460px"></div></div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h2>지금 커서 시각의 값</h2><div id="ovNow" class="hint">그래프나 타임라인에 마우스를 올리세요.</div></div>
+    <div class="card"><h2>이륙 · 착륙 <span class="hint">(누르면 상세)</span></h2><div id="ovEvents"></div></div>
+    <div class="card"><h2>비행조종방식</h2><div id="ovModes"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>시험점 · 메모 <span class="hint">(타임라인의 ＋ 시험점 / 시간 그래프에서 추가)</span></h2><div id="ovMarks"></div></div>
+    <div class="card"><h2>데이터 품질</h2><div id="ovQuality"></div></div>
+  </div>
+</section>
+
 <section class="tab on" id="tab-map">
   <div class="row">
     <div class="fill">
@@ -105,7 +233,7 @@
           <b>CSV 단위</b>: 열의 값이 kt·ft·rad 등이면 고르세요(이름에서 찾으면 자동). 분석할 때 km/h·m·° 로 바꿔 계산합니다.
           <b>시간 열</b>: 기본은 그 파일의 기본 시간 열, 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.
         </p>
-        <div id="stanagNote" class="hint" style="background:#e8f0fe;padding:0 6px;margin-bottom:6px"></div>
+        <div id="stanagNote" class="hint" style="background:var(--sel);border-radius:8px;padding:0 8px;margin-bottom:8px"></div>
         <table id="mapTable"></table>
       </div>
       <div class="card">
@@ -126,7 +254,7 @@
     <div class="side" style="width:330px">
       <div class="card cfg" id="cfgBox">
         <h2>분석 설정</h2>
-        <fieldset style="background:#f8f9fa"><legend>기체 프로파일</legend>
+        <fieldset><legend>기체 프로파일</legend>
           <div class="hint">기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·그래프 칸 배치를 묶어 저장합니다.</div>
           <label>저장된 프로파일 <select id="profSel" style="width:150px"></select></label>
           <div style="display:flex;gap:4px;margin:3px 0"><button class="btn sub" id="profApply" style="flex:1">적용</button><button class="btn sub" id="profDel" style="flex:1">삭제</button></div>
@@ -341,7 +469,22 @@
     <table id="infoTable"></table>
   </div>
 </section>
-</main>
+    </main>
+
+  <footer id="timeline">
+    <div class="tlbar">
+      <b>타임라인</b>
+      <span id="tlInfo" class="hint">드래그 = 구간 선택(모든 그래프에 적용) · 클릭 = 커서 · 더블클릭 = 전체</span>
+      <span class="grow" style="flex:1"></span>
+      <span id="tlCur" class="hint"></span>
+      <button class="btn sub" id="tlMark" title="지금 커서 시각에 시험점·메모 추가 (M)">＋ 시험점</button>
+      <button class="btn sub" id="tlAll" title="구간 해제 (Esc)">전체 보기</button>
+    </div>
+    <canvas id="tlCanvas"></canvas>
+  </footer>
+
+  </div>
+</div>
 <script src="params.js"></script>
 <script src="app.js"></script>
 </body>
