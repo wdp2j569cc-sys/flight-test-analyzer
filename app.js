@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -39,7 +39,7 @@ const S = {
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
   cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; return Object.assign({}, DEF_CFG, c); })(),
   modeNames: loadLS('fta.modeNames', {}),
-  panels: loadLS('fta.panels', {}),
+  panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null),
   tsSel: null, tsModeSel: null, tsRange: null,
 };
 
@@ -783,7 +783,7 @@ function currentProfile(name) {
   cfgFromUI();
   const cfg = Object.assign({}, S.cfg); delete cfg.enc;
   return { type: 'flight-test-analyzer-profile', name, appVersion: APP_VERSION, saved: new Date().toISOString(),
-    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels };
+    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes };
 }
 function profiles() { return loadLS('fta.profiles', {}); }
 function renderProfileUI() {
@@ -800,7 +800,11 @@ async function applyProfile(p) {
   saveLS('fta.cfg', S.cfg);
   if (p.mapping) saveLS('fta.mapping', p.mapping);
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
-  if (p.panels) { S.panels = p.panels; saveLS('fta.panels', S.panels); }
+  if (p.panels && p.axes) { S.panels = p.panels; saveLS('fta.panels2', S.panels); }
+  if (p.axes) { S.axes = p.axes; saveLS('fta.axes', S.axes); }
+  if (p.xTop) { S.xTop = p.xTop; saveLS('fta.xTop', S.xTop); }
+  if (p.ovAxes) { S.ovAxes = p.ovAxes; saveLS('fta.ovAxes', S.ovAxes); }
+  if (p.xyAxes) { S.xyAxes = p.xyAxes; saveLS('fta.xyAxes', S.xyAxes); }
   if (p.name) saveLS('fta.profileCur', p.name);
   cfgToUI();
   if (S.files.length) {
@@ -1106,7 +1110,7 @@ async function runAnalysis() {
     computeEvents();
     computeModes();
     computeQuality();
-    if (!S.tsSel) S.tsSel = ['alt_msl', 'eas', 'gs', 'radalt', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
+    if (!S.tsSel) S.tsSel = TS_TEMPLATES['기본'].sel.filter(k => S.sig[k]);
     S.tsSel = S.tsSel.filter(k => S.sig[k]);
     if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
     S.tsModeSel = S.modes ? S.modes.values.slice() : null;
@@ -1216,15 +1220,50 @@ function eventMarks(only) {
 /* 그래프 자리에 안내문 표시 / 제거 (Plotly 상태를 깨지 않도록 purge 후) */
 function note(div, t) { Plotly.purge(div); div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
-/* 시간 = 세로축(공통). 칸(패널)마다 파라미터 여러 개를 겹쳐 그림. 파라미터마다 가로 눈금(위·아래 번갈아)과 색 */
-const PARAM_COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#7f7f7f', '#bcbd22'];
-const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 2, eas: 3, gs: 3, cas: 3, tas: 3, gs_n: 3, gs_e: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 5, mode: 6, lat: 7, lon: 8, time2: 9,
-  aoa: 10, aos: 10, pitch: 11, roll: 11, hdg: 12, vs: 13, nz: 14, mach: 15, oat: 16, rpm: 17, trq: 17, thr: 18, elev: 19, ail: 19, rud: 19 };
+/* ===== 시간 그래프: 시간 = 가로축(아래, 위 보조 눈금 선택), 칸마다 왼쪽·오른쪽 세로축 여러 개 ===== */
+const PARAM_COLORS = ['#0a84ff', '#ff9f0a', '#30b0c7', '#ff375f', '#5e5ce6', '#34c759', '#bf5af2', '#a2845e', '#64d2ff', '#ffd60a'];
+const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
+const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 2, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4,
+  wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 };
+const DEFAULT_AXIS = { alt_msl: 'L1', alt_wgs: 'L1', eas: 'R1', cas: 'R1', tas: 'R1', gs: 'R1', gs_n: 'R1', gs_e: 'R1', radalt: 'L1', vs: 'R1', aoa: 'L1', aos: 'L1', pitch: 'R1', roll: 'R1',
+  hdg: 'L1', nz: 'R1', wow_n: 'L1', wow_l: 'L1', wow_r: 'L1', brake: 'R1', mode: 'L1', mach: 'L1', oat: 'R1', rpm: 'L1', trq: 'R1', thr: 'R2', elev: 'L1', ail: 'L1', rud: 'L1', lat: 'L1', lon: 'R1', time2: 'L1' };
+/* 보기 템플릿: 신호·칸·축을 한 번에 */
+const TS_TEMPLATES = {
+  '기본': { sel: ['alt_msl', 'eas', 'gs', 'radalt', 'vs', 'aoa', 'aos', 'pitch', 'roll', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'], panels: {}, axes: {} },
+  '이착륙': { sel: ['gs', 'eas', 'radalt', 'alt_msl', 'vs', 'pitch', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'],
+    panels: { gs: 1, eas: 1, radalt: 2, alt_msl: 2, vs: 2, pitch: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 4, mode: 5 },
+    axes: { gs: 'L1', eas: 'L1', radalt: 'L1', alt_msl: 'R1', vs: 'R2', pitch: 'L1', wow_n: 'L1', wow_l: 'L1', wow_r: 'L1', brake: 'R1', mode: 'L1' } },
+  '자세·공력': { sel: ['eas', 'alt_msl', 'aoa', 'aos', 'pitch', 'roll', 'hdg', 'nz', 'mode'],
+    panels: { alt_msl: 1, eas: 1, aoa: 2, aos: 2, pitch: 3, roll: 3, hdg: 4, nz: 4, mode: 5 },
+    axes: { alt_msl: 'L1', eas: 'R1', aoa: 'L1', aos: 'R1', pitch: 'L1', roll: 'R1', hdg: 'L1', nz: 'R1', mode: 'L1' } },
+  '엔진·조종면': { sel: ['rpm', 'trq', 'thr', 'eas', 'elev', 'ail', 'rud', 'mode'],
+    panels: { rpm: 1, trq: 1, thr: 2, eas: 2, elev: 3, ail: 3, rud: 3, mode: 4 }, axes: { rpm: 'L1', trq: 'R1', thr: 'L1', eas: 'R1', elev: 'L1', ail: 'L1', rud: 'L1', mode: 'L1' } },
+};
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];
   if (DEFAULT_PANEL[k]) return DEFAULT_PANEL[k];
   const ex = Object.keys(S.sig).filter(x => x.startsWith('x:'));
   return 20 + Math.max(0, ex.indexOf(k));
+}
+function axisOf(k) { return S.axes[k] || DEFAULT_AXIS[k] || 'L1'; }
+/* 위 가로축(보조 눈금): 아래 시간축과 같은 위치에 다른 표시 */
+const XTOP_NAME = { none: '없음', clock: '시각', hms: '경과 (시:분:초)', elapsed: '경과 (초)', dist: '이동 거리 (km, GS 적분)' };
+function cumKmAt(t) {
+  const g = S.grid;
+  if (!S._cumKm) { S._cumKm = cumDist(0, g.N - 1); }
+  const i = Math.max(0, Math.min(g.N - 1, Math.round((t - g.t[0]) / g.dt)));
+  return S._cumKm[i] / 1000;
+}
+function secTicks(r, fmt) {
+  const span = r[1] - r[0], steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800];
+  const st = steps.find(s => span / s <= 9) || 21600;
+  const vals = [], text = [];
+  for (let t = Math.ceil(r[0] / st) * st; t <= r[1] + 1e-9; t += st) {
+    vals.push(tx(t));
+    text.push(fmt === 'clock' ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400, st < 1 ? 1 : 0) : fmt === 'hms' ? '+' + hms(t - S.t0, st < 1 ? 1 : 0)
+      : fmt === 'elapsed' ? `${+(t - S.t0).toFixed(st < 1 ? 1 : 0)} s` : `${f(cumKmAt(t), 2)} km`);
+  }
+  return { tickvals: vals, ticktext: text };
 }
 function spTraces(series, range, byMode) {
   let reduced = false;
@@ -1234,22 +1273,22 @@ function spTraces(series, range, byMode) {
     if (range) { a = Math.max(0, lowerBound(s.T, range[0]) - 1); b = Math.min(s.T.length, lowerBound(s.T, range[1]) + 1); }
     const [X, Y, red, R] = decim(s.T, s.Y, a, b, s.gap);
     reduced = reduced || red;
-    const base = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', xaxis: s.ax, yaxis: 'y', connectgaps: false };
+    const base = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } };
     if (byMode && S.modes && S.sig.mode && s.key !== 'mode') {
-      // 선 색 = 그 시각의 조종방식 (같은 칸의 신호는 선 모양으로 구분)
+      // 선 색 = 그 시각의 조종방식 (같은 축의 신호는 선 모양으로 구분)
       const md = modeAtTimes(R);
       for (const v of S.modes.values) {
         const xs = [], ys = [];
         let prev = false, any = false;
         for (let k = 0; k < X.length; k++) {
           const inn = md[k] === v;
-          if (inn) { if (!prev && k > 0) { xs.push(Y[k - 1]); ys.push(X[k - 1]); } xs.push(Y[k]); ys.push(X[k]); any = true; }
+          if (inn) { if (!prev && k > 0) { xs.push(X[k - 1]); ys.push(Y[k - 1]); } xs.push(X[k]); ys.push(Y[k]); any = true; }
           else if (prev) { xs.push(null); ys.push(null); }
           prev = inn;
         }
-        if (any) data.push(Object.assign({}, base, { meta: { name: s.name, unit: s.unit, key: s.key }, name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 1.8, color: modeColor(v), dash: s.dash, shape: s.disc ? 'vh' : 'linear' } }));
+        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 1.8, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
       }
-    } else data.push(Object.assign(base, { meta: { name: s.name, unit: s.unit, key: s.key }, name: s.name, x: Y, y: X, line: { width: 1.4, shape: s.disc ? 'vh' : 'linear', color: s.color } }));
+    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 1.5, shape: s.disc ? 'hv' : 'linear', color: s.color } }));
   }
   return { data, reduced };
 }
@@ -1280,7 +1319,7 @@ function ensureToolbar(div, cursor = false) {
     if (!e.target.name || !e.target.name.startsWith('cm_')) return;
     S.clickMode = e.target.value;
     for (const r of $$(`.ptool input[value="${S.clickMode}"]`)) r.checked = true;
-    for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'y unified' : 'closest' });
+    for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'x unified' : 'closest' });
     msg(S.clickMode === 'cursor' ? '그래프를 누르면 커서 A, 한 번 더 누르면 B 를 찍어 두 시각의 값과 차이를 봅니다.' : '그래프의 점을 누르면 그 값이 옆에 표시됩니다.', 'ok');
   });
 }
@@ -1288,7 +1327,7 @@ function ensureToolbar(div, cursor = false) {
 function labelText(div, pt) {
   const tr = pt.data, m = tr.meta || {};
   if (div._sp) {
-    const t = fromTx(pt.y), v = pt.x;
+    const t = fromTx(pt.x), v = pt.y;
     return `<b>${esc(m.name || tr.name)}</b> ${m.key === 'mode' ? esc(modeName(v)) : f(v, Math.abs(v) >= 1000 ? 1 : 3)}${m.unit ? ' ' + esc(m.unit) : ''}<br>${fmtT(t)}`;
   }
   const tx_ = pt.text || pt.hovertext;
@@ -1359,8 +1398,8 @@ const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', 
 function cursorDeco(cur = {}) {
   const shapes = [], ann = [];
   for (const [k, col] of [['A', '#e37400'], ['B', '#1967d2']]) if (cur[k] != null) {
-    shapes.push({ type: 'line', yref: 'y', xref: 'paper', y0: tx(cur[k]), y1: tx(cur[k]), x0: 0, x1: 1, line: { color: col, width: 1.5 } });
-    ann.push({ text: `<b>${k}</b>`, showarrow: false, yref: 'y', xref: 'paper', y: tx(cur[k]), x: 1, xanchor: 'right', yanchor: 'bottom', font: { color: col, size: 12 } });
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(cur[k]), x1: tx(cur[k]), y0: 0, y1: 1, line: { color: col, width: 1.5 } });
+    ann.push({ text: `<b>${k}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(cur[k]), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: col, size: 12 } });
   }
   return { shapes, ann };
 }
@@ -1399,51 +1438,64 @@ function renderCursor(div) {
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
   clearNote(div);
-  // 칸 번호 순서대로 묶음
+  // 칸 번호 순서대로 묶고, 칸마다 쓰는 세로축(좌1·좌2…·우1…)
   const nums = [...new Set(series.map(x => x.panel ?? 99))].sort((a, b) => a - b);
   const panels = nums.map(n => series.filter(x => (x.panel ?? 99) === n));
-  const np = panels.length, gap = 0.02;
-  const height = Math.max(650, window.innerHeight - 170), mt = 20, mb = 20;
-  const H = 46 / (height - mt - mb);                                  // 눈금 한 줄 높이(종이 비율)
-  const nTop = Math.max(...panels.map(p => Math.ceil(p.length / 2))), nBot = Math.max(0, ...panels.map(p => Math.floor(p.length / 2)));
-  const yDom = [nBot * H, 1 - nTop * H];
+  const np = panels.length;
+  const pAx = panels.map(ps => { const u = [...new Set(ps.map(x => x.axis || 'L1'))]; return { L: u.filter(a => a[0] === 'L').sort(), R: u.filter(a => a[0] === 'R').sort() }; });
+  const nL = Math.max(1, ...pAx.map(p => p.L.length)), nR = Math.max(0, ...pAx.map(p => p.R.length));
+  const W = Math.max(500, (div.clientWidth || 1000) - 90), AXW = 66 / W;
+  const xDom = [Math.max(0, nL - 1) * AXW, 1 - Math.max(0, nR - 1) * AXW];
+  const hasTop = opt.xTop && opt.xTop !== 'none';
+  const mt = hasTop ? 52 : 26, mb = 46;
+  const height = opt.height || Math.max(380, np * (opt.panelHeight || 190) + mt + mb);
+  const gap = np > 1 ? Math.min(0.06, 30 / (height - mt - mb)) : 0;
   const shapes = [], ann = [];
-  const layout = { height, margin: { l: 72, r: 16, t: mt, b: mb }, showlegend: false, shapes, annotations: ann,
-    hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'y unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
-  let ai = 0, ci = 0;
+  const layout = { height, margin: { l: 66, r: nR ? 66 : 18, t: mt, b: mb }, showlegend: !!opt.legend, legend: { orientation: 'h', x: 0, y: -0.16 },
+    shapes, annotations: ann, hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'x unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
+  let yi = 0, ci = 0;
+  const firstY = [];
   panels.forEach((ps, pi) => {
-    const lo = pi / np + gap / 2, hi = (pi + 1) / np - gap / 2;
-    let first = null, top = 0, bot = 0;
-    ps.forEach((x, j) => {
-      ai++;
-      const id = ai === 1 ? 'x' : 'x' + ai;
-      x.ax = id;
-      x.color = x.color || PARAM_COLORS[ci++ % PARAM_COLORS.length];
-      x.dash = DASHES[j % DASHES.length];
-      const isTop = j % 2 === 0, k = isTop ? top++ : bot++;
-      const ax = { domain: [lo, hi], anchor: 'free', position: isTop ? yDom[1] + k * H : yDom[0] - k * H, side: isTop ? 'top' : 'bottom',
-        title: { text: (opt.modeColor && x.key !== 'mode' ? DASH_GLYPH[j % 4] + ' ' : '') + (x.unit ? `${x.name} [${x.unit}]` : x.name), font: { size: 10, color: x.color }, standoff: 0 },
-        tickfont: { size: 9, color: x.color }, showline: true, linecolor: x.color, zeroline: false, showgrid: j === 0, _colored: 1 };
-      if (x.key === 'mode' && S.modes) { ax.tickmode = 'array'; ax.tickvals = S.modes.values; ax.ticktext = S.modes.values.map(modeName); ax.tickangle = -60; }
-      if (first) ax.overlaying = first; else first = id;
-      layout[ai === 1 ? 'xaxis' : 'xaxis' + ai] = ax;
-    });
+    const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
+    let first = null;
+    for (const a of [...pAx[pi].L, ...pAx[pi].R]) {
+      yi++;
+      const id = yi === 1 ? 'y' : 'y' + yi;
+      const sers = ps.filter(x => (x.axis || 'L1') === a);
+      sers.forEach((x, j) => { x.ax = id; x.color = x.color || PARAM_COLORS[ci++ % PARAM_COLORS.length]; x.dash = DASHES[j % DASHES.length]; });
+      const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
+      const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
+      const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
+      const ttl = sers.map(x => (opt.modeColor && x.key !== 'mode' && sers.length > 1 ? DASH_GLYPH[sers.indexOf(x) % 4] + ' ' : '') + x.name).join(' · ') + unit;
+      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: 10.5, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
+        zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1 };
+      if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
+      if (sers.some(x => x.key === 'mode') && S.modes) { ax.tickmode = 'array'; ax.tickvals = S.modes.values; ax.ticktext = S.modes.values.map(modeName); }
+      else if (sers.every(x => ['wow_n', 'wow_l', 'wow_r', 'brake'].includes(x.key))) { ax.range = [-0.2, 1.2]; ax.dtick = 1; }
+      if (first) ax.overlaying = first; else { first = id; firstY.push(id); }
+      layout[yi === 1 ? 'yaxis' : 'yaxis' + yi] = ax;
+    }
   });
-  const ta = timeAxis(opt.range);
-  ta.domain = yDom;
-  if (S.cfg.tReverse) { if (ta.range) ta.range = ta.range.slice().reverse(); else ta.autorange = 'reversed'; }
-  layout.yaxis = ta;
-  const vline = (t0, t1) => ({ yref: 'y', xref: 'paper', y0: tx(t0), y1: tx(t1), x0: 0, x1: 1 });
+  // 아래 가로축 = 시간
+  const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
+  const ta = timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;
+  layout.xaxis = ta;
+  const tr0 = opt.range || tAll;
+  if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
+    title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop));
+  // 조종방식 배경 · 이벤트 선
+  const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
   if (opt.bands && S.modes) {
     const segs = S.modes.segs.filter(sg => !opt.range || (S.grid.t[sg.e] >= opt.range[0] && S.grid.t[sg.s] <= opt.range[1]));
-    for (const sg of segs.slice(0, 3000)) shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: modeColor(sg.val), opacity: 0.13 }, vline(S.grid.t[sg.s], S.grid.t[sg.e] + S.grid.dt)));
+    for (const sg of segs.slice(0, 3000)) shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: modeColor(sg.val), opacity: 0.11 }, vband(S.grid.t[sg.s], S.grid.t[sg.e] + S.grid.dt)));
   }
   for (const e of (opt.events || [])) {
-    shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.5, dash: 'dot' } }, vline(e.t, e.t)));
-    ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, yref: 'y', xref: 'paper', y: tx(e.t), x: 0, xanchor: 'left', yanchor: 'bottom' });
+    shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.3, dash: 'dot' } }, vband(e.t, e.t)));
+    ann.push({ text: e.label, showarrow: false, font: { size: 9.5, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
   }
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
-  div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice() };
+  div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
+  topDummy(data, div._sp);
   const cdeco = cursorDeco(div._cur);
   layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
@@ -1456,53 +1508,101 @@ function stackPlot(div, series, opt = {}) {
     div._spBound = true;
     div.on('plotly_click', ev => {
       const sp = div._sp; if (!sp || !sp.opt.cursorEl || S.clickMode !== 'cursor' || !ev.points || !ev.points.length) return;
-      const t = fromTx(ev.points[0].y), c = div._cur || (div._cur = {});
+      const t = fromTx(ev.points[0].x), c = div._cur || (div._cur = {});
       if (c.A == null || c.B != null) { c.A = t; c.B = null; } else c.B = t;
       drawCursor(div);
     });
-    div.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p && div._sp) setCursorTime(fromTx(p.y)); });
+    div.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p && div._sp) setCursorTime(fromTx(p.x)); });
     div.on('plotly_relayout', ev => {
       const sp = div._sp; if (!sp || sp.busy) return;
       let r;
-      if (ev['yaxis.autorange']) r = sp.opt.range || null;
-      else if (ev['yaxis.range[0]'] !== undefined) r = [fromTx(ev['yaxis.range[0]']), fromTx(ev['yaxis.range[1]'])].sort((a, b) => a - b);
-      else if (ev['yaxis.range']) r = ev['yaxis.range'].map(fromTx).sort((a, b) => a - b);
+      if (ev['xaxis.autorange']) r = sp.opt.range || null;
+      else if (ev['xaxis.range[0]'] !== undefined) r = [fromTx(ev['xaxis.range[0]']), fromTx(ev['xaxis.range[1]'])].sort((a, b) => a - b);
+      else if (ev['xaxis.range']) r = ev['xaxis.range'].map(fromTx).sort((a, b) => a - b);
       else return;
-      if (div.id === 'tsPlot') setView(r, 'ts');
+      if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
       const { data, reduced } = spTraces(sp.series, r, sp.opt.modeColor);
+      topDummy(data, sp);
+      if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       sp.busy = true;
       Plotly.react(div, data, div.layout).then(() => { sp.busy = false; });
     });
   });
 }
+/* 위 가로축은 붙은 자료가 없으면 Plotly 가 지우므로, 보이지 않는 점 하나를 붙임 */
+function topDummy(data, sp) {
+  if (!sp.opt.xTop || sp.opt.xTop === 'none') return;
+  data.push({ type: 'scatter', mode: 'markers', x: [tx(sp.tAll[0]), tx(sp.tAll[1])], y: [null, null], xaxis: 'x2', yaxis: sp.topY, hoverinfo: 'skip', showlegend: false, marker: { opacity: 0 } });
+}
+/* 선택 구간 통계 (시험점 정상상태 평균 등): 그려진 신호마다 원본 샘플로 */
+function renderTsStats(series, r) {
+  const el = $('#tsStats'); if (!el) return;
+  if (!r) { el.innerHTML = '<span class="hint">타임라인을 드래그하거나 그래프를 확대해 구간을 고르면, 그 구간의 평균·최소·최대·표준편차·변화량을 여기에 계산합니다 (정상상태 시험점 분석).</span>'; return; }
+  const rows = series.map(s => {
+    const a = lowerBound(s.T, r[0]), b = lowerBound(s.T, r[1] + 1e-9);
+    let n = 0, sum = 0, sq = 0, mn = Infinity, mx = -Infinity, v0 = NaN, v1 = NaN;
+    for (let i = a; i < b; i++) { const v = s.Y[i]; if (!isFinite(v)) continue; if (!n) v0 = v; v1 = v; n++; sum += v; sq += v * v; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const m = sum / n, sd = Math.sqrt(Math.max(0, sq / n - m * m));
+    const d = v => s.key === 'mode' ? esc(modeName(v)) : f(v, Math.abs(v) >= 1000 ? 1 : 3);
+    return `<tr><td><span class="sw" style="background:${s.color}"></span>${esc(s.name)}${s.unit ? ` <span class="muted">[${esc(s.unit)}]</span>` : ''}</td><td class="num">${n.toLocaleString()}</td>
+      <td class="num"><b>${n ? d(m) : '-'}</b></td><td class="num">${n ? d(mn) : '-'}</td><td class="num">${n ? d(mx) : '-'}</td><td class="num">${n ? f(sd, 3) : '-'}</td>
+      <td class="num">${n ? d(v0) : '-'}</td><td class="num">${n ? d(v1) : '-'}</td><td class="num">${n && s.key !== 'mode' ? f(v1 - v0, 3) : ''}</td></tr>`;
+  });
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>구간 통계</b><span class="pill">${fmtT(r[0])} ~ ${fmtT(r[1])} · ${fmtDur(r[1] - r[0])}</span>
+    <button class="btn sub" id="tsStatCopy">표 복사</button></div>
+    <table id="tsStatTable"><tr><th>신호</th><th class="num">샘플</th><th class="num">평균</th><th class="num">최소</th><th class="num">최대</th><th class="num">표준편차</th><th class="num">시작</th><th class="num">끝</th><th class="num">변화(끝−시작)</th></tr>${rows.join('')}</table>`;
+  $('#tsStatCopy').onclick = () => copyTables(['#tsStatTable']);
+}
+/* 축 편집 칩: model = {L:[키…], R:[키…]} */
+function axisChips(el, model, onChange) {
+  const opts = side => Object.keys(S.sig).filter(k => !model[side].includes(k)).map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}</option>`).join('');
+  el.innerHTML = [['L', '◧ 왼쪽 세로축'], ['R', '◨ 오른쪽 세로축']].map(([sd, nm]) => `<div class="axed"><span class="axlab">${nm}</span>` +
+    model[sd].filter(k => S.sig[k]).map((k, i) => `<span class="chip">${esc(S.sig[k].label)}<button data-rm="${sd}|${i}" title="빼기">×</button></span>`).join('') +
+    `<select data-add="${sd}"><option value="">＋ 추가</option>${opts(sd)}</select></div>`).join('');
+  el.onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [sd, i] = b.dataset.rm.split('|'); model[sd] = model[sd].filter(k => S.sig[k]); model[sd].splice(+i, 1); onChange(); };
+  el.onchange = e => { const s = e.target.closest('[data-add]'); if (!s || !s.value) return; model[s.dataset.add].push(s.value); onChange(); };
+}
 /* ---------- 2. 시간 그래프 ---------- */
 function renderTsControls() {
-  const opts = k => Array.from({ length: 16 }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
-  $('#tsSignals').innerHTML = `<table class="ptab"><tr><th></th><th>신호</th><th title="같은 칸 번호 = 한 칸에 겹쳐 그림">칸</th></tr>` +
-    Object.entries(S.sig).map(([k, s]) => `<tr><td><input type="checkbox" data-ts="${esc(k)}"${S.tsSel.includes(k) ? ' checked' : ''}></td>
+  const q = ($('#tsFilter') && $('#tsFilter').value || '').trim().toLowerCase();
+  const pOpts = k => Array.from({ length: 16 }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
+  const aOpts = k => AX_LIST.map(a => `<option value="${a}"${axisOf(k) === a ? ' selected' : ''}>${AX_NAME[a]}</option>`).join('');
+  $('#tsSignals').innerHTML = `<table class="ptab"><tr><th></th><th>신호</th><th title="같은 칸 = 한 그래프(위에서부터 칸 번호 순)">칸</th><th title="좌1·좌2·좌3 = 왼쪽 세로축, 우1·우2·우3 = 오른쪽 세로축. 같은 칸·같은 축은 한 눈금에 겹침">축</th></tr>` +
+    Object.entries(S.sig).filter(([k, s]) => !q || s.label.toLowerCase().includes(q) || (s.col || '').toLowerCase().includes(q)).map(([k, s]) => `<tr><td><input type="checkbox" data-ts="${esc(k)}"${S.tsSel.includes(k) ? ' checked' : ''}></td>
       <td title="${esc(s.col)} · ${f(s.hz, 2)} Hz">${esc(s.label)} <span class="muted">${f(s.hz, s.hz < 10 ? 1 : 0)}Hz</span></td>
-      <td><select data-panel="${esc(k)}">${opts(k)}</select></td></tr>`).join('') + '</table>';
+      <td><select data-panel="${esc(k)}">${pOpts(k)}</select></td><td><select data-axis="${esc(k)}">${aOpts(k)}</select></td></tr>`).join('') + '</table>';
   $('#tsModes').innerHTML = S.modes ? S.modes.values.map(v =>
     `<label class="chk"><input type="checkbox" data-tsm="${v}"${S.tsModeSel.includes(v) ? ' checked' : ''}> <span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))}</label>`).join('')
     : '<span class="muted">조종방식 열 없음</span>';
+  $('#tsTpl').innerHTML = Object.keys(TS_TEMPLATES).map(n => `<button class="btn sub" data-tpl="${n}">${n}</button>`).join('');
+  $('#tsXBot').value = S.cfg.timeDisp; $('#tsXTop').value = S.xTop;
+}
+function applyTsTemplate(n) {
+  const T = TS_TEMPLATES[n]; if (!T) return;
+  S.tsSel = T.sel.filter(k => S.sig[k]); if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
+  S.panels = Object.assign({}, T.panels); S.axes = Object.assign({}, T.axes);
+  saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes);
+  renderTsControls(); renderTs();
 }
 function renderTs() {
   if (!S.tsRange && S.view) S.tsRange = S.view;
-  S.tsSel = $$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts);
+  S.tsSel = $$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts).concat(S.tsSel.filter(k => S.sig[k] && !$(`[data-ts="${CSS.escape(k)}"]`)));
   if (S.modes) S.tsModeSel = $$('[data-tsm]').filter(x => x.checked).map(x => +x.dataset.tsm);
   const src = $('input[name=tsSrc]:checked').value;
   const filt = S.modes && S.tsModeSel.length < S.modes.values.length;
-  const series = S.tsSel.map(k => {
+  const series = S.tsSel.filter(k => S.sig[k]).map(k => {
     const s = sigSeries(k, src, null);
-    s.panel = panelOf(k);
+    s.panel = panelOf(k); s.axis = axisOf(k);
     if (filt) {
       const md = modeAtTimes(s.T), keep = new Set(S.tsModeSel);
       s.Y = Float64Array.from(s.Y, (y, i) => keep.has(md[i]) ? y : NaN);
     }
     return s;
   });
-  stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint'), modeColor: $('#tsModeColor').checked, cursorEl: $('#tsCursor') });
+  stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint'),
+    modeColor: $('#tsModeColor').checked, cursorEl: $('#tsCursor'), xTop: S.xTop });
+  renderTsStats(series, S.tsRange);
   S.tsRange = null;
 }
 /* ---------- 3. 궤적 ---------- */
@@ -1658,25 +1758,33 @@ const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas
 function renderXY() {
   const g = S.grid, V = g.v, keys = Object.keys(V);
   const r = fillRangeSel($('#xyRange'));
-  for (const [id, def] of [['#xyX', 'eas'], ['#xyY', 'alt_msl']]) {
-    const sel = $(id), v = sel.value || (V[def] ? def : keys[0]);
-    sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}${S.sig[k].unit ? ' [' + S.sig[k].unit + ']' : ''}</option>`).join('');
-    sel.value = keys.includes(v) ? v : keys[0];
-  }
+  const sel = $('#xyX'), xv = sel.value || (V.eas ? 'eas' : keys[0]);
+  sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}${S.sig[k].unit ? ' [' + S.sig[k].unit + ']' : ''}</option>`).join('');
+  sel.value = keys.includes(xv) ? xv : keys[0];
+  if (!S.xyAxes) S.xyAxes = { L: [V.alt_msl ? 'alt_msl' : keys[0]], R: [] };
+  axisChips($('#xyAxEd'), S.xyAxes, () => { saveLS('fta.xyAxes', S.xyAxes); renderXY(); });
   $('#xyPresets').innerHTML = XY_PRESETS.filter(([y, x]) => V[x] && V[y]).map(([y, x, nm]) => `<button class="btn sub" data-xy="${x},${y}" style="margin:2px">${nm}</button>`).join('');
-  const xk = $('#xyX').value, yk = $('#xyY').value, X = V[xk], Y = V[yk];
+  const xk = sel.value, X = V[xk];
   const colorBy = $('input[name=xyColor]:checked').value, mode = $('#xyLines').checked ? 'lines' : 'markers';
-  const idx = stepIdx(r.a, r.b, 50000).filter(i => isFinite(X[i]) && isFinite(Y[i]));
-  const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(S.sig[yk].label)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
-  let data;
-  if (colorBy === 'time') {
-    data = [{ type: 'scattergl', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: '시간',
-      marker: { size: 3, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: true, colorbar: { title: { text: '경과(분)' } } },
-      line: { width: 1, color: '#9aa0a6' } }];
-  } else data = groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scattergl', mode, msize: 3, width: 1.5 });
-  const t = k => S.sig[k].label + (S.sig[k].unit ? ` (${S.sig[k].unit})` : '');
-  drawPlot($('#xyPlot'), data, { margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.15, itemsizing: 'constant' },
-    xaxis: { title: { text: t(xk) } }, yaxis: { title: { text: t(yk) } } });
+  const SYM = ['circle', 'diamond', 'square', 'triangle-up', 'cross', 'x'];
+  const data = [];
+  let j = 0;
+  for (const sd of ['L', 'R']) for (const yk of S.xyAxes[sd].filter(k => V[k])) {
+    const Y = V[yk], ya = sd === 'R' ? 'y2' : 'y', sym = SYM[j % SYM.length], nm = S.sig[yk].label;
+    const idx = stepIdx(r.a, r.b, 40000).filter(i => isFinite(X[i]) && isFinite(Y[i]));
+    const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
+    if (colorBy === 'time') data.push({ type: 'scattergl', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
+      marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 1, color: '#9aa0a6' } });
+    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scattergl', mode, msize: 4, width: 1.5 })) {
+      tr.yaxis = ya; tr.marker.symbol = sym; tr.name = (S.xyAxes.L.length + S.xyAxes.R.length > 1 ? nm + ' · ' : '') + tr.name; data.push(tr);
+    }
+    j++;
+  }
+  const t = ks => ks.filter(k => S.sig[k]).map(k => S.sig[k].label + (S.sig[k].unit ? ` (${S.sig[k].unit})` : '')).join(' · ');
+  const lay = { margin: { l: 70, r: S.xyAxes.R.length ? 70 : 20, t: 20, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.15, itemsizing: 'constant' },
+    xaxis: { title: { text: t([xk]) } }, yaxis: { title: { text: t(S.xyAxes.L) } } };
+  if (S.xyAxes.R.length) lay.yaxis2 = { overlaying: 'y', side: 'right', title: { text: t(S.xyAxes.R) }, showgrid: false };
+  drawPlot($('#xyPlot'), data, lay);
 }
 /* ---------- 이착륙 측면 프로필: 높이 vs 활주로 거리, 기준높이·활공각 ---------- */
 function renderSideProfile(e, i0, i1) {
@@ -1813,19 +1921,20 @@ function renderEvt() {
     drawPlot($('#evtTrk'), tr, lay);
   } else note($('#evtTrk'), '위도·경도 없음');
   // 시간 그래프
-  const keysTs = ['gs', 'eas', 'radalt', 'alt_msl', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'].filter(k => S.sig[k]);
-  const series = keysTs.map(k => Object.assign(sigSeries(k, 'raw', range), { panel: panelOf(k) }));
+  const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'R1'], vs: [2, 'R2'], pitch: [3, 'L1'], aoa: [3, 'R1'], wow_n: [4, 'L1'], wow_l: [4, 'L1'], wow_r: [4, 'L1'], brake: [4, 'R1'], mode: [5, 'L1'] };
+  const keysTs = Object.keys(EVT_LAYOUT).filter(k => S.sig[k]);
+  const series = keysTs.map(k => Object.assign(sigSeries(k, 'raw', range), { panel: EVT_LAYOUT[k][0], axis: EVT_LAYOUT[k][1] }));
   const T = g.t.subarray(i0, i1 + 1);
   if (G && g.v.lat) {
     const pos = Array.from(T, (_, j) => rwyPos(G, g.v.lat[i0 + j], g.v.lon[i0 + j], e.dir));
-    series.push({ key: 'along', panel: 90, name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: FG() });
-    series.push({ key: 'cross', panel: 91, name: '중심선 편차(우+)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#c5221f' });
+    series.push({ key: 'along', panel: 6, axis: 'L1', name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: FG() });
+    series.push({ key: 'cross', panel: 6, axis: 'R1', name: '중심선 편차(우+)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#c5221f' });
   } else if (g.v.gs) {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
-    series.push({ key: 'dist', panel: 90, name: e.type === 'to' ? '활주시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
+    series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '활주시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
   $('#evtTs')._cur = {};
-  stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor') });
+  stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   renderSideProfile(e, i0, i1);
 }
 function rwyTraces() {
@@ -1868,14 +1977,14 @@ function renderModes() {
   clearNote($('#modeBar')); clearNote($('#modeGantt'));
   drawPlot($('#modeBar'), bars, { barmode: 'stack', margin: { l: 120, r: 20, t: 30, b: 40 }, title: { text: '조종방식별 사용 시간 (비행구간별)', font: { size: 13 } },
     xaxis: { title: { text: '시간 (s)' } }, yaxis: { autorange: 'reversed' }, legend: { orientation: 'h', y: -0.2 } });
-  // 타임라인 (시간 = 세로축): 왼쪽 고도, 오른쪽 조종방식·비행구간 막대
+  // 타임라인 (시간 = 가로축): 위 고도, 아래 비행구간·조종방식 막대
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: Y, y: X, name: s.label, line: { color: '#5f6368', width: 1.2 }, xaxis: 'x', yaxis: 'y' }); }
+  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: '#0a84ff', width: 1.3 }, xaxis: 'x', yaxis: 'y2' }); }
   for (const v of M.values) {
     const x = [], y = [];
-    for (const sg of M.segs) if (sg.val === v) { y.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); x.push(modeName(v), modeName(v), null); }
-    data.push({ type: 'scatter', mode: 'lines', x, y, name: modeName(v), line: { color: modeColor(v), width: 16 }, xaxis: 'x2', yaxis: 'y', hoverinfo: 'y+name' });
+    for (const sg of M.segs) if (sg.val === v) { x.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); y.push(modeName(v), modeName(v), null); }
+    data.push({ type: 'scatter', mode: 'lines', x, y, name: modeName(v), line: { color: modeColor(v), width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
   }
   for (const [pi, p] of PHASES.entries()) {
     const x = [], y = [];
@@ -1883,17 +1992,15 @@ function renderModes() {
     for (let i = 0; i <= g.N; i++) {
       const inn = i < g.N && S.ev.ph[i] === pi;
       if (inn && s0 < 0) s0 = i;
-      if (!inn && s0 >= 0) { y.push(tx(g.t[s0]), tx(g.t[i - 1] + g.dt), null); x.push('비행구간 ▶', '비행구간 ▶', null); s0 = -1; }
+      if (!inn && s0 >= 0) { x.push(tx(g.t[s0]), tx(g.t[i - 1] + g.dt), null); y.push('비행구간', '비행구간', null); s0 = -1; }
     }
-    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: p[2], width: 16 }, xaxis: 'x2', yaxis: 'y', hoverinfo: 'y+name' });
+    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: p[2], width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
   }
-  const cats = ['비행구간 ▶', ...names];
-  const ta = timeAxis(); if (S.cfg.tReverse) ta.autorange = 'reversed';
+  const cats = ['비행구간', ...names];
   drawPlot($('#modeGantt'), data, {
-    height: Math.max(650, window.innerHeight - 170), margin: { l: 72, r: 20, t: 90, b: 20 }, title: { text: '시간에 따른 조종방식과 비행구간', font: { size: 13 }, y: 0.99 },
-    showlegend: false, hovermode: 'closest', yaxis: ta,
-    xaxis: { domain: [0, 0.2], side: 'top', title: { text: alt ? S.sig[alt].label + ' [m]' : '' } },
-    xaxis2: { domain: [0.25, 1], side: 'top', anchor: 'y', type: 'category', categoryarray: cats, categoryorder: 'array', tickangle: -30 },
+    height: 210 + 30 * cats.length, margin: { l: 130, r: 20, t: 40, b: 44 }, title: { text: '시간에 따른 조종방식과 비행구간', font: { size: 13 } }, showlegend: false, hovermode: 'closest',
+    xaxis: timeAxis(), yaxis: { domain: [0, 0.66], type: 'category', categoryarray: cats.slice().reverse(), categoryorder: 'array' },
+    yaxis2: { domain: [0.72, 1], title: { text: alt ? S.sig[alt].label + ' [m]' : '' } },
   });
   // 조종방식 × 비행구간
   const usedPh = PHASES.map((p, pi) => pi).filter(pi => M.values.some(v => M.stat[v].pc[pi] > 0));
@@ -2119,26 +2226,13 @@ function renderOverview() {
     const lay = geoLayout(V.lat[a] || V.lat.find(isFinite)); lay.showlegend = false; lay.margin = { l: 60, r: 10, t: 6, b: 40 };
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
-  // 고도·속도 (시간 = 세로축)
-  const ad = $('#ovAlt'), altK = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  const tr = [], range = [g.t[a], g.t[b]];
-  const add = (k, ax, col) => { const s = S.sig[k]; if (!s) return; const A = Math.max(0, lowerBound(s.t, range[0]) - 1), B = Math.min(s.n, lowerBound(s.t, range[1]) + 1); const [X, Y] = decim(s.t, s.v, A, B, 5 * s.mdt);
-    tr.push({ type: 'scatter', mode: 'lines', name: s.label, x: Y, y: X, xaxis: ax, yaxis: 'y', line: { color: col, width: 1.6 }, meta: { name: s.label, unit: s.unit, key: k } }); };
-  if (altK) add(altK, 'x', '#0a84ff');
-  add(S.sig.eas ? 'eas' : S.sig.cas ? 'cas' : 'gs', 'x2', '#ff9f0a');
-  if (S.sig.eas || S.sig.cas) add('gs', 'x2', '#30b0c7');
-  const ta = timeAxis(range); if (S.cfg.tReverse) ta.range = ta.range.slice().reverse(); ta.domain = [0, 0.93];
-  const shapes = [];
-  if (S.modes) for (const sg of S.modes.segs) { if (g.t[sg.e] < range[0] || g.t[sg.s] > range[1]) continue;
-    shapes.push({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: modeColor(sg.val), opacity: 0.12, xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: tx(g.t[sg.s]), y1: tx(g.t[sg.e] + g.dt) }); }
-  for (const e of eventMarks()) if (e.t >= range[0] && e.t <= range[1]) shapes.push({ type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: tx(e.t), y1: tx(e.t), line: { color: e.color, width: 1, dash: 'dot' } });
-  const lay2 = { margin: { l: 70, r: 10, t: 30, b: 34 }, showlegend: true, legend: { orientation: 'h', y: -0.07 }, hovermode: 'y unified', shapes, yaxis: ta,
-    xaxis: { domain: [0, 1], side: 'bottom', tickformat: ',.0f', ticksuffix: ' m', tickfont: { color: '#0a84ff' }, _colored: 1 },
-    xaxis2: { overlaying: 'x', side: 'top', tickformat: ',.0f', ticksuffix: ' km/h', tickfont: { color: '#ff9f0a' }, _colored: 1 } };
-  drawPlot(ad, tr, lay2).then(() => {
-    if (ad._ovBound) return; ad._ovBound = true;
-    ad.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p) setCursorTime(fromTx(p.y)); });
-  });
+  // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
+  if (!S.ovAxes) S.ovAxes = { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt'].filter(k => S.sig[k]), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]) };
+  axisChips($('#ovAxEd'), S.ovAxes, () => { saveLS('fta.ovAxes', S.ovAxes); renderOverview(); });
+  const range = [g.t[a], g.t[b]];
+  const ser = [];
+  for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach((k, j) => ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: sd + '1' })));
+  stackPlot($('#ovAlt'), ser, { height: 460, bands: true, events: eventMarks(), range: S.view ? range : null, legend: true });
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
@@ -2528,14 +2622,20 @@ function init() {
   });
   $('#tsDraw').addEventListener('click', renderTs);
   $('#tab-ts').addEventListener('change', e => {
-    if (e.target.dataset.panel !== undefined) { S.panels[e.target.dataset.panel] = +e.target.value; saveLS('fta.panels', S.panels); }
+    if (e.target.id === 'tsFilter') return;
+    if (e.target.dataset.panel !== undefined) { S.panels[e.target.dataset.panel] = +e.target.value; saveLS('fta.panels2', S.panels); }
+    if (e.target.dataset.axis !== undefined) { S.axes[e.target.dataset.axis] = e.target.value; saveLS('fta.axes', S.axes); }
+    if (e.target.id === 'tsXTop') { S.xTop = e.target.value; saveLS('fta.xTop', S.xTop); }
+    if (e.target.id === 'tsXBot') { S.cfg.timeDisp = e.target.value; saveLS('fta.cfg', S.cfg); cfgToUI(); }
     if (e.target.matches('input, select')) renderTs();
   });
-  $('#tsPanelReset').addEventListener('click', () => { S.panels = {}; saveLS('fta.panels', S.panels); renderTsControls(); renderTs(); });
+  $('#tsPanelReset').addEventListener('click', () => applyTsTemplate('기본'));
+  $('#tsTpl').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) applyTsTemplate(b.dataset.tpl); });
+  $('#tsFilter').addEventListener('input', () => { S.tsSel = S.tsSel.concat($$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts)).filter((k, i, a) => a.indexOf(k) === i && (!$(`[data-ts="${CSS.escape(k)}"]`) || $(`[data-ts="${CSS.escape(k)}"]`).checked)); renderTsControls(); });
   $('#tsAll').addEventListener('click', () => { for (const x of $$('[data-tsm]')) x.checked = true; renderTs(); });
   $('#tab-trk').addEventListener('change', renderTrack);
-  $('#tab-xy').addEventListener('change', renderXY);
-  $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; $('#xyY').value = y; renderXY(); });
+  $('#tab-xy').addEventListener('change', e => { if (!e.target.closest('#xyAxEd')) renderXY(); });
+  $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; S.xyAxes = { L: [y], R: [] }; saveLS('fta.xyAxes', S.xyAxes); renderXY(); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-curclear]'); if (!b) return; const d = document.getElementById(b.dataset.curclear); d._cur = {}; drawCursor(d); });
   $('#evtSel').addEventListener('change', renderEvt);
   $('#modeTable').addEventListener('change', e => {
