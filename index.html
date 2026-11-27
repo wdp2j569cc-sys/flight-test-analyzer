@@ -44,6 +44,8 @@
   .kpi td:first-child { width:46%; }
   tr.click { cursor:pointer; } tr.click:hover { background:#e8f0fe; }
   .plot { width:100%; }
+  .ptab td, .ptab th { border:0; padding:1px 3px; font-size:12px; }
+  .ptab select { padding:1px; }
 </style>
 </head>
 <body>
@@ -118,7 +120,6 @@
           <div class="hint">GPS 시각을 UTC로 보려면 -18 (2017년 이후 윤초), KST는 +32400.</div>
           <label>자정 넘김 자동 맞춤(밤샘 시험) <input type="checkbox" data-cfg="dayAlign"></label>
           <div class="hint">시각만 있는 자료(날짜 없음)에서 한 열 안의 자정 넘김은 항상 이어 붙이고, 이 옵션은 자정 이후에 시작한 파일·열을 다음 날로 맞춥니다.</div>
-          <label>시간축을 세로축으로 <input type="checkbox" data-cfg="tVertical"></label>
           <label>세로 시간축: 위→아래로 흐름 <input type="checkbox" data-cfg="tReverse"></label>
         </fieldset>
         <fieldset><legend>서로 다른 주기 맞추기</legend>
@@ -175,10 +176,12 @@
 <!-- 2. 시간 그래프 -->
 <section class="tab" id="tab-ts">
   <div class="row">
-    <div class="side">
+    <div class="side" style="width:280px">
       <div class="card">
-        <h2>그릴 신호</h2>
-        <div class="scroll" id="tsSignals" style="max-height:260px"></div>
+        <h2>그릴 신호와 칸</h2>
+        <div class="hint">칸 번호가 같은 신호는 한 칸에 겹쳐 그립니다(왼쪽부터 칸 번호 순).</div>
+        <div class="scroll" id="tsSignals" style="max-height:340px"></div>
+        <button class="btn sub" id="tsPanelReset" style="margin:4px 0">기본 배치로</button>
         <label class="chk"><input type="radio" name="tsSrc" value="raw" checked> 원본 샘플(각자 주기)</label>
         <label class="chk"><input type="radio" name="tsSrc" value="grid"> 공통 시간축(보간)</label>
         <label class="chk"><input type="checkbox" id="tsBands" checked> 조종방식 배경색</label>
@@ -241,7 +244,7 @@
     </div>
     <div class="fill card"><div id="modeBar" class="plot" style="height:380px"></div></div>
   </div>
-  <div class="card"><div id="modeGantt" class="plot" style="height:460px"></div></div>
+  <div class="card"><div id="modeGantt" class="plot"></div></div>
   <div class="row">
     <div class="card fill">
       <h2>조종방식 × 비행구간 사용 시간(초)</h2>
