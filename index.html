@@ -49,7 +49,7 @@
 <body>
 <header>
   <h1>✈ 비행시험 데이터 분석기 <span class="muted" style="font-weight:normal">초안</span></h1>
-  <input type="file" id="file" accept=".csv,.txt">
+  <label class="btn" style="cursor:pointer">CSV 파일 열기(여러 개 가능)<input type="file" id="file" accept=".csv,.txt" multiple hidden></label>
   <label>인코딩 <select id="enc"><option value="utf-8">UTF-8</option><option value="euc-kr">EUC-KR(CP949)</option></select></label>
   <button class="btn sub" id="btnSample" title="여러 주기가 섞인 가상 비행 데이터로 기능을 시험합니다">샘플 데이터로 시험</button>
   <span class="grow"></span>
@@ -74,10 +74,16 @@
   <div class="row">
     <div class="fill">
       <div class="card">
+        <h2>파일 <span class="hint">(고도·속도 등이 서로 다른 CSV에 있어도 됩니다. 각 파일의 시간 열로 한 시간축에 맞춥니다)</span></h2>
+        <table id="fileTable"></table>
+        <p class="hint">시각 보정: 그 파일의 시간에 더할 초. 예) 이 파일 시간이 GPS 시각이고 다른 파일이 UTC면 -18. 시간 열 이름별로 기억합니다.</p>
+        <button class="btn sub" id="btnClear">파일 모두 빼기</button>
+      </div>
+      <div class="card">
         <h2>각 항목이 CSV의 어느 열인지 지정하세요</h2>
         <p class="hint">
-          1행 열 이름 중에서 고릅니다. 비슷한 이름은 자동으로 골라 두며, 한 번 지정한 내용은 이 PC 브라우저에 저장되어 다음에 같은 열 이름이 나오면 그대로 씁니다.<br>
-          <b>시간 열</b>: 데이터마다 저장 주기가 다르고, 시간 열이 따로 있는 경우(예: GPS 데이터는 GPS 시간 열) 그 항목의 시간 열을 따로 고르세요. 비워 두면 기본 시간 열을 씁니다.
+          열린 모든 파일의 1행 열 이름 중에서 고릅니다(목록이 파일별로 묶여 있음). 비슷한 이름은 자동으로 골라 두며, 지정한 열 이름은 이 PC 브라우저에 저장되어 다음 시험 파일에서도 같은 열 이름을 다시 찾습니다.<br>
+          <b>시간 열</b>: 기본은 그 열이 있는 파일의 기본 시간 열입니다. 같은 파일 안에 그 항목 전용 시간 열이 있으면 따로 고르세요.
         </p>
         <table id="mapTable"></table>
       </div>
@@ -86,13 +92,13 @@
         <div class="row">
           <div class="fill">
             <input type="text" id="extraFilter" placeholder="열 이름 검색" style="width:240px">
-            <label style="margin-left:10px">추가 신호의 시간 열 <select id="extraTime"></select></label>
+            <span class="hint" style="margin-left:10px">추가 신호는 그 파일의 기본 시간 열을 씁니다.</span>
             <div class="scroll" id="extraList" style="margin-top:6px"></div>
           </div>
         </div>
       </div>
       <div class="card">
-        <h2>CSV 미리보기 <span class="hint">(앞 8행)</span></h2>
+        <h2>CSV 미리보기 <span class="hint">(앞 8행)</span> <select id="previewSel"></select></h2>
         <div style="overflow:auto" id="preview"></div>
       </div>
     </div>

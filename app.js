@@ -9,7 +9,6 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 /* ---------- 정의 ---------- */
 const FIELDS = [
-  { key: 'time',    label: '기본 시간 (UTC 또는 GPS)', kind: 'time' },
   { key: 'alt_msl', label: '해발고도 (MSL)',     unit: 'm',    kind: 'cont' },
   { key: 'alt_wgs', label: '고도 (WGS-84)',      unit: 'm',    kind: 'cont' },
   { key: 'eas',     label: '대기속도 EAS',       unit: 'km/h', kind: 'cont' },
@@ -63,8 +62,8 @@ const DEF_CFG = {
 };
 
 const S = {
-  text: '', file: '', headers: [], rows: [], map: {}, tmap: {}, extras: [], extraT: '',
-  sig: {}, grid: null, ev: null, modes: null, timeCache: {}, t0: 0,
+  files: [], map: {}, tmap: {}, extras: [],
+  sig: {}, grid: null, ev: null, modes: null, t0: 0,
   cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; c.cfgVer = 3; return Object.assign({}, DEF_CFG, c); })(),
   modeNames: loadLS('fta.modeNames', {}),
   tsSel: null, tsModeSel: null, tsRange: null,
@@ -88,7 +87,8 @@ function splitQuoted(line, d) {
   }
   out.push(cur); return out;
 }
-function parseText(text) {
+function parseFile(F) {
+  let text = F.text;
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   const lines = text.split(/\r?\n/);
   const hi = Math.max(0, (S.cfg.headerRow | 0) - 1);
@@ -96,18 +96,18 @@ function parseText(text) {
   const delim = [',', ';', '\t'].map(d => [d, hl.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
   const seen = {};
-  S.headers = split(hl).map((h, i) => {
+  F.headers = split(hl).map((h, i) => {
     let n = h.trim() || `col${i + 1}`;
     if (seen[n]) n = `${n} #${++seen[n]}`; else seen[n] = 1;
     return n;
   });
-  S.rows = [];
+  F.rows = [];
   for (let i = hi + 1 + (S.cfg.skipRows | 0); i < lines.length; i++) {
     const l = lines[i];
     if (l.trim() === '') continue;
-    S.rows.push(split(l));
+    F.rows.push(split(l));
   }
-  S.timeCache = {};
+  F.timeCache = {};
 }
 
 /* ---------- 시간/숫자 ---------- */
@@ -126,19 +126,19 @@ function parseTime(s) {
     return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 0) / 1000 + parseFloat(m[6]);
   return NaN;
 }
-function getTimeArray(ci) {
-  if (S.timeCache[ci]) return S.timeCache[ci];
-  const n = S.rows.length, a = new Float64Array(n);
+function getTimeArray(F, ci) {
+  if (F.timeCache[ci]) return F.timeCache[ci];
+  const n = F.rows.length, a = new Float64Array(n);
   let add = 0, prev = NaN;
   for (let i = 0; i < n; i++) {
-    let v = parseTime(S.rows[i][ci]);
+    let v = parseTime(F.rows[i][ci]);
     if (isFinite(v)) {
       if (isFinite(prev) && v + add < prev - 43200) add += 86400;   // 자정 넘김
       v += add; prev = v;
     }
     a[i] = v;
   }
-  return (S.timeCache[ci] = a);
+  return (F.timeCache[ci] = a);
 }
 function num(s) {
   if (s === undefined) return NaN;
@@ -149,15 +149,15 @@ function num(s) {
 }
 
 /* ---------- 신호 추출 ---------- */
-function extractSignal(ci, tci, kind, label, unit) {
-  const tA = getTimeArray(tci);
+function extractSignal(F, ci, tci, kind, label, unit) {
+  const tA = getTimeArray(F, tci), off = F.toff || 0;
   let T = [], V = [];
   const codes = {}, labels = {};
   let nextCode = 1;
-  for (let i = 0; i < S.rows.length; i++) {
-    const raw = S.rows[i][ci];
+  for (let i = 0; i < F.rows.length; i++) {
+    const raw = F.rows[i][ci];
     if (raw === undefined) continue;
-    const t = tA[i];
+    const t = tA[i] + off;
     if (!isFinite(t)) continue;
     let v = num(raw);
     if (isNaN(v)) {
@@ -186,7 +186,7 @@ function extractSignal(ci, tci, kind, label, unit) {
   const sample = dts.length > 20000 ? dts.filter((_, i) => i % Math.ceil(dts.length / 20000) === 0) : dts;
   sample.sort((a, b) => a - b);
   const mdt = sample.length ? sample[sample.length >> 1] : NaN;
-  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, col: S.headers[ci], tcol: S.headers[tci] };
+  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, col: `${F.name}: ${F.headers[ci]}`, tcol: F.headers[tci] + (off ? ` (${off > 0 ? '+' : ''}${off} s)` : ''), file: F.name };
 }
 
 /* ---------- 공통 시간축 ---------- */
@@ -443,55 +443,114 @@ function computeModes() {
   S.modes = { values, segs, stat, airTot, allTot };
 }
 
-/* ---------- 매핑 UI ---------- */
-function headerOptions(sel, withNone = true, noneLabel = '(없음)') {
-  return (withNone ? `<option value="">${noneLabel}</option>` : '') +
-    S.headers.map(h => `<option value="${esc(h)}"${h === sel ? ' selected' : ''}>${esc(h)}</option>`).join('');
+/* ---------- 매핑 UI (여러 파일) ----------
+ * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음 */
+const ref = (fi, h) => `${fi}::${h}`;
+function unref(r) {
+  if (!r) return null;
+  const k = r.indexOf('::'), F = S.files[+r.slice(0, k)], h = r.slice(k + 2);
+  if (!F) return null;
+  const ci = F.headers.indexOf(h);
+  return ci < 0 ? null : { F, fi: +r.slice(0, k), h, ci };
+}
+const refName = r => { const u = unref(r); return u ? `${u.F.name}: ${u.h}` : ''; };
+function findRef(h) { const fi = S.files.findIndex(F => F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
+function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
+  const multi = S.files.length > 1;
+  return `<option value="">${noneLabel}</option>` + S.files.map((F, fi) => {
+    if (onlyFi >= 0 && fi !== onlyFi) return '';
+    const opts = F.headers.map(h => { const r = ref(fi, h); return `<option value="${esc(r)}"${r === sel ? ' selected' : ''}>${esc(h)}</option>`; }).join('');
+    return multi ? `<optgroup label="${esc(F.name)}">${opts}</optgroup>` : opts;
+  }).join('');
 }
 function guessMapping() {
   const saved = loadLS('fta.mapping', {});
-  const has = h => h && S.headers.includes(h);
+  // 파일별 기본 시간 열
+  for (const F of S.files) {
+    if (F.tcol && F.headers.includes(F.tcol)) continue;
+    F.tcol = (saved.ftime || []).find(h => F.headers.includes(h))
+      || GUESS.time.map(re => F.headers.find(h => re.test(h))).find(Boolean) || '';
+  }
   const used = new Set();
-  S.map = {}; S.tmap = {};
+  for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
+  const valid = r => !!unref(r);
   for (const fd of FIELDS) {
-    if (has(saved.map?.[fd.key])) { S.map[fd.key] = saved.map[fd.key]; used.add(S.map[fd.key]); }
-    if (has(saved.tmap?.[fd.key])) S.tmap[fd.key] = saved.tmap[fd.key];
+    if (!valid(S.map[fd.key])) S.map[fd.key] = '';
+    if (!valid(S.tmap[fd.key])) S.tmap[fd.key] = '';
+    if (!S.map[fd.key] && saved.map?.[fd.key]) S.map[fd.key] = findRef(saved.map[fd.key]);
+    if (!S.tmap[fd.key] && saved.tmap?.[fd.key] && S.map[fd.key]) {
+      const u = unref(S.map[fd.key]); if (u.F.headers.includes(saved.tmap[fd.key])) S.tmap[fd.key] = ref(u.fi, saved.tmap[fd.key]);
+    }
+    if (S.map[fd.key]) used.add(S.map[fd.key]);
   }
   for (const fd of FIELDS) {
     if (S.map[fd.key]) continue;
     for (const re of GUESS[fd.key] || []) {
-      const h = S.headers.find(h => !used.has(h) && re.test(h));
-      if (h) { S.map[fd.key] = h; used.add(h); break; }
+      let hit = '';
+      for (const [fi, F] of S.files.entries()) { const h = F.headers.find(h => !used.has(ref(fi, h)) && re.test(h)); if (h) { hit = ref(fi, h); break; } }
+      if (hit) { S.map[fd.key] = hit; used.add(hit); break; }
     }
   }
-  S.extras = (saved.extras || []).filter(has);
-  S.extraT = has(saved.extraT) ? saved.extraT : '';
+  S.extras = S.extras.filter(valid);
+  for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r)) S.extras.push(r); }
+}
+function renderFiles() {
+  $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
+    S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td class="num">${F.rows.length.toLocaleString()}</td><td class="num">${F.headers.length}</td>
+      <td><select data-ftime="${fi}"><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
+      <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"></td>
+      <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])}` : ''}</td>
+      <td><button class="btn sub" data-fdel="${fi}">빼기</button></td></tr>`).join('')
+    : '<tr><td class="muted">위에서 CSV 파일을 여세요(여러 개를 한 번에 골라도 되고, 나눠서 추가해도 됩니다).</td></tr>';
+  $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
+  $('#fileInfo').textContent = S.files.length ? `파일 ${S.files.length}개 · ${S.files.reduce((a, F) => a + F.rows.length, 0).toLocaleString()}행` : '';
+}
+function renderPreview() {
+  const F = S.files[+$('#previewSel').value || 0];
+  if (!F) { $('#preview').innerHTML = ''; return; }
+  $('#preview').innerHTML = `<table><tr>${F.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${F.rows.slice(0, 8).map(r => `<tr>${F.headers.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+function tmapOptions(key) {
+  const u = unref(S.map[key]);
+  return headerOptions(S.tmap[key], u ? `(그 파일의 기본 시간 열: ${u.F.tcol || '미지정'})` : '(기본 시간 열)', u ? u.fi : -2);
 }
 function renderMapping() {
+  renderFiles();
   const rows = FIELDS.map(fd => {
     const sig = S.sig[fd.key];
     const info = sig ? `${sig.n.toLocaleString()}개 · ${f(sig.hz, sig.hz < 10 ? 2 : 1)} Hz` : '';
-    const tsel = fd.key === 'time' ? '<span class="muted">-</span>'
-      : `<select data-tmap="${fd.key}">${headerOptions(S.tmap[fd.key], true, '(기본 시간 열)')}</select>`;
     return `<tr><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
-      <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td><td>${tsel}</td><td class="muted">${info}</td></tr>`;
+      <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
+      <td><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
   }).join('');
-  $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열</th><th>이 항목의 시간 열</th><th>샘플 수 · 주기</th></tr>${rows}`;
-  $('#extraTime').innerHTML = headerOptions(S.extraT, true, '(기본 시간 열)');
+  $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>이 항목의 시간 열</th><th>샘플 수 · 주기</th></tr>${rows}`;
   renderExtraList();
-  const pv = S.rows.slice(0, 8);
-  $('#preview').innerHTML = `<table><tr>${S.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${pv.map(r => `<tr>${S.headers.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`;
+  renderPreview();
 }
 function renderExtraList() {
-  const q = $('#extraFilter').value.trim().toLowerCase();
-  $('#extraList').innerHTML = S.headers.filter(h => !q || h.toLowerCase().includes(q))
-    .map(h => `<label class="chk"><input type="checkbox" data-extra="${esc(h)}"${S.extras.includes(h) ? ' checked' : ''}> ${esc(h)}</label>`).join('') || '<span class="muted">없음</span>';
+  const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.length > 1;
+  const items = [];
+  for (const [fi, F] of S.files.entries()) for (const h of F.headers) {
+    if (q && !h.toLowerCase().includes(q)) continue;
+    const r = ref(fi, h);
+    items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(F.name)}:</span> ` : ''}${esc(h)}</label>`);
+  }
+  $('#extraList').innerHTML = items.join('') || '<span class="muted">없음</span>';
 }
 function readMapping() {
   for (const s of $$('[data-map]')) S.map[s.dataset.map] = s.value;
   for (const s of $$('[data-tmap]')) S.tmap[s.dataset.tmap] = s.value;
-  S.extraT = $('#extraTime').value;
-  saveLS('fta.mapping', { map: S.map, tmap: S.tmap, extras: S.extras, extraT: S.extraT });
+  for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
+  for (const s of $$('[data-foff]')) S.files[+s.dataset.foff].toff = parseFloat(s.value) || 0;
+  const name = r => unref(r)?.h || '';
+  const prev = loadLS('fta.mapping', {});
+  saveLS('fta.mapping', {
+    map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
+    tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
+    extras: S.extras.map(name),
+    ftime: [...new Set([...S.files.map(F => F.tcol).filter(Boolean), ...(prev.ftime || [])])].slice(0, 20),
+    foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
+  });
 }
 function cfgToUI() {
   for (const el of $$('[data-cfg]')) {
@@ -518,24 +577,32 @@ function runAnalysis() {
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
     readMapping();
     cfgFromUI();
-    if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { parseText(S.text); guessMapping(); renderMapping(); readMapping(); }
-    if (prevUnit !== S.cfg.tUnit) S.timeCache = {};
-    if (!S.map.time) throw new Error('기본 시간 열을 지정하세요.');
-    const ci = h => S.headers.indexOf(h);
-    const tMain = ci(S.map.time);
+    if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { S.files.forEach(parseFile); guessMapping(); renderMapping(); readMapping(); }
+    if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.timeCache = {};
+    if (!S.files.length) throw new Error('CSV 파일을 여세요.');
+    const timeIdx = (u, tref) => {
+      const t = unref(tref);
+      if (t && t.fi === u.fi) return t.ci;
+      const ci = u.F.headers.indexOf(u.F.tcol);
+      if (ci < 0) throw new Error(`"${u.F.name}" 파일의 기본 시간 열을 지정하세요.`);
+      return ci;
+    };
     S.sig = {};
     for (const fd of FIELDS) {
-      if (fd.key === 'time' || !S.map[fd.key]) continue;
-      const tc = S.tmap[fd.key] ? ci(S.tmap[fd.key]) : tMain;
-      S.sig[fd.key] = extractSignal(ci(S.map[fd.key]), tc, fd.kind, fd.label, fd.unit);
+      const u = unref(S.map[fd.key]); if (!u) continue;
+      S.sig[fd.key] = extractSignal(u.F, u.ci, timeIdx(u, S.tmap[fd.key]), fd.kind, fd.label, fd.unit);
     }
-    const tEx = S.extraT ? ci(S.extraT) : tMain;
-    for (const h of S.extras) {
-      if (Object.values(S.map).includes(h)) continue;
-      S.sig['x:' + h] = extractSignal(ci(h), tEx, 'cont', h, '');
+    for (const r of S.extras) {
+      const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
+      S.sig['x:' + r] = extractSignal(u.F, u.ci, timeIdx(u, ''), 'cont', S.files.length > 1 ? `${u.h} (${u.F.name})` : u.h, '');
     }
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) delete S.sig[k];
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
+    // 파일별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
+    for (const F of S.files) F.range = null;
+    for (const s of Object.values(S.sig)) { const F = S.files.find(x => x.name === s.file); if (F) F.range = F.range ? [Math.min(F.range[0], s.t[0]), Math.max(F.range[1], s.t[s.n - 1])] : [s.t[0], s.t[s.n - 1]]; }
+    const used = S.files.filter(F => F.range);
+    const noOv = used.filter(F => used.some(G => G !== F && (F.range[1] < G.range[0] || G.range[1] < F.range[0])));
     buildGrid();
     computeEvents();
     computeModes();
@@ -552,6 +619,7 @@ function runAnalysis() {
     msg(`분석 완료: 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
       + (S.ev.rwy ? `, 활주로 ${S.ev.rwy.n1}/${S.ev.rwy.n2} ${f(S.ev.rwy.len, 0)} m` : ''), 'ok');
+    if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
     showTab('ts');
   } catch (e) {
     console.error(e);
@@ -958,7 +1026,7 @@ function download(name, text, type = 'text/csv') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const base = () => (S.file || 'data').replace(/\.[^.]+$/, '');
+const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function exportGrid() {
   const g = S.grid, keys = Object.keys(g.v);
@@ -1000,8 +1068,9 @@ function makeSample() {
   const dt = 0.02, lat0 = 37.8638, lon0 = 127.1760, elev = 150, rwy = 31;
   let t = 0, x = 0, y = 0, h = 0, v = 0, hdg = 300, vs = 0, st = 'idle', ts = 0, mode = 1, bounce = -1, brake = 0, rs = null;
   const rnd = (s) => (Math.random() - 0.5) * 2 * s;
-  const head = ['UTC_TIME', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'RAD_ALT_m', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FLT_CTRL_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg'];
-  const out = [head.join(',')];
+  const head = ['TIME_UTC', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'RAD_ALT_m', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FLT_CTRL_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg'];
+  const FC = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], GP = [1, 2, 3, 4, 5];
+  const fcc = [FC.map(i => head[i]).join(',')], gps = [['GPS_TIME', ...GP.map(i => head[i])].join(',')];
   const go = (s) => { st = s; ts = t; };
   const toward = (a, b, r) => a + Math.max(-r * dt, Math.min(r * dt, b - a));
   let roll = 0, pitch = 0, k = 0;
@@ -1054,51 +1123,80 @@ function makeSample() {
     if (k % 5 === 0) r[12] = brake;                                          // 브레이크 10 Hz
     if (k % 25 === 0) r[13] = mode;                                          // 조종방식 2 Hz
     r[14] = (pitch + rnd(0.1)).toFixed(2); r[15] = (roll + rnd(0.1)).toFixed(2); r[16] = hdg.toFixed(2);
-    out.push(r.join(','));
+    fcc.push(FC.map(i => r[i]).join(','));
+    if (k % 10 === 0) { const g = sod + 18, gh = Math.floor(g / 3600), gm = Math.floor(g % 3600 / 60), gsx = g % 60;
+      gps.push([`${String(gh).padStart(2, '0')}:${String(gm).padStart(2, '0')}:${gsx.toFixed(2).padStart(5, '0')}`, ...GP.map(i => r[i])].join(',')); }
     t += dt; k++;
   }
   // 샘플용 활주로: 활주 시작 40 m 뒤 ~ 2400 m
   const c = Math.cos(lat0 * Math.PI / 180), ux = Math.sin(rwy * Math.PI / 180), uy = Math.cos(rwy * Math.PI / 180);
   const ll = (px, py) => [(lat0 + py / 111320).toFixed(7), (lon0 + px / (111320 * c)).toFixed(7)];
   const p1 = ll(rs[0] - 40 * ux, rs[1] - 40 * uy), p2 = ll(rs[0] + 2360 * ux, rs[1] + 2360 * uy);
-  return { text: out.join('\n'), rwy: { rwy1Lat: p1[0], rwy1Lon: p1[1], rwy2Lat: p2[0], rwy2Lon: p2[1] } };
+  return { fcc: fcc.join('\n'), gps: gps.join('\n'), rwy: { rwy1Lat: p1[0], rwy1Lon: p1[1], rwy2Lat: p2[0], rwy2Lon: p2[1] } };
 }
 
 /* ---------- 이벤트 연결 ---------- */
-function afterLoad(name) {
-  S.file = name; S.sig = {}; S.grid = null; S.tsSel = null;
-  parseText(S.text);
+function filesChanged(note) {
+  S.sig = {}; S.grid = null; S.tsSel = null;
   guessMapping();
   renderMapping();
-  $('#fileInfo').textContent = `${name} · ${S.rows.length.toLocaleString()}행 × ${S.headers.length}열`;
-  $('#btnApply').disabled = false;
+  $('#btnApply').disabled = !S.files.length;
   for (const b of $$('#tabs button')) b.disabled = b.dataset.tab !== 'map';
+  for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode']) $(id).disabled = true;
   showTab('map');
-  msg('열 이름을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
+  msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
-async function loadFile(file) {
-  if (!file) return;
+function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; }
+function addFile(name, text) {
+  const saved = loadLS('fta.mapping', {});
+  const F = { name, text, headers: [], rows: [], timeCache: {}, tcol: '', toff: 0 };
+  parseFile(F);
+  const old = S.files.findIndex(x => x.name === name);
+  if (old >= 0) S.files[old] = F; else S.files.push(F);
+  // 시간 열 · 보정값 기억
+  F.tcol = (saved.ftime || []).find(h => F.headers.includes(h)) || '';
+  F.toff = F.tcol && saved.foff && isFinite(saved.foff[F.tcol]) ? saved.foff[F.tcol] : 0;
+}
+async function loadFiles(list) {
+  list = Array.from(list || []).filter(Boolean);
+  if (!list.length) return;
   msg('읽는 중…');
-  const buf = await file.arrayBuffer();
   S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg);
-  S.text = new TextDecoder(S.cfg.enc).decode(buf);
-  afterLoad(file.name);
+  for (const fl of list) addFile(fl.name, new TextDecoder(S.cfg.enc).decode(await fl.arrayBuffer()));
+  filesChanged();
 }
 function init() {
   cfgToUI();
-  $('#file').addEventListener('change', e => loadFile(e.target.files[0]));
-  $('#enc').addEventListener('change', () => { const fl = $('#file').files[0]; if (fl) loadFile(fl); });
+  $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
+  $('#enc').addEventListener('change', () => { S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg); msg('인코딩은 이후에 여는 파일부터 적용됩니다. 깨진 파일은 다시 여세요.', 'ok'); });
   document.body.addEventListener('dragover', e => e.preventDefault());
-  document.body.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+  document.body.addEventListener('drop', e => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
+  $('#btnClear').addEventListener('click', () => { S.files = []; resetMapping(); filesChanged('파일을 모두 뺐습니다.'); });
+  $('#fileTable').addEventListener('click', e => {
+    const b = e.target.closest('[data-fdel]'); if (!b) return;
+    readMapping();
+    S.files = S.files.filter((_, i) => i !== +b.dataset.fdel);
+    resetMapping();      // 파일 번호가 바뀌므로 저장된 열 이름으로 다시 찾음
+    filesChanged();
+  });
+  $('#fileTable').addEventListener('change', e => { if (e.target.dataset.ftime !== undefined) { readMapping(); renderMapping(); } });
+  $('#mapTable').addEventListener('change', e => {
+    const k = e.target.dataset.map; if (k === undefined) return;
+    S.map[k] = e.target.value; S.tmap[k] = '';
+    $(`[data-tmap="${k}"]`).innerHTML = tmapOptions(k);
+  });
+  $('#previewSel').addEventListener('change', renderPreview);
   $('#btnSample').addEventListener('click', () => {
     const smp = makeSample();
-    S.text = smp.text;
-    afterLoad('sample_flight.csv');
+    S.files = []; resetMapping();
+    addFile('sample_fcc.csv', smp.fcc);
+    addFile('sample_gps.csv', smp.gps);
+    S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
     if (!rwyGeom()) Object.assign(S.cfg, smp.rwy);
     if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
     saveLS('fta.cfg', S.cfg); cfgToUI();
-    msg('샘플을 불러왔습니다. 샘플용 활주로 좌표와 자동이륙 방식(2)을 설정 칸에 넣었습니다 — 실제 자료에서는 바꿔 주세요.', 'ok');
-    if (confirm('샘플 CSV 파일도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) download('sample_flight.csv', S.text);
+    filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로 좌표와 자동이륙 방식(2)도 넣었습니다 — 실제 자료에서는 바꿔 주세요.');
+    if (confirm('샘플 CSV 파일 2개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) { download('sample_fcc.csv', smp.fcc); download('sample_gps.csv', smp.gps); }
   });
   $('#btnApply').addEventListener('click', runAnalysis);
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) showTab(b.dataset.tab); });
@@ -1130,7 +1228,7 @@ function init() {
   $('#btnExpGrid').addEventListener('click', exportGrid);
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
-  $('#btnSaveMap').addEventListener('click', () => { if (S.headers.length) readMapping(); cfgFromUI();
+  $('#btnSaveMap').addEventListener('click', () => { if (S.files.length) readMapping(); cfgFromUI();
     download('분석설정.json', JSON.stringify({ mapping: loadLS('fta.mapping', {}), cfg: S.cfg, modeNames: S.modeNames }, null, 2), 'application/json'); });
   $('#btnLoadMap').addEventListener('click', () => $('#mapFile').click());
   $('#mapFile').addEventListener('change', async e => {
@@ -1140,7 +1238,7 @@ function init() {
       if (j.mapping) saveLS('fta.mapping', j.mapping);
       if (j.cfg) { S.cfg = Object.assign({}, DEF_CFG, j.cfg); saveLS('fta.cfg', S.cfg); cfgToUI(); }
       if (j.modeNames) { S.modeNames = j.modeNames; saveLS('fta.modeNames', S.modeNames); }
-      if (S.text) { parseText(S.text); guessMapping(); renderMapping(); }
+      if (S.files.length) { S.files.forEach(parseFile); resetMapping(); for (const F of S.files) F.tcol = ''; guessMapping(); renderMapping(); }
       msg('설정 파일을 불러왔습니다.', 'ok');
     } catch (er) { msg('설정 파일 오류: ' + er.message, 'err'); }
     e.target.value = '';
