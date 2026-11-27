@@ -46,6 +46,7 @@
   .plot { width:100%; }
   .ptab td, .ptab th { border:0; padding:1px 3px; font-size:12px; }
   .ptab select { padding:1px; }
+  table.cur { width:auto; } table.cur td, table.cur th { padding:2px 8px; font-size:12px; }
 </style>
 </head>
 <body>
@@ -63,10 +64,11 @@
 <nav id="tabs">
   <button data-tab="map" class="on">1. 데이터 열 지정</button>
   <button data-tab="ts" disabled>2. 시간 그래프</button>
-  <button data-tab="trk" disabled>3. 위치(위도·경도)</button>
-  <button data-tab="evt" disabled>4. 이륙·착륙 상세</button>
-  <button data-tab="mode" disabled>5. 비행조종방식</button>
-  <button data-tab="info" disabled>6. 데이터 정보</button>
+  <button data-tab="trk" disabled>3. 비행경로·고도</button>
+  <button data-tab="xy" disabled>4. 교차 그래프(X-Y)</button>
+  <button data-tab="evt" disabled>5. 이륙·착륙 상세</button>
+  <button data-tab="mode" disabled>6. 비행조종방식</button>
+  <button data-tab="info" disabled>7. 데이터 정보</button>
 </nav>
 <div id="msg"></div>
 <main>
@@ -148,6 +150,8 @@
           <label>접근 기준 높이(m) <input type="number" data-cfg="ldHeight" min="0" step="0.5"></label>
           <label>착륙활주 끝: GS 미만(km/h) <input type="number" data-cfg="stopGs" min="0" step="1"></label>
           <label>접지 강하율 계산 구간(초) <input type="number" data-cfg="sinkWin" min="0.1" step="0.1"></label>
+          <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
+          <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
         </fieldset>
         <fieldset><legend>활주로 (양 끝 시단 좌표, WGS-84 도)</legend>
           <label>1번 끝 위도 <input type="text" data-cfg="rwy1Lat" style="width:120px" placeholder="37.8638"></label>
@@ -184,6 +188,7 @@
         <button class="btn sub" id="tsPanelReset" style="margin:4px 0">기본 배치로</button>
         <label class="chk"><input type="radio" name="tsSrc" value="raw" checked> 원본 샘플(각자 주기)</label>
         <label class="chk"><input type="radio" name="tsSrc" value="grid"> 공통 시간축(보간)</label>
+        <label class="chk"><input type="checkbox" id="tsModeColor"> 선 색 = 조종방식 <span class="hint">(같은 칸은 선 모양으로 구분)</span></label>
         <label class="chk"><input type="checkbox" id="tsBands" checked> 조종방식 배경색</label>
         <label class="chk"><input type="checkbox" id="tsEvents" checked> 이착륙 이벤트 선</label>
       </div>
@@ -195,7 +200,7 @@
       </div>
       <button class="btn" id="tsDraw" style="width:100%">다시 그리기</button>
     </div>
-    <div class="fill card"><div id="tsHint" class="hint"></div><div id="tsPlot" class="plot"></div></div>
+    <div class="fill card"><div id="tsCursor" style="margin-bottom:6px"></div><div id="tsHint" class="hint"></div><div id="tsPlot" class="plot"></div></div>
   </div>
 </section>
 
@@ -204,15 +209,49 @@
   <div class="row">
     <div class="side">
       <div class="card">
-        <h2>색 구분</h2>
+        <h2>구간</h2>
+        <select id="trkRange" style="width:100%"></select>
+        <h2 style="margin-top:10px">색 구분</h2>
         <label class="chk"><input type="radio" name="trkColor" value="mode" checked> 비행조종방식</label>
         <label class="chk"><input type="radio" name="trkColor" value="phase"> 비행 구간(지상/이륙/비행/착륙)</label>
         <label class="chk"><input type="radio" name="trkColor" value="alt"> 고도</label>
+        <h2 style="margin-top:10px">고도</h2>
+        <select id="trkAlt" style="width:100%"></select>
+        <label class="chk" style="margin-top:6px">3D 수직 과장 <input type="number" id="trkEx" value="10" min="0.1" step="1" style="width:60px"> 배</label>
         <label class="chk"><input type="checkbox" id="trkEvents" checked> 이착륙 지점 표시</label>
-        <p class="hint">가로=경도, 세로=위도. 위도에 따른 거리 비율을 맞춰(가로·세로 1 m가 같은 길이) 그립니다. 마우스 휠로 확대.</p>
+        <p class="hint">평면 경로: 가로=경도, 세로=위도(실제 거리 비율). 3D: 끌어서 회전, 휠로 확대. 고도 프로필: 가로=GS로 적분한 이동 거리. 모든 그림은 마우스를 올리면 시각·고도·속도·조종방식이 나옵니다.</p>
       </div>
     </div>
-    <div class="fill card"><div id="trkPlot" class="plot" style="height:720px"></div></div>
+    <div class="fill">
+      <div class="row">
+        <div class="card fill"><div id="trkPlot" class="plot" style="height:600px"></div></div>
+        <div class="card fill"><div id="trk3d" class="plot" style="height:600px"></div></div>
+      </div>
+      <div class="card"><div id="trkProf" class="plot" style="height:380px"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 교차 그래프 -->
+<section class="tab" id="tab-xy">
+  <div class="row">
+    <div class="side">
+      <div class="card">
+        <h2>축</h2>
+        <label class="chk">세로(Y) <select id="xyY" style="width:170px"></select></label>
+        <label class="chk">가로(X) <select id="xyX" style="width:170px"></select></label>
+        <div id="xyPresets" style="margin:6px 0"></div>
+        <h2>구간</h2>
+        <select id="xyRange" style="width:100%"></select>
+        <h2 style="margin-top:10px">색 구분</h2>
+        <label class="chk"><input type="radio" name="xyColor" value="mode" checked> 비행조종방식</label>
+        <label class="chk"><input type="radio" name="xyColor" value="phase"> 비행 구간</label>
+        <label class="chk"><input type="radio" name="xyColor" value="time"> 시간</label>
+        <label class="chk"><input type="checkbox" id="xyLines"> 선으로 잇기</label>
+        <p class="hint">두 신호를 서로에 대해 그립니다(공통 시간축 값). 예: 고도-EAS로 비행 영역, 레이더고도-GS로 이착륙 비교. 범례를 누르면 그 방식만 숨기거나(한 번) 그것만 보기(두 번).</p>
+      </div>
+    </div>
+    <div class="fill card"><div id="xyPlot" class="plot" style="height:720px"></div></div>
   </div>
 </section>
 
@@ -231,7 +270,8 @@
     </div>
     <div class="fill card"><div id="evtTrk" class="plot" style="height:520px"></div></div>
   </div>
-  <div class="card"><div id="evtTs" class="plot"></div></div>
+  <div class="card"><div id="evtProf" class="plot" style="height:400px"></div></div>
+  <div class="card"><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
 </section>
 
 <!-- 5. 조종방식 -->
