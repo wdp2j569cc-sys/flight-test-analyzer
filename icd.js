@@ -65,8 +65,12 @@ function icdClassify(t) {
 function icdNum(x) {
   if (x === null || x === undefined || x === '') return NaN;
   if (typeof x === 'number') return x;
-  const s = String(x).trim().replace(/,/g, '');
-  let m = s.match(/^([-+]?\d*\.?\d+)\s*\/\s*([-+]?\d*\.?\d+)$/); if (m) return +m[1] / +m[2];          // 1/1024
+  let s = String(x).trim().replace(/\s+/g, '');
+  if (/^[-+]?\d+,\d+$/.test(s) && !/^[-+]?\d{1,3},\d{3}$/.test(s)) s = s.replace(',', '.');      // 0,5 (쉼표 소수점)
+  else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');                  // 1,000 (천 단위)
+  if (/^0x[0-9a-f]+$/i.test(s)) return parseInt(s, 16);                                           // 0x10
+  let m = s.match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\/2\^\(?([-+]?\d+)\)?$/i); if (m) return +m[1] / Math.pow(2, +m[2]);   // 180/2^15 (BNR)
+  m = s.match(/^([-+]?\d*\.?\d+)\s*\/\s*([-+]?\d*\.?\d+)$/); if (m) return +m[1] / +m[2];          // 1/1024
   m = s.match(/^(?:([-+]?\d*\.?\d+)\s*[*x×]\s*)?2\s*\^\s*\(?([-+]?\d+)\)?$/); if (m) return (m[1] ? +m[1] : 1) * Math.pow(2, +m[2]);   // 2^-7
   return NUM_RE.test(s) ? +s : NaN;
 }
@@ -129,7 +133,7 @@ async function icdBuild() {
   const P = ICD.tables.filter(t => t.use === 'param'), En = ICD.tables.filter(t => t.use === 'enum');
   if (!P.length) { icdMsg('파라미터 표를 찾지 못했습니다. 아래 "표 구성"에서 파라미터 표와 열을 직접 고르세요.', 'warn'); ICD.dict = null; ICD.idx = null; renderIcd(); return; }
   icdMsg('사전 만드는 중…'); await sleep(10);
-  const list = [];
+  const list = []; let badK = 0;
   for (const t of P) {
     const R = t.roles, rows = t.get();
     for (const row of rows) {
@@ -138,7 +142,9 @@ async function icdBuild() {
       const e = { n, id, d: icdStr(row[R.desc]), u: icdStr(row[R.unit]), lo: icdNum(row[R.lo]), hi: icdNum(row[R.hi]), k: icdNum(row[R.k]), o: icdNum(row[R.o]),
         g: icdStr(row[R.enm]), m: icdStr(row[R.msg]), ty: icdStr(row[R.type]), src: t.name };
       // 열거값이 한 칸에 "0:OFF, 1:ON" 처럼 들어 있는 경우
-      if (e.g && /-?\d+\s*[:=]\s*[^,;\n]+/.test(e.g) && /[,;\n]/.test(e.g)) { e.e = {}; for (const m of e.g.matchAll(/(-?\d+)\s*[:=]\s*([^,;\n]+)/g)) e.e[+m[1]] = m[2].trim(); e.g = ''; }
+      const pairs = e.g ? [...e.g.matchAll(/(-?(?:0x[0-9a-f]+|\d+))\s*[:=]\s*(.*?)(?=\s*[,;\n]|\s+-?(?:0x[0-9a-f]+|\d+)\s*[:=]|$)/gi)] : [];
+      if (pairs.length >= 2) { e.e = {}; for (const m of pairs) e.e[icdNum(m[1])] = m[2].trim(); e.g = ''; }
+      const rawK = icdStr(row[R.k]); if (rawK && !isFinite(e.k)) badK++;
       list.push(e);
     }
   }
@@ -167,7 +173,7 @@ async function icdBuild() {
   await icdSave();
   icdApplyToApp();
   const dup = ICD.dict.dup;
-  icdMsg(`ICD 사전: 파라미터 ${list.length.toLocaleString()}개, 열거값 묶음 ${gk.length}개${dup ? ` · 이름이 겹치는 파라미터 ${dup}개(먼저 나온 것을 씀)` : ''}`, 'ok');
+  icdMsg(`ICD 사전: 파라미터 ${list.length.toLocaleString()}개, 열거값 묶음 ${gk.length}개${dup ? ` · 이름이 겹치는 파라미터 ${dup}개(먼저 나온 것을 씀)` : ''}${badK ? ` · 읽지 못한 LSB·배율 ${badK}칸(그 파라미터는 배율 1로 봄)` : ''}`, badK ? 'warn' : 'ok');
 }
 function icdIndex() {
   const idx = new Map(); let dup = 0;
@@ -179,19 +185,25 @@ function icdIndex() {
   ICD.idx = idx; ICD.dict.dup = dup;
 }
 /* CSV 열 이름 → 사전 항목 (없으면 null). "FCC.ALT", "M01:ALT", "ALT (ft)", "P-0201 ALT" 같은 모양도 찾음 */
-function icdFind(h) {
+const ICD_QUAL = /^(rate|rt|dot|cmd|command|ref|sel|set|tgt|target|des|demand|dmd|trim|err|error|delta|dlt|max|min|avg|mean|filt|flt|raw|lim|limit|bias|offset|gain|accel|acc|var|std|valid|vld|flag|stat|status|fail|cnt|count|명령|지령|설정|목표|변화율|오차)$/i;
+function icdFindEx(h) {
   if (!ICD.idx || !h) return null;
   const s = String(h);
-  let e = ICD.idx.get(icdKey(s)); if (e) return e;
+  let e = ICD.idx.get(icdKey(s)); if (e) return { e, exact: true };
+  // "FCC.ALT", "M01:ALT", "P-0201 AD_HB": 나머지 조각에 rate·cmd 같은 수식어가 없을 때만
+  const ok = rest => !rest.some(p => p.split(/[\s_\-]+/).some(w => ICD_QUAL.test(w)));
   const parts = s.split(/[.:/\\|>]+/).filter(Boolean);
-  if (parts.length > 1) for (const p of [parts[parts.length - 1], parts[0]]) { e = ICD.idx.get(icdKey(p)); if (e) return e; }
+  if (parts.length > 1) for (const [i, p] of [[parts.length - 1, parts[parts.length - 1]], [0, parts[0]]]) { e = ICD.idx.get(icdKey(p)); if (e && ok(parts.filter((_, j) => j !== i))) return { e, exact: false }; }
   const toks = s.replace(/[\[(（][^\])）]*[\])）]/g, ' ').split(/\s+/).filter(Boolean);
-  if (toks.length > 1) for (const p of toks) { e = ICD.idx.get(icdKey(p)); if (e) return e; }
+  if (toks.length > 1) for (const [i, p] of toks.entries()) { e = ICD.idx.get(icdKey(p)); if (e && ok(toks.filter((_, j) => j !== i))) return { e, exact: false }; }
   return null;
 }
+function icdFind(h) { const r = icdFindEx(h); return r ? r.e : null; }
 /* ICD 단위 글자 → [양, 단위] (params.js UNIT_WORDS) */
-function icdUnit(u) {
+const icdUnitless = u => /^(-|n\/?a|none|없음|1|%|count|cnt|bit|bool|enum|discrete|ea|개)?$/i.test(String(u || '').trim());
+function icdUnit(u, E) {
   if (!u) return null;
+  if (/^m$/i.test(String(u).trim()) && E && /mach|마하/i.test(`${E.d} ${E.n}`)) return null;     // 'M' = Mach
   const s = String(u).trim().toLowerCase(), c = s.replace(/\s/g, '');
   return UNIT_WORDS[c] || UNIT_WORDS[c.replace(/[^a-z°²/0-9가-힣]/g, '')] || (/^(°|도)$/.test(c) ? ['angle', 'deg'] : null) || (/^(℃|°c)$/.test(c) ? ['temp', '°C'] : null);
 }
@@ -239,6 +251,9 @@ async function icdImportJson(file) {
   try {
     const d = JSON.parse(await file.text());
     if (!d || !Array.isArray(d.list)) throw new Error('ICD 사전 파일(.json)이 아닙니다.');
+    for (const e of d.list) { for (const k of ['lo', 'hi', 'k', 'o']) e[k] = icdNum(e[k]); for (const k of ['n', 'id', 'd', 'u', 'g', 'm', 'ty', 'src']) e[k] = icdStr(e[k]);
+      if (e.e && typeof e.e === 'object') e.e = Object.fromEntries(Object.entries(e.e).map(([v, x]) => [v, icdStr(x)])); else delete e.e; }
+    d.files = Array.isArray(d.files) ? d.files.map(x => ({ name: icdStr(x && x.name), size: +(x && x.size) || 0, sha: icdStr(x && x.sha), kind: icdStr(x && x.kind) })) : [];
     ICD.dict = d; ICD.tables = []; ICD.files = [];
     icdIndex(); await icdSave(); icdApplyToApp();
     icdMsg(`ICD 사전을 가져왔습니다: 파라미터 ${d.list.length.toLocaleString()}개`, 'ok');
@@ -328,8 +343,8 @@ function renderIcdList() {
       const r = inCsv.get(e), asg = r && mapped.get(r);
       const csv = !r ? '' : asg ? `<span class="chip">${esc(FIELD[asg] ? FIELD[asg].label : asg)}</span>` : `<label class="chk" style="margin:0"><input type="checkbox" data-icdx="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> 추가 신호</label>`;
       const en = e.e ? Object.entries(e.e).slice(0, 4).map(([v, x]) => `${v}=${x}`).join(', ') + (Object.keys(e.e).length > 4 ? ` … (${Object.keys(e.e).length})` : '') : '';
-      return `<tr><td><b>${esc(e.n)}</b></td><td class="muted">${esc(e.id)}</td><td>${esc(e.d)}</td><td>${esc(e.u)}</td><td class="num">${isFinite(e.lo) ? +e.lo.toPrecision(6) : ''}</td><td class="num">${isFinite(e.hi) ? +e.hi.toPrecision(6) : ''}</td>
-        <td class="num">${isFinite(e.k) ? +e.k.toPrecision(6) : ''}</td><td class="hint">${esc(en)}</td><td class="muted">${esc(e.m)}</td><td>${csv}</td></tr>`;
+      return `<tr><td><b>${esc(e.n)}</b></td><td class="muted">${esc(e.id)}</td><td>${esc(e.d)}</td><td>${esc(e.u)}</td><td class="num">${Number.isFinite(e.lo) ? +e.lo.toPrecision(6) : ''}</td><td class="num">${Number.isFinite(e.hi) ? +e.hi.toPrecision(6) : ''}</td>
+        <td class="num">${Number.isFinite(e.k) ? +e.k.toPrecision(6) : ''}</td><td class="hint">${esc(en)}</td><td class="muted">${esc(e.m)}</td><td>${csv}</td></tr>`;
     }).join('')}</table>`;
 }
 function bindIcd() {

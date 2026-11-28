@@ -11,7 +11,7 @@
 const UNITS = {
   speed:  { base: 'km/h', list: { 'km/h': [1, 0], kt: [1.852, 0], 'm/s': [3.6, 0], mph: [1.609344, 0] } },
   len:    { base: 'm',    list: { m: [1, 0], ft: [0.3048, 0] } },
-  vspeed: { base: 'm/s',  list: { 'm/s': [1, 0], 'ft/min': [0.00508, 0], 'm/min': [1 / 60, 0], 'm/s (+아래)': [-1, 0] } },
+  vspeed: { base: 'm/s',  list: { 'm/s': [1, 0], 'ft/min': [0.00508, 0], 'm/min': [1 / 60, 0], 'ft/s': [0.3048, 0], 'm/s (+아래)': [-1, 0] } },
   angle:  { base: '°',    list: { deg: [1, 0], rad: [180 / Math.PI, 0] } },
   temp:   { base: '°C',   list: { '°C': [1, 0], K: [1, -273.15], '°F': [5 / 9, -32 * 5 / 9] } },
   accel:  { base: 'g',    list: { g: [1, 0], 'm/s²': [1 / 9.80665, 0], 'm/s² (+아래)': [-1 / 9.80665, 0] } },
@@ -26,6 +26,8 @@ const UNIT_WORDS = {
   deg: ['angle', 'deg'], degree: ['angle', 'deg'], degrees: ['angle', 'deg'], '°': ['angle', 'deg'], 도: ['angle', 'deg'], rad: ['angle', 'rad'],
   degc: ['temp', '°C'], '°c': ['temp', '°C'], '℃': ['temp', '°C'], c: ['temp', '°C'], celsius: ['temp', '°C'], degf: ['temp', '°F'], '°f': ['temp', '°F'], kelvin: ['temp', 'K'],
   g: ['accel', 'g'], 'm/s2': ['accel', 'm/s²'], 'm/s²': ['accel', 'm/s²'],
+  k: ['temp', 'K'], degk: ['temp', 'K'], '°k': ['temp', 'K'], 'ft/s': ['vspeed', 'ft/s'], fps: ['vspeed', 'ft/s'], 'ft/sec': ['vspeed', 'ft/s'],
+  rpm: ['rot', 'rpm·%'], 'rad/s': ['rot', 'rad/s'], 'rad/sec': ['rot', 'rad/s'],
 };
 /* 이름에 숨은 단위 (KCAS = kt, ALT_FT …) */
 const IMPLIED_UNIT = { kcas: ['speed', 'kt'], kias: ['speed', 'kt'], ktas: ['speed', 'kt'], keas: ['speed', 'kt'], kgs: ['speed', 'kt'] };
@@ -121,9 +123,12 @@ const PARAMS = [
 /* 열 이름 → 낱말·붙여쓴 이름·단위 */
 function headerInfo(h) {
   let unit = null, ub = '';
-  const br = h.match(/[\[(（]([^\])）]+)[\])）]/);
-  if (br) ub = br[1].trim().toLowerCase();
-  let s = h.replace(/[\[(（][^\])）]*[\])）]/g, ' ');
+  const keepTxt = [];
+  for (const m of h.matchAll(/[\[(（]([^\])）]+)[\])）]/g)) {
+    const bl = m[1].trim().toLowerCase(), w = UNIT_WORDS[bl.replace(/\s/g, '')] || UNIT_WORDS[bl.replace(/[^a-z°²/0-9가-힣]/g, '')];
+    if (w && !ub) { ub = bl; unit = w; } else keepTxt.push(m[1]);           // 예) "Alt (MSL) [ft]" → 단위 ft, 낱말 msl
+  }
+  let s = h.replace(/[\[(（][^\])）]*[\])）]/g, ' ') + ' ' + keepTxt.join(' ');
   s = s.replace(/([a-z])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2');
   const low = s.toLowerCase();
   const tokens = low.split(/[^a-z0-9가-힣°]+/).filter(Boolean);
@@ -137,7 +142,6 @@ function headerInfo(h) {
   const toks = [...new Set([...tokens, ...more])];
   const compact = low.replace(/[^a-z0-9가-힣]/g, '');
   // 단위: 괄호 안 → 마지막 낱말 → 이름에 숨은 단위
-  if (ub) { const w = UNIT_WORDS[ub.replace(/\s/g, '')] || UNIT_WORDS[ub.replace(/[^a-z°²/0-9가-힣]/g, '')]; if (w) unit = w; }
   if (!unit && toks.length > 1) {
     const last = tokens[tokens.length - 1], two = tokens.slice(-2).join('');
     const w = UNIT_WORDS[two] || UNIT_WORDS[last];          // 'deg'+'c' → degC
@@ -158,7 +162,7 @@ function colStats(sample, ci) {
     const s = r[ci]; if (s === undefined) continue;
     const x = s.trim().replace(/"/g, ''); if (!x) continue;
     n++;
-    const v = Number(x);
+    const v = Number(/^-?\d+,\d+$/.test(x) ? x.replace(',', '.') : x);
     if (isFinite(v)) { num++; if (v < mn) mn = v; if (v > mx) mx = v; if (!Number.isInteger(v)) int = false; }
     if (distinct.size <= 50) distinct.add(x);
   }
@@ -278,14 +282,17 @@ function stanagCandidates(F, fi, refOf, exclude, skip) {
     if (skip.has(key)) return;
     const P = PARAMS.find(x => x.key === key);
     const H = headerInfo(h);
+    let llAuto = false;
     if (H.unit && P.qty && H.unit[0] === P.qty) { unit = H.unit[1]; why.push(`이름의 단위 ${unit}`); }   // 열 이름에 단위가 있으면 그것을 따름
     else if (!isFile && P.qty) {
       // STANAG 파일로 보기 어려운데 단위 표시도 없음: 위경도만 값으로 rad/deg 추정, 나머지는 일반 기본 단위
       const st = colStats(F.sample || [], ci);
-      if (key === 'lat' || key === 'lon') { unit = st.numeric && Math.max(Math.abs(st.mn), Math.abs(st.mx)) > Math.PI ? 'deg' : 'rad'; why.push(`단위 표시 없음 → 값 범위로 ${unit}`); }
+      if (key === 'lat' || key === 'lon') { unit = 'deg'; llAuto = true; why.push('단위 표시 없음 → 위도·경도 두 열의 값으로 deg/rad 판단'); }
       else { unit = Object.keys(UNITS[P.qty].list)[0]; why.push(`단위 표시 없음 → ${unit} 로 봄(다르면 바꾸세요)`); pri -= 2; }
     }
     let sc = 20 + pri;
+    // STANAG 파일로 보기 어렵고 단위 표시도 없으면 '보통'까지만 (예: 일반 CSV 의 "Altitude" 가 ft 일 수 있음)
+    if (!isFile && !(H.unit && P.qty && H.unit[0] === P.qty) && P.qty && key !== 'lat' && key !== 'lon') { sc = Math.min(sc, 13); why.push('일반 CSV 의 STANAG 이름 → 단위 확인 필요'); }
     const st = colStats(F.sample || [], ci);
     if (P.range && st.numeric) {
       const k = unit && P.qty && UNITS[P.qty].list[unit] ? UNITS[P.qty].list[unit] : [1, 0];
@@ -294,7 +301,7 @@ function stanagCandidates(F, fi, refOf, exclude, skip) {
       else { sc -= 12; why.push(`값 ${+st.mn.toFixed(4)}~${+st.mx.toFixed(4)} 범위 밖`); }
     }
     if (unit && P.qty && UNITS[P.qty].list[unit] && unit !== UNITS[P.qty].base) why.push(`${unit} → ${UNITS[P.qty].base} 변환`);
-    out.push({ key, ref: r, sc, why, unit: P.qty ? unit : null, col: h, stanag: true });
+    out.push({ key, ref: r, sc, why, unit: P.qty ? unit : null, col: h, stanag: true, st, llAuto });
   });
   return { out, isFile };
 }
@@ -311,15 +318,16 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
       if (exclude.has(r)) return;
       const H0 = headerInfo(h), st = colStats(F.sample || [], ci);
       // ICD 사전에 있는 열: 설명·약어를 이름처럼 보고, 단위는 ICD 단위 (열 이름 괄호 단위가 있으면 그것이 먼저)
-      const E = typeof icdFind === 'function' ? icdFind(h) : null;
-      let HI = null;
-      if (E) { HI = headerInfo(`${E.d || ''} ${E.n || ''}`.replace(/[\[(（][^\])）]*[\])）]/g, ' ')); HI.unit = (H0.unitText && H0.unit) || icdUnit(E.u) || null; if (E.e) HI.toks.add('_enum'); }
+      const EX = typeof icdFindEx === 'function' ? icdFindEx(h) : null, E = EX && EX.e;
+      let HI = null, uBad = false;
+      if (E) { HI = headerInfo(`${E.d || ''} ${E.n || ''}`.replace(/[\[(（][^\])）]*[\])）]/g, ' ')); const iu = icdUnit(E.u, E); uBad = !!E.u && !iu && !icdUnitless(E.u); HI.unit = (H0.unitText && H0.unit) || iu || null; }
       for (const P of PARAMS) {
         if (skip.has(P.key)) continue;
         let H = H0, r1 = (P.key !== 'time2' && TIME_LIKE.test(h) && !P.strong.some(s => synHit(s, H0))) ? { sc: -99 } : scoreColumn(P, H0, st);
         if (HI) {
           const r2 = scoreColumn(P, HI, st);
-          if (r2.sc > -99) { r2.sc += 3; r2.why.unshift(`ICD ${E.n || E.id}${E.d ? ` "${E.d}"` : ''}${E.u ? ` [${E.u}]` : ''}`); }
+          if (r2.sc > -99) { r2.sc += EX.exact ? 3 : 0; r2.why.unshift(`ICD ${E.n || E.id}${EX.exact ? '' : ' (일부 일치)'}${E.d ? ` "${E.d}"` : ''}${E.u ? ` [${E.u}]` : ''}`);
+            if (uBad && P.qty) { r2.sc = Math.min(r2.sc, 13); r2.why.push(`ICD 단위 "${E.u}" 를 모름 → 단위를 확인하세요`); } }
           if (r2.sc >= r1.sc) { r1 = r2; H = HI; }
         }
         const { sc, why } = r1;
@@ -327,7 +335,7 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
         // STANAG 파일인데 단위 표시가 없으면 SI 기본(rad·m/s·m·K)
         let unit = H.unit && P.qty && H.unit[0] === P.qty ? H.unit[1] : null;
         if (!unit && sg.isFile && P.qty) { unit = { angle: 'rad', speed: 'm/s', len: 'm', temp: 'K', vspeed: 'm/s', accel: 'm/s²' }[P.qty] || null; if (unit) why.push(`STANAG 파일 → 기본 단위 ${unit}`); }
-        if (sc >= 10) cands.push({ key: P.key, ref: r, sc, why, unit, col: h });
+        if (sc >= 10) cands.push({ key: P.key, ref: r, sc, why, unit, col: h, st, llAuto: (P.key === 'lat' || P.key === 'lon') && !unit });
       }
     });
   });
@@ -338,6 +346,12 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
     out[c.key] = Object.assign(c, { conf: c.sc >= 14 ? '높음' : '보통' });
     usedRef.add(c.ref);
   }
+  const la = out.lat, lo = out.lon;
+  if (la && lo && (la.llAuto || lo.llAuto)) {
+    const mx = c => c.st && c.st.numeric ? Math.max(Math.abs(c.st.mn), Math.abs(c.st.mx)) : NaN;
+    const rad = mx(la) <= Math.PI / 2 + 1e-9 && mx(lo) <= Math.PI + 1e-9 && !(la.unit === 'deg' && !la.llAuto) && !(lo.unit === 'deg' && !lo.llAuto);
+    for (const c of [la, lo]) if (c.llAuto) { c.unit = rad ? 'rad' : 'deg'; c.why.push(rad ? '위도 |값| ≤ π/2, 경도 |값| ≤ π → rad 로 봄 (확인 필요)' : '값 범위로 deg'); if (rad) c.conf = '보통'; }
+  } else for (const c of [la, lo]) if (c && c.llAuto) c.unit = 'deg';
   out._stanag = !!files.stanag;
   return out;
 }

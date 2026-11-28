@@ -74,6 +74,7 @@ async function parseFile(F) {
   const hi = Math.max(0, (S.cfg.headerRow | 0) - 1), hl = lines[hi] || '';
   const delim = [',', ';', '\t'].map(d => [d, hl.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   F.split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
+  F.commaDec = delim !== ',' && lines.slice(hi + 1, hi + 200).some(l => /(^|[;\t])\s*-?\d+,\d+\s*($|[;\t])/.test(l));
   const seen = {};
   F.headers = F.split(hl).map((h, i) => {
     let n = h.trim() || `col${i + 1}`;
@@ -113,19 +114,19 @@ async function extractPairs(F, pairs, prog) {
     rows++;
     const r = F.split(l);
     for (let k = 0; k < tcis.length; k++) {
-      let v = parseTime(r[tcis[k]]);
-      if (isFinite(v)) { const s = tst[k]; if (isFinite(s.prev) && v + s.add < s.prev - 43200) s.add += 86400; v += s.add; s.prev = v; }
+      const rawT = r[tcis[k]]; let v = parseTime(rawT);
+      if (isFinite(v)) { const s = tst[k]; if (isFinite(s.prev) && v + s.add < s.prev - 43200 && /^\s*"?\d{1,2}:\d{2}/.test(rawT || '')) s.add += 86400; v += s.add; s.prev = v; }
       tv[k] = v;
     }
     for (let p = 0; p < pairs.length; p++) {
       const raw = r[pairs[p].ci]; if (raw === undefined) continue;
       const o = out[p];
-      let v = num(raw);
+      let v = num(raw, F.commaDec);
       if (isNaN(v)) {
         if (!pairs[p].disc) continue;
         const s = raw.trim().replace(/"/g, ''); if (!s) continue;
         const u = s.toUpperCase();
-        if (u === 'TRUE' || u === 'ON') v = 1; else if (u === 'FALSE' || u === 'OFF') v = 0;
+        if (/^(TRUE|ON|GND|GROUND|ON[ _]?GROUND|WOW|WEIGHT[ _]?ON[ _]?WHEELS?|접지|지상|T|Y|YES)$/.test(u)) v = 1; else if (/^(FALSE|OFF|AIR|AIRBORNE|IN[ _]?AIR|FLIGHT|공중|비행|F|N|NO)$/.test(u)) v = 0;
         else { if (!(s in o.codes)) { o.codes[s] = 1000 + o.next++; o.labels[o.codes[s]] = s; } v = o.codes[s]; }
       }
       const t = tv[tk[p]];
@@ -211,11 +212,12 @@ function parseTime(s) {
     return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 0) / 1000 + parseFloat(m[6]);
   return NaN;
 }
-function num(s) {
+function num(s, commaDec) {
   if (s === undefined) return NaN;
   s = s.trim();
   if (!s) return NaN;
   if (s[0] === '"') s = s.replace(/"/g, '').trim();
+  if (commaDec && s.indexOf(',') > 0) s = s.replace(',', '.');           // 12,5 (유럽식 소수점, 구분자가 ; 나 탭일 때)
   return NUM_RE.test(s) ? parseFloat(s) : NaN;
 }
 
@@ -231,11 +233,13 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
   for (const { F, c } of parts) {           // 파일별 시각 보정 + 자정 맞춤 후 이어 붙임
     const off = (F.toff || 0) + (F.dayShift || 0);
     for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] + off; v[o++] = c.v[i]; }
-    if (c.t.length) { const a = c.t[0] + off, b = c.t[c.t.length - 1] + off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
+    if (c.t.length) { let a = Infinity, b = -Infinity; for (const x of c.t) { if (x < a) a = x; if (x > b) b = x; } a += off; b += off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
   }
   if (conv) { const [a, b] = conv.k; for (let i = 0; i < v.length; i++) v[i] = v[i] * a + b; }   // CSV 단위 → 기준 단위
+  let mdt0 = NaN;
   if (S.cfg.dedupe && t.length) {
-    const keep = [0]; for (let i = 1; i < v.length; i++) if (v[i] !== v[i - 1]) keep.push(i);
+    { const d = []; const st = Math.max(1, Math.floor(t.length / 20000)); for (let i = st; i < t.length; i += st) { const x = t[i] - t[i - 1]; if (x > 0) d.push(x); } d.sort((a, b) => a - b); mdt0 = d.length ? d[d.length >> 1] : NaN; }
+    const keep = [0]; for (let i = 1; i < v.length; i++) if (v[i] !== v[i - 1] || (i + 1 < v.length && v[i] !== v[i + 1]) || i === v.length - 1) keep.push(i);
     t = Float64Array.from(keep, i => t[i]); v = Float64Array.from(keep, i => v[i]);
   }
   let back = 0, dup = 0;
@@ -249,9 +253,9 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
   const st = Math.max(1, Math.floor(t.length / 20000));
   for (let i = 1; i < t.length; i++) { const d = t[i] - t[i - 1]; if (d > maxGap) maxGap = d; if (i % st === 0 && d > 0) dts.push(d); }
   dts.sort((a, b) => a - b);
-  const mdt = dts.length ? dts[dts.length >> 1] : NaN;
+  const mdt = isFinite(mdt0) ? mdt0 : dts.length ? dts[dts.length >> 1] : NaN;
   const F0 = Ms[0], off0 = F0.toff || 0;
-  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, back, dup,
+  return { t, v, kind, label, unit, labels, n: t.length, mdt, hz: 1 / mdt, maxGap, missT, back, dup, deduped: !!S.cfg.dedupe,
     col: `${groupName(F0)}: ${F0.headers[ci]}` + (conv ? ` (${conv.from}→${unit})` : ''), tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
 }
 /* ---------- 공통 시간축 ---------- */
@@ -265,13 +269,14 @@ function resample(sig, G, gridDt, Type = Float64Array) {
     const g = G[i];
     if (g < T[0]) continue;
     while (j < n - 1 && T[j + 1] <= g) j++;
-    if (sig.kind === 'disc') {           // 직전값 유지
-      if (g - T[j] <= Math.max(gap, 10) || j < n - 1) out[i] = V[j];
+    if (sig.kind === 'disc') {           // 직전값 유지 (자료가 끊긴 긴 공백은 유지하지 않음)
+      // 다음 샘플까지 60초 이하(짧은 끊김)는 끝까지 유지, 그보다 긴 공백(다른 파일·장시간 끊김)은 신호 주기의 5배까지만
+      if (j < n - 1 ? (T[j + 1] - T[j] <= Math.max(gap, 60) || sig.deduped || g - T[j] <= gap) : g - T[j] <= Math.max(gap, 10)) out[i] = V[j];
       continue;
     }
     if (j === n - 1) { if (g - T[j] <= gridDt * 0.5) out[i] = V[j]; continue; }
     const t0 = T[j], t1 = T[j + 1];
-    if (t1 - t0 > gap) continue;
+    if (t1 - t0 > gap && !(sig.deduped && V[j] === V[j + 1])) continue;
     out[i] = V[j] + (V[j + 1] - V[j]) * (g - t0) / (t1 - t0);
   }
   return out;
@@ -317,12 +322,13 @@ function gsWalk(a, b, each) {
     } else if (i > a) lost += (i - a) * dt;
     prev = i;
   }
-  if (prev >= 0 && prev < b) lost += (b - prev) * dt;
+  if (prev < 0) return { filled: 0, lost: (b - a) * dt, none: true };
+  if (prev < b) lost += (b - prev) * dt;
   return { filled, lost };
 }
 function distGS(a, b) {
   if (!S.grid.v.gs || a < 0 || b < 0) return NaN;
-  let d = 0; gsWalk(a, b, (i, j, x) => { d += x; }); return d;
+  let d = 0; const r = gsWalk(a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;
 }
 function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
 function distGeo(a, b) {       // 위경도 직선거리 (m)
@@ -333,7 +339,7 @@ function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
   const gs = S.grid.v.gs, out = new Float64Array(b - a + 1);
   if (!gs) return out.fill(NaN);
   let acc = 0, last = a;
-  gsWalk(a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
+  gsWalk(a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = k <= i ? acc : acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
   for (let k = last + 1; k <= b; k++) out[k - a] = acc;
   return out;
 }
@@ -372,8 +378,13 @@ function rwyPos(G, lat, lon, dir) {
 }
 function rwyDir(G, i0, i1) {
   const { lat, lon } = S.grid.v;
-  if (!G || !lat || i0 < 0 || i1 < 0) return 1;
-  const a = rwyPos(G, lat[i0], lon[i0], 1).along, b = rwyPos(G, lat[i1], lon[i1], 1).along;
+  if (!G || !lat || !lon || i0 < 0 || i1 < 0) return 1;
+  const N = S.grid.N, w = Math.round(10 / S.grid.dt);
+  const near = (i, d) => { for (let k = 0; k <= w; k++) { const j = i + d * k; if (j >= 0 && j < N && isFinite(lat[j]) && isFinite(lon[j])) return j; } return -1; };
+  if (i1 <= i0) i1 = Math.min(N - 1, i0 + Math.round(3 / S.grid.dt));
+  const p = near(i0, -1) >= 0 ? near(i0, -1) : near(i0, 1), q = near(i1, 1) >= 0 ? near(i1, 1) : near(i1, -1);
+  if (p < 0 || q < 0 || p === q) return 1;
+  const a = rwyPos(G, lat[p], lon[p], 1).along, b = rwyPos(G, lat[q], lon[q], 1).along;
   return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
 }
 
@@ -384,8 +395,8 @@ function sigAt(key, t) {
   if (j < s.n && s.t[j] === t) return s.v[j];
   if (s.kind === 'disc') return j > 0 ? s.v[j - 1] : NaN;
   if (j === 0 || j >= s.n) return NaN;
-  const t0 = s.t[j - 1], t1 = s.t[j], gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s.mdt || 0), 0.2);
-  if (t1 - t0 > gap) return NaN;
+  const t0 = s.t[j - 1], t1 = s.t[j], gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s.mdt || 0), 2 * (S.grid ? S.grid.dt : 0.1));
+  if (t1 - t0 > gap && !(s.deduped && s.v[j - 1] === s.v[j])) return NaN;
   return s.v[j - 1] + (s.v[j] - s.v[j - 1]) * (t - t0) / (t1 - t0);
 }
 /* 원본 샘플에서 상태가 isNew 로 바뀐 시각들 (바뀐 뒤 첫 샘플 시각) */
@@ -420,7 +431,7 @@ function computeEvents() {
   // 짧은 깜박임(wowGlitch 초 미만의 0/1 덩어리)을 앞뒤 값으로 메움 — 접지 순간 떨림·비행 중 잡음 1샘플
   const deglitch = (A) => { const gl = Math.round((+c.wowGlitch || 0) / dt); if (gl < 1) return;
     for (let i = 1; i < N; ) { if (A[i] === A[i - 1] || A[i] < 0) { i++; continue; } let j = i; while (j < N && A[j] === A[i]) j++;
-      if (j < N && j - i < gl && A[j] === A[i - 1]) A.fill(A[i - 1], i, j); i = j; } };
+      if (j < N && j - i < gl && A[j] === A[i - 1] && A[i - 1] >= 0) A.fill(A[i - 1], i, j); i = j; } };
   deglitch(anyG); deglitch(tdC);
   const m = Math.max(1, Math.round(c.debounce / dt)), bw = Math.round(c.bounceWin / dt), minAir = Math.max(1, Math.round((+c.bounceMinAir || 0) / dt));
   const lifts = [], tds = [], bounces = [];
@@ -434,7 +445,8 @@ function computeEvents() {
       let ok = true; for (let k = i; k < Math.min(N, i + m); k++) if (anyG[k] === 0) { ok = false; break; }
       if (ok) {
         // 튀었다가 다시 닿은 경우: 직전 bounceWin 안의 첫 접촉을 접지로
-        let j = i; for (let k = Math.max(last + 1, i - bw); k < i; k++) if (tdC[k] === 1) { j = k; break; }
+        const RAv = S.grid.v.radalt;
+        let j = i; for (let k = Math.max(last + 1, i - bw); k < i; k++) if (tdC[k] === 1 && !(RAv && RAv[k] > 1.5)) { j = k; break; }
         // 바운스: 첫 접촉 뒤 bounceWin 안에서 주륜(접지 기준)이 떨어졌다가 다시 닿은 횟수 (전륜은 닿아 있어도 셈)
         let nb = 0, air = 0, mx = 0, inAir = false;
         for (let k = j + 1; k < Math.min(N, j + bw + 1); k++) {
@@ -456,7 +468,7 @@ function computeEvents() {
   }
   const H = V.radalt, alt = V.alt_msl || V.alt_wgs, gs = V.gs;
   let G = null;                    // 이벤트마다 가장 가까운 활주로로 바뀜
-  const pickG = i => (G = V.lat && i >= 0 ? pickRunwayAt(V.lat[i], V.lon[i]) : null);
+  const pickG = i => (G = V.lat && V.lon && i >= 0 ? pickRunwayAt(V.lat[i], V.lon[i]) : null);
   // 지점 값은 원본 샘플에서 (공통 시간축보다 정밀)
   const SNAPK = ['lat', 'lon', 'gs', 'eas', 'radalt', 'alt_msl', 'alt_wgs', 'mode', 'brake', ...WHEELS.map(w => w[0])];
   const snapT = (t, dir, i) => {
@@ -469,8 +481,13 @@ function computeEvents() {
   const snap = (i, dir) => (i < 0 || i >= N) ? null : snapT(g.t[i], dir, i);
   const onG = v => eq(v, c.wowGround);
   const maxCross = (a, b, dir) => {
-    if (!G || !V.lat || a < 0 || b < a) return NaN;
-    let mx = 0; for (let i = a; i <= b; i++) { const x = rwyPos(G, V.lat[i], V.lon[i], dir).cross; if (Math.abs(x) > Math.abs(mx)) mx = x; }
+    if (!G || !V.lat || !V.lon || a < 0 || b < a) return NaN;
+    const cr = []; for (let i = a; i <= b; i++) cr.push(rwyPos(G, V.lat[i], V.lon[i], dir).cross);
+    let mx = 0;
+    for (let i = 0; i < cr.length; i++) {            // 위치 튐 한두 점은 무시 (앞뒤 5점 중앙값)
+      const w = cr.slice(Math.max(0, i - 2), i + 3).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue;
+      const x = w[w.length >> 1]; if (Math.abs(x) > Math.abs(mx)) mx = x;
+    }
     return mx;
   };
   const ato = c.atoMode === '' || c.atoMode === null ? NaN : parseFloat(c.atoMode);
@@ -523,7 +540,8 @@ function computeEvents() {
     let A = -1;
     if (h) { for (let i = D - 1; i > prevL; i--) { const x = h(i); if (isFinite(x) && x >= c.ldHeight) { A = i; break; } } }
     let E = D;
-    if (gs) { let i = D; while (i < nextL - 1 && (!isFinite(gs[i]) || gs[i] > c.stopGs)) i++; E = i; }
+    let rollTrunc = false;
+    if (gs) { let i = D; while (i < nextL - 1 && (!isFinite(gs[i]) || gs[i] > c.stopGs)) i++; E = i; rollTrunc = !(isFinite(gs[E]) && gs[E] <= c.stopGs); }
     if (A > 0) for (let i = A; i < D; i++) ph[i] = PH.appr;
     for (let i = D; i <= E; i++) ph[i] = PH.ld_roll;
     const kk = Math.max(1, Math.round(c.sinkWin / dt));
@@ -539,7 +557,7 @@ function computeEvents() {
       if (e.length) wh[wk_] = snapT(e[0], dir);
     }
     return {
-      type: 'ld', k: k + 1, A, D, E, rwy: G, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k],
+      type: 'ld', k: k + 1, A, D, E, rwy: G, href: H ? '레이더고도' : '해발고도(접지점 기준)', dir, bounce: bounces[k], rollTrunc,
       airGS: distGS(A, D), airGeo: distGeo(A, D), rollGS: distGS(D, E), rollGeo: distGeo(D, E),
       totGS: distGS(A, E), rollT: g.t[E] - tD, airT: A > 0 ? tD - g.t[A] : NaN, sink,
       maxCross: maxCross(D, E, dir), pts: { A: snap(A, dir), D: snapT(tD, dir, D), E: snap(E, dir) }, wh,
@@ -856,8 +874,8 @@ function computeQuality() {
     let gaps = 0, gapSum = 0, longest = 0, longAt = NaN, jit = 0, normal = 0;
     for (let i = 1; i < n; i++) {
       const d = T[i] - T[i - 1];
-      if (d > gapT) { gaps++; gapSum += d; if (d > longest) { longest = d; longAt = T[i - 1]; } }
-      else if (d > 0) { normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) jit++; }
+      if (d > gapT && !(s.deduped && Y[i] === Y[i - 1])) { gaps++; gapSum += d; if (d > longest) { longest = d; longAt = T[i - 1]; } }
+      else if (d > 0 && !s.deduped) { normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) jit++; }
     }
     const lim = LIMITS[k]; let oor = 0, firstOor = NaN;
     if (lim) for (let i = 0; i < n; i++) if (Y[i] < lim[0] || Y[i] > lim[1]) { oor++; if (!isFinite(firstOor)) firstOor = T[i]; }
@@ -865,7 +883,8 @@ function computeQuality() {
     let icdOor = 0, icdAt = NaN, icdMax = NaN, icdLim = null;
     const r0 = k.startsWith('x:') ? k.slice(2) : S.map[k], ie = r0 && typeof icdOfRef === 'function' ? icdOfRef(r0) : null;
     if (ie && isFinite(ie.lo) && isFinite(ie.hi) && ie.hi > ie.lo) {
-      const fd = FIELD[k], cv = fd && fd.qty && S.umap[k] ? UNITS[fd.qty].list[S.umap[k]] : [1, 0];
+      const fd = FIELD[k], iu = icdUnit(ie.u, ie);   // ICD 최소·최대는 ICD 단위 (없으면 CSV 단위와 같다고 봄)
+      const cv = fd && fd.qty ? (iu && iu[0] === fd.qty && UNITS[fd.qty].list[iu[1]]) || (S.umap[k] && UNITS[fd.qty].list[S.umap[k]]) || [1, 0] : [1, 0];
       const a = ie.lo * cv[0] + cv[1], b = ie.hi * cv[0] + cv[1], lo = Math.min(a, b), hi = Math.max(a, b), tol = (hi - lo) * 1e-6;
       icdLim = [lo, hi, fd && fd.qty ? fd.unit : ie.u];
       for (let i = 0; i < n; i++) { const y = Y[i]; if (y < lo - tol || y > hi + tol) { icdOor++; if (!isFinite(icdAt)) icdAt = T[i]; if (!isFinite(icdMax) || Math.abs(y - (lo + hi) / 2) > Math.abs(icdMax - (lo + hi) / 2)) icdMax = y; } }
@@ -898,13 +917,13 @@ function computeQuality() {
   }
   // 교차 점검
   for (const e of [...S.ev.TO, ...S.ev.LD]) {
+    const gp = e.type === 'to' ? gsGap(e.R, e.L) : gsGap(e.D, e.E);
+    if (gp.filled || gp.lost) add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 활주 중 GS 공백`, gp.none ? 'GS 값 없음' : `직선 보간 ${f(gp.filled, 1)} s${gp.lost ? ` · 빠짐 ${f(gp.lost, 1)} s` : ''}`, gp.lost ? '경고' : '주의',
+      gp.none ? '활주 동안 GS 가 하나도 없어 GS 적분 거리를 계산하지 못했습니다. 위경도 직선거리를 쓰세요.' : gp.lost ? `${S.cfg.gsBridge} 초보다 긴 공백은 거리에서 빠졌습니다. 위경도 직선거리와 비교하세요.` : `GS 가 끊긴 동안 앞뒤 값을 직선으로 이어 적분했습니다 (최대 ${S.cfg.gsBridge} 초).`);
     if (!isFinite(e.rollGS) || !isFinite(e.rollGeo) || e.rollGeo < 20) continue;
     const dp = (e.rollGS - e.rollGeo) / e.rollGeo * 100;
     add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 지상활주 거리`, `GS 적분 ${f(e.rollGS, 1)} m / 직선 ${f(e.rollGeo, 1)} m (${dp > 0 ? '+' : ''}${f(dp, 1)}%)`,
       Math.abs(dp) > 5 ? '주의' : '정상', Math.abs(dp) > 5 ? 'GS 단위·시간 보정·위치 잡음 또는 휘어진 활주를 확인하세요.' : 'GS 적분과 위치 변화가 맞음');
-    const gp = e.type === 'to' ? gsGap(e.R, e.L) : gsGap(e.D, e.E);
-    if (gp.filled || gp.lost) add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 활주 중 GS 공백`, `직선 보간 ${f(gp.filled, 1)} s${gp.lost ? ` · 빠짐 ${f(gp.lost, 1)} s` : ''}`, gp.lost ? '경고' : '주의',
-      gp.lost ? `${S.cfg.gsBridge} 초보다 긴 공백은 거리에서 빠졌습니다. 위경도 직선거리와 비교하세요.` : `GS 가 끊긴 동안 앞뒤 값을 직선으로 이어 적분했습니다 (최대 ${S.cfg.gsBridge} 초).`);
   }
   if (V.radalt && S.ev) {
     let onHigh = 0, airLow = 0;
@@ -932,7 +951,12 @@ function computeQuality() {
     if (miss) add('교차', '비행 중 조종방식 기록 없음', `${f(miss * g.dt, 1)} s`, '주의', '조종방식 시간표 합계가 비행시간보다 짧아집니다.');
   }
   for (const r of airspaceCheck()) add('공역', r.a.name || '공역', r.tOut ? `벗어남 ${f(r.tOut, 1)} s (${r.segs}번)` : '벗어나지 않음', r.tOut ? '주의' : '정상',
-    r.tOut ? [`처음 ${fmtT(r.firstOut)}`, r.maxLat ? `수평 최대 ${f(r.maxLat, 0)} m (${fmtT(r.maxLatT)})` : '', r.maxUp ? `상한 초과 최대 ${f(r.maxUp, 0)} m (${fmtT(r.maxUpT)})` : '', r.maxDn ? `하한 아래 최대 ${f(r.maxDn, 0)} m (${fmtT(r.maxDnT)})` : ''].filter(Boolean).join(' · ') : `비행 중 ${f(r.nAir * S.grid.dt, 0)} s 점검${r.alt ? '' : ' (고도 없음: 수평만)'}`);
+    r.tOut ? [`처음 ${fmtT(r.firstOut)}`, r.maxLat ? `수평 최대 ${f(r.maxLat, 0)} m (${fmtT(r.maxLatT)})` : '', r.maxUp ? `상한 초과 최대 ${f(r.maxUp, 0)} m (${fmtT(r.maxUpT)})` : '', r.maxDn ? `하한 아래 최대 ${f(r.maxDn, 0)} m (${fmtT(r.maxDnT)})` : ''].filter(Boolean).join(' · ') : `비행 중 ${f(r.nAir * S.grid.dt, 0)} s 점검${r.alt ? (r.alt === 'alt_wgs' ? ' (WGS-84 타원체고로 비교: 해발과 수십 m 차이 가능)' : '') : ' (고도 없음: 수평만)'}`);
+  for (const x of S.emptySig || []) add('신호', x, '값 0개', '경고', '이 열에서 숫자로 읽은 값이 없습니다(소수점 쉼표·글자·빈 칸?). 열 지정과 CSV 형식을 확인하세요.');
+  for (const e of S.ev.LD) {
+    if (e.bounce && e.bounce.maxAir > 1) add('교차', `착륙 #${e.k} 바운스`, `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중`, '주의', '1초 넘게 공중에 뜬 바운스입니다. WOW·레이더 고도로 실제 접지인지 확인하세요.');
+    if (e.rollTrunc) add('교차', `착륙 #${e.k} 활주 끝`, '판정 못 함', '주의', `자료가 끝났거나 GS 가 없어 ${S.cfg.stopGs} km/h 아래로 내려간 때를 찾지 못했습니다. 착륙 지상활주 거리·시간은 실제보다 짧을 수 있습니다.`);
+  }
   const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
   S.quality = { rows, summary: { warn, caution, items: rows.length } };
 }
@@ -1034,7 +1058,7 @@ function resultsSummary() {
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo) })),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [modeName(v), { value: v, seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
@@ -1078,7 +1102,8 @@ function compareRecord(rec) {
     if (k.startsWith('quality')) continue;
     n++;
     const x = a[k], y = b[k];
-    const eqv = x === y || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(x)));
+    if (x === undefined && k.endsWith('rollEnded')) { n--; continue; }     // 0.17 이후에 생긴 항목은 예전 기록에 없음
+    const eqv = x === y || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= (Math.abs(x) > 1e5 ? 1e-3 : 1e-6 * Math.max(1, Math.abs(x))));
     if (!eqv) { diff++; if (diff <= 30) rows.push(['결과', k, String(x), String(y), false]); }
   }
   const ok = rows.every(r => r[4]) && diff === 0;
@@ -1141,14 +1166,22 @@ async function runAnalysis() {
     const refT = starts[starts.length >> 1];
     let dayNote = '';
     if (S.cfg.dayAlign && starts.length && Math.abs(refT) < 3 * 86400) {
-      const moved = [];
-      for (const F of S.files) if (isFinite(F._st)) { const k = Math.round((refT - F._st) / 86400); if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); } }
-      if (moved.length) dayNote = ` · 자정 넘김 맞춤: ${moved.join(', ')}`;
+      // 파일 시작 시각을 24시간 원 위에 놓고, 가장 큰 빈 구간 바로 뒤의 파일을 하루의 시작으로 봄
+      // (예: 20:00 시작 파일과 다음 날 09:00 시작 파일 → 09:00 파일을 +1일)
+      const moved = [], fs = S.files.filter(F => isFinite(F._st)).map(F => ({ F, tod: ((F._st % 86400) + 86400) % 86400 })).sort((x, y) => x.tod - y.tod);
+      const gapsC = fs.map((x, i) => ({ g: (i + 1 < fs.length ? fs[i + 1].tod : fs[0].tod + 86400) - x.tod, next: (i + 1) % fs.length })).sort((x, y) => y.g - x.g);
+      let anchor = fs[gapsC[0].next], byOrder = false;
+      if (fs.length > 1 && gapsC[1] && gapsC[0].g < 2 * gapsC[1].g) { anchor = fs.find(x => x.F === S.files.find(F => isFinite(F._st))); byOrder = true; }   // 애매하면 파일 순서
+      for (const { F } of fs) {
+        const rel = (((F._st - anchor.F._st) % 86400) + 86400) % 86400, k = Math.round((anchor.F._st + rel - F._st) / 86400);
+        if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); }
+      }
+      if (moved.length) dayNote = ` · 자정 넘김 맞춤: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서가 애매해 파일 순서로 맞춤 — 확인하세요)' : ''}`;
     }
     for (const F of S.files) F.range = null;
     S.sig = {};
     for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
-    for (const [k, s] of Object.entries(S.sig)) if (!s.n) delete S.sig[k];
+    S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
     if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
       const N = S.sig.gs_n, E = S.sig.gs_e;
       const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
