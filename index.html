@@ -360,6 +360,9 @@
           <label>상태 변화 인정 유지시간(초) <input type="number" data-cfg="debounce" min="0" step="0.1"></label>
           <label>접지 판정 <select data-cfg="tdRef"><option value="mainAny">주륜 중 먼저 닿은 쪽</option><option value="mainBoth">주륜 둘 다 닿음</option><option value="any">아무 바퀴나</option></select></label>
           <label>바운스 확인 구간(초) <input type="number" data-cfg="bounceWin" min="0" step="0.5"></label>
+          <label>WOW 깜박임 무시(초) <input type="number" data-cfg="wowGlitch" min="0" step="0.05"></label>
+          <label>바운스 최소 공중 시간(초) <input type="number" data-cfg="bounceMinAir" min="0" step="0.05"></label>
+          <label>GS 공백 직선 보간 최대(초) <input type="number" data-cfg="gsBridge" min="0" step="1"></label>
           <div class="hint">이륙 = 모든 바퀴가 떨어진 순간. 접지 후 튀었다가 다시 닿으면, 이 구간 안의 첫 접촉을 접지로 잡고 바운스 횟수를 표시합니다.</div>
         </fieldset>
         <fieldset><legend>이륙 판정</legend>

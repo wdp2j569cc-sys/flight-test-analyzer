@@ -30,7 +30,7 @@ const DEF_CFG = {
   tReverse: true, gridHz: 0, maxGap: 0, dedupe: false,
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
-  rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3,
+  rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3, wowGlitch: 0.1, bounceMinAir: 0.1, gsBridge: 10,
   runways: [], cfgVer: 4, icdScale: false,
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
 };
@@ -304,12 +304,27 @@ function hav(la1, lo1, la2, lo2) {
   const a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
-function distGS(a, b) {        // GS 적분 (m)
-  const gs = S.grid.v.gs; if (!gs || a < 0 || b < 0) return NaN;
-  let d = 0;
-  for (let i = a; i < b; i++) { const x = gs[i], y = gs[i + 1]; if (isFinite(x) && isFinite(y)) d += (x + y) / 2 / 3.6 * S.grid.dt; }
-  return d;
+/* GS 적분 (m). gsBridge 초 이하의 공백(GPS 끊김 등)은 앞뒤 값을 직선으로 이어 적분하고, 이은 시간을 gsGap(a, b) 로 알려 줌 */
+function gsWalk(a, b, each) {
+  const gs = S.grid.v.gs, dt = S.grid.dt, mx = Math.round((+S.cfg.gsBridge || 0) / dt);
+  let prev = -1, filled = 0, lost = 0;
+  for (let i = a; i <= b; i++) {
+    if (!isFinite(gs[i])) continue;
+    if (prev >= 0) {
+      const n = i - prev;
+      if (n === 1 || n <= mx) { each && each(prev, i, (gs[prev] + gs[i]) / 2 / 3.6 * dt * n); if (n > 1) filled += (n - 1) * dt; }
+      else { lost += (n - 1) * dt; each && each(prev, i, 0); }
+    } else if (i > a) lost += (i - a) * dt;
+    prev = i;
+  }
+  if (prev >= 0 && prev < b) lost += (b - prev) * dt;
+  return { filled, lost };
 }
+function distGS(a, b) {
+  if (!S.grid.v.gs || a < 0 || b < 0) return NaN;
+  let d = 0; gsWalk(a, b, (i, j, x) => { d += x; }); return d;
+}
+function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
 function distGeo(a, b) {       // 위경도 직선거리 (m)
   const { lat, lon } = S.grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;
   return hav(lat[a], lon[a], lat[b], lon[b]);
@@ -317,7 +332,9 @@ function distGeo(a, b) {       // 위경도 직선거리 (m)
 function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
   const gs = S.grid.v.gs, out = new Float64Array(b - a + 1);
   if (!gs) return out.fill(NaN);
-  for (let i = a + 1; i <= b; i++) { const x = gs[i - 1], y = gs[i]; out[i - a] = out[i - a - 1] + (isFinite(x) && isFinite(y) ? (x + y) / 2 / 3.6 * S.grid.dt : 0); }
+  let acc = 0, last = a;
+  gsWalk(a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
+  for (let k = last + 1; k <= b; k++) out[k - a] = acc;
   return out;
 }
 
@@ -400,7 +417,12 @@ function computeEvents() {
     let tk = 0, ton = 0; for (const k of tdKeys) { const s = Wh[k][i]; if (s >= 0) { tk++; if (s === 1) ton++; } }
     tdC[i] = tk ? ((c.tdRef === 'mainBoth' ? ton === tk : ton > 0) ? 1 : 0) : -1;
   }
-  const m = Math.max(1, Math.round(c.debounce / dt)), bw = Math.round(c.bounceWin / dt);
+  // 짧은 깜박임(wowGlitch 초 미만의 0/1 덩어리)을 앞뒤 값으로 메움 — 접지 순간 떨림·비행 중 잡음 1샘플
+  const deglitch = (A) => { const gl = Math.round((+c.wowGlitch || 0) / dt); if (gl < 1) return;
+    for (let i = 1; i < N; ) { if (A[i] === A[i - 1] || A[i] < 0) { i++; continue; } let j = i; while (j < N && A[j] === A[i]) j++;
+      if (j < N && j - i < gl && A[j] === A[i - 1]) A.fill(A[i - 1], i, j); i = j; } };
+  deglitch(anyG); deglitch(tdC);
+  const m = Math.max(1, Math.round(c.debounce / dt)), bw = Math.round(c.bounceWin / dt), minAir = Math.max(1, Math.round((+c.bounceMinAir || 0) / dt));
   const lifts = [], tds = [], bounces = [];
   let cur = -1, last = 0, init = -1;
   for (let i = 0; i < N; i++) {
@@ -417,7 +439,7 @@ function computeEvents() {
         let nb = 0, air = 0, mx = 0, inAir = false;
         for (let k = j + 1; k < Math.min(N, j + bw + 1); k++) {
           if (tdC[k] === 0 && tdC[k - 1] === 1) { inAir = true; air = 0; }
-          if (inAir) { if (tdC[k] === 1) { nb++; mx = Math.max(mx, air); inAir = false; } else air++; }
+          if (inAir) { if (tdC[k] === 1) { if (air >= minAir) { nb++; mx = Math.max(mx, air); } inAir = false; } else air++; }
         }
         tds.push(j); bounces.push({ n: nb, maxAir: mx * dt, confirm: i }); cur = 1; last = i;
       }
@@ -823,8 +845,8 @@ async function applyProfile(p) {
 }
 
 /* ---------- 데이터 품질 점검 ---------- */
-const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [0, 1500], gs: [0, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
-  wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1], cas: [0, 1500], tas: [0, 2500], mach: [0, 5], aoa: [-90, 90], aos: [-90, 90],
+const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [-20, 1500], gs: [-20, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
+  wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1], cas: [-20, 1500], tas: [-20, 2500], mach: [-0.05, 5], aoa: [-90, 90], aos: [-90, 90],
   pitch: [-90, 90], roll: [-180, 180], hdg: [-180, 360], vs: [-200, 200], nz: [-10, 15], oat: [-90, 80] };
 function computeQuality() {
   const rows = [], g = S.grid, V = g.v, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
@@ -880,6 +902,9 @@ function computeQuality() {
     const dp = (e.rollGS - e.rollGeo) / e.rollGeo * 100;
     add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 지상활주 거리`, `GS 적분 ${f(e.rollGS, 1)} m / 직선 ${f(e.rollGeo, 1)} m (${dp > 0 ? '+' : ''}${f(dp, 1)}%)`,
       Math.abs(dp) > 5 ? '주의' : '정상', Math.abs(dp) > 5 ? 'GS 단위·시간 보정·위치 잡음 또는 휘어진 활주를 확인하세요.' : 'GS 적분과 위치 변화가 맞음');
+    const gp = e.type === 'to' ? gsGap(e.R, e.L) : gsGap(e.D, e.E);
+    if (gp.filled || gp.lost) add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 활주 중 GS 공백`, `직선 보간 ${f(gp.filled, 1)} s${gp.lost ? ` · 빠짐 ${f(gp.lost, 1)} s` : ''}`, gp.lost ? '경고' : '주의',
+      gp.lost ? `${S.cfg.gsBridge} 초보다 긴 공백은 거리에서 빠졌습니다. 위경도 직선거리와 비교하세요.` : `GS 가 끊긴 동안 앞뒤 값을 직선으로 이어 적분했습니다 (최대 ${S.cfg.gsBridge} 초).`);
   }
   if (V.radalt && S.ev) {
     let onHigh = 0, airLow = 0;
