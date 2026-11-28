@@ -63,6 +63,7 @@ function makeStanag() {
 function makeFlight(opt = {}) {
   const start = opt.start ?? 9 * 3600, d = opt.delim || ',';
   const H = ['TIME', 'GPS_TIME', 'GPS_LAT', 'GPS_LON', 'GPS_GS_KMH', 'ALT_MSL', 'EAS_KMH', 'RAD_ALT', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FCS_MODE'];
+  if (opt.extra) H.push('TAS_KMH', 'HDG_DEG', 'ALT_CMD');   // 바람·추종 시험: 정풍 opt.wind km/h, 기수 북쪽, 고도 명령 150→450(80 s)→150(300 s)
   const rows = [];
   const n = Math.round(END / DT);
   for (let k = 0; k <= n; k++) {
@@ -75,6 +76,7 @@ function makeFlight(opt = {}) {
     if (k % 2 === 0) { r[5] = ((150 + h) / (opt.imperial ? 0.3048 : 1)).toFixed(3); r[6] = (v * 3.6).toFixed(3); }
     if (k % 5 === 0) { r[7] = h.toFixed(3); r[11] = t >= T_REL && t < T_TD ? 1 : 0; }
     if (k % 25 === 0) r[12] = modeAt(t);
+    if (opt.extra && k % 5 === 0) { r[13] = (v * 3.6 + (opt.wind || 0)).toFixed(3); r[14] = '0.0'; r[15] = t >= 80 && t < 300 ? '450' : '150'; }
     const gps = k % 10 === 0;
     if (gps) { r[1] = clock(start + t); r[2] = latOf(y).toFixed(8); r[3] = LON0.toFixed(8); r[4] = (v * 3.6 / (opt.imperial ? 1.852 : 1)).toFixed(4); }
     if (opt.twoTime && gps) {          // GPS 는 별도 행 + 자기 시간 열만 채움

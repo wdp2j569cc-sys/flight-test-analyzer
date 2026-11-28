@@ -105,6 +105,8 @@
   .asrow { padding:3px 6px; margin:3px 0; background:var(--th); border-radius:6px; font-size:12px; }
   #geoBox h2 { font-size:13px; } #geoBox .chk { display:block; }
   .ptool select { font-size:12px; padding:3px 6px; }
+  .chips .chip { border:0; cursor:pointer; margin:2px 1px; font:inherit; font-size:12px; }
+  #tab-tool td input[type=text] { font-size:12px; } #corrTable td:first-child, #cmpTable td:nth-child(3) { white-space:nowrap; }
   .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.28); z-index:50; align-items:center; justify-content:center; }
   .modal.on { display:flex; } .modal .box { background:var(--card); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.3); padding:18px 22px; width:520px; max-height:86vh; overflow:auto; }
   .modal h2 { margin:0 0 8px; font-size:16px; }
@@ -180,6 +182,7 @@
 <button data-tab="mode" disabled title="비행조종방식 (7)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="4" rx="1.5"/><rect x="8" y="11" width="9" height="4" rx="1.5"/><rect x="13" y="17" width="8" height="3" rx="1.5"/></svg><span>비행조종방식</span><kbd>7</kbd></button>
 <div class="navsec">점검</div>
 <button data-tab="info" disabled title="품질 · 분석 정보 (8)"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><span>품질 · 분석 정보</span><kbd>8</kbd></button>
+<button data-tab="tool" title="분석 도구 (9)"><svg viewBox="0 0 24 24"><path d="M14 6l4-2 2 2-2 4-4 0z"/><path d="M14 10l-9 9-2-2 9-9"/><path d="M4 7h5M6.5 4.5v5"/></svg><span>분석 도구</span><kbd>9</kbd></button>
     </nav>
     <div class="side-foot" id="sideFoot"><div>자료를 여세요</div></div>
   </aside>
@@ -229,6 +232,11 @@
     <button class="btn" id="deckPptx">PowerPoint (.pptx) 만들기</button><button class="btn sub" id="deckZip">그림·표 파일 묶음 (ZIP)</button>
     <span style="flex:1"></span><button class="btn sub" id="deckAll">모두</button><button class="btn sub" id="deckNone">없음</button><button class="btn sub" id="deckCancel">닫기</button>
   </div></div></div>
+<section class="tab" id="tab-tool">
+  <div class="card" style="padding:8px 14px"><div class="seg" id="toolSeg"></div></div>
+  <div class="card" id="toolNeed" style="display:none"><span class="muted">먼저 자료를 열고 분석하세요. (비행 비교·추세는 저장한 분석 기록만으로도 됩니다)</span></div>
+  <div id="tool-calc"></div><div id="tool-steady"></div><div id="tool-track"></div><div id="tool-corr"></div><div id="tool-cmp"></div>
+</section>
 <section class="tab" id="tab-icd">
   <div class="card">
     <h2>ICD 사전 (ESICD · Access ICD)</h2>
@@ -561,6 +569,7 @@
 <script src="geo.js"></script>
 <script src="vendor/pptx-template.js"></script>
 <script src="pptx.js"></script>
+<script src="tools.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

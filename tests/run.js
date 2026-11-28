@@ -17,13 +17,13 @@ const near = (name, got, exp, tol) => results.push({ c: cur, name, got, exp, tol
 const is = (name, got, exp) => results.push({ c: cur, name, got, exp, tol: '=', ok: JSON.stringify(got) === JSON.stringify(exp) });
 
 /* 페이지에서 파일을 열고 열을 지정해 분석, 요약을 돌려받음 */
-async function analyze(browser, files, { cfg = {}, map = true, record = null, icd = null } = {}) {
+async function analyze(browser, files, { cfg = {}, map = true, record = null, icd = null, more = null, post = null } = {}) {
   const page = await browser.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.dismiss());
   await page.goto(URL);
-  const out = await page.evaluate(async ({ files, cfg, map, RUNWAYS, record, icd }) => {
+  const out = await page.evaluate(async ({ files, cfg, map, RUNWAYS, record, icd, more }) => {
     if (icd) await icdOpen(icd.map(([n, b]) => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n)));
     if (record) await applyProfile(record.profile);
     for (const [name, text] of files) await addFile(name, new Blob([text]));
@@ -37,7 +37,8 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
       if (map) {
         const want = { lat: 'GPS_LAT', lon: 'GPS_LON', gs: 'GPS_GS_KMH', alt_msl: 'ALT_MSL', eas: 'EAS_KMH', radalt: 'RAD_ALT', wow_n: 'WOW_NLG', wow_l: 'WOW_LMG', wow_r: 'WOW_RMG', brake: 'BRAKE_REL', mode: 'FCS_MODE' };
         S.map = {}; S.tmap = {}; S.extras = [];
-        for (const [k, h] of Object.entries(want)) { const r = findRef(h); S.map[k] = r; }
+        for (const [k, h] of Object.entries(Object.assign(want, more && more.map))) { const r = findRef(h); S.map[k] = r; }
+        if (more && more.extras) S.extras = more.extras.map(findRef);
       }
       renderMapping();
     }
@@ -62,7 +63,8 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
       asc: airspaceCheck().map(x => ({ name: x.a.name, tOut: x.tOut, segs: x.segs, maxLat: x.maxLat, maxUp: x.maxUp })),
       icd: ICD.dict ? { n: ICD.dict.list.length, tables: ICD.dict.tables.map(t => `${t.name}:${t.use}`), mode: icdFind('FC_MD') && icdFind('FC_MD').e } : null,
     };
-  }, { files, cfg, map, RUNWAYS, record, icd });
+  }, { files, cfg, map, RUNWAYS, record, icd, more, post });
+  if (post && !out.error) out.post = await page.evaluate(new Function('return (async () => {' + post + '})()'));
   out.errs = errs;
   await page.close();
   return out;
@@ -323,6 +325,74 @@ function checkCore(r, opt = {}) {
     is('JS 오류 없음 (pptx)', errs, []);
     await page.close();
   }
+
+  // ---- 분석 도구 ----
+  const toolFlight = [['flight_tool.csv', toCsv(makeFlight({ extra: true, wind: 10 }))]];
+  const toolMore = { map: { tas: 'TAS_KMH', hdg: 'HDG_DEG' }, extras: ['ALT_CMD'] };
+  cur = '22 계산 채널 (수식)';
+  r = await analyze(browser, toolFlight, { more: toolMore, cfg: { formulas: [
+      { name: '지형', unit: 'm', expr: 'alt_msl - radalt' }, { name: 'vs2', unit: 'm/s', expr: 'smooth(deriv(alt_msl), 1)' },
+      { name: '거리', unit: 'm', expr: 'integ(gs / 3.6)' }, { name: '명령오차', unit: 'm', expr: 'alt_msl - [ALT_CMD]' }, { name: '조건', expr: 'alt_msl > 300 ? 1 : 0' },
+      { name: '틀림', expr: 'alt_msl +' }, { name: '없는것', expr: 'foo * 2' }] },
+    post: `const at = (k, t) => S.grid.v['f:' + k][lowerBound(S.grid.t, S.grid.t[0] + t)];
+      return { terr: at('지형', 200), vs: at('vs2', 110), dist: at('거리', 429.9), err: at('명령오차', 200), cond: [at('조건', 50), at('조건', 200)], errs: TOOL.fxErr, inTs: !!S.sig['f:지형'] && Object.keys(S.sig).includes('f:vs2') };` });
+  checkCore(r);
+  near('alt_msl − radalt (공중) m', r.post.terr, 150, 0.05);
+  near('smooth(deriv(alt_msl)) 상승 중 m/s', r.post.vs, 5, 0.05);
+  near('integ(gs/3.6) 끝까지 이동 거리 m (400 + 12800 + 400)', r.post.dist, 13600, 20);
+  near('[추가 신호] 참조: 고도 − 고도 명령 (순항) m', r.post.err, 0, 0.05);
+  is('조건식 ? :', r.post.cond, [0, 1]);
+  is('수식 오류 표시', Object.keys(r.post.errs || {}).sort(), ['없는것', '틀림']);
+  is('계산 채널이 신호 목록에', r.post.inTs, true);
+
+  cur = '23 안정 구간 찾기 (고도 ±15 m · EAS ±5 km/h · 20초 이상, 비행 중)';
+  r = await analyze(browser, toolFlight, { more: toolMore, cfg: { steady: { crit: [{ k: 'alt_msl', tol: 15, on: true }, { k: 'eas', tol: 5, on: true }], minDur: 20, air: true, sameMode: false, out: ['alt_msl', 'eas'] } },
+    post: `runSteady(); return TOOL.steady.rows.map(r => ({ t0: r.t0 - S.t0, t1: r.t1 - S.t0, alt: r.st[0].mean }));` });
+  is('구간 1개', r.post && r.post.length, 1);
+  // 고도 420~450 m 인 구간: 상승 중 420 m(134 s) ~ 강하 중 420 m(310 s)
+  near('시작 s', r.post && r.post[0] && r.post[0].t0, 134, 0.1);
+  near('끝 s', r.post && r.post[0] && r.post[0].t1, 310, 0.1);
+
+  cur = '24 명령 추종: 고도 명령 계단 150→450 m (80 s), 450→150 m (300 s)';
+  r = await analyze(browser, toolFlight, { more: toolMore,
+    post: `const k = Object.keys(S.sig).find(x => x.startsWith('x:') && /ALT_CMD/.test(x)); const P = trackPairs()[0];
+      const R = trackingAnalysis({ cmd: k, act: 'alt_msl', band: 15, wrap: false, air: false, mode: '' });
+      return { auto: P ? [P.cmd === k, P.act] : null, steps: R.steps.map(s => ({ t: s.t - S.t0, rise: s.rise, over: s.over, settle: s.settle, sse: s.sse })) };` });
+  is('명령 열 자동 짝 (ALT_CMD ↔ 고도)', r.post.auto, [true, 'alt_msl']);
+  is('계단 2개', r.post.steps.length, 2);
+  const [s1, s2] = r.post.steps;
+  near('계단1 시각 s (명령 10 Hz: 직전 샘플)', s1 && s1.t, 80, 0.11); near('계단1 상승시간 s (86→134)', s1 && s1.rise, 48, 0.1); near('계단1 오버슈트 %', s1 && s1.over, 0, 0.01);
+  near('계단1 정착시간 s (±15 m: 137 s)', s1 && s1.settle, 57, 0.1); near('계단1 정상상태 오차 m', s1 && s1.sse, 0, 0.01);
+  near('계단2 상승시간 s (310→390)', s2 && s2.rise, 80, 0.1); near('계단2 정착시간 s (395 s)', s2 && s2.settle, 95, 0.1);
+
+  cur = '25 바람 추정 · 표준 조건 보정 (정풍 10 km/h, 기수 북쪽)';
+  r = await analyze(browser, toolFlight, { more: toolMore, cfg: { corr: { slopeTO: 1, wT: 1000, wS: 1100 } },
+    post: `const R = [...S.ev.TO, ...S.ev.LD].map(correctEvent); const g = S.grid, i = lowerBound(g.t, S.t0 + 200);
+      return { ws: g.v['w:ws'][i], wd: g.v['w:wd'][i], rows: R.map(x => ({ type: x.e.type, S0: x.S0, Vg: x.Vg, Vw: x.Vw, kWind: x.kWind, kSlope: x.kSlope, kRho: x.kRho, kWt: x.kWt, Sc: x.Sc, sigT: x.sigT })) };` });
+  const TO = r.post.rows.find(x => x.type === 'to'), LD = r.post.rows.find(x => x.type === 'ld');
+  near('풍속 추정 km/h (순항)', r.post.ws, 10, 0.2);
+  near('풍향 추정 ° (북에서)', ((r.post.wd + 180) % 360) - 180, 0, 1);
+  near('이륙 정풍 (TAS − GS) km/h', TO.Vw, 10, 0.05);
+  near('×바람 = ((Vg+10)/Vg)^1.85', TO.kWind, Math.pow((TO.Vg + 10) / TO.Vg, 1.85), 1e-6);
+  const aTO = (TO.Vg / 3.6) ** 2 / (2 * TO.S0);
+  near('×경사 1% = a/(a+g·0.01)', TO.kSlope, aTO / (aTO + 9.80665 * 0.01), 1e-6);
+  near('×중량 = (1100/1000)^2', TO.kWt, 1.21, 1e-9);
+  near('밀도비 (150 m 표준대기)', TO.sigT, Math.pow(1 - 2.25577e-5 * 150, 5.25588) * 101325 / (287.05287 * (288.15 - 0.0065 * 150)) / 1.225, 1e-3);
+  near('보정 거리 = 곱', TO.Sc, TO.S0 * TO.kWind * TO.kSlope * TO.kRho * TO.kWt, 1e-6);
+  near('착륙 정풍 km/h', LD.Vw, 10, 0.05);
+  near('×바람 착륙 = ((Vg+10)/Vg)^2', LD.kWind, Math.pow((LD.Vg + 10) / LD.Vg, 2), 1e-6);
+
+  cur = '26 비행 비교 · 추세 (이력)';
+  r = await analyze(browser, toolFlight, { more: toolMore,
+    post: `const a = histEntryFromRecord(analysisRecord(), 'A'), b = histEntryFromRecord(JSON.parse(JSON.stringify(analysisRecord())), 'B');
+      TOOL.hist = [a, b]; TOOL.sub = 'cmp'; showTab('tool'); await new Promise(r => setTimeout(r, 300));
+      return { rows: $$('#cmpTable tr').length, traces: a.traces.to[0].t.length, over: ($('#cmpOver').data || []).length, trend: ($('#cmpTrend').data || [{ y: [] }])[0].y.length, corr: a.corr.length };` });
+  is('비교 표 (머리 + 2 + 평균)', r.post.rows, 4);
+  is('이착륙 겹쳐 보기 선 2개', r.post.over, 2);
+  is('추세 점 2개', r.post.trend, 2);
+  is('기록에 이착륙 부근 신호 (±40 s, 5 Hz)', r.post.traces, 401);
+  is('기록에 보정 결과', r.post.corr, 2);
+  is('JS 오류 없음', r.errs, []);
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });

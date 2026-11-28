@@ -162,7 +162,8 @@ async function savePresPlot(div, size) {
 const DECK_ITEMS = [
   ['cover', '표지', 1], ['summary', '결과 요약 표', 1], ['flights', '비행시간 표', 1], ['track', '비행경로 (지도·공역)', 1], ['altspd', '고도·속도 (시간)', 1],
   ['d3', '3D 경로', 0], ['prof', '고도 프로필', 1], ['ts', '시간 그래프 (지금 배치)', 0], ['modes', '비행조종방식 사용 (그림 + 표)', 1],
-  ['events', '이륙·착륙별 결과 (표·위치도·측면 프로필·시간 그래프)', 1], ['airspace', '공역 이탈 점검', 1], ['marks', '시험점·메모', 1], ['quality', '데이터 품질 요약', 1],
+  ['events', '이륙·착륙별 결과 (표·위치도·측면 프로필·시간 그래프)', 1], ['corr', '바람·표준 조건 보정 거리', 1], ['steadyT', '안정 구간 (찾은 경우)', 1], ['trackT', '명령 추종 성능 (계산한 경우)', 1],
+  ['cmpT', '비행 비교·추세 (이력이 있으면)', 0], ['airspace', '공역 이탈 점검', 1], ['marks', '시험점·메모', 1], ['quality', '데이터 품질 요약', 1],
 ];
 function renderDeckDlg() {
   const saved = loadLS('fta.deck', {});
@@ -228,6 +229,21 @@ async function makeDeck(kind = 'pptx') {
         const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
         const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
       }
+    }
+    if (sel.corr && evs.length) { const C = evs.map(([, e]) => correctEvent(e));
+      add({ title: '표준 조건 보정 지상활주 거리', sub: '바람 · 경사 · 밀도 · 중량 보정 (판정 기준서 10d)', table: { head: ['구분', '측정 (m)', '정풍 (km/h)', '×바람', '×경사', '×밀도', '×중량', '보정 (m)'],
+        rows: C.map(r => [`${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}`, f(r.S0, 1), f(r.Vw, 1), f(r.kWind, 4), f(r.kSlope, 4), f(r.kRho, 4), f(r.kWt, 4), f(r.Sc, 1)]), num: [0, 1, 1, 1, 1, 1, 1, 1] } }, 'corrected'); }
+    if (sel.steadyT && TOOL.steady && TOOL.steady.rows.length) { const T = TOOL.steady;
+      add({ title: '안정 구간 · 시험점 평균', sub: '조건: ' + T.crit.map(c => `${S.sig[c.k] ? S.sig[c.k].label : c.k} ±${c.tol}`).join(', '), table: { head: ['#', '시작', '길이 (s)', '조종방식', ...T.out.map(k => S.sig[k].label)],
+        rows: T.rows.slice(0, 18).map((r, i) => [i + 1, fmtT(r.t0), f(r.dur, 1), r.mode, ...r.st.map(s => `${f(s.mean, 2)} ± ${f(s.sd, 2)}`)]), num: [0, 0, 1, 0, ...T.out.map(() => 1)] } }, 'steady'); }
+    if (sel.trackT && TOOL.track) { const T = TOOL.track, P = T.P;
+      add({ title: `명령 추종: ${S.sig[P.act].label}`, sub: `명령 = ${S.sig[P.cmd].label} · 허용 ±${T.band}`, table: { head: ['구간', '시간 (s)', '평균 오차', 'RMS', '최대', `±${T.band} 안 (%)`],
+        rows: [['전체', T.all], ...T.byMode.map(s => [modeName(s.v), s])].map(([n, s]) => [n, f(s.t, 1), f(s.mean, 3), f(s.rms, 3), f(s.max, 3), f(s.inBand, 1)]), num: [0, 1, 1, 1, 1, 1] } }, 'tracking');
+      if (T.steps.length) add({ title: `명령 계단 응답: ${S.sig[P.act].label}`, table: { head: ['시각', '명령 변화', '상승시간 (s)', '오버슈트 (%)', '정착시간 (s)', '정상상태 오차'],
+        rows: T.steps.slice(0, 18).map(s => [fmtT(s.t), `${f(s.from, 1)} → ${f(s.to, 1)}`, f(s.rise, 2), f(s.over, 1), isFinite(s.settle) ? f(s.settle, 1) : '정착 안 함', f(s.sse, 3)]), num: [0, 0, 1, 1, 1, 1] } }, 'steps'); }
+    if (sel.cmpT && TOOL.hist.length) {
+      add({ title: '비행 비교', table: { head: ['#', '이름', ...CMP_METRICS.slice(0, 7).map(m => m[1])], rows: TOOL.hist.slice(0, 16).map((h, i) => [i + 1, h.name, ...CMP_METRICS.slice(0, 7).map(m => m[2](h).filter(v => v !== null && isFinite(v)).map(v => f(v, 1)).join(' / ') || '-')]) } }, 'compare');
+      TOOL.sub = 'cmp'; showTab('tool'); await sleep(400); const im = await pic('#cmpTrend', 1600, 760); if (im) add({ title: '추세', sub: $('#cmpMetric') ? $('#cmpMetric').selectedOptions[0].textContent : '', img: im }, 'trend');
     }
     if (sel.airspace) { const R = airspaceCheck(); if (R.length) add({ title: '공역 이탈 점검', sub: '비행 중(지상활주 제외) 공역 경계·상한·하한', table: { head: ['공역', '벗어난 시간', '처음', '수평 최대', '상한 초과 최대', '하한 아래 최대'],
       rows: R.map(r => [r.a.name || '공역', r.tOut ? `${f(r.tOut, 1)} s (${r.segs}번)` : '없음', r.tOut ? fmtT(r.firstOut) : '-', r.maxLat ? f(r.maxLat, 0) + ' m' : '-', r.maxUp ? f(r.maxUp, 0) + ' m' : '-', r.maxDn ? f(r.maxDn, 0) + ' m' : '-']) } }, 'airspace'); }

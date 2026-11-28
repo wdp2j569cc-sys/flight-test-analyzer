@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.17.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -829,6 +829,7 @@ const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [0, 1500], gs: [0, 1500]
 function computeQuality() {
   const rows = [], g = S.grid, V = g.v, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
   for (const [k, s] of Object.entries(S.sig)) {
+    if (s.derived) continue;
     const T = s.t, Y = s.v, n = s.n, gapT = Math.max(5 * (s.mdt || 0), 0.5);
     let gaps = 0, gapSum = 0, longest = 0, longAt = NaN, jit = 0, normal = 0;
     for (let i = 1; i < n; i++) {
@@ -1022,6 +1023,9 @@ function analysisRecord() {
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
       sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range })),
     profile: prof, results: resultsSummary(), marks: S.marks,
+    traces: eventTraces(),
+    corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt })),
+    steady: TOOL.steady ? TOOL.steady.rows.map(r => ({ t0: r.t0, t1: r.t1, mode: r.mode, mean: Object.fromEntries(TOOL.steady.out.map((k, j) => [k, r.st[j].mean])) })) : null,
     icd: typeof ICD !== 'undefined' && ICD.dict ? { files: ICD.dict.files, params: ICD.dict.list.length, made: ICD.dict.made, scale: !!S.cfg.icdScale } : null,
   };
 }
@@ -1132,7 +1136,9 @@ async function runAnalysis() {
     const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))] } : null; }).filter(Boolean);
     const noOv = used.filter(a => used.some(b => b !== a && (a.r[1] < b.r[0] || b.r[1] < a.r[0]))).map(a => ({ name: groupName(a.F) }));
     buildGrid();
+    computeDerived();
     computeEvents();
+    TOOL.steady = TOOL.track = null;
     computeModes();
     computeQuality();
     if (!S.tsSel) S.tsSel = TS_TEMPLATES['기본'].sel.filter(k => S.sig[k]);
@@ -2404,7 +2410,7 @@ function bindChrome() {
     if (mod) return;
     if (e.key === 'Escape') { for (const m of $$('.menu.open')) m.classList.remove('open'); if (S.view) setView(null); return; }
     if ((e.key === 'm' || e.key === 'M') && S.grid) { addMark(S.curT); return; }
-    if (/^[1-8]$/.test(e.key)) { const b = $$('#tabs button:not([data-tab=icd])')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
+    if (/^[1-9]$/.test(e.key)) { const b = $$('#tabs button:not([data-tab=icd])')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
     if (e.key === 'i' || e.key === 'I') showTab('icd');
   });
 }
@@ -2418,6 +2424,7 @@ function showTab(t) {
   renderSideFoot();
   for (const s of $$('section.tab')) s.classList.toggle('on', s.id === 'tab-' + t);
   if (t === 'icd') renderIcd();
+  if (t === 'tool') renderTool();
   if (!S.grid) return;
   if (t === 'ts') { renderTsControls(); renderTs(); }
   if (t === 'ov') renderOverview();
@@ -2570,7 +2577,7 @@ function filesChanged(note) {
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length;
   $('#timeline').classList.remove('on'); S.view = null; S.curT = NaN;
   S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
-  for (const b of $$('#tabs button')) b.disabled = b.dataset.tab !== 'map' && b.dataset.tab !== 'icd';
+  for (const b of $$('#tabs button')) b.disabled = !['map', 'icd', 'tool'].includes(b.dataset.tab);
   for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode']) $(id).disabled = true;
   showTab('map');
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
@@ -2599,7 +2606,7 @@ async function loadFiles(list) {
   filesChanged();
 }
 function init() {
-  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg);
+  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); histLoad();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
