@@ -33,19 +33,21 @@ function saveBlob(name, blob) { const a = document.createElement('a'); a.href = 
 
 /* ---------- PowerPoint ---------- */
 const EMU = 914400, SW = 12192000, SH = 6858000;
-const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+const E = v => Math.round(v);          // EMU 좌표는 정수여야 함 (PowerPoint)
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
 const XMLH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 function runXml(t, sz, { b = false, color = '1D1D1F' } = {}) {
   return `<a:r><a:rPr lang="ko-KR" altLang="en-US" sz="${Math.round(sz * 100)}"${b ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/></a:rPr><a:t>${xesc(t)}</a:t></a:r>`;
 }
 function textBox(id, name, x, y, w, h, paras, { anchor = 't' } = {}) {
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
 <p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras.map(p => `<a:p><a:pPr algn="${p.algn || 'l'}"/>${runXml(p.t, p.sz || 18, p)}</a:p>`).join('')}</p:txBody></p:sp>`;
 }
 function picXml(id, rid, x, y, w, h, name) {
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
-<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+<p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 }
 function tableXml(id, x, y, w, T) {
   const nC = T.head.length, rows = [T.head, ...T.rows];
@@ -54,12 +56,19 @@ function tableXml(id, x, y, w, T) {
   const cell = (t, hd, i) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${!hd && T.num && T.num[i] ? 'r' : 'l'}"/>${runXml(t, fs, { b: hd, color: hd ? 'FFFFFF' : '1D1D1F' })}</a:p></a:txBody>
 <a:tcPr marL="72000" marR="72000" marT="36000" marB="36000" anchor="ctr"><a:lnL w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnL><a:lnR w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnR><a:lnT w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnT><a:lnB w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnB><a:solidFill><a:srgbClr val="${hd ? '0A6CD6' : 'FFFFFF'}"/></a:solidFill></a:tcPr></a:tc>`;
   return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="표 ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
-<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${rh * rows.length}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/>
+<p:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(cw.reduce((a, b) => a + b, 0))}" cy="${E(rh * rows.length)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/>
 <a:tblGrid>${cw.map(c => `<a:gridCol w="${c}"/>`).join('')}</a:tblGrid>${rows.map((r, ri) => `<a:tr h="${rh}">${Array.from({ length: nC }, (_, i) => cell(r[i] ?? '', ri === 0, i)).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 }
 /* slides: [{ title, sub, img: {src, w, h}, table: {head, rows, num, widths}, cover: true, lines: [...] }] */
-async function buildPptx(slides, meta = {}) {
-  const files = [], media = [];
+async function buildPptx(slides0, meta = {}) {
+  const files = [], media = [], slides = [];
+  for (const s of slides0) {                           // 표가 길면 슬라이드를 나눔 (16행, 그림과 같이면 14행)
+    const per = s.img ? 14 : 16;
+    if (!s.table || s.table.rows.length <= per) { slides.push(s); continue; }
+    const n = Math.ceil(s.table.rows.length / per);
+    for (let k = 0; k < n; k++) slides.push(Object.assign({}, s, { title: `${s.title} (${k + 1}/${n})`, img: k ? null : s.img, table: Object.assign({}, s.table, { rows: s.table.rows.slice(k * per, (k + 1) * per) }) }));
+  }
+  meta.count = slides.length;
   const footer = meta.footer || '';
   const sl = slides.map((s, k) => {
     let id = 2, body = '';
@@ -143,7 +152,7 @@ async function withLight(fn, redraw = () => showTab(curTab)) {
 }
 async function copyPlot(div) {
   try {
-    const url = await withLight(() => presImage(div, Math.max(900, div.clientWidth || 1000), Math.max(500, (div._fullLayout && div._fullLayout.height) || 600), { fontK: 1.15 }));
+    const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; return presImage(d, Math.max(900, d.clientWidth || 1000), Math.max(500, (d._fullLayout && d._fullLayout.height) || 600), { fontK: 1.15 }); });
     if (!url) throw new Error('그림이 없습니다');
     const blob = await (await fetch(url)).blob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -152,7 +161,7 @@ async function copyPlot(div) {
 }
 async function savePresPlot(div, size) {
   const [nm, w, h] = PRES_SIZES[size] || PRES_SIZES.full;
-  const url = await withLight(() => presImage(div, w, h));
+  const url = await withLight(() => presImage((div.id && $('#' + div.id)) || div, w, h));
   if (!url) return;
   saveBlob(`${imgName(div)}_${size}.png`, new Blob([dataUrlBytes(url)], { type: 'image/png' }));
   msg(`발표용 그림(${nm}, ${w * 2}×${h * 2} 픽셀, 흰 바탕·큰 글자)을 저장했습니다.`, 'ok');
@@ -173,12 +182,13 @@ function renderDeckDlg() {
 }
 const deckOn = k => { const el = $(`[data-deck="${k}"]`); return el && el.checked; };
 async function makeDeck(kind = 'pptx') {
-  if (!S.grid || S.busy) return;
+  if (!S.grid || S.busy) { if (S.busy) msg('다른 작업 중입니다. 끝난 뒤 다시 누르세요.', 'err'); return; }
   const sel = Object.fromEntries(DECK_ITEMS.map(([k]) => [k, deckOn(k)]));
   const title = $('#deckTitle').value.trim() || '비행시험 결과';
   saveLS('fta.deck', Object.assign({}, sel, { _title: title }));
   $('#deckDlg').classList.remove('on');
-  const back = curTab, evtVal = $('#evtSel').value, dark = isDark();
+  const back = curTab, evtVal = $('#evtSel').value, dark = isDark(), keep = { sub: TOOL.sub, trk: $('#trkRange').value, mt: $('#mtRange').value };
+  S.busy = true;
   if (dark) document.documentElement.dataset.theme = 'light';
   const slides = [], files = [];
   const pic = async (id, w = 1600, h = 820) => { const src = await presImage($(id), w, h); return src ? { src, w, h } : null; };
@@ -233,10 +243,10 @@ async function makeDeck(kind = 'pptx') {
     if (sel.corr && evs.length) { const C = evs.map(([, e]) => correctEvent(e));
       add({ title: '표준 조건 보정 지상활주 거리', sub: '바람 · 경사 · 밀도 · 중량 보정 (판정 기준서 10d)', table: { head: ['구분', '측정 (m)', '정풍 (km/h)', '×바람', '×경사', '×밀도', '×중량', '보정 (m)'],
         rows: C.map(r => [`${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}`, f(r.S0, 1), f(r.Vw, 1), f(r.kWind, 4), f(r.kSlope, 4), f(r.kRho, 4), f(r.kWt, 4), f(r.Sc, 1)]), num: [0, 1, 1, 1, 1, 1, 1, 1] } }, 'corrected'); }
-    if (sel.steadyT && TOOL.steady && TOOL.steady.rows.length) { const T = TOOL.steady;
+    if (sel.steadyT && TOOL.steady && TOOL.steady.rows.length && TOOL.steady.out.every(k => S.sig[k])) { const T = TOOL.steady;
       add({ title: '안정 구간 · 시험점 평균', sub: '조건: ' + T.crit.map(c => `${S.sig[c.k] ? S.sig[c.k].label : c.k} ±${c.tol}`).join(', '), table: { head: ['#', '시작', '길이 (s)', '조종방식', ...T.out.map(k => S.sig[k].label)],
         rows: T.rows.slice(0, 18).map((r, i) => [i + 1, fmtT(r.t0), f(r.dur, 1), r.mode, ...r.st.map(s => `${f(s.mean, 2)} ± ${f(s.sd, 2)}`)]), num: [0, 0, 1, 0, ...T.out.map(() => 1)] } }, 'steady'); }
-    if (sel.trackT && TOOL.track) { const T = TOOL.track, P = T.P;
+    if (sel.trackT && TOOL.track && S.sig[TOOL.track.P.cmd] && S.sig[TOOL.track.P.act]) { const T = TOOL.track, P = T.P;
       add({ title: `명령 추종: ${S.sig[P.act].label}`, sub: `명령 = ${S.sig[P.cmd].label} · 허용 ±${T.band}`, table: { head: ['구간', '시간 (s)', '평균 오차', 'RMS', '최대', `±${T.band} 안 (%)`],
         rows: [['전체', T.all], ...T.byMode.map(s => [modeName(s.v), s])].map(([n, s]) => [n, f(s.t, 1), f(s.mean, 3), f(s.rms, 3), f(s.max, 3), f(s.inBand, 1)]), num: [0, 1, 1, 1, 1, 1] } }, 'tracking');
       if (T.steps.length) add({ title: `명령 계단 응답: ${S.sig[P.act].label}`, table: { head: ['시각', '명령 변화', '상승시간 (s)', '오버슈트 (%)', '정착시간 (s)', '정상상태 오차'],
@@ -254,13 +264,16 @@ async function makeDeck(kind = 'pptx') {
         : { head: ['결과'], rows: [['모든 점검 항목 정상']] } }, 'quality'); }
     if (!slides.length) throw new Error('고른 항목이 없습니다.');
     const name = base() + (kind === 'pptx' ? '_발표자료.pptx' : '_그림.zip');
-    const blob = kind === 'pptx' ? await buildPptx(slides, { title, footer: `${title} · ${new Date().toLocaleDateString('ko-KR')}` }) : zipBlob(files);
+    const meta = { title, footer: `${title} · ${new Date().toLocaleDateString('ko-KR')}` };
+    const blob = kind === 'pptx' ? await buildPptx(slides, meta) : zipBlob(files);
     saveBlob(name, blob);
-    msg(kind === 'pptx' ? `발표 자료를 만들었습니다: 슬라이드 ${slides.length}장 (${name}). 그림은 흰 바탕·큰 글자, 표는 PowerPoint 표로 고칠 수 있습니다.` : `그림 ${files.filter(x => /png$/.test(x.name)).length}장과 표(CSV)를 묶어 저장했습니다 (${name}).`, 'ok');
+    msg(kind === 'pptx' ? `발표 자료를 만들었습니다: 슬라이드 ${meta.count || slides.length}장 (${name}). 그림은 흰 바탕·큰 글자, 표는 PowerPoint 표로 고칠 수 있습니다.` : `그림 ${files.filter(x => /png$/.test(x.name)).length}장과 표(CSV)를 묶어 저장했습니다 (${name}).`, 'ok');
     S._lastDeck = { slides: slides.length, files: files.length, blob };
   } catch (e) { console.error(e); msg('발표 자료 오류: ' + e.message, 'err'); }
   finally {
+    S.busy = false; TOOL.sub = keep.sub;
     if (dark) applyTheme();
+    if (keep.trk) $('#trkRange').value = keep.trk; if (keep.mt) $('#mtRange').value = keep.mt;
     showTab(back); if (evtVal) { $('#evtSel').value = evtVal; if (back === 'evt') renderEvt(); }
   }
 }

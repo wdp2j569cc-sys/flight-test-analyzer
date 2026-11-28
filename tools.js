@@ -73,7 +73,7 @@ function fxEval(node, ctx) {
       case 'v': {
         if (n.v === 't') { const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = ctx.T[i] - ctx.T[0]; return o; }
         if (n.v === 'dt') return ctx.dt; if (n.v === 'pi') return Math.PI; if (n.v === 'g0') return G0;
-        const k = ctx.vars[n.v]; if (!k) throw new Error(`신호 "${n.v}" 가 없습니다`);
+        const k = Object.hasOwn(ctx.vars, n.v) ? ctx.vars[n.v] : null; if (!k || !Object.hasOwn(ctx.V, k)) throw new Error(`신호 "${n.v}" 가 없습니다`);
         ctx.used.add(k); return ctx.V[k];
       }
       case 'u': { const a = ev(n.a); return map1(a, n.o === '-' ? x => -x : n.o === '!' ? x => +!x : x => x); }
@@ -88,7 +88,7 @@ function fxEval(node, ctx) {
           for (let i = 0; i < N; i++) { const add = i + h, rem = i - h - 1; if (add < N && isFinite(x[add])) { s += x[add]; c++; } if (rem >= 0 && isFinite(x[rem])) { s -= x[rem]; c--; } o[i] = c ? s / c : NaN; } return o; }
         if (f === 'lag') { const x = vec(A[0]), k = Math.round((+A[1] || 0) / ctx.dt), o = new Float64Array(N); for (let i = 0; i < N; i++) { const j = i - k; o[i] = j >= 0 && j < N ? x[j] : NaN; } return o; }
         if (f === 'unwrap') { const x = vec(A[0]), o = new Float64Array(N); let off = 0, prev = NaN; for (let i = 0; i < N; i++) { const v = x[i]; if (isFinite(v) && isFinite(prev)) { const d = v - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; } if (isFinite(v)) prev = v; o[i] = v + off; } return o; }
-        const fn = FX_EL[f]; if (!fn) throw new Error(`함수 "${n.f}" 는 없습니다`);
+        const fn = Object.hasOwn(FX_EL, f) ? FX_EL[f] : null; if (!fn) throw new Error(`함수 "${n.f}" 는 없습니다`);
         return mapN(A, fn);
       }
     }
@@ -116,6 +116,8 @@ function computeDerived() {
       add('f:' + fm.name, r, fm.name, fm.unit, `계산: ${fm.expr}`);
     } catch (e) { TOOL.fxErr[fm.name] = e.message; }
   }
+  if (TOOL.steady && !TOOL.steady.out.concat(TOOL.steady.crit.map(c => c.k)).every(k => S.sig[k])) TOOL.steady = null;
+  if (TOOL.track && !(S.sig[TOOL.track.P.cmd] && S.sig[TOOL.track.P.act])) TOOL.track = null;
 }
 
 /* ==================== ④-1 바람 추정 채널 ==================== */
@@ -148,7 +150,7 @@ function windChannels(add) {
   const g = S.grid, V = g.v, N = g.N;
   const tas = tasArray(); if (!tas) return;
   if (!V.tas) add('w:tas', tas.v, 'TAS (계산)', 'km/h', tas.src);
-  if (!V.hdg || !V.gs || !V.lat) return;
+  if (!V.hdg || !V.gs || !V.lat || !V.lon) return;
   const trk = trackArray(), ws = new Float64Array(N), wd = new Float64Array(N), wn = new Float64Array(N), we = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     const T = tas.v[i], G = V.gs[i], hd = V.hdg[i], tk = trk[i];
@@ -224,7 +226,8 @@ function trackingAnalysis(P) {
     const c = C[i];
     if (!isFinite(c)) { if (s0 >= 0 && (i - 1 - s0) * g.dt >= hold) plats.push([s0, i - 1]); s0 = -1; continue; }
     if (s0 < 0) { s0 = i; continue; }
-    if (Math.abs(c - C[s0]) > eps) { if ((i - 1 - s0) * g.dt >= hold) plats.push([s0, i - 1]); s0 = i; }
+    let dc = c - C[s0]; if (P.wrap) dc = ((dc + 180) % 360 + 360) % 360 - 180;
+    if (Math.abs(dc) > eps) { if ((i - 1 - s0) * g.dt >= hold) plats.push([s0, i - 1]); s0 = i; }
   }
   if (s0 >= 0 && (N - 1 - s0) * g.dt >= hold) plats.push([s0, N - 1]);
   const steps = [];
@@ -232,8 +235,12 @@ function trackingAnalysis(P) {
     const [a0, a1] = plats[k - 1], [b0, b1] = plats[k], from = C[a1], to = C[b0];
     let d = to - from; if (P.wrap) d = ((d + 180) % 360 + 360) % 360 - 180;
     if (Math.abs(d) < stepMin || (b0 - a1) * g.dt > 30) continue;
-    const ts = a1, y0 = Y[ts], sgn = Math.sign(d), rel = i => { let e = Y[i] - to; if (P.wrap) e = ((e + 180) % 360 + 360) % 360 - 180; return e; };
+    let ts = a1; for (let q = 0; q < Math.round(1 / g.dt) && !isFinite(Y[ts]); q++) ts = a1 - q - 1 >= a0 ? a1 - q - 1 : ts;   // 계단 직전 실제값이 비었으면 조금 앞 값
+    if (!isFinite(Y[ts])) continue;
+    if ((P.air && S.ev && [PH.taxi, PH.to_roll, PH.ld_roll].includes(S.ev.ph[a1])) || (P.mode !== '' && P.mode !== undefined && V.mode && V.mode[b0] !== +P.mode)) continue;
+    const y0 = Y[ts], sgn = Math.sign(d), rel = i => { let e = Y[i] - to; if (P.wrap) e = ((e + 180) % 360 + 360) % 360 - 180; return e; };
     const full = -rel(ts);              // 실제값 기준 목표까지 남은 양
+    if (!isFinite(full) || Math.abs(full) < Math.abs(d) * 1e-3) continue;
     let t10 = NaN, t90 = NaN, peak = 0, settle = ts;
     const tolS = Math.max(band, Math.abs(d) * 0.05);
     for (let i = ts; i <= b1; i++) {
@@ -244,7 +251,7 @@ function trackingAnalysis(P) {
       if (Math.abs(e) > tolS) settle = i;
     }
     let ss = 0, sn = 0; for (let i = Math.round(b1 - (b1 - b0) * 0.2); i <= b1; i++) { const e = rel(i); if (isFinite(e)) { ss += e; sn++; } }
-    steps.push({ t: g.t[ts], from, to, d, rise: t90 - t10, over: Math.abs(d) ? peak / Math.abs(d) * 100 : NaN, settle: settle === b1 ? NaN : (g.t[settle] - g.t[ts]), sse: sn ? ss / sn : NaN, mode: V.mode ? V.mode[ts] : NaN, y0 });
+    steps.push({ t: g.t[a1], from, to, d, rise: t90 - t10, over: Math.abs(d) ? peak / Math.abs(d) * 100 : NaN, settle: settle === b1 ? NaN : (g.t[settle] - g.t[ts]), sse: sn ? ss / sn : NaN, mode: V.mode ? V.mode[ts] : NaN, y0 });
   }
   return { P, err, all, byMode, steps, band };
 }
@@ -302,10 +309,19 @@ function eventTraces() {
 function histEntryFromRecord(rec, name) {
   const R = rec.results || {};
   return { id: 'h' + Date.now() + Math.random().toString(36).slice(2, 6), name: name || (rec.files || []).filter(x => x.used !== false).map(x => x.name).join(', ').slice(0, 60) || '기록',
-    created: rec.created, start: R.flights && R.flights[0] ? null : null, files: (rec.files || []).map(x => x.name), clockStart: R.takeoffs && R.takeoffs[0] && R.takeoffs[0].liftoff ? R.takeoffs[0].liftoff.clock : '',
+    created: rec.created, files: (rec.files || []).map(x => x.name), clockStart: R.takeoffs && R.takeoffs[0] && R.takeoffs[0].liftoff ? R.takeoffs[0].liftoff.clock : '',
     takeoffs: R.takeoffs || [], landings: R.landings || [], flights: R.flights || [], modes: R.modes || {}, quality: R.quality, corr: rec.corr || null, traces: rec.traces || null, steady: rec.steady || null };
 }
-async function histLoad() { TOOL.hist = (await idbGet('history')) || []; }
+function histClean(h) {
+  if (!h || typeof h !== 'object') return null;
+  const arr = x => Array.isArray(x) ? x.filter(y => y && typeof y === 'object') : [];
+  const q = h.quality && typeof h.quality === 'object' ? { warn: +h.quality.warn || 0, caution: +h.quality.caution || 0, items: +h.quality.items || 0 } : null;
+  return { id: String(h.id || 'h' + Date.now() + Math.random()).slice(0, 40), name: String(h.name ?? '기록').slice(0, 100), created: h.created ? String(h.created).slice(0, 40) : '',
+    files: arr(h.files).length ? [] : (Array.isArray(h.files) ? h.files.map(x => String(x)).slice(0, 50) : []), clockStart: String(h.clockStart ?? '').slice(0, 20),
+    takeoffs: arr(h.takeoffs), landings: arr(h.landings), flights: arr(h.flights), modes: h.modes && typeof h.modes === 'object' ? h.modes : {}, quality: q,
+    corr: arr(h.corr), traces: h.traces && typeof h.traces === 'object' ? { to: arr(h.traces.to), ld: arr(h.traces.ld) } : null, steady: Array.isArray(h.steady) ? h.steady : null };
+}
+async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(histClean).filter(Boolean); }
 async function histSave() { await idbPut('history', TOOL.hist); }
 
 /* ==================== 화면 ==================== */
@@ -350,9 +366,9 @@ function renderSteady() {
   const c = steadyCfg(), R = TOOL.steady;
   $('#tool-steady').innerHTML = `<div class="row"><div class="card" style="width:330px;flex:none"><h2>안정 구간 조건</h2>
     <p class="hint">고른 신호가 모두 ±허용 범위 안에서 정해진 시간 이상 유지된 구간을 찾습니다 (성능·트림 시험점).</p>
-    <table class="cur">${c.crit.map((x, i) => `<tr><td><input type="checkbox" data-scon="${i}"${x.on ? ' checked' : ''}></td><td><select data-sck="${i}" style="width:150px">${sigOpts(x.k)}</select></td><td>± <input type="number" data-sctol="${i}" value="${x.tol}" step="0.1" style="width:60px"></td><td><button class="lnk" data-scdel="${i}">✕</button></td></tr>`).join('')}</table>
+    <table class="cur">${c.crit.map((x, i) => `<tr><td><input type="checkbox" data-scon="${i}"${x.on ? ' checked' : ''}></td><td><select data-sck="${i}" style="width:150px">${sigOpts(x.k)}</select></td><td>± <input type="number" data-sctol="${i}" value="${esc(x.tol)}" step="0.1" style="width:60px"></td><td><button class="lnk" data-scdel="${i}">✕</button></td></tr>`).join('')}</table>
     <button class="lnk" id="scAdd">＋ 조건 추가</button>
-    <label class="chk">최소 지속 시간 <input type="number" id="scMin" value="${c.minDur}" min="1" step="1" style="width:60px"> 초</label>
+    <label class="chk">최소 지속 시간 <input type="number" id="scMin" value="${esc(c.minDur)}" min="1" step="1" style="width:60px"> 초</label>
     <label class="chk"><input type="checkbox" id="scAir"${c.air ? ' checked' : ''}> 비행 중만 (지상활주 제외)</label>
     <label class="chk"><input type="checkbox" id="scMode"${c.sameMode ? ' checked' : ''}> 같은 조종방식 안에서만</label>
     <h2 style="margin-top:8px">평균 낼 신호</h2><div class="scroll" style="max-height:160px">${Object.keys(S.sig).map(k => `<label class="chk"><input type="checkbox" data-sout="${esc(k)}"${c.out.includes(k) ? ' checked' : ''}> ${esc(S.sig[k].label)}</label>`).join('')}</div>
@@ -408,7 +424,7 @@ function renderTrackPerf() {
   $('#tool-track').innerHTML = `<div class="card"><h2>명령 추종 성능 <span class="hint">명령(지령)값과 실제값의 오차(평균·RMS·최대·허용범위 안 비율)를 조종방식별로, 명령 계단마다 응답(상승시간 10→90%, 오버슈트, 정착시간, 정상상태 오차)을 계산합니다.</span></h2>
     <table class="cur"><tr><th>명령</th><th>실제</th><th>허용 ±</th><th>계단 최소</th><th>각도(360° 감기)</th><th>비행 중만</th><th>조종방식</th><th></th></tr>
     ${P.map((x, i) => `<tr><td><select data-tpc="${i}" style="width:170px">${sigOpts(x.cmd)}</select></td><td><select data-tpa="${i}" style="width:170px">${sigOpts(x.act)}</select></td>
-      <td><input type="number" data-tpb="${i}" value="${x.band}" step="0.1" style="width:60px"></td><td><input type="number" data-tps="${i}" value="${x.stepMin || ''}" placeholder="자동" step="0.1" style="width:60px"></td>
+      <td><input type="number" data-tpb="${i}" value="${esc(x.band)}" step="0.1" style="width:60px"></td><td><input type="number" data-tps="${i}" value="${esc(x.stepMin || '')}" placeholder="자동" step="0.1" style="width:60px"></td>
       <td><input type="checkbox" data-tpw="${i}"${x.wrap ? ' checked' : ''}></td><td><input type="checkbox" data-tpair="${i}"${x.air !== false ? ' checked' : ''}></td>
       <td><select data-tpm="${i}"><option value="">모두</option>${modes.map(v => `<option value="${v}"${String(x.mode) === String(v) ? ' selected' : ''}>${esc(modeName(v))}</option>`).join('')}</select></td>
       <td><button class="btn sub" data-tprun="${i}">계산</button> <button class="lnk" data-tpdel="${i}">✕</button></td></tr>`).join('')}</table>
@@ -487,7 +503,7 @@ function renderCmp() {
       <button class="btn sub" id="cmpExport"${H.length ? '' : ' disabled'}>이력 파일로 저장</button><button class="btn sub" id="cmpCopy"${H.length ? '' : ' disabled'}>표 복사</button></div>
     <div style="overflow:auto;margin-top:8px">${H.length ? `<table id="cmpTable"><tr><th>#</th><th>이름</th><th>첫 이륙</th>${CMP_METRICS.map(m => `<th class="num">${m[1]}</th>`).join('')}<th>품질</th><th></th></tr>
       ${H.map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}<br><span class="hint">${esc((h.files || []).join(', ').slice(0, 60))}</span></td><td>${esc(h.clockStart || '')}</td>${CMP_METRICS.map(m => `<td class="num">${val(h, m[0]).map(v => f(v, m[0] === 'sink' ? 2 : 1)).join(' / ') || '-'}</td>`).join('')}
-        <td>${h.quality ? `경고 ${h.quality.warn} · 주의 ${h.quality.caution}` : '-'}</td><td><button class="lnk" data-hup="${i}" title="위로">▲</button><button class="lnk" data-hdel="${i}">✕</button></td></tr>`).join('')}
+        <td>${h.quality ? esc(`경고 ${h.quality.warn} · 주의 ${h.quality.caution}`) : '-'}</td><td><button class="lnk" data-hup="${i}" title="위로">▲</button><button class="lnk" data-hdel="${i}">✕</button></td></tr>`).join('')}
       <tr><th colspan="3">평균 ± 표준편차 (n)</th>${CMP_METRICS.map(m => { const s = stat(m[0]); return `<th class="num">${s ? `${f(s.m, 1)} ± ${f(s.sd, 1)} (${s.n})` : '-'}</th>`; }).join('')}<th colspan="2"></th></tr></table>`
       : '<span class="muted">이력이 없습니다. 분석 후 "지금 분석을 이력에 추가" 하거나, 저장해 둔 분석 기록(.json)을 여러 개 가져오세요.</span>'}</div></div>
     ${H.length ? `<div class="row"><div class="card fill"><h2>추세 <select id="cmpMetric">${CMP_METRICS.map(m => `<option value="${m[0]}"${m[0] === sel ? ' selected' : ''}>${m[1]}</option>`).join('')}</select></h2><div id="cmpTrend" class="plot" style="height:380px"></div></div>
@@ -520,9 +536,9 @@ function bindTool() {
     const c = S.cfg;
     if (b.dataset.sub) { TOOL.sub = b.dataset.sub; return renderTool(); }
     // ①
-    if (b.id === 'fxAdd') { (c.formulas = c.formulas || []).push({ name: `채널${c.formulas.length + 1}`, unit: '', expr: '', on: true }); return renderCalc(); }
-    if (b.dataset.fex !== undefined) { const [n, u, x] = FX_EXAMPLES[+b.dataset.fex]; (c.formulas = c.formulas || []).push({ name: n.replace(/[^\w가-힣]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''), unit: u, expr: x, on: true }); readCalc(); return applyFx(); }
-    if (b.dataset.fdel !== undefined) { c.formulas.splice(+b.dataset.fdel, 1); return applyFx(); }
+    if (b.id === 'fxAdd') { readCalc(); (c.formulas = c.formulas || []).push({ name: `채널${c.formulas.length + 1}`, unit: '', expr: '', on: true }); return renderCalc(); }
+    if (b.dataset.fex !== undefined) { const [n, u, x] = FX_EXAMPLES[+b.dataset.fex]; readCalc(); (c.formulas = c.formulas || []).push({ name: n.replace(/[^\w가-힣]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''), unit: u, expr: x, on: true }); return applyFx(); }
+    if (b.dataset.fdel !== undefined) { readCalc(); c.formulas.splice(+b.dataset.fdel, 1); return applyFx(); }
     if (b.id === 'fxApply') { readCalc(); return applyFx(); }
     if (b.dataset.fvar) { const ins = $$('[data-fexpr]'); const el = ins[ins.length - 1]; if (el) { el.value += (el.value && !/[\s(+\-*/,]$/.test(el.value) ? ' ' : '') + b.dataset.fvar; el.focus(); } return; }
     // ②
@@ -541,7 +557,7 @@ function bindTool() {
     // ④
     if (b.id === 'corrCopy') return copyTables(['#corrTable']);
     // ⑤
-    if (b.id === 'cmpAdd') { const rec = analysisRecord(); TOOL.hist.push(histEntryFromRecord(rec, $('#cmpName').value.trim() || base())); await histSave(); msg('지금 분석을 이력에 넣었습니다.', 'ok'); return renderCmp(); }
+    if (b.id === 'cmpAdd') { const rec = analysisRecord(); TOOL.hist.push(histClean(histEntryFromRecord(rec, $('#cmpName').value.trim() || base()))); await histSave(); msg('지금 분석을 이력에 넣었습니다.', 'ok'); return renderCmp(); }
     if (b.dataset.hdel !== undefined) { if (!confirm('이 이력을 지울까요?')) return; TOOL.hist.splice(+b.dataset.hdel, 1); await histSave(); return renderCmp(); }
     if (b.dataset.hup !== undefined) { const i = +b.dataset.hup; if (i > 0) { [TOOL.hist[i - 1], TOOL.hist[i]] = [TOOL.hist[i], TOOL.hist[i - 1]]; await histSave(); } return renderCmp(); }
     if (b.id === 'cmpExport') return download('비행시험_이력.json', JSON.stringify({ type: 'flight-test-history', ver: 1, items: TOOL.hist }), 'application/json');
@@ -554,8 +570,8 @@ function bindTool() {
     if (t.id === 'cmpFile') {
       let n = 0;
       for (const fl of t.files) { try { const d = JSON.parse(await fl.text());
-        if (d.type === 'flight-test-history') { TOOL.hist.push(...d.items); n += d.items.length; }
-        else if (d.type === 'flight-test-analysis-record') { TOOL.hist.push(histEntryFromRecord(d, fl.name.replace(/\.json$/i, ''))); n++; } } catch (x) { msg(`${fl.name}: ${x.message}`, 'err'); } }
+        if (d.type === 'flight-test-history' && Array.isArray(d.items)) { const it = d.items.map(histClean).filter(Boolean); TOOL.hist.push(...it); n += it.length; }
+        else if (d.type === 'flight-test-analysis-record') { TOOL.hist.push(histClean(histEntryFromRecord(d, fl.name.replace(/\.json$/i, '')))); n++; } } catch (x) { msg(`${fl.name}: ${x.message}`, 'err'); } }
       t.value = ''; await histSave(); msg(`이력 ${n}개를 가져왔습니다.`, 'ok'); return renderCmp();
     }
     if (t.dataset.fon !== undefined) { readCalc(); return applyFx(); }

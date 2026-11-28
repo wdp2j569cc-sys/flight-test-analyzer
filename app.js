@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -484,8 +484,9 @@ function computeEvents() {
     if (!G || !V.lat || !V.lon || a < 0 || b < a) return NaN;
     const cr = []; for (let i = a; i <= b; i++) cr.push(rwyPos(G, V.lat[i], V.lon[i], dir).cross);
     let mx = 0;
-    for (let i = 0; i < cr.length; i++) {            // 위치 튐 한두 점은 무시 (앞뒤 5점 중앙값)
-      const w = cr.slice(Math.max(0, i - 2), i + 3).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue;
+    const hw = Math.max(2, Math.ceil(3 * ((S.sig.lat && S.sig.lat.mdt) || 0) / dt));   // 위치 튐 한두 샘플은 무시 (위치 샘플 ±3개 폭 중앙값)
+    for (let i = 0; i < cr.length; i++) {
+      const w = cr.slice(Math.max(0, i - hw), i + hw + 1).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue;
       const x = w[w.length >> 1]; if (Math.abs(x) > Math.abs(mx)) mx = x;
     }
     return mx;
