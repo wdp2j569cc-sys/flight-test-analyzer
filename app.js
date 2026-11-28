@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -32,6 +32,7 @@ const DEF_CFG = {
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3,
   runways: [], cfgVer: 4, icdScale: false,
+  mapBg: 'on', mapOpacity: 1, rwyWidth: 45, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
 };
 
 const S = {
@@ -904,6 +905,8 @@ function computeQuality() {
     let miss = 0; for (let i = 0; i < g.N; i++) if (S.ev.st[i] === 0 && !isFinite(V.mode[i])) miss++;
     if (miss) add('교차', '비행 중 조종방식 기록 없음', `${f(miss * g.dt, 1)} s`, '주의', '조종방식 시간표 합계가 비행시간보다 짧아집니다.');
   }
+  for (const r of airspaceCheck()) add('공역', r.a.name || '공역', r.tOut ? `벗어남 ${f(r.tOut, 1)} s (${r.segs}번)` : '벗어나지 않음', r.tOut ? '주의' : '정상',
+    r.tOut ? [`처음 ${fmtT(r.firstOut)}`, r.maxLat ? `수평 최대 ${f(r.maxLat, 0)} m (${fmtT(r.maxLatT)})` : '', r.maxUp ? `상한 초과 최대 ${f(r.maxUp, 0)} m (${fmtT(r.maxUpT)})` : '', r.maxDn ? `하한 아래 최대 ${f(r.maxDn, 0)} m (${fmtT(r.maxDnT)})` : ''].filter(Boolean).join(' · ') : `비행 중 ${f(r.nAir * S.grid.dt, 0)} s 점검${r.alt ? '' : ' (고도 없음: 수평만)'}`);
   const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
   S.quality = { rows, summary: { warn, caution, items: rows.length } };
 }
@@ -1153,7 +1156,7 @@ async function runAnalysis() {
       S.repro = compareRecord(S.pendingRecord); S.pendingRecord = null;
       msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개 → 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
     }
-    $('#btnRecSave').disabled = false; $('#btnReport').disabled = false;
+    $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
     S.view = null; S.curT = NaN; $('#timeline').classList.add('on');
     showTab('ov'); setView(null); requestAnimationFrame(drawTimeline);
   } catch (e) {
@@ -1326,7 +1329,11 @@ function plotConfig(div) {
 function ensureToolbar(div, cursor = false) {
   if (div._tb) return;
   const tb = document.createElement('div'); tb.className = 'ptool';
-  tb.innerHTML = `<button class="btn sub" data-img="png" title="고해상도 그림(2배)">PNG 저장</button><button class="btn sub" data-img="svg" title="확대해도 깨지지 않는 그림(보고서·한글·파워포인트)">SVG 저장</button>` +
+  const isMap = ['trkPlot', 'ovMap', 'evtTrk'].includes(div.id);
+  tb.innerHTML = `<button class="btn sub" data-copy title="흰 바탕 그림을 클립보드로 — PowerPoint·한글에 바로 붙여넣기">복사</button>` +
+    `<select data-pres title="흰 바탕·큰 글자·슬라이드 크기로 저장 (2배 해상도)"><option value="">발표용 PNG…</option>${Object.entries(PRES_SIZES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>` +
+    `<button class="btn sub" data-img="png" title="화면 그대로 고해상도 그림(2배)">PNG</button><button class="btn sub" data-img="svg" title="확대해도 깨지지 않는 그림(보고서·한글·파워포인트)">SVG</button>` +
+    (isMap ? `<button class="btn sub" data-getmap title="지금 보이는 범위의 위성지도를 받아 바탕에 깝니다 (인터넷 또는 내부 지도 서버)">이 범위 지도 받기</button>` : '') +
     `<button class="btn sub" data-lbclear>값 표시 지우기</button>` +
     (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B (두 점 비교)</label></span>` : '') +
     `<span class="hint" title="점을 누르면 그 값이 옆에 표시됩니다. 같은 점이나 글상자를 다시 누르면 지워지고, 글상자는 끌어서 옮길 수 있습니다.">ⓘ 점을 누르면 값 표시</span>`;
@@ -1336,7 +1343,10 @@ function ensureToolbar(div, cursor = false) {
     if (b.dataset.img) Plotly.downloadImage(div, { format: b.dataset.img, filename: imgName(div), scale: b.dataset.img === 'png' ? 2 : 1,
       width: div.clientWidth || 1000, height: (div._fullLayout && div._fullLayout.height) || div.clientHeight || 600 });
     if (b.dataset.lbclear !== undefined) { div._labels = []; applyLabels(div); }
+    if (b.dataset.copy !== undefined) copyPlot(div);
+    if (b.dataset.getmap !== undefined) geoFetchMap(div);
   });
+  tb.addEventListener('change', e => { if (e.target.dataset.pres !== undefined && e.target.value) { savePresPlot(div, e.target.value); e.target.value = ''; } });
   tb.addEventListener('change', e => {
     if (!e.target.name || !e.target.name.startsWith('cm_')) return;
     S.clickMode = e.target.value;
@@ -1731,6 +1741,7 @@ function renderTrack() {
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
+    mapImages(lay);
     drawPlot($('#trkPlot'), data, lay);
     // ② 3D 경로
     if (!alt) note($('#trk3d'), '고도 열이 없습니다.');
@@ -1746,6 +1757,7 @@ function renderTrack() {
         ? [{ type: 'scatter3d', mode: 'lines', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(i => alt[i]), text: i3.map(ptHover), hoverinfo: 'text', name: '고도',
             line: { width: 5, color: i3.map(i => alt[i]), colorscale: 'Viridis' } }]
         : groupTraces(i3, { x: i => V.lon[i], y: i => V.lat[i], z: i => alt[i], text: ptHover }, cb2, { type: 'scatter3d', mode: 'lines', width: 5 });
+      d3.unshift(...airspace3d(al[0]));
       d3.unshift({ type: 'scatter3d', mode: 'lines', name: '지면 투영', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(() => al[0]), line: { color: '#bdc1c6', width: 2 }, hoverinfo: 'skip', showlegend: false });
       const D3 = { R: ['활주시작', '#188038'], L: ['이륙', '#e8710a'], C: ['이륙완료', '#f9ab00'], A: ['접근 기준높이', '#a142f4'], D: ['접지', '#d93025'], E: ['착륙활주 끝', FG()] };
       for (const [k, [nm, col]] of Object.entries(D3)) {
@@ -1771,8 +1783,13 @@ function renderTrack() {
     const ps = evs.map(e => e.pts[k]).filter(p => p && p.i >= r.a && p.i <= r.b);
     if (ps.length) data.push({ type: 'scatter', mode: 'markers', name: nm, x: ps.map(p => cd[p.i - r.a] / 1000), y: ps.map(p => p[altK]), hovertext: ps.map(p => `${nm}<br>${fmtT(p.t)}`), hoverinfo: 'text', marker: { symbol: sym, size: 11, color: col } });
   }
-  drawPlot($('#trkProf'), data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest',
+  const asShapes = [], asAnn = [];
+  if (altK === 'alt_msl' || altK === 'alt_wgs') airspaces().filter(a => a.check).forEach((a, i) => { const L = asLimits(a), col = asColor(a, i);
+    for (const [z, nm] of [[L.hi, '상한'], [L.lo, '하한']]) if (isFinite(z)) { asShapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z, y1: z, line: { color: col, width: 1.5, dash: 'dash' } });
+      asAnn.push({ xref: 'paper', x: 1, y: z, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`, font: { size: 10, color: col } }); } });
+  drawPlot($('#trkProf'), data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
     legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: S.sig[altK].label + ' (m)' } } });
+  renderAsCheck();
 }
 /* ---------- 교차 그래프 (X-Y) ---------- */
 const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas', 'EAS-GS'], ['radalt', 'gs', '레이더고도-GS (이착륙)'], ['alt_msl', 'gs', '고도-GS'],
@@ -1939,6 +1956,7 @@ function renderEvt() {
     const lo = [], la = [];   // 활주로가 있어도 구간 위주로 확대
     for (let j = i0; j <= i1; j++) if (isFinite(g.v.lon[j])) { lo.push(g.v.lon[j]); la.push(g.v.lat[j]); }
     if (lo.length) { const pad = (x, y) => [x - (y - x) * 0.08 - 1e-5, y + (y - x) * 0.08 + 1e-5]; lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo)); lay.yaxis.range = pad(Math.min(...la), Math.max(...la)); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
+    mapImages(lay);
     clearNote($('#evtTrk'));
     drawPlot($('#evtTrk'), tr, lay);
   } else note($('#evtTrk'), '위도·경도 없음');
@@ -1959,11 +1977,7 @@ function renderEvt() {
   stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   renderSideProfile(e, i0, i1);
 }
-function rwyTraces() {
-  return allRunways().map(G => ({ type: 'scatter', mode: 'lines+text', name: '활주로 ' + G.label, x: [G.lo1, G.lo2], y: [G.la1, G.la2], text: [G.n1, G.n2], textposition: 'middle left',
-    textfont: { size: 13, color: FG() }, line: { color: '#80868b', width: 10 }, opacity: 0.45, hoverinfo: 'text',
-    hovertext: [`활주로 ${G.n1} 시단`, `활주로 ${G.n2} 시단`], showlegend: false }));
-}
+/* rwyTraces(): geo.js (공역 + 실제 폭 활주로) */
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };
   for (const [k, nm] of WHEELS) {
@@ -2247,6 +2261,7 @@ function renderOverview() {
       marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: 2.5 } } });
     md._curIdx = data.length - 1;
     const lay = geoLayout(V.lat[a] || V.lat.find(isFinite)); lay.showlegend = false; lay.margin = { l: 60, r: 10, t: 6, b: 40 };
+    mapImages(lay);
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
   // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
@@ -2584,7 +2599,7 @@ async function loadFiles(list) {
   filesChanged();
 }
 function init() {
-  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore();
+  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg);
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });

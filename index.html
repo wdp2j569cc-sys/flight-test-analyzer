@@ -100,6 +100,14 @@
   .ptab select { padding:1px 4px; }
   .rwy { border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin:5px 0; background:var(--card); }
   .conf { color:#fff; border-radius:4px; padding:0 6px; font-size:11px; }
+  button.lnk { border:0; background:none; color:var(--ac); cursor:pointer; font:inherit; font-size:12px; padding:0 2px; }
+  .geoimgs .gi { display:flex; gap:6px; align-items:center; font-size:12px; } .geoimgs .gi label { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .asrow { padding:3px 6px; margin:3px 0; background:var(--th); border-radius:6px; font-size:12px; }
+  #geoBox h2 { font-size:13px; } #geoBox .chk { display:block; }
+  .ptool select { font-size:12px; padding:3px 6px; }
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.28); z-index:50; align-items:center; justify-content:center; }
+  .modal.on { display:flex; } .modal .box { background:var(--card); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.3); padding:18px 22px; width:520px; max-height:86vh; overflow:auto; }
+  .modal h2 { margin:0 0 8px; font-size:16px; }
   .icdmsg { margin:6px 0 0; font-size:12px; } .icdmsg.err { color:var(--bad); } .icdmsg.ok { color:var(--ok); } .icdmsg.warn { color:#b06000; }
   .roles { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:4px 14px; margin-top:6px; }
   .roles label { display:flex; justify-content:space-between; gap:6px; align-items:center; font-size:12px; }
@@ -193,6 +201,7 @@
     <button class="btn" id="btnRun" disabled title="열 지정 적용 & 분석 (Ctrl+Enter)"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>분석</button>
     <div class="sep"></div>
     <button class="btn sub" id="btnReport" disabled title="인쇄·PDF용 보고서"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>보고서</button>
+    <button class="btn sub" id="btnDeck" disabled title="그림·표를 골라 PowerPoint(.pptx) 발표 자료를 만듭니다"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg>발표 자료</button>
     <div class="menu" id="mExport"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>내보내기</button>
       <div class="pop">
         <button id="btnExpEv" disabled>이착륙 결과 CSV</button>
@@ -211,6 +220,15 @@
     <main>
 
 <!-- 개요 -->
+<div class="modal" id="deckDlg"><div class="box">
+  <h2>발표 자료 만들기</h2>
+  <p class="hint">고른 그림·표를 16:9 슬라이드로 만듭니다. 그림은 흰 바탕·큰 글자(2배 해상도)로 다시 그리고, 표는 PowerPoint 표라 글자를 고칠 수 있습니다. 구간은 타임라인 선택 구간(없으면 전체)입니다.</p>
+  <label class="chk">제목 <input type="text" id="deckTitle" style="width:340px"></label>
+  <div id="deckItems" style="margin:8px 0;columns:2"></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button class="btn" id="deckPptx">PowerPoint (.pptx) 만들기</button><button class="btn sub" id="deckZip">그림·표 파일 묶음 (ZIP)</button>
+    <span style="flex:1"></span><button class="btn sub" id="deckAll">모두</button><button class="btn sub" id="deckNone">없음</button><button class="btn sub" id="deckCancel">닫기</button>
+  </div></div></div>
 <section class="tab" id="tab-icd">
   <div class="card">
     <h2>ICD 사전 (ESICD · Access ICD)</h2>
@@ -404,7 +422,7 @@
 <!-- 3. 궤적 -->
 <section class="tab" id="tab-trk">
   <div class="row">
-    <div class="side">
+    <div class="side" style="width:300px;position:static">
       <div class="card">
         <h2>구간</h2>
         <select id="trkRange" style="width:100%"></select>
@@ -418,6 +436,7 @@
         <label class="chk"><input type="checkbox" id="trkEvents" checked> 이착륙 지점 표시</label>
         <p class="hint">평면 경로: 가로=경도, 세로=위도(실제 거리 비율). 3D: 끌어서 회전, 휠로 확대. 고도 프로필: 가로=GS로 적분한 이동 거리. 모든 그림은 마우스를 올리면 시각·고도·속도·조종방식이 나옵니다.</p>
       </div>
+      <div class="card cfg" id="geoBox"></div>
     </div>
     <div class="fill">
       <div class="row">
@@ -539,6 +558,9 @@
 <script src="vendor/mdb-reader.min.js"></script>
 <script src="params.js"></script>
 <script src="icd.js"></script>
+<script src="geo.js"></script>
+<script src="vendor/pptx-template.js"></script>
+<script src="pptx.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

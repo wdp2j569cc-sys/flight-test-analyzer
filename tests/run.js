@@ -59,6 +59,7 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
       repro: S.repro ? { ok: S.repro.ok, n: S.repro.n, diff: S.repro.rows.filter(r => !r[4]).map(r => r.join(' ')) } : null,
       record: analysisRecord(),
       map: Object.fromEntries(Object.entries(S.map).filter(([, x]) => x).map(([k, x]) => [k, unref(x).h])), conf: Object.fromEntries(Object.entries(S.guess || {}).map(([k, g]) => [k, g.conf])),
+      asc: airspaceCheck().map(x => ({ name: x.a.name, tOut: x.tOut, segs: x.segs, maxLat: x.maxLat, maxUp: x.maxUp })),
       icd: ICD.dict ? { n: ICD.dict.list.length, tables: ICD.dict.tables.map(t => `${t.name}:${t.use}`), mode: icdFind('FC_MD') && icdFind('FC_MD').e } : null,
     };
   }, { files, cfg, map, RUNWAYS, record, icd });
@@ -251,6 +252,77 @@ function checkCore(r, opt = {}) {
   is('열 11개 모두 판단', sortObj(r.map), sortObj(wantMap));
   is('한 칸 열거값 "1:지상대기, 2:자동이륙…"', r.icd && r.icd.mode && [r.icd.mode[1], r.icd.mode[2]], ['지상대기', '자동이륙']);
   is('조종방식 이름', r.modeNames[2], '자동이륙');
+
+  cur = '19 비행 공역 이탈 점검 (다각형: 북쪽 경계·상한 1000 ft)';
+  {
+    const as = [{ name: '시험공역', kind: 'poly', pts: [[37.49, 126.99], [37.49, 127.01], [37.58, 127.01], [37.58, 126.99]], floor: '', ceil: '1000', unit: 'ft', check: true, on: true },
+      { name: '넓은 원', kind: 'circle', c: [37.55, 127.0], r: 20, ru: 'NM', floor: '', ceil: '', unit: 'ft', check: true, on: true }];
+    r = await analyze(browser, [['flight.csv', toCsv(makeFlight())]], { cfg: { airspaces: as } });
+    const A = r.asc && r.asc[0], B = r.asc && r.asc[1];
+    // 상한(304.8 m) 초과: 고도 150+h > 304.8 → 110.96 s ~ 348.4 s, 북쪽 경계(37.58°): 292.64 s 이후 → 이탈 110.96 s ~ 접지 400 s
+    near('이탈 시간 s', A && A.tOut, 400 - (80 + 154.8 / 5), 0.2);
+    is('이탈 횟수', A && A.segs, 1);
+    near('상한 초과 최대 m (450 − 304.8)', A && A.maxUp, 145.2, 0.6);
+    near('수평 최대 이탈 m (13200 − 8905.6)', A && A.maxLat, 13200 - (37.58 - 37.5) * 111320, 45);
+    is('반경 20 NM 원 안 → 이탈 없음', B && B.tOut, 0);
+    is('품질 점검에 공역 행', r.qrows.filter(x => /^주의 시험공역/.test(x)).length, 1);
+  }
+  {
+    const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(URL);
+    const got = await page.evaluate(() => ["37°30'15\"N 127°05'10\"E", '373015N 1270510E', 'N37 30 15 E127 05 10', '북위 37 30 15 동경 127 05 10', '37.504167, 127.086111', '127.086111,37.504167,0', '3730.25N 12705.1667E']
+      .map(parseCoordLine).map(x => x && x.map(v => +v.toFixed(4))));
+    for (const [i, x] of got.entries()) is(`좌표 읽기 ${i + 1}`, x, [37.5042, 127.0861]);
+    is('JS 오류 없음 (좌표)', errs, []);
+    await page.close();
+  }
+
+  cur = '20 위성지도 받기: 메르카토르 타일 → 경위도 등간격 (시험 타일의 표시선 위치)';
+  {
+    const { tile } = require('./tiles');
+    const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.route('https://tiles.test/**', rt => { const m = rt.request().url().match(/(\d+)\/(\d+)\/(\d+)\.png/); rt.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: tile(+m[1], +m[2], +m[3], 127.0, 37.5) }); });
+    await page.goto(URL);
+    const g = await page.evaluate(async () => {
+      const m = await fetchTiles({ w: 126.95, e: 127.06, s: 37.44, n: 37.56 }, 'https://tiles.test/{z}/{x}/{y}.png', 16, 1500);
+      const im = new Image(); im.src = m.src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height, red = [], blue = [];
+      const row = Math.floor(H * 0.2), col = Math.floor(W * 0.8);
+      for (let i = 0; i < W; i++) { const o = (row * W + i) * 4; if (d[o] > 180 && d[o + 1] < 90 && d[o + 2] < 90) red.push(i); }
+      for (let j = 0; j < H; j++) { const o = (j * W + col) * 4; if (d[o + 2] > 180 && d[o] < 90) blue.push(j); }
+      const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+      return { lon: m.w + (avg(red) + 0.5) / W * (m.e - m.w), lat: m.n - (avg(blue) + 0.5) / H * (m.n - m.s), pxLon: (m.e - m.w) / W, pxLat: (m.n - m.s) / H, ratio: (W / H) / (((m.e - m.w) * Math.cos(37.5 * Math.PI / 180)) / (m.n - m.s)) };
+    });
+    near('경도 127.0 표시선 위치 (°)', g.lon, 127.0, 2 * g.pxLon);
+    near('위도 37.5 표시선 위치 (°)', g.lat, 37.5, 2 * g.pxLat);
+    near('가로·세로 비율 = 실제 거리 비율', g.ratio, 1, 0.01);
+    is('JS 오류 없음 (지도)', errs, []);
+    await page.close();
+  }
+
+  cur = '21 발표 자료 PowerPoint (.pptx) 구조';
+  {
+    const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(URL);
+    const b64 = await page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.getContext('2d').fillRect(10, 10, 50, 30);
+      const src = c.toDataURL('image/png');
+      const blob = await buildPptx([{ cover: true, title: '표지 & <시험>', lines: ['한 줄'] }, { title: '그림', img: { src, w: 160, h: 90 } }, { title: '표', table: { head: ['가', '나'], rows: [['1', '2']] } },
+        { title: '그림+표', img: { src, w: 160, h: 90 }, table: { head: ['항목', '값'], rows: [['a', 'b']] } }], { footer: '바닥글' });
+      const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s);
+    });
+    const buf = Buffer.from(b64, 'base64'), names = [];
+    let o = buf.readUInt32LE(buf.length - 6), n = buf.readUInt16LE(buf.length - 12);       // 중앙 디렉터리
+    for (let i = 0; i < n; i++) { const L = buf.readUInt16LE(o + 28), E = buf.readUInt16LE(o + 30), C = buf.readUInt16LE(o + 32); names.push(buf.slice(o + 46, o + 46 + L).toString()); o += 46 + L + E + C; }
+    is('슬라이드 4장', names.filter(x => /^ppt\/slides\/slide\d+\.xml$/.test(x)).length, 4);
+    is('그림 2장', names.filter(x => /^ppt\/media\//.test(x)).length, 2);
+    is('필수 파일', ['[Content_Types].xml', '_rels/.rels', 'ppt/presentation.xml', 'ppt/slideMasters/slideMaster1.xml', 'ppt/slideLayouts/slideLayout1.xml', 'ppt/theme/theme1.xml'].every(x => names.includes(x)), true);
+    const s1 = (() => { let p = 0; while (p < buf.length) { if (buf.readUInt32LE(p) !== 0x04034b50) break; const sz = buf.readUInt32LE(p + 18), L = buf.readUInt16LE(p + 26), E = buf.readUInt16LE(p + 28), nm = buf.slice(p + 30, p + 30 + L).toString(); if (nm === 'ppt/slides/slide1.xml') return buf.slice(p + 30 + L + E, p + 30 + L + E + sz).toString(); p += 30 + L + E + sz; } return ''; })();
+    is('특수문자 이스케이프', s1.includes('표지 &amp; &lt;시험&gt;'), true);
+    is('JS 오류 없음 (pptx)', errs, []);
+    await page.close();
+  }
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });

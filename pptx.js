@@ -1,0 +1,259 @@
+'use strict';
+/* ---------- 발표 자료: 그림 복사 · 슬라이드 크기 그림 · PowerPoint(.pptx) 만들기 · 그림 묶음(ZIP) ----------
+ * 인터넷·프로그램 설치 없이 브라우저에서 .pptx 를 직접 만든다 (틀: vendor/pptx-template.js).
+ * 그림은 흰 바탕·큰 글자로 다시 그려 넣고, 표는 PowerPoint 표(편집 가능)로 넣는다. */
+
+/* ---------- ZIP (압축 없이 저장) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipBlob(files, type = 'application/zip') {
+  const enc = new TextEncoder(), parts = [], cen = [];
+  let off = 0;
+  const now = new Date(), dt = ((now.getFullYear() - 1980) << 25) | ((now.getMonth() + 1) << 21) | (now.getDate() << 16) | (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(10, dt, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint32(12, dt, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const csize = cen.reduce((a, x) => a + x.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type });
+}
+function dataUrlBytes(u) { const b = atob(u.slice(u.indexOf(',') + 1)); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+function saveBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+
+/* ---------- PowerPoint ---------- */
+const EMU = 914400, SW = 12192000, SH = 6858000;
+const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+const XMLH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+function runXml(t, sz, { b = false, color = '1D1D1F' } = {}) {
+  return `<a:r><a:rPr lang="ko-KR" altLang="en-US" sz="${Math.round(sz * 100)}"${b ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/></a:rPr><a:t>${xesc(t)}</a:t></a:r>`;
+}
+function textBox(id, name, x, y, w, h, paras, { anchor = 't' } = {}) {
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras.map(p => `<a:p><a:pPr algn="${p.algn || 'l'}"/>${runXml(p.t, p.sz || 18, p)}</a:p>`).join('')}</p:txBody></p:sp>`;
+}
+function picXml(id, rid, x, y, w, h, name) {
+  return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+}
+function tableXml(id, x, y, w, T) {
+  const nC = T.head.length, rows = [T.head, ...T.rows];
+  const fs = rows.length > 16 ? 10 : rows.length > 10 ? 11 : 12, rh = Math.round(fs * 2.1 * 12700);
+  const cw = T.widths ? T.widths.map(r => Math.round(w * r)) : Array(nC).fill(Math.floor(w / nC));
+  const cell = (t, hd, i) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${!hd && T.num && T.num[i] ? 'r' : 'l'}"/>${runXml(t, fs, { b: hd, color: hd ? 'FFFFFF' : '1D1D1F' })}</a:p></a:txBody>
+<a:tcPr marL="72000" marR="72000" marT="36000" marB="36000" anchor="ctr"><a:lnL w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnL><a:lnR w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnR><a:lnT w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnT><a:lnB w="6350"><a:solidFill><a:srgbClr val="C7C7CC"/></a:solidFill></a:lnB><a:solidFill><a:srgbClr val="${hd ? '0A6CD6' : 'FFFFFF'}"/></a:solidFill></a:tcPr></a:tc>`;
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="표 ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
+<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${rh * rows.length}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/>
+<a:tblGrid>${cw.map(c => `<a:gridCol w="${c}"/>`).join('')}</a:tblGrid>${rows.map((r, ri) => `<a:tr h="${rh}">${Array.from({ length: nC }, (_, i) => cell(r[i] ?? '', ri === 0, i)).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+}
+/* slides: [{ title, sub, img: {src, w, h}, table: {head, rows, num, widths}, cover: true, lines: [...] }] */
+async function buildPptx(slides, meta = {}) {
+  const files = [], media = [];
+  const footer = meta.footer || '';
+  const sl = slides.map((s, k) => {
+    let id = 2, body = '';
+    const rels = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'];
+    if (s.cover) {
+      body += textBox(id++, '제목', 0.8 * EMU, 2.2 * EMU, SW - 1.6 * EMU, 1.1 * EMU, [{ t: s.title, sz: 36, b: true }], { anchor: 'b' });
+      body += textBox(id++, '부제', 0.8 * EMU, 3.5 * EMU, SW - 1.6 * EMU, 2.4 * EMU, (s.lines || []).map(t => ({ t, sz: 16, color: '3A3A3C' })));
+    } else {
+      body += textBox(id++, '제목', 0.45 * EMU, 0.28 * EMU, SW - 0.9 * EMU, 0.62 * EMU, [{ t: s.title, sz: 26, b: true }], { anchor: 'ctr' });
+      if (s.sub) body += textBox(id++, '설명', 0.45 * EMU, 0.9 * EMU, SW - 0.9 * EMU, 0.32 * EMU, [{ t: s.sub, sz: 13, color: '6E6E73' }]);
+      const top = (s.sub ? 1.3 : 1.05) * EMU, bot = SH - 0.42 * EMU, left = 0.45 * EMU, avW = SW - 0.9 * EMU, avH = bot - top;
+      if (s.img && s.table) {           // 그림 왼쪽 62%, 표 오른쪽
+        const gw = avW * 0.62, k2 = Math.min(gw / s.img.w, avH / s.img.h), w = Math.round(s.img.w * k2), h = Math.round(s.img.h * k2);
+        media.push(s.img.src); rels.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${media.length}.png"/>`);
+        body += picXml(id++, 'rId2', left, top + Math.round((avH - h) / 2), w, h, s.title);
+        body += tableXml(id++, Math.round(left + gw + 0.2 * EMU), top, Math.round(avW - gw - 0.2 * EMU), s.table);
+      } else if (s.img) {
+        const k2 = Math.min(avW / s.img.w, avH / s.img.h), w = Math.round(s.img.w * k2), h = Math.round(s.img.h * k2);
+        media.push(s.img.src); rels.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${media.length}.png"/>`);
+        body += picXml(id++, 'rId2', left + Math.round((avW - w) / 2), top + Math.round((avH - h) / 2), w, h, s.title);
+      } else if (s.table) body += tableXml(id++, left, top, avW, s.table);
+      if (s.lines) body += textBox(id++, '내용', left, top, avW, avH, s.lines.map(t => ({ t, sz: 16 })));
+    }
+    if (footer) body += textBox(id++, '바닥글', 0.45 * EMU, SH - 0.36 * EMU, SW - 0.9 * EMU, 0.25 * EMU, [{ t: `${footer}   ${k + 1}`, sz: 9, color: '8E8E93', algn: 'r' }]);
+    const xml = `${XMLH}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+    return { xml, rels: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>` };
+  });
+  const T = PPTX_TPL, n = sl.length;
+  files.push({ name: '[Content_Types].xml', data: `${XMLH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>
+<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+<Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/><Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/>
+<Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${sl.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}</Types>` });
+  files.push({ name: '_rels/.rels', data: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>` });
+  const iso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  files.push({ name: 'docProps/core.xml', data: `${XMLH}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(meta.title || '비행시험 분석')}</dc:title><dc:creator>비행시험 데이터 분석기</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>` });
+  files.push({ name: 'docProps/app.xml', data: `${XMLH}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Flight Test Analyzer</Application><Slides>${n}</Slides></Properties>` });
+  files.push({ name: 'ppt/presentation.xml', data: `${XMLH}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${sl.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${10 + i}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${SW}" cy="${SH}"/><p:notesSz cx="6858000" cy="9144000"/>${T.defaultTextStyle}</p:presentation>` });
+  files.push({ name: 'ppt/_rels/presentation.xml.rels', data: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps" Target="viewProps.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/>${sl.map((_, i) => `<Relationship Id="rId${10 + i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}</Relationships>` });
+  files.push({ name: 'ppt/slideMasters/slideMaster1.xml', data: T.master });
+  files.push({ name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels', data: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>` });
+  files.push({ name: 'ppt/slideLayouts/slideLayout1.xml', data: T.layout });
+  files.push({ name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', data: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>` });
+  files.push({ name: 'ppt/theme/theme1.xml', data: T.theme });
+  files.push({ name: 'ppt/presProps.xml', data: T.presProps }, { name: 'ppt/viewProps.xml', data: T.viewProps }, { name: 'ppt/tableStyles.xml', data: T.tableStyles });
+  sl.forEach((s, i) => files.push({ name: `ppt/slides/slide${i + 1}.xml`, data: s.xml }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, data: s.rels }));
+  media.forEach((src, i) => files.push({ name: `ppt/media/image${i + 1}.png`, data: dataUrlBytes(src) }));
+  return zipBlob(files, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+}
+
+/* ---------- 발표용 그림: 흰 바탕 · 큰 글자 · 슬라이드 비율 ---------- */
+const PRES_SIZES = { full: ['16:9 슬라이드 전체', 1600, 820], half: ['16:9 슬라이드 반쪽', 800, 820], wide: ['가로로 긴 그림 (16:6)', 1600, 600], std: ['4:3', 1200, 900], sq: ['정사각형', 900, 900] };
+function scaleFonts(o, k, inFont) {
+  if (!o || typeof o !== 'object' || ArrayBuffer.isView(o)) return;
+  for (const key of Object.keys(o)) {
+    const v = o[key];
+    if (key === 'size' && inFont && typeof v === 'number') o[key] = v * k;
+    else if (v && typeof v === 'object') scaleFonts(v, k, /font$/i.test(key));
+  }
+}
+/* 그래프 div → 발표용 PNG dataURL (지금 화면과 같은 내용, 제목은 슬라이드 제목으로 빼고 글자만 키움) */
+async function presImage(div, w = 1600, h = 820, { fontK = 1.45, keepTitle = false } = {}) {
+  if (!div || !div.data || div.dataset.note) return null;
+  const lay = JSON.parse(JSON.stringify(div.layout, (k, v) => ArrayBuffer.isView(v) ? Array.from(v) : v));
+  lay.font = Object.assign({ size: 12 }, lay.font);
+  scaleFonts(lay, fontK, false); lay.font.size = (lay.font.size || 12);
+  if (!lay.font.size || lay.font.size < 12 * fontK) lay.font.size = 12 * fontK;
+  if (!keepTitle && lay.title) { lay.title = { text: '' }; if (lay.margin) lay.margin.t = Math.min(lay.margin.t || 30, 24); }
+  if (lay.margin) for (const s of ['l', 'b', 'r']) if (lay.margin[s]) lay.margin[s] = Math.round(lay.margin[s] * Math.min(fontK, 1.3));
+  lay.width = w; lay.height = h; lay.autosize = false;
+  try { return await Plotly.toImage({ data: div.data, layout: lay, config: { staticPlot: true } }, { format: 'png', width: w, height: h, scale: 2 }); }
+  catch (e) { console.warn(e); return null; }
+}
+/* 다크 화면이면 잠시 라이트로 다시 그려 fn 실행 */
+async function withLight(fn, redraw = () => showTab(curTab)) {
+  const dark = isDark();
+  if (dark) { document.documentElement.dataset.theme = 'light'; redraw(); await sleep(250); }
+  try { return await fn(); }
+  finally { if (dark) { applyTheme(); redraw(); } }
+}
+async function copyPlot(div) {
+  try {
+    const url = await withLight(() => presImage(div, Math.max(900, div.clientWidth || 1000), Math.max(500, (div._fullLayout && div._fullLayout.height) || 600), { fontK: 1.15 }));
+    if (!url) throw new Error('그림이 없습니다');
+    const blob = await (await fetch(url)).blob();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    msg('그림을 복사했습니다. PowerPoint·한글·메일에 붙여넣기(Ctrl+V) 하세요.', 'ok');
+  } catch (e) { msg('복사하지 못했습니다(' + e.message + '). "발표용 PNG"로 저장해 넣으세요.', 'err'); }
+}
+async function savePresPlot(div, size) {
+  const [nm, w, h] = PRES_SIZES[size] || PRES_SIZES.full;
+  const url = await withLight(() => presImage(div, w, h));
+  if (!url) return;
+  saveBlob(`${imgName(div)}_${size}.png`, new Blob([dataUrlBytes(url)], { type: 'image/png' }));
+  msg(`발표용 그림(${nm}, ${w * 2}×${h * 2} 픽셀, 흰 바탕·큰 글자)을 저장했습니다.`, 'ok');
+}
+
+/* ---------- 발표 자료 한 번에 ---------- */
+const DECK_ITEMS = [
+  ['cover', '표지', 1], ['summary', '결과 요약 표', 1], ['flights', '비행시간 표', 1], ['track', '비행경로 (지도·공역)', 1], ['altspd', '고도·속도 (시간)', 1],
+  ['d3', '3D 경로', 0], ['prof', '고도 프로필', 1], ['ts', '시간 그래프 (지금 배치)', 0], ['modes', '비행조종방식 사용 (그림 + 표)', 1],
+  ['events', '이륙·착륙별 결과 (표·위치도·측면 프로필·시간 그래프)', 1], ['airspace', '공역 이탈 점검', 1], ['marks', '시험점·메모', 1], ['quality', '데이터 품질 요약', 1],
+];
+function renderDeckDlg() {
+  const saved = loadLS('fta.deck', {});
+  $('#deckItems').innerHTML = DECK_ITEMS.map(([k, nm, on]) => `<label class="chk"><input type="checkbox" data-deck="${k}"${(saved[k] ?? on) ? ' checked' : ''}> ${nm}</label>`).join('');
+  $('#deckTitle').value = saved._title || `${base()} 비행시험 결과`;
+  $('#deckDlg').classList.add('on');
+}
+const deckOn = k => { const el = $(`[data-deck="${k}"]`); return el && el.checked; };
+async function makeDeck(kind = 'pptx') {
+  if (!S.grid || S.busy) return;
+  const sel = Object.fromEntries(DECK_ITEMS.map(([k]) => [k, deckOn(k)]));
+  const title = $('#deckTitle').value.trim() || '비행시험 결과';
+  saveLS('fta.deck', Object.assign({}, sel, { _title: title }));
+  $('#deckDlg').classList.remove('on');
+  const back = curTab, evtVal = $('#evtSel').value, dark = isDark();
+  if (dark) document.documentElement.dataset.theme = 'light';
+  const slides = [], files = [];
+  const pic = async (id, w = 1600, h = 820) => { const src = await presImage($(id), w, h); return src ? { src, w, h } : null; };
+  const add = (s, fname) => { slides.push(s); if (s.img && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.png`, data: dataUrlBytes(s.img.src) });
+    if (s.table && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.csv`, data: '﻿' + [s.table.head, ...s.table.rows].map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\r\n') }); };
+  const g = S.grid, FL = flightList(), tot = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
+  const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
+  try {
+    msg('발표 자료 만드는 중… (그림을 다시 그리느라 잠시 걸립니다)');
+    if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
+      `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
+      `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${new Date().toLocaleDateString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
+    if (sel.summary) {
+      const rows = [];
+      for (const [, e] of evs) {
+        if (e.type === 'to') rows.push([`이륙 #${e.k}`, fmtT(e.pts.L.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.L.along) ? `${f(e.pts.L.along, 0)} / ${f(e.pts.L.cross, 1)}` : '-', `이륙완료까지 ${f(e.totGS, 0)} m`]);
+        else rows.push([`착륙 #${e.k}`, fmtT(e.pts.D.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.D.along) ? `${f(e.pts.D.along, 0)} / ${f(e.pts.D.cross, 1)}` : '-', `강하율 ${f(e.sink, 2)} m/s${e.bounce && e.bounce.n ? ` · 바운스 ${e.bounce.n}` : ''}`]);
+      }
+      add({ title: '이륙·착륙 결과 요약', sub: `지상활주 거리 = GS 적분 · 시단 거리 / 중심선 편차 (m)`, table: { head: ['구분', '시각', '활주로', '지상활주 (m)', '시간 (s)', '시단 / 편차 (m)', '비고'], rows, num: [0, 0, 0, 1, 1, 0, 0], widths: [0.1, 0.15, 0.1, 0.12, 0.09, 0.16, 0.28] } }, 'summary');
+    }
+    if (sel.flights && FL.length) add({ title: '비행시간', table: { head: ['비행', '이륙', '접지', '비행시간'], rows: [...FL.map((x, i) => [`#${i + 1}`, fmtT(x.t0), fmtT(x.t1), hms(x.t1 - x.t0, 1)]), ['합계', '', '', hms(tot, 1)]], num: [0, 0, 0, 1] } }, 'flights');
+    if (sel.track || sel.d3 || sel.prof) {
+      showTab('trk'); $('#trkRange').value = '0'; renderTrack(); await sleep(400);
+      if (sel.track) { const im = await pic('#trkPlot', 1300, 820); if (im) add({ title: '비행경로', sub: `색 = ${$('input[name=trkColor]:checked').parentNode.textContent.trim()}${airspaces().length ? ' · 공역 표시' : ''}${GEO.imgs.length && S.cfg.mapBg !== 'off' ? ' · 바탕 지도' : ''}`, img: im }, 'track'); }
+      if (sel.d3) { const im = await pic('#trk3d', 1300, 820); if (im) add({ title: '3D 비행경로', img: im }, 'track3d'); }
+      if (sel.prof) { const im = await pic('#trkProf', 1600, 700); if (im) add({ title: '고도 프로필', sub: '가로 = 이동 거리 (GS 적분)', img: im }, 'altitude_profile'); }
+    }
+    if (sel.altspd) { showTab('ov'); await sleep(400); const im = await pic('#ovAlt', 1600, 820); if (im) add({ title: '고도 · 속도', sub: '가로 = 시간 · 배경색 = 비행조종방식', img: im }, 'alt_speed'); }
+    if (sel.ts) { showTab('ts'); await sleep(500); const im = await pic('#tsPlot', 1600, 840); if (im) add({ title: '시간 그래프', img: im }, 'timeseries'); }
+    if (sel.modes && S.modes) {
+      showTab('mode'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(400);
+      const im = await pic('#modeGantt', 1600, 820);
+      const M = S.modes, totM = M.values.reduce((a, v) => a + M.stat[v].tot, 0) || 1;
+      const table = { head: ['조종방식', '사용 시간', '비율'], rows: M.values.map(v => [modeName(v), hms(M.stat[v].tot, 1), f(M.stat[v].tot / totM * 100, 1) + ' %']), num: [0, 1, 1], widths: [0.5, 0.3, 0.2] };
+      add({ title: '비행조종방식 사용', sub: '시간에 따른 조종방식과 비행구간', img: im, table }, 'modes');
+    }
+    if (sel.events && evs.length) {
+      showTab('evt');
+      for (const [v, e] of evs) {
+        $('#evtSel').value = v; renderEvt(); await sleep(400);
+        const nm = e.type === 'to' ? `이륙 #${e.k}` : `착륙 #${e.k}`;
+        const P = e.pts, rows = e.type === 'to'
+          ? [['브레이크 해제 / 활주 시작', fmtT(P.R.t)], ['이륙 (모든 바퀴 공중)', fmtT(P.L.t)], ['지상활주 거리', f(e.rollGS, 1) + ' m'], ['지상활주 시간', f(e.rollT, 2) + ' s'],
+              ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
+          : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
+              ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];
+        add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
+        const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
+        const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
+      }
+    }
+    if (sel.airspace) { const R = airspaceCheck(); if (R.length) add({ title: '공역 이탈 점검', sub: '비행 중(지상활주 제외) 공역 경계·상한·하한', table: { head: ['공역', '벗어난 시간', '처음', '수평 최대', '상한 초과 최대', '하한 아래 최대'],
+      rows: R.map(r => [r.a.name || '공역', r.tOut ? `${f(r.tOut, 1)} s (${r.segs}번)` : '없음', r.tOut ? fmtT(r.firstOut) : '-', r.maxLat ? f(r.maxLat, 0) + ' m' : '-', r.maxUp ? f(r.maxUp, 0) + ' m' : '-', r.maxDn ? f(r.maxDn, 0) + ' m' : '-']) } }, 'airspace'); }
+    if (sel.marks && S.marks.length) add({ title: '시험점 · 메모', table: { head: ['시각', '이름', '조종방식', '고도 (m)', 'EAS (km/h)'], rows: S.marks.map(m => [fmtT(m.t), m.name, S.sig.mode ? modeName(sigAt('mode', m.t)) : '-',
+      S.sig.alt_msl ? f(sigAt('alt_msl', m.t), 0) : '-', S.sig.eas ? f(sigAt('eas', m.t), 1) : '-']), num: [0, 0, 0, 1, 1] } }, 'marks');
+    if (sel.quality && S.quality) { const Q = S.quality, bad = Q.rows.filter(r => r.status !== '정상');
+      add({ title: '데이터 품질', sub: `점검 ${Q.summary.items}항목 · 경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, table: bad.length ? { head: ['구분', '대상', '판정', '내용'], rows: bad.slice(0, 18).map(r => [r.item, r.sig, r.status, r.note]), widths: [0.08, 0.2, 0.07, 0.65] }
+        : { head: ['결과'], rows: [['모든 점검 항목 정상']] } }, 'quality'); }
+    if (!slides.length) throw new Error('고른 항목이 없습니다.');
+    const name = base() + (kind === 'pptx' ? '_발표자료.pptx' : '_그림.zip');
+    const blob = kind === 'pptx' ? await buildPptx(slides, { title, footer: `${title} · ${new Date().toLocaleDateString('ko-KR')}` }) : zipBlob(files);
+    saveBlob(name, blob);
+    msg(kind === 'pptx' ? `발표 자료를 만들었습니다: 슬라이드 ${slides.length}장 (${name}). 그림은 흰 바탕·큰 글자, 표는 PowerPoint 표로 고칠 수 있습니다.` : `그림 ${files.filter(x => /png$/.test(x.name)).length}장과 표(CSV)를 묶어 저장했습니다 (${name}).`, 'ok');
+    S._lastDeck = { slides: slides.length, files: files.length, blob };
+  } catch (e) { console.error(e); msg('발표 자료 오류: ' + e.message, 'err'); }
+  finally {
+    if (dark) applyTheme();
+    showTab(back); if (evtVal) { $('#evtSel').value = evtVal; if (back === 'evt') renderEvt(); }
+  }
+}
+function bindDeck() {
+  $('#deckDlg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) { if (e.target.id === 'deckDlg') $('#deckDlg').classList.remove('on'); return; }
+    if (b.id === 'deckPptx') makeDeck('pptx');
+    if (b.id === 'deckZip') makeDeck('zip');
+    if (b.id === 'deckCancel') $('#deckDlg').classList.remove('on');
+    if (b.id === 'deckAll' || b.id === 'deckNone') for (const c of $$('[data-deck]')) c.checked = b.id === 'deckAll';
+  });
+}
