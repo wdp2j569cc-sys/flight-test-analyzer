@@ -117,6 +117,8 @@ async function scenario(browser, theme) {
     await tab('info'); await wait(300);
     const n = await dl(() => js('#btnRecSave')); ok('분석 기록 > 1 KB', n > 1000);
     await page.setInputFiles('#recFile', lastDl); await wait(500);
+    await page.click('#btnRun'); await page.waitForFunction(() => /분석 완료/.test($('#msg').textContent) && !S.busy, null, { timeout: 60000 });
+    ok('기록으로 다시 분석 → 재현 확인 일치', await page.evaluate(() => !!(S.repro && S.repro.ok)), await page.evaluate(() => S.repro ? S.repro.rows.filter(r => !r[4]).slice(0, 3).map(r => r.join(' ')).join(' | ') : '재현 결과 없음'));
   });
   await S('내보내기 CSV 3종', async () => {
     for (const id of ['#btnExpEv', '#btnExpMode', '#btnExpGrid']) { const n = await dl(() => js(id)); ok(`${id} > 0`, n > 100); }
