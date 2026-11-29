@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(__dirname, 'ou
   if (!process.argv.includes('--no-run')) {
     fs.rmSync(V8, { recursive: true, force: true });
     const env = Object.assign({}, process.env, { FTA_COVERAGE: '1' });
-    for (const s of ['tests/run.js', 'tests/reliability/fuzz.js']) {
+    for (const s of ['tests/run.js', 'tests/reliability/fuzz.js', 'tests/reliability/e2e.js']) {
       if (!fs.existsSync(path.join(ROOT, s))) continue;
       process.stdout.write(`실행: ${s} … `);
       try { const o = execFileSync('node', [s], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 1 << 28 }); console.log((o.match(/합계[^\n]*/g) || ['끝']).pop()); }
