@@ -48,7 +48,8 @@ function writeLong(file, hours) {
       const t0 = performance.now(); await runAnalysis(); const ta = performance.now() - t0;
       window.gc(); const m1 = performance.memory.usedJSHeapSize;
       const idle = ms => new Promise(r => setTimeout(r, ms)); await idle(1500);       // 분석 끝의 개요 그리기가 끝난 뒤, 사람이 탭을 바꾸는 것처럼 하나씩
-      const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { showTab('map'); await idle(400); const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tabs[t] = Math.round(performance.now() - a); }
+      const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { showTab('map'); await idle(400); const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(r)); tabs[t] = Math.round(performance.now() - a);   // 화면이 바뀔 때까지
+        if (t === 'trk') { while (!S._t3dDone && performance.now() - a < 30000) await idle(20); tabs.trk3d = Math.round(S._t3dDone - a); } }
       const rolls = S.ev.TO.map(e => e.rollGS), lds = S.ev.LD.map(e => e.rollGS);
       return { ta, heap: (m1 - m0) / 1048576, dataMB: 0, hz: S.grid.hz, N: S.grid.N, nTO: S.ev.TO.length, nLD: S.ev.LD.length, rollMin: Math.min(...rolls), rollMax: Math.max(...rolls), ldMin: Math.min(...lds), ldMax: Math.max(...lds), tabs, msg: $('#msg').textContent.slice(0, 80) };
     });
@@ -73,7 +74,8 @@ function writeLong(file, hours) {
     ok(`${r.h} h: 모든 이륙 지상활주 = ${X.rollDist} m ± 1%`, Math.abs(r.rollMin - X.rollDist) < X.rollDist * 0.01 && Math.abs(r.rollMax - X.rollDist) < X.rollDist * 0.01, `${r.rollMin.toFixed(1)}~${r.rollMax.toFixed(1)}`);
     ok(`${r.h} h: 모든 착륙 지상활주 = ${X.ldRollDist.toFixed(1)} m ± 1%`, Math.abs(r.ldMin - X.ldRollDist) < X.ldRollDist * 0.01 && Math.abs(r.ldMax - X.ldRollDist) < X.ldRollDist * 0.01, `${r.ldMin.toFixed(1)}~${r.ldMax.toFixed(1)}`);
     ok(`${r.h} h: 분석 60 s 안`, r.ta < 60000, `${(r.ta / 1000).toFixed(1)} s`);
-    ok(`${r.h} h: 탭마다 3 s 안`, Object.values(r.tabs).every(v => v < 3000), JSON.stringify(r.tabs));
+    ok(`${r.h} h: 탭마다 화면 바뀜 3 s 안`, Object.entries(r.tabs).every(([k, v]) => k === 'trk3d' || v < 3000), JSON.stringify(r.tabs));
+    ok(`${r.h} h: 3D 경로까지 5 s 안 (그래픽 카드 없는 소프트웨어 렌더링)`, r.tabs.trk3d < 5000, `${r.tabs.trk3d} ms`);
   }
   const a = scal[0], z = scal[scal.length - 1];
   ok(`확장성: 12 h 분석 시간 ≤ 1 h 의 ${(z.h / a.h * 1.5).toFixed(0)}배 (선형의 1.5배 이내)`, z.ta <= a.ta * z.h / a.h * 1.5, `${(a.ta / 1000).toFixed(1)} s → ${(z.ta / 1000).toFixed(1)} s`);

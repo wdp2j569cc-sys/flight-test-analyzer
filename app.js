@@ -1837,11 +1837,11 @@ function renderTrack() {
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
     mapImages(lay);
     drawPlot($('#trkPlot'), data, lay);
-    // ② 3D 경로
+    // ② 3D 경로 — 평면·고도 프로필을 먼저 보이고 바로 뒤에 그림 (WebGL 을 만드는 데 시간이 걸림, 그래픽 카드 없는 PC·VDI)
     if (!alt) note($('#trk3d'), '고도 열이 없습니다.');
-    else {
+    else { S._t3dDone = 0; cancelAnimationFrame(S._t3d); S._t3d = requestAnimationFrame(() => setTimeout(() => {
       clearNote($('#trk3d'));
-      const i3 = stepIdx(r.a, r.b, 8000);
+      const i3 = stepIdx(r.a, r.b, 4000);   // 3D 는 전체 모양 보기용 (WebGL 부담)
       let lo = [Infinity, -Infinity], la = [Infinity, -Infinity], al = [Infinity, -Infinity];
       for (const i of i3) { const x = V.lon[i], y = V.lat[i], z = alt[i]; if (isFinite(x)) { lo = [Math.min(lo[0], x), Math.max(lo[1], x)]; la = [Math.min(la[0], y), Math.max(la[1], y)]; } if (isFinite(z)) al = [Math.min(al[0], z), Math.max(al[1], z)]; }
       const ex = Math.max(0.1, +$('#trkEx').value || 1);
@@ -1864,7 +1864,8 @@ function renderTrack() {
         scene: { aspectmode: 'manual', aspectratio: { x: dx / mx, y: dy / mx, z: Math.max(dz / mx, 0.05) },
           xaxis: { title: { text: '경도' }, tickformat: '.3f' }, yaxis: { title: { text: '위도' }, tickformat: '.3f' }, zaxis: { title: { text: S.sig[altK].label + ' (m)' } } },
       });
-    }
+      S._t3dDone = performance.now();
+    }, 0)); }
   }
   // ③ 고도 프로필 (가로 = 이동 거리)
   if (!alt || !V.gs) { note($('#trkProf'), '고도·GS 열이 있어야 그립니다.'); return; }
