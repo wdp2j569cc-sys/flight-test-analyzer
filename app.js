@@ -1839,7 +1839,8 @@ function renderTrack() {
     drawPlot($('#trkPlot'), data, lay);
     // ② 3D 경로 — 평면·고도 프로필을 먼저 보이고 바로 뒤에 그림 (WebGL 을 만드는 데 시간이 걸림, 그래픽 카드 없는 PC·VDI)
     if (!alt) note($('#trk3d'), '고도 열이 없습니다.');
-    else { S._t3dDone = 0; cancelAnimationFrame(S._t3d); S._t3d = requestAnimationFrame(() => setTimeout(() => {
+    else { S._t3dDone = 0; cancelAnimationFrame(S._t3d); const G0 = S.grid; S._t3d = requestAnimationFrame(() => setTimeout(() => {
+      if (S.grid !== G0 || curTab !== 'trk') { S._t3dDone = performance.now(); return; }   // 그 사이 다시 분석·파일 빼기·탭 바꿈
       clearNote($('#trk3d'));
       const i3 = stepIdx(r.a, r.b, 4000);   // 3D 는 전체 모양 보기용 (WebGL 부담)
       let lo = [Infinity, -Infinity], la = [Infinity, -Infinity], al = [Infinity, -Infinity];
