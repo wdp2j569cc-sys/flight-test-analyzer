@@ -81,7 +81,8 @@ function delimOf(line) { const c = { '\t': 0, ',': 0, ';': 0, '|': 0 }; for (con
 async function icdOpen(fileList) {
   if (ICD.busy) return;
   const files = [...fileList];
-  const json = files.find(f => /\.json$/i.test(f.name));
+  let json = files.find(f => /\.json$/i.test(f.name));
+  if (!json && files.length === 1 && !/\.(accdb|mdb|accde|mde|csv|tsv|txt)$/i.test(files[0].name) && /^\s*\{/.test(await files[0].slice(0, 64).text())) json = files[0];   // 확장자 없는 사전 파일
   if (json) return icdImportJson(json);
   ICD.busy = true;
   try {

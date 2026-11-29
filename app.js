@@ -2523,10 +2523,12 @@ function showTab(t) {
 }
 
 /* ---------- 내보내기 ---------- */
+const safeName = n => String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150);
 function download(name, text, type = 'text/csv') {
   const blob = new Blob([type === 'text/csv' ? '﻿' + text : text], { type: type + ';charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // 링크를 문서에 붙여야 파일 이름이 지켜짐(붙이지 않으면 'download' 로 저장되는 브라우저가 있음)
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(name); document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
