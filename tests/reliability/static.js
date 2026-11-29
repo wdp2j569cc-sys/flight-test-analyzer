@@ -45,7 +45,7 @@ const RULES_DEFECT = {
 const RULES_SECURITY = { 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error', 'no-script-url': 'error' };
 const RULES_METRIC = { complexity: ['warn', 0], 'max-depth': ['warn', LIMITS.depth], 'max-params': ['warn', LIMITS.params], 'max-lines-per-function': ['warn', { max: LIMITS.lines, skipBlankLines: true, skipComments: true }] };
 const linter = new Linter({ configType: 'flat' });
-const cfg = (rules, f) => [{ languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: Object.assign({}, globals.browser, VENDOR_GLOBALS, sharedOf(f)) }, rules }];
+const cfg = (rules, f) => [{ linterOptions: { reportUnusedDisableDirectives: 'off' }, languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: Object.assign({}, globals.browser, VENDOR_GLOBALS, sharedOf(f)) }, rules }];
 
 const lint = {}, fnStats = [];
 for (const f of FILES) {
@@ -121,6 +121,13 @@ for (const f of FILES) {
   })(ast);
 }
 
+/* ---- 4-1) 검토 기준 목록: 사람이 하나씩 확인한 값(파일|식). 새로 생긴 값만 다시 검토 대상으로 ---- */
+const REVIEWED = path.join(__dirname, 'html-reviewed.json');
+const key = u => `${u.file}|${u.expr}`;
+if (process.argv.includes('--accept-html')) fs.writeFileSync(REVIEWED, JSON.stringify({ note: '정적 시험 HTML 주입 경로: 사람이 검토해 문제없다고 본 값 (숫자·고정 문구·escape 된 조각). 새 값이 생기면 static.js 가 실패하고, 검토 뒤 --accept-html 로 갱신', reviewed: [...new Set(unknown.map(key))].sort() }, null, 1));
+const base = fs.existsSync(REVIEWED) ? new Set(JSON.parse(fs.readFileSync(REVIEWED, 'utf8')).reviewed) : new Set();
+const newHtml = unknown.filter(u => !base.has(key(u)));
+
 /* ---- 5) 코드 실행 함수 ---- */
 const execUse = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (/\beval\s*\(|new Function\s*\(|setTimeout\s*\(\s*['"`]|setInterval\s*\(\s*['"`]/.test(l)) execUse.push(`${f}:${i + 1}`); });
@@ -135,7 +142,7 @@ const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev ===
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
 const result = { when: new Date().toISOString(), files: FILES, loc, limits: LIMITS,
   functions: { n: fnStats.length, mean: +(cx.reduce((a, b) => a + b, 0) / cx.length).toFixed(2), median: pct(0.5), p90: pct(0.9), max: cx[cx.length - 1], over: over.length, overList: over },
-  lint: { errors, warns, metric: metricMsgs }, collisions, sinks: sinks.length, unknownHtml: unknown, execUse };
+  lint: { errors, warns, metric: metricMsgs }, collisions, sinks: sinks.length, unknownHtml: unknown, newHtml, execUse };
 fs.writeFileSync(path.join(OUT, 'static.json'), JSON.stringify(result, null, 1));
 
 console.log('■ 정적 시험');
@@ -148,6 +155,7 @@ for (const o of over.slice(0, 30)) console.log(`    · ${o.file}:${o.line} ${o.n
 console.log(`  기타 지표 초과(깊이 ${LIMITS.depth}·매개변수 ${LIMITS.params}·길이 ${LIMITS.lines}): ${metricMsgs.length}건`);
 for (const m of metricMsgs.slice(0, 30)) console.log(`    · ${m.file}:${m.line} [${m.rule}] ${m.msg}`);
 console.log(`  파일 사이 전역 이름 충돌: ${collisions.length}건`); for (const [n, w] of collisions) console.log(`    ✖ ${n}: ${w.join(', ')}`);
-console.log(`  HTML 주입 지점 ${sinks.length}곳, 처리 확인 안 된 값 ${unknown.length}개 (out/static.json 의 unknownHtml — 하나씩 검토)`);
+console.log(`  HTML 주입 지점 ${sinks.length}곳 · 자동으로 escape 확인 못 한 값 ${unknown.length}개 → 사람 검토 끝난 값 ${unknown.length - newHtml.length}개, 새로 검토할 값 ${newHtml.length}개`);
+for (const u of newHtml) console.log(`    ✖ ${u.file}:${u.line} ${u.expr}  (${u.sink})`);
 console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? execUse.join(', ') : '없음'}`);
-process.exit(errors.length || collisions.length ? 1 : 0);
+process.exit(errors.length || collisions.length || newHtml.length || execUse.length ? 1 : 0);

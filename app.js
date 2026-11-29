@@ -1992,7 +1992,7 @@ function renderEvt() {
     kv('총 이륙거리 (활주시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
     kv('이륙완료 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
     if (G) {
-      sec(`활주로 ${rwyName} 기준 (시단에서 거리 / 중심선 편차)`);
+      sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
       kv('활주 시작', rp(e.pts.R)); kv('이륙', rp(e.pts.L)); kv('이륙완료', rp(e.pts.C));
       kv('이륙 시 남은 활주로', f(G.len - e.pts.L.along, 1), 'm');
       kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
@@ -2017,7 +2017,7 @@ function renderEvt() {
     kv('지상활주 시간', f(e.rollT, 2), 's');
     kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
     if (G) {
-      sec(`활주로 ${rwyName} 기준 (시단에서 거리 / 중심선 편차)`);
+      sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
       kv('접지 지점', rp(e.pts.D));
       for (const [k, nm] of WHEELS) if (e.wh[k]) kv(`└ ${nm} 접지 지점`, rp(e.wh[k]));
       kv('착륙활주 끝', rp(e.pts.E));
