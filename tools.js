@@ -529,7 +529,6 @@ function drawCmp() {
 }
 
 /* ---------- 이벤트 ---------- */
-function toolRefresh() { computeDerived(); renderTool(); }
 function bindTool() {
   const root = $('#tab-tool');
   root.addEventListener('click', async e => {

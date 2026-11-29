@@ -90,7 +90,7 @@ function mangle(F) {
     await page.goto(URL);
     const r = await page.evaluate(({ K, seed0 }) => {
       let seed = seed0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ri = n => Math.floor(rnd() * n), pick = a => a[ri(a.length)];
-      const out = { B1: [0, 0, []], B2: [0, 0, []], C: [0, 0, []], D: [0, 0, []], E1: [0, 0, []], E2: [0, 0, []], E3: [0, 0, []] };
+      const out = { B1: [0, 0, []], B2: [0, 0, []], B3: [0, 0, []], C: [0, 0, []], D: [0, 0, []], E1: [0, 0, []], E2: [0, 0, []], E3: [0, 0, []] };
       const rec = (k, good, info) => { out[k][0]++; if (good) out[k][1]++; else if (out[k][2].length < 5) out[k][2].push(info); };
       // B1: 산술식 차분 (해석기 vs JavaScript)
       const N = 3, ctx = { N, T: [0, 1, 2], dt: 1, V: { a: Float64Array.from([1.5, -2, 3]), b: Float64Array.from([0.5, 4, -7]) }, vars: { a: 'a', b: 'b' }, used: new Set() };
@@ -114,6 +114,13 @@ function mangle(F) {
         try { fxEval(fxParse(s), ctx); } catch (x) { okk = x instanceof Error && typeof x.message === 'string'; }
         rec('B2', okk && performance.now() - t0 < 200, s);
       }
+      // B3: 모든 함수·연산자 정답표
+      const TBL = [['sind(30)', 0.5], ['cosd(60)', 0.5], ['tand(45)', 1], ['asind(0.5)', 30], ['acosd(0.5)', 60], ['atand(1)', 45], ['deg(pi)', 180], ['rad(180)', Math.PI],
+        ['wrap180(190)', -170], ['wrap180(-190)', 170], ['wrap360(-10)', 350], ['wrap360(725)', 5], ['atan2(1, 1)', Math.PI / 4], ['atan2d(1, -1)', 135], ['clip(5, 0, 3)', 3], ['clip(-1, 0, 3)', 0],
+        ['where(1, 2, 3)', 2], ['where(0, 2, 3)', 3], ['isnan(0/0)', 1], ['isnan(1)', 0], ['2 < 3', 1], ['3 <= 3', 1], ['2 >= 3', 0], ['2 == 2', 1], ['2 != 2', 0], ['3 > 2', 1],
+        ['1 && 0', 0], ['0 || 1', 1], ['!0', 1], ['7 % 3', 1], ['2 > 1 ? 10 : 20', 10], ['-2^2', -4], ['2^3^2', 512], ['hypot(3, 4)', 5], ['pow(2, 10)', 1024], ['log10(1000)', 3],
+        ['exp(0)', 1], ['ln(1)', 0], ['round(2.5)', 3], ['floor(-1.5)', -2], ['ceil(1.2)', 2], ['sign(-3)', -1], ['min(3, 1, 2)', 1], ['max(3, 1, 2)', 3], ['abs(-2)', 2], ['g0', 9.80665]];
+      for (const [e, want] of TBL) { let v; try { v = fxEval(fxParse(e), ctx); } catch (x) { v = x.message; } rec('B3', typeof v === 'number' && Math.abs(v - want) < 1e-9, `${e} → ${v} (기대 ${want})`); }
       // C: 좌표 표기 왕복
       const dms = (v, pos, neg, w) => { const h = v < 0 ? neg : pos, a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = (a - d - m / 60) * 3600; return [h, d, m, s, String(d).padStart(w, '0')]; };
       for (let k = 0; k < 1500 * K; k++) {
@@ -156,7 +163,7 @@ function mangle(F) {
       }
       return out;
     }, { K, seed0: seed });
-    const NAMES = { B1: '수식 해석기 = JavaScript 계산 (무작위 산술식)', B2: '수식 해석기: 무작위 글자 → 오류로만 끝남, 0.2초 안', C: '좌표 6가지 표기 왕복 (오차 < 1e-5°)', D: '안정 구간 = 무차별 계산', E1: 'ICD 숫자 (소수·쉼표·BNR·2^n·16진)', E2: 'CSV 따옴표 나누기 왕복', E3: '시각 HH:MM:SS.ss 읽기' };
+    const NAMES = { B1: '수식 해석기 = JavaScript 계산 (무작위 산술식)', B2: '수식 해석기: 무작위 글자 → 오류로만 끝남, 0.2초 안', B3: '수식 함수·연산자 정답표', C: '좌표 6가지 표기 왕복 (오차 < 1e-5°)', D: '안정 구간 = 무차별 계산', E1: 'ICD 숫자 (소수·쉼표·BNR·2^n·16진)', E2: 'CSV 따옴표 나누기 왕복', E3: '시각 HH:MM:SS.ss 읽기' };
     for (const [k, [n, good, ex]] of Object.entries(r)) ok(`${k} ${NAMES[k]}: ${good}/${n}`, good === n, ex.join(' | '));
     ok('B~E JS 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
     await page.close();

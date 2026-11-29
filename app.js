@@ -389,7 +389,6 @@ function rwyGeomOf(r) {
   return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
 }
 function allRunways() { return (S.cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
-function rwyGeom() { return allRunways()[0] || null; }
 /* 이벤트 위치에서 가장 가까운 활주로 (중심선에서 300 m 이내, 활주로 앞뒤 1 km 이내) */
 function pickRunwayAt(lat, lon) {
   let best = null, bx = 300;
@@ -689,7 +688,6 @@ function unref(r) {
   const ci = F.headers.indexOf(h);
   return ci < 0 ? null : { F, fi: +r.slice(0, k), h, ci };
 }
-const refName = r => { const u = unref(r); return u ? `${u.F.name}: ${u.h}` : ''; };
 function findRef(h) { const fi = S.files.findIndex(F => isRep(F) && F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
 function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
   const multi = S.files.filter(isRep).length > 1;
