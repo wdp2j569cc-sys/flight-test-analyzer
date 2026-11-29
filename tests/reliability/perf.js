@@ -10,6 +10,14 @@ const { makeFlight, EXPECT: X } = require('../cases');
 const URL = 'file://' + path.resolve(__dirname, '..', '..', 'index.html');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fta-perf-'));
 const results = []; const ok = (name, cond, info = '') => results.push({ name, ok: !!cond, info });
+const { execSync } = require('child_process');
+/* 브라우저(Chromium) 프로세스 전체 RSS (MB) — typed array 자료는 JS 힙(usedJSHeapSize)에 잡히지 않으므로 프로세스 메모리로 봄 */
+const chromeRss = () => { try { return execSync('ps -eo rss,args', { encoding: 'utf8' }).split('\n').filter(l => /chrom/i.test(l) && !/ps -eo/.test(l)).reduce((a, l) => a + (+l.trim().split(/\s+/)[0] || 0), 0) / 1024; } catch (e) { return NaN; } };
+/* 분석이 붙잡고 있는 typed array 총 크기 (MB) */
+const DATA_MB = `(() => { const seen = new Set(); let b = 0; const add = a => { if (a && a.buffer && !seen.has(a.buffer)) { seen.add(a.buffer); b += a.buffer.byteLength; } };
+  if (S.grid) { add(S.grid.t); Object.values(S.grid.v).forEach(add); if (S.ev) { add(S.ev.st); add(S.ev.ph); } }
+  Object.values(S.sig).forEach(x => { add(x.t); add(x.v); }); for (const F of S.files) Object.values(F.cache || {}).forEach(c => { add(c.t); add(c.v); });
+  return b / 1048576; })()`;
 const clock = s => { s = ((s % 86400) + 86400) % 86400; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}`; };
 /* 430초 비행을 n 번 이어 붙인 CSV (시각 열은 자정을 넘김) */
 function writeLong(file, hours) {
@@ -41,11 +49,13 @@ function writeLong(file, hours) {
       window.gc(); const m1 = performance.memory.usedJSHeapSize;
       const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tabs[t] = Math.round(performance.now() - a); }
       const rolls = S.ev.TO.map(e => e.rollGS), lds = S.ev.LD.map(e => e.rollGS);
-      return { ta, heap: (m1 - m0) / 1048576, hz: S.grid.hz, N: S.grid.N, nTO: S.ev.TO.length, nLD: S.ev.LD.length, rollMin: Math.min(...rolls), rollMax: Math.max(...rolls), ldMin: Math.min(...lds), ldMax: Math.max(...lds), tabs, msg: $('#msg').textContent.slice(0, 80) };
+      return { ta, heap: (m1 - m0) / 1048576, dataMB: 0, hz: S.grid.hz, N: S.grid.N, nTO: S.ev.TO.length, nLD: S.ev.LD.length, rollMin: Math.min(...rolls), rollMax: Math.max(...rolls), ldMin: Math.min(...lds), ldMax: Math.max(...lds), tabs, msg: $('#msg').textContent.slice(0, 80) };
     });
     // 반복 분석 누수 (12시간만)
+    r.dataMB = await page.evaluate(DATA_MB);
     if (h === 12) {
-      const leak = await page.evaluate(async () => { const hs = []; for (let k = 0; k < 5; k++) { await runAnalysis(); window.gc(); hs.push(performance.memory.usedJSHeapSize / 1048576); } return hs; });
+      const leak = [];
+      for (let k = 0; k < 5; k++) { await page.evaluate(async () => { await runAnalysis(); window.gc(); }); await page.waitForTimeout(500); leak.push({ heap: await page.evaluate(() => performance.memory.usedJSHeapSize / 1048576), data: await page.evaluate(DATA_MB), rss: chromeRss() }); }
       r.leak = leak;
     }
     r.h = h; r.size = info.size; r.flights = info.n; r.errs = errs; scal.push(r);
@@ -54,8 +64,8 @@ function writeLong(file, hours) {
   }
   await browser.close();
   console.log('■ 성능·부하·메모리');
-  console.log('  길이  파일(MB)  공통시간축          분석(s)  힙 증가(MB)  이착륙   탭 그리기(ms)');
-  for (const r of scal) console.log(`  ${String(r.h).padStart(3)} h  ${(r.size / 1048576).toFixed(0).padStart(7)}  ${String(r.hz).padStart(5)} Hz × ${String(r.N).padStart(9)}  ${(r.ta / 1000).toFixed(1).padStart(6)}  ${r.heap.toFixed(0).padStart(10)}   ${r.nTO}/${r.nLD}   ${Object.entries(r.tabs).map(([k, v]) => k + ' ' + v).join(', ')}`);
+  console.log('  길이  파일(MB)  공통시간축          분석(s)  자료 배열(MB)  이착륙   탭 그리기(ms)');
+  for (const r of scal) console.log(`  ${String(r.h).padStart(3)} h  ${(r.size / 1048576).toFixed(0).padStart(7)}  ${String(r.hz).padStart(5)} Hz × ${String(r.N).padStart(9)}  ${(r.ta / 1000).toFixed(1).padStart(6)}  ${r.dataMB.toFixed(0).padStart(12)}   ${r.nTO}/${r.nLD}   ${Object.entries(r.tabs).map(([k, v]) => k + ' ' + v).join(', ')}`);
   for (const r of scal) {
     ok(`${r.h} h: JS 오류 없음`, r.errs.length === 0, r.errs.join(' | '));
     ok(`${r.h} h: 이륙·착륙 ${r.flights}회 모두 판정`, r.nTO === r.flights && r.nLD === r.flights, `${r.nTO}/${r.nLD}`);
@@ -66,7 +76,10 @@ function writeLong(file, hours) {
   }
   const a = scal[0], z = scal[scal.length - 1];
   ok(`확장성: 12 h 분석 시간 ≤ 1 h 의 ${(z.h / a.h * 1.5).toFixed(0)}배 (선형의 1.5배 이내)`, z.ta <= a.ta * z.h / a.h * 1.5, `${(a.ta / 1000).toFixed(1)} s → ${(z.ta / 1000).toFixed(1)} s`);
-  const L = z.leak; ok(`누수: 12 h 분석 5회 반복 힙 증가 < 10%`, L && (L[4] - L[0]) / L[0] < 0.1, L ? L.map(x => x.toFixed(0)).join(' → ') + ' MB' : '');
+  const L = z.leak;
+  ok('누수: 12 h 분석 5회 반복 — 자료 배열 크기 그대로', L && Math.abs(L[4].data - L[0].data) < 1, L ? L.map(x => x.data.toFixed(0)).join(' → ') + ' MB' : '');
+  ok('누수: 12 h 분석 5회 반복 — JS 힙 증가 < 10%', L && (L[4].heap - L[0].heap) / L[0].heap < 0.1, L ? L.map(x => x.heap.toFixed(0)).join(' → ') + ' MB' : '');
+  ok('누수: 12 h 분석 5회 반복 — 브라우저 메모리(RSS) 2회째부터 증가 < 15%', L && (L[4].rss - L[1].rss) / L[1].rss < 0.15, L ? L.map(x => x.rss.toFixed(0)).join(' → ') + ' MB' : '');
   for (const x of results) console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.info ? '  (' + x.info + ')' : ''}`);
   const fail = results.filter(x => !x.ok).length;
   console.log(`\n합계: ${results.length - fail} 통과 / ${fail} 실패`);

@@ -1831,7 +1831,7 @@ function renderTrack() {
   if (!V.lat || !V.lon) { note($('#trkPlot'), '위도·경도 열을 지정하세요.'); note($('#trk3d'), ''); }
   else {
     clearNote($('#trkPlot'));
-    const idx = stepIdx(r.a, r.b, 60000), st = idx[1] - idx[0] || 1;
+    const idx = stepIdx(r.a, r.b, 30000), st = idx[1] - idx[0] || 1;
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
@@ -1841,7 +1841,7 @@ function renderTrack() {
     if (!alt) note($('#trk3d'), '고도 열이 없습니다.');
     else {
       clearNote($('#trk3d'));
-      const i3 = stepIdx(r.a, r.b, 20000);
+      const i3 = stepIdx(r.a, r.b, 8000);
       let lo = [Infinity, -Infinity], la = [Infinity, -Infinity], al = [Infinity, -Infinity];
       for (const i of i3) { const x = V.lon[i], y = V.lat[i], z = alt[i]; if (isFinite(x)) { lo = [Math.min(lo[0], x), Math.max(lo[1], x)]; la = [Math.min(la[0], y), Math.max(la[1], y)]; } if (isFinite(z)) al = [Math.min(al[0], z), Math.max(al[1], z)]; }
       const ex = Math.max(0.1, +$('#trkEx').value || 1);
@@ -1869,7 +1869,7 @@ function renderTrack() {
   // ③ 고도 프로필 (가로 = 이동 거리)
   if (!alt || !V.gs) { note($('#trkProf'), '고도·GS 열이 있어야 그립니다.'); return; }
   clearNote($('#trkProf'));
-  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, 40000);
+  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, 20000);
   const T = idx.length > 15000 ? 'scattergl' : 'scatter';
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
   const defs = { R: ['활주시작', 'triangle-up', '#188038'], L: ['이륙', 'diamond', '#e8710a'], C: ['이륙완료', 'star', '#f9ab00'], A: ['접근 기준높이', 'triangle-down', '#a142f4'], D: ['접지', 'x', '#d93025'], E: ['착륙활주 끝', 'square', FG()] };
@@ -1904,7 +1904,7 @@ function renderXY() {
   let j = 0;
   for (const sd of ['L', 'R']) for (const yk of S.xyAxes[sd].filter(k => V[k])) {
     const Y = V[yk], ya = sd === 'R' ? 'y2' : 'y', sym = SYM[j % SYM.length], nm = S.sig[yk].label;
-    const idx = stepIdx(r.a, r.b, 40000).filter(i => isFinite(X[i]) && isFinite(Y[i]));
+    const idx = stepIdx(r.a, r.b, 20000).filter(i => isFinite(X[i]) && isFinite(Y[i]));
     const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
     if (colorBy === 'time') data.push({ type: 'scattergl', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
       marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 1, color: '#9aa0a6' } });
