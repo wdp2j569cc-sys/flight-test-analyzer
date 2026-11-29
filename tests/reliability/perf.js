@@ -47,7 +47,8 @@ function writeLong(file, hours) {
       window.gc(); const m0 = performance.memory.usedJSHeapSize;
       const t0 = performance.now(); await runAnalysis(); const ta = performance.now() - t0;
       window.gc(); const m1 = performance.memory.usedJSHeapSize;
-      const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tabs[t] = Math.round(performance.now() - a); }
+      const idle = ms => new Promise(r => setTimeout(r, ms)); await idle(1500);       // 분석 끝의 개요 그리기가 끝난 뒤, 사람이 탭을 바꾸는 것처럼 하나씩
+      const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { showTab('map'); await idle(400); const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); tabs[t] = Math.round(performance.now() - a); }
       const rolls = S.ev.TO.map(e => e.rollGS), lds = S.ev.LD.map(e => e.rollGS);
       return { ta, heap: (m1 - m0) / 1048576, dataMB: 0, hz: S.grid.hz, N: S.grid.N, nTO: S.ev.TO.length, nLD: S.ev.LD.length, rollMin: Math.min(...rolls), rollMax: Math.max(...rolls), ldMin: Math.min(...lds), ldMax: Math.max(...lds), tabs, msg: $('#msg').textContent.slice(0, 80) };
     });
