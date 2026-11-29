@@ -2782,7 +2782,7 @@ function init() {
     }
     const v = e.target.dataset.mname; if (v === undefined) return;
     if (e.target.value.trim()) S.modeNames[v] = e.target.value.trim(); else delete S.modeNames[v];
-    saveLS('fta.modeNames', S.modeNames); renderModeTimes(); renderModes();
+    saveLS('fta.modeNames', S.modeNames); setTimeout(() => { renderModeTimes(); renderModes(); }, 0);
   });
   $('#mtRange').addEventListener('change', renderModeTimes);
   $('#mtMin').addEventListener('input', renderModeTimes);

@@ -442,7 +442,7 @@ function bindGeo() {
     else if (t.dataset.ason !== undefined) c.airspaces[+t.dataset.ason].on = t.checked;
     else if (t.id === 'asKind') { const isC = t.value === 'circle'; $('#asRadBox').style.display = isC ? '' : 'none'; return; }
     else return;
-    saveLS('fta.cfg', c); geoRefresh();
+    saveLS('fta.cfg', c); setTimeout(geoRefresh, 0);
   });
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;

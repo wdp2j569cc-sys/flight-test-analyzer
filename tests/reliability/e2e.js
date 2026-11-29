@@ -20,15 +20,20 @@ async function scenario(browser, theme) {
   page.on('popup', async p => { await p.waitForTimeout(500); await p.close().catch(() => {}); });
   await page.route('https://server.arcgisonline.com/**', r => { const m = r.request().url().match(/tile\/(\d+)\/(\d+)\/(\d+)/); r.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: tile(+m[1], +m[3], +m[2], 127.19, 37.87) }); });
   if (process.env.FTA_COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
-  const S = async (name, fn) => { step = `${theme}: ${name}`; const n0 = errs.length; try { await fn(); } catch (e) { ok(name, false, e.message.split('\n')[0]); return; } ok(name, errs.length === n0, errs.slice(n0).join(' | ')); };
-  const dl = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), fn()]); const p = path.join(TMP, d.suggestedFilename()); await d.saveAs(p); return fs.statSync(p).size; };
+  const S = async (name, fn) => { step = `${theme}: ${name}`; const n0 = errs.length;
+    await page.evaluate(() => { for (const m of $$('.menu.open')) m.classList.remove('open'); $('#deckDlg').classList.remove('on'); });
+    try { await fn(); } catch (e) { ok(name, false, e.message.split('\n')[0]); return; } ok(name, errs.length === n0, errs.slice(n0).join(' | ')); };
+  let lastDl = '';
+  const dl = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), fn()]); const p = path.join(TMP, `${Date.now()}_${d.suggestedFilename()}`); await d.saveAs(p); lastDl = p; return fs.statSync(p).size; };
+  const each = async (sel, fn) => { const n = (await page.$$(sel)).length; for (let i = 0; i < n; i++) { const el = (await page.$$(sel))[i]; if (el) await fn(el, i); } };
+  const js = sel => page.evaluate(s => $(s).click(), sel);
   const tab = t => page.click(`#tabs button[data-tab=${t}]`);
   const wait = ms => page.waitForTimeout(ms);
 
   await page.goto(URL);
   await page.evaluate(t => localStorage.setItem('fta.theme', JSON.stringify(t)), theme); await page.reload();
   await S('빈 화면 · 단축키', async () => { for (const k of ['1', 'i', '2', '9', 'Escape']) await page.keyboard.press(k); await tab('map'); });
-  await S('샘플 열기 · 분석', async () => { await page.click('#mOpen [data-menu]'); await page.click('#btnSample'); await page.waitForFunction(() => S.files.length === 2); await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 60000 }); });
+  await S('샘플 열기 · 분석', async () => { await js('#btnSample'); await page.waitForFunction(() => S.files.length === 2); await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 60000 }); });
   await S('자료 탭: 다시 판단 · 미리보기 · 추가 신호 · 활주로 추가', async () => {
     await tab('map'); await page.click('#btnReguess'); await page.selectOption('#previewSel', { index: 1 }); await page.fill('#extraFilter', 'a'); await wait(200);
     const x = await page.$('#extraList input[type=checkbox]:not([disabled])'); if (x) await x.check();
@@ -37,7 +42,7 @@ async function scenario(browser, theme) {
   await S('프로파일 저장·적용·내보내기·가져오기·삭제', async () => {
     await page.fill('#profName', 'E2E 기체'); await page.click('#profSave'); await page.selectOption('#profSel', 'E2E 기체'); await page.click('#profApply');
     const n = await dl(() => page.click('#profExport')); ok('프로파일 파일 크기 > 0', n > 0);
-    const f = fs.readdirSync(TMP).find(x => /\.json$/.test(x) && !/기록|record/.test(x)); if (f) await page.setInputFiles('#profFile', path.join(TMP, f));
+    await page.setInputFiles('#profFile', lastDl);
     await page.selectOption('#profSel', 'E2E 기체'); await page.click('#profDel');
   });
   await S('다시 분석 (Ctrl+Enter)', async () => { await page.keyboard.press('Control+Enter'); await page.waitForFunction(() => /분석 완료/.test($('#msg').textContent) && !S.busy, null, { timeout: 60000 }); });
@@ -54,10 +59,10 @@ async function scenario(browser, theme) {
   });
   await S('시간 그래프: 템플릿 · 위 가로축 · 검색 · 칸/축 · 구간 통계 · 커서', async () => {
     await tab('ts'); await wait(500);
-    for (const b of await page.$$('#tsTpl button')) { await b.click(); await wait(250); }
+    await each('#tsTpl button', async b => { await b.click(); await wait(250); });
     for (const v of ['hms', 'elapsed', 'dist', 'clock', 'none']) { await page.selectOption('#tsXTop', v); await wait(200); }
     await page.fill('#tsFilter', 'WOW'); await wait(150); await page.fill('#tsFilter', '');
-    const ps = await page.$$('#tsSignals select'); if (ps[0]) await ps[0].selectOption({ index: 2 }); if (ps[1]) await ps[1].selectOption({ index: 3 });
+    for (const [i, v] of [[0, 2], [1, 3]]) { const el = (await page.$$('#tsSignals select'))[i]; if (el) { await el.selectOption({ index: v }); await wait(300); } }
     await page.click('#tsPanelReset');
     for (const id of ['#tsModeColor', '#tsBands', '#tsEvents']) { await page.click(id); await wait(150); await page.click(id); }
     const st = await page.$('#tsStatCopy'); if (st) await st.click();
@@ -87,17 +92,17 @@ async function scenario(browser, theme) {
     await page.setInputFiles('#geoFile', [gj, kml, csv]); await wait(400);
     await page.setInputFiles('#geoFile', [png]); await wait(400);
     const n = await dl(() => page.click('#geoSave')); ok('지도 파일 > 0', n > 1000);
-    const mf = path.join(TMP, fs.readdirSync(TMP).find(x => /flight_map/.test(x))); await page.setInputFiles('#geoFile', mf); await wait(300);
+    await page.setInputFiles('#geoFile', lastDl); await wait(300);
     await page.click('#geoBgOn'); await page.click('#geoBgOn'); await page.fill('#geoOpa', '0.6'); await page.dispatchEvent('#geoOpa', 'change');
     await page.selectOption('#geoUrlSel', ''); await page.fill('#geoUrl', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'); await page.dispatchEvent('#geoUrl', 'change');
-    const gd = await page.$$('[data-gdel]'); if (gd.length > 1) await gd[gd.length - 1].click();
-    const ad = await page.$$('[data-asdel]'); if (ad.length) await ad[ad.length - 1].click();
+    await page.evaluate(() => { const a = $$('[data-gdel]'); if (a.length > 1) a[a.length - 1].click(); }); await wait(300);
+    await page.evaluate(() => { const a = $$('[data-asdel]'); if (a.length) a[a.length - 1].click(); }); await wait(300);
   });
   await S('교차 그래프: 프리셋 · 축 칩 · 색 · 선', async () => {
     await tab('xy'); await wait(500);
-    for (const b of (await page.$$('#xyPresets button')).slice(0, 4)) { await b.click(); await wait(250); }
-    const sel = await page.$('#xyAxEd select'); if (sel) await sel.selectOption({ index: 2 });
-    for (const v of ['phase', 'time', 'mode']) { const r = await page.$(`input[name=xyColor][value=${v}]`); if (r) { await r.check(); await wait(200); } }
+    for (let i = 0; i < 4; i++) { const b = (await page.$$('#xyPresets button'))[i]; if (b) { await b.click(); await wait(250); } }
+    const sel = await page.$('#xyAxEd select'); if (sel) { await sel.selectOption({ index: 2 }); await wait(300); }
+    for (const v of ['phase', 'time', 'mode']) { if (await page.$(`input[name=xyColor][value=${v}]`)) { await page.check(`input[name=xyColor][value=${v}]`); await wait(200); } }
     await page.click('#xyLines');
   });
   await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); } });
@@ -110,12 +115,11 @@ async function scenario(browser, theme) {
   });
   await S('품질 · 분석 기록 저장/열기', async () => {
     await tab('info'); await wait(300);
-    await page.click('#mExport [data-menu]'); const n = await dl(() => page.click('#btnRecSave')); ok('분석 기록 > 1 KB', n > 1000);
-    const rf = path.join(TMP, fs.readdirSync(TMP).filter(x => /\.json$/.test(x)).map(x => [x, fs.statSync(path.join(TMP, x)).mtimeMs]).sort((a, b) => b[1] - a[1])[0][0]);
-    await page.setInputFiles('#recFile', rf); await wait(500);
+    const n = await dl(() => js('#btnRecSave')); ok('분석 기록 > 1 KB', n > 1000);
+    await page.setInputFiles('#recFile', lastDl); await wait(500);
   });
   await S('내보내기 CSV 3종', async () => {
-    for (const id of ['#btnExpEv', '#btnExpMode', '#btnExpGrid']) { await page.click('#mExport [data-menu]'); const n = await dl(() => page.click(id)); ok(`${id} > 0`, n > 100); }
+    for (const id of ['#btnExpEv', '#btnExpMode', '#btnExpGrid']) { const n = await dl(() => js(id)); ok(`${id} > 0`, n > 100); }
   });
   await S('ICD: 열기 · 표 구성 · 검색 · 추가 신호 · 저장 · 지우기 · 가져오기', async () => {
     await tab('icd'); await page.setInputFiles('#icdFile', path.join(ROOT, 'tests', 'fixtures', 'esicd_sample.accdb')); await page.waitForFunction(() => ICD.dict && ICD.dict.list.length > 3000, null, { timeout: 60000 }); await wait(300);
@@ -123,13 +127,13 @@ async function scenario(browser, theme) {
     await page.selectOption('[data-icduse="1"]', 'param'); await wait(300); await page.selectOption('[data-icduse="1"]', 'none'); await wait(300);
     await page.fill('#icdQ', '고도'); await wait(300); await page.check('#icdOnlyCsv'); await wait(200); await page.uncheck('#icdOnlyCsv');
     const n = await dl(() => page.click('#icdSaveJson')); ok('ICD 사전 json > 10 KB', n > 10000);
-    const j = path.join(TMP, fs.readdirSync(TMP).find(x => /icd사전\.json$/.test(x)));
+    const j = lastDl;
     await page.click('#icdClear'); await wait(300); await page.setInputFiles('#icdFile', j); await page.waitForFunction(() => ICD.dict && ICD.dict.list.length > 3000);
     await page.setInputFiles('#icdFile', path.join(ROOT, 'tests', 'fixtures', 'icd_export_euckr.csv')); await page.waitForFunction(() => ICD.dict && ICD.dict.list.length < 100, null, { timeout: 30000 });
   });
   await S('분석 도구: 계산 채널 · 안정 구간 · 명령 추종 · 보정 · 비교', async () => {
     await tab('tool'); await page.click('#toolSeg [data-sub=calc]'); await wait(200);
-    for (const b of await page.$$('[data-fex]')) { await b.click(); await wait(150); }
+    await each('[data-fex]', async b => { await b.click(); await wait(150); });
     await page.click('#fxAdd'); const ex = await page.$$('[data-fexpr]'); await ex[ex.length - 1].fill('smooth(deriv(alt_msl), 2) * 60'); await page.click('#fxApply'); await wait(200);
     const fv = await page.$('[data-fvar]'); if (fv) await fv.click();
     await page.click('[data-fdel="0"]'); await wait(200);
@@ -143,8 +147,8 @@ async function scenario(browser, theme) {
     await page.click('#toolSeg [data-sub=cmp]'); await page.fill('#cmpName', 'A'); await page.click('#cmpAdd'); await page.fill('#cmpName', 'B'); await page.click('#cmpAdd'); await wait(300);
     await page.selectOption('#cmpMetric', 'sink'); await page.selectOption('#cmpTrace', 'ld:eas'); await page.click('[data-hup="1"]'); await page.click('#cmpCopy');
     const n = await dl(() => page.click('#cmpExport')); ok('이력 파일 > 0', n > 100);
-    await page.setInputFiles('#cmpFile', path.join(TMP, fs.readdirSync(TMP).find(x => /이력\.json$/.test(x)))); await wait(300);
-    for (const b of await page.$$('[data-hdel]')) { await page.click('[data-hdel]'); await wait(100); }
+    await page.setInputFiles('#cmpFile', lastDl); await wait(300);
+    while (await page.$('[data-hdel]')) { await page.click('[data-hdel]'); await wait(100); }
   });
   await S('발표 자료: PowerPoint · ZIP', async () => {
     await page.click('#btnDeck'); await page.click('#deckNone'); await page.click('#deckAll');

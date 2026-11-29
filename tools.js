@@ -566,7 +566,7 @@ function bindTool() {
   });
   root.addEventListener('change', async e => {
     const t = e.target, c = S.cfg;
-    if (t.dataset.corr !== undefined) { c.corr = Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }); saveLS('fta.cfg', c); return renderCorr(); }
+    if (t.dataset.corr !== undefined) { c.corr = Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }); saveLS('fta.cfg', c); setTimeout(renderCorr, 0); return; }
     if (t.id === 'cmpMetric' || t.id === 'cmpTrace') { TOOL.cmpMetric = $('#cmpMetric').value; TOOL.cmpTrace = $('#cmpTrace').value; return drawCmp(); }
     if (t.id === 'cmpFile') {
       let n = 0;
