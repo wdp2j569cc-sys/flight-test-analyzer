@@ -35,5 +35,10 @@ const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(__dirname, 'ou
   console.log(`\n■ 동적 시험 커버리지 (브라우저 페이지 ${files.length}개 합산)`);
   console.log('  파일          구문(Statement)       분기(Branch)          함수(Function)');
   for (const [k, s] of Object.entries(sum)) console.log(`  ${k.padEnd(12)}  ${String(s.statements.pct + '%').padStart(7)} (${s.statements.covered}/${s.statements.total})`.padEnd(38) + `${String(s.branches.pct + '%').padStart(7)} (${s.branches.covered}/${s.branches.total})`.padEnd(22) + `${String(s.functions.pct + '%').padStart(7)} (${s.functions.covered}/${s.functions.total})`);
+  // 한 번도 실행되지 않은 함수
+  const miss = [];
+  for (const f of map.files()) { const fc = map.fileCoverageFor(f).toJSON(); for (const [id, n] of Object.entries(fc.f)) if (!n) { const fn = fc.fnMap[id]; miss.push(`${path.basename(f)}:${fn.loc.start.line} ${fn.name}`); } }
+  fs.writeFileSync(path.join(OUT, 'coverage-missed-functions.txt'), miss.join('\n') + '\n');
+  console.log(`  실행되지 않은 함수 ${miss.length}개: out/coverage-missed-functions.txt`);
   console.log('  자세히: tests/reliability/out/coverage-html/index.html');
 })();
