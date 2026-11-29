@@ -95,7 +95,7 @@ function checkCore(r, opt = {}) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = require('./reliability/covhook').wrap(await chromium.launch(), 'run');
   const base = makeFlight();
   const main = [['flight.csv', toCsv(base)]];
   let r;

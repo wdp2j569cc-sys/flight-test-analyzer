@@ -55,10 +55,11 @@ function parseCoordLine(line) {
   const parts = s.split(/[\s,;]+/).filter(Boolean);
   if (parts.length === 6 && parts.every(x => /^\d+(\.\d+)?$/.test(x))) return ok(parseAngle(parts.slice(0, 3).join(' '), false), parseAngle(parts.slice(3).join(' '), true));   // 37 30 15 127 05 10
   if (parts.length === 4 && parts.every(x => /^\d+(\.\d+)?$/.test(x))) return ok(parseAngle(parts.slice(0, 2).join(' '), false), parseAngle(parts.slice(2).join(' '), true));   // 37 30.25 127 05.17
-  if (parts.length < 2 || parts.length > 3) return null;                  // 10진수 두 개 (KML 은 경도,위도,고도)
+  if (parts.length < 2 || parts.length > 3) return null;
   let a = parseAngle(parts[0], true), b = parseAngle(parts[1], true);
   if (!isFinite(a) || !isFinite(b)) return null;
-  if (Math.abs(a) > 90 && Math.abs(b) <= 90) [a, b] = [b, a];
+  // 세 값(경도,위도,고도)은 KML·GeoJSON 순서. 두 값은 위도,경도 — 단 첫 값이 90 을 넘으면 경도로 봄
+  if (parts.length === 3 || (Math.abs(a) > 90 && Math.abs(b) <= 90)) [a, b] = [b, a];
   return ok(a, b);
 }
 function parseCoords(text) { return String(text || '').split(/\r?\n/).map(parseCoordLine).filter(Boolean); }

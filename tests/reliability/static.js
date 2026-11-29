@@ -1,0 +1,153 @@
+'use strict';
+/* 정적 시험: node tests/reliability/static.js
+ *  1) 코딩 규칙 (ESLint: 결함 가능 규칙 · 보안 규칙)
+ *  2) 코드 지표: 함수별 순환 복잡도, 중첩 깊이, 매개변수, 함수 길이
+ *  3) 파일 사이 전역 이름 충돌 (모든 파일이 같은 전역 공간을 씀 — 뒤에 읽힌 파일이 앞 파일의 함수를 덮어씀)
+ *  4) 화면 HTML 주입 경로 점검: innerHTML·outerHTML·document.write 에 들어가는 값마다 esc() 등으로 처리됐는지 추적
+ *  5) 코드 실행 함수(eval · new Function · setTimeout 문자열) 사용
+ * 결과: tests/reliability/out/static.json, 화면 요약. 기준을 넘는 결함이 있으면 종료 코드 1. */
+const fs = require('fs'), path = require('path');
+const { Linter } = require('eslint');
+const espree = require('espree');
+const globals = require('globals');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const FILES = ['params.js', 'icd.js', 'geo.js', 'pptx.js', 'tools.js', 'app.js'];          // index.html 이 읽는 순서
+const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
+const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+
+const src = Object.fromEntries(FILES.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+const parse = code => espree.parse(code, { ecmaVersion: 2024, sourceType: 'script', loc: true, range: true });
+
+/* ---- 3) 전역 이름 ---- */
+const topNames = {};
+for (const f of FILES) {
+  for (const n of parse(src[f]).body) {
+    const names = n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration' ? [n.id.name] : n.type === 'VariableDeclaration' ? n.declarations.flatMap(d => d.id.type === 'Identifier' ? [d.id.name] : []) : [];
+    for (const x of names) (topNames[x] = topNames[x] || []).push(`${f}:${n.loc.start.line}`);
+  }
+}
+const collisions = Object.entries(topNames).filter(([, w]) => w.length > 1);
+
+/* ---- 1·2) ESLint ---- */
+const sharedOf = f => Object.fromEntries(Object.entries(topNames).filter(([, w]) => w.some(x => !x.startsWith(f + ':'))).map(([k]) => [k, 'writable']));   // 다른 파일이 만든 이름만
+const RULES_DEFECT = {
+  'no-undef': 'error', 'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' }], 'no-unreachable': 'error', 'no-fallthrough': 'error',
+  'no-dupe-keys': 'error', 'no-dupe-else-if': 'error', 'no-duplicate-case': 'error', 'no-self-compare': 'error', 'no-self-assign': 'error', 'no-loss-of-precision': 'error',
+  'use-isnan': 'error', 'valid-typeof': 'error', 'no-unsafe-finally': 'error', 'no-cond-assign': ['error', 'except-parens'], 'no-constant-condition': ['error', { checkLoops: false }],
+  'no-redeclare': 'error', 'no-shadow-restricted-names': 'error', 'no-sparse-arrays': 'error', 'no-unsafe-negation': 'error', 'no-compare-neg-zero': 'error', 'no-func-assign': 'error',
+  'no-inner-declarations': 'error', 'no-irregular-whitespace': 'error', 'no-unmodified-loop-condition': 'error', 'no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+  'array-callback-return': 'error', 'no-async-promise-executor': 'error', 'no-promise-executor-return': 'error', 'no-unsafe-optional-chaining': 'error', 'no-empty-character-class': 'error',
+  'no-invalid-regexp': 'error', 'no-control-regex': 'off', 'no-misleading-character-class': 'error', 'no-useless-backreference': 'error', 'no-unused-private-class-members': 'error',
+  'no-empty': ['warn', { allowEmptyCatch: true }], 'no-shadow': ['warn', { builtinGlobals: false, hoist: 'never' }],
+};
+const RULES_SECURITY = { 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error', 'no-script-url': 'error' };
+const RULES_METRIC = { complexity: ['warn', 0], 'max-depth': ['warn', LIMITS.depth], 'max-params': ['warn', LIMITS.params], 'max-lines-per-function': ['warn', { max: LIMITS.lines, skipBlankLines: true, skipComments: true }] };
+const linter = new Linter({ configType: 'flat' });
+const cfg = (rules, f) => [{ languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: Object.assign({}, globals.browser, VENDOR_GLOBALS, sharedOf(f)) }, rules }];
+
+const lint = {}, fnStats = [];
+for (const f of FILES) {
+  const def = linter.verify(src[f], cfg(Object.assign({}, RULES_DEFECT, RULES_SECURITY), f), f);
+  const met = linter.verify(src[f], cfg(RULES_METRIC, f), f);
+  lint[f] = def.map(m => ({ line: m.line, rule: m.ruleId, sev: m.severity === 2 ? 'error' : 'warn', msg: m.message }));
+  for (const m of met) {
+    if (m.ruleId === 'complexity') { const c = +(m.message.match(/complexity of (\d+)/) || [])[1]; const nm = (m.message.match(/^(.*?) has a complexity/) || [])[1] || '?'; fnStats.push({ file: f, line: m.line, name: nm, complexity: c }); }
+    else lint[f].push({ line: m.line, rule: m.ruleId, sev: 'metric', msg: m.message });
+  }
+}
+
+/* ---- 4) HTML 주입 경로 ---- */
+const SAFE_CALL = new Set(['esc', 'xesc', 'f', 'fmtT', 'fmtClock', 'hms', 'fmtDur', 'fmtSize', 'modeColor', 'hexA', 'icdMsg', 'Number', 'parseInt', 'parseFloat', 'isFinite', 'toFixed', 'toPrecision', 'toLocaleString',
+  'round', 'floor', 'ceil', 'abs', 'min', 'max', 'sqrt', 'hypot', 'sign', 'trunc', 'headerOptions', 'tmapOptions', 'sigOpts', 'steadyTable', 'trackResultHtml', 'inp', 'cell', 'chips', 'kv', 'kp', 'row', 'pt', 'fig', 'cfgRow', 'opt']);
+// 위 목록의 '…Options·…Table·…Html' 처럼 HTML 을 만드는 함수는 그 함수 안에서 같은 점검을 따로 받음 (아래 sinks 에 같이 잡힘)
+const SAFE_MEMBER = new Set(['length', 'n', 'k', 'size', 'hz', 'N', 'dt', 'id', 'i', 'cols', 'rows']);
+const sinks = [], unknown = [];
+function txt(f, n) { return src[f].slice(n.range[0], n.range[1]).replace(/\s+/g, ' ').slice(0, 110); }
+function classify(f, n, fnMap) {
+  if (!n) return;
+  switch (n.type) {
+    case 'Literal': return;
+    case 'TemplateLiteral': n.expressions.forEach(e => classify(f, e, fnMap)); return;
+    case 'BinaryExpression': if (n.operator === '+') { classify(f, n.left, fnMap); classify(f, n.right, fnMap); } return;     // 비교·산술 결과는 숫자/불
+    case 'ConditionalExpression': classify(f, n.consequent, fnMap); classify(f, n.alternate, fnMap); return;
+    case 'LogicalExpression': classify(f, n.left, fnMap); classify(f, n.right, fnMap); return;
+    case 'UnaryExpression': case 'UpdateExpression': return;
+    case 'CallExpression': {
+      const c = n.callee, name = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : '';
+      if (SAFE_CALL.has(name)) return;
+      if (name === 'join' || name === 'concat' || name === 'slice' || name === 'trim') { classify(f, c.object, fnMap); n.arguments.forEach(a => classify(f, a, fnMap)); return; }
+      if (name === 'map' || name === 'flatMap' || name === 'filter') { classify(f, c.object.type === 'Identifier' ? null : c.object.type === 'CallExpression' ? c.object : null, fnMap); const cb = n.arguments[0];
+        if (cb && /Function/.test(cb.type)) { if (cb.body.type === 'BlockStatement') walkReturns(f, cb.body, fnMap); else classify(f, cb.body, fnMap); } return; }
+      if (name === 'replace' && c.object) { classify(f, c.object, fnMap); return; }
+      if (name === 'repeat') return;
+      if (c.type === 'Identifier' && fnMap[c.name]) return;           // 이 파일의 함수: 그 안의 HTML 은 따로 점검
+      unknown.push({ file: f, line: n.loc.start.line, expr: txt(f, n) }); return;
+    }
+    case 'MemberExpression': if (!n.computed && SAFE_MEMBER.has(n.property.name)) return; unknown.push({ file: f, line: n.loc.start.line, expr: txt(f, n) }); return;
+    case 'ArrayExpression': n.elements.forEach(e => classify(f, e, fnMap)); return;
+    default: unknown.push({ file: f, line: n.loc.start.line, expr: txt(f, n) });
+  }
+}
+function walkReturns(f, node, fnMap) { if (!node || typeof node !== 'object') return; if (node.type === 'ReturnStatement') return classify(f, node.argument, fnMap); if (/Function/.test(node.type)) return;
+  for (const k in node) { const v = node[k]; if (k === 'parent' || k === 'loc' || k === 'range') continue; if (Array.isArray(v)) v.forEach(x => walkReturns(f, x, fnMap)); else if (v && typeof v.type === 'string') walkReturns(f, v, fnMap); } }
+for (const f of FILES) {
+  const ast = parse(src[f]), fnMap = {};
+  (function collect(n) { if (!n || typeof n !== 'object') return; if (n.type === 'FunctionDeclaration') fnMap[n.id.name] = 1; if (n.type === 'VariableDeclarator' && n.init && /Function/.test(n.init.type)) fnMap[n.id.name] = 1;
+    for (const k in n) { if (k === 'loc' || k === 'range') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(collect); else if (v && typeof v.type === 'string') collect(v); } })(ast);
+  (function walk(n) {
+    if (!n || typeof n !== 'object') return;
+    const sinkAssign = n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && !n.left.computed && /^(innerHTML|outerHTML)$/.test(n.left.property.name);
+    const sinkCall = n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && /^(write|insertAdjacentHTML)$/.test(n.callee.property.name);
+    if (sinkAssign || sinkCall) {
+      sinks.push({ file: f, line: n.loc.start.line, kind: sinkAssign ? n.left.property.name : n.callee.property.name });
+      const before = unknown.length;
+      classify(f, sinkAssign ? n.right : n.arguments[n.arguments.length - 1], fnMap);
+      for (let i = before; i < unknown.length; i++) unknown[i].sink = `${f}:${n.loc.start.line}`;
+    }
+    for (const k in n) { if (k === 'loc' || k === 'range') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); }
+  })(ast);
+  // HTML 을 돌려주는 도우미 함수 안의 템플릿도 점검
+  (function walkFns(n) {
+    if (!n || typeof n !== 'object') return;
+    if ((n.type === 'FunctionDeclaration' || (n.type === 'VariableDeclarator' && n.init && /Function/.test(n.init.type))) && /(Html|Table|Options|Opts|Chips|row|kv|kp|cell|inp|fig|pt)$/.test((n.id && n.id.name) || '')) {
+      const body = n.type === 'FunctionDeclaration' ? n.body : n.init.body;
+      const before = unknown.length;
+      if (body.type === 'BlockStatement') walkReturns(f, body, fnMap); else classify(f, body, fnMap);
+      for (let i = before; i < unknown.length; i++) unknown[i].sink = `${f}:${n.loc.start.line} (${n.id.name}())`;
+    }
+    for (const k in n) { if (k === 'loc' || k === 'range') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(walkFns); else if (v && typeof v.type === 'string') walkFns(v); }
+  })(ast);
+}
+
+/* ---- 5) 코드 실행 함수 ---- */
+const execUse = [];
+for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (/\beval\s*\(|new Function\s*\(|setTimeout\s*\(\s*['"`]|setInterval\s*\(\s*['"`]/.test(l)) execUse.push(`${f}:${i + 1}`); });
+
+/* ---- 지표 ---- */
+const loc = Object.fromEntries(FILES.map(f => { const L = src[f].split('\n'); const code = L.filter(l => l.trim() && !/^\s*(\/\/|\/\*|\*)/.test(l)).length; const com = L.filter(l => /^\s*(\/\/|\/\*|\*)/.test(l) || /\/\/ |\/\* /.test(l)).length; return [f, { lines: L.length, code, comment: com }]; }));
+const cx = fnStats.map(x => x.complexity).sort((a, b) => a - b);
+const pct = q => cx[Math.min(cx.length - 1, Math.floor(q * cx.length))];
+const over = fnStats.filter(x => x.complexity > LIMITS.complexity).sort((a, b) => b.complexity - a.complexity);
+const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
+const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
+const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
+const result = { when: new Date().toISOString(), files: FILES, loc, limits: LIMITS,
+  functions: { n: fnStats.length, mean: +(cx.reduce((a, b) => a + b, 0) / cx.length).toFixed(2), median: pct(0.5), p90: pct(0.9), max: cx[cx.length - 1], over: over.length, overList: over },
+  lint: { errors, warns, metric: metricMsgs }, collisions, sinks: sinks.length, unknownHtml: unknown, execUse };
+fs.writeFileSync(path.join(OUT, 'static.json'), JSON.stringify(result, null, 1));
+
+console.log('■ 정적 시험');
+console.log(`  대상 ${FILES.length}개 파일, ${Object.values(loc).reduce((a, x) => a + x.lines, 0)}줄 (코드 ${Object.values(loc).reduce((a, x) => a + x.code, 0)}), 함수 ${fnStats.length}개`);
+console.log(`  코딩 규칙 위반: 오류 ${errors.length}, 경고 ${warns.length}`);
+for (const e of errors.slice(0, 40)) console.log(`    ✖ ${e.file}:${e.line} [${e.rule}] ${e.msg}`);
+for (const e of warns.slice(0, 20)) console.log(`    △ ${e.file}:${e.line} [${e.rule}] ${e.msg}`);
+console.log(`  순환 복잡도: 평균 ${result.functions.mean}, 중앙 ${result.functions.median}, 90% ${result.functions.p90}, 최대 ${result.functions.max}, 기준(${LIMITS.complexity}) 초과 ${over.length}개`);
+for (const o of over.slice(0, 30)) console.log(`    · ${o.file}:${o.line} ${o.name} = ${o.complexity}`);
+console.log(`  기타 지표 초과(깊이 ${LIMITS.depth}·매개변수 ${LIMITS.params}·길이 ${LIMITS.lines}): ${metricMsgs.length}건`);
+for (const m of metricMsgs.slice(0, 30)) console.log(`    · ${m.file}:${m.line} [${m.rule}] ${m.msg}`);
+console.log(`  파일 사이 전역 이름 충돌: ${collisions.length}건`); for (const [n, w] of collisions) console.log(`    ✖ ${n}: ${w.join(', ')}`);
+console.log(`  HTML 주입 지점 ${sinks.length}곳, 처리 확인 안 된 값 ${unknown.length}개 (out/static.json 의 unknownHtml — 하나씩 검토)`);
+console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? execUse.join(', ') : '없음'}`);
+process.exit(errors.length || collisions.length ? 1 : 0);

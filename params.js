@@ -286,7 +286,6 @@ function stanagCandidates(F, fi, refOf, exclude, skip) {
     if (H.unit && P.qty && H.unit[0] === P.qty) { unit = H.unit[1]; why.push(`이름의 단위 ${unit}`); }   // 열 이름에 단위가 있으면 그것을 따름
     else if (!isFile && P.qty) {
       // STANAG 파일로 보기 어려운데 단위 표시도 없음: 위경도만 값으로 rad/deg 추정, 나머지는 일반 기본 단위
-      const st = colStats(F.sample || [], ci);
       if (key === 'lat' || key === 'lon') { unit = 'deg'; llAuto = true; why.push('단위 표시 없음 → 위도·경도 두 열의 값으로 deg/rad 판단'); }
       else { unit = Object.keys(UNITS[P.qty].list)[0]; why.push(`단위 표시 없음 → ${unit} 로 봄(다르면 바꾸세요)`); pri -= 2; }
     }

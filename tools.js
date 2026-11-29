@@ -178,7 +178,8 @@ function findSteady(crit, minDur, opts = {}) {
   for (let l = 0; l < N; l++) {
     if (r < l) { r = l; dq.forEach(d => { d.mx.length = d.mn.length = 0; d.hx = d.hn = 0; }); }
     if (!ok(l)) continue;
-    while (r < N && ok(r) && (!modeArr || modeArr[r] === modeArr[l])) {
+    const sameMode = i => !modeArr || modeArr[i] === modeArr[l];
+    while (r < N && ok(r) && sameMode(r)) {
       let fits = true;
       for (let c = 0; c < crit.length; c++) {
         const d = dq[c], y = crit[c].Y[r];

@@ -66,8 +66,9 @@ function icdNum(x) {
   if (x === null || x === undefined || x === '') return NaN;
   if (typeof x === 'number') return x;
   let s = String(x).trim().replace(/\s+/g, '');
-  if (/^[-+]?\d+,\d+$/.test(s) && !/^[-+]?\d{1,3},\d{3}$/.test(s)) s = s.replace(',', '.');      // 0,5 (쉼표 소수점)
-  else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');                  // 1,000 (천 단위)
+  const thou = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s);                                     // 1,000 · 12,345,678 (천 단위; 0 으로 시작하면 아님)
+  if (thou) s = s.replace(/,/g, '');
+  else if (/^[-+]?\d+,\d+$/.test(s)) s = s.replace(',', '.');                                      // 0,5 · 0,139 · 12,5 (쉼표 소수점)
   if (/^0x[0-9a-f]+$/i.test(s)) return parseInt(s, 16);                                           // 0x10
   let m = s.match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\/2\^\(?([-+]?\d+)\)?$/i); if (m) return +m[1] / Math.pow(2, +m[2]);   // 180/2^15 (BNR)
   m = s.match(/^([-+]?\d*\.?\d+)\s*\/\s*([-+]?\d*\.?\d+)$/); if (m) return +m[1] / +m[2];          // 1/1024
@@ -112,7 +113,7 @@ async function icdOpen(fileList) {
       } else {                                      // 내보낸 CSV/TSV/TXT 표: 파일 하나 = 표 하나
         let text = new TextDecoder(S.cfg.enc || 'utf-8').decode(buf);
         if (text.includes('�') && (S.cfg.enc || 'utf-8') === 'utf-8') text = new TextDecoder('euc-kr').decode(buf);   // 한글 Access 내보내기는 흔히 EUC-KR
-        const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
         if (!lines.length) continue;
         const d = delimOf(lines[0]);
         const cols = splitQuoted(lines[0], d).map(s => s.trim());
@@ -223,7 +224,7 @@ function icdDescLabel(h) { const e = icdFind(h); return e && e.d ? e.d : ''; }
 /* ---------- 저장 (IndexedDB: 크기 제한이 넉넉함) ---------- */
 function idb() {
   return new Promise((res, rej) => {
-    if (!window.indexedDB) return rej(new Error('IndexedDB 없음'));
+    if (!window.indexedDB) { rej(new Error('IndexedDB 없음')); return; }
     const q = indexedDB.open('fta', 1);
     q.onupgradeneeded = () => q.result.createObjectStore('kv');
     q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);

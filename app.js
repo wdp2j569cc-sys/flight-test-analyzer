@@ -34,11 +34,41 @@ const DEF_CFG = {
   runways: [], cfgVer: 4, icdScale: false,
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
 };
+/* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
+ * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
+const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'],
+  enc: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'] };
+function cleanCfg(c0) {
+  const c = Object.assign({}, DEF_CFG, c0 && typeof c0 === 'object' ? c0 : {});
+  const name = v => String(v ?? '').replace(/[<>"&]/g, '').slice(0, 60), numTxt = v => String(v ?? '').replace(/[^0-9.+\-eE]/g, '').slice(0, 30);
+  const num = (v, d) => { const x = typeof v === 'string' && v.trim() === '' ? NaN : +v; return isFinite(x) ? x : d; };
+  for (const [k, d] of Object.entries(DEF_CFG)) {
+    if (typeof d === 'number') c[k] = num(c[k], d);
+    else if (typeof d === 'boolean') c[k] = !!c[k];
+    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, 500);
+  }
+  for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
+  c.atoMode = c.atoMode === '' || c.atoMode === null || c.atoMode === undefined ? '' : String(num(c.atoMode, '')).slice(0, 12);
+  if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
+  c.tileAttr = name(c.tileAttr).slice(0, 200);
+  c.runways = (Array.isArray(c.runways) ? c.runways : []).filter(r => r && typeof r === 'object').slice(0, 50)
+    .map(r => ({ name: name(r.name), lat1: numTxt(r.lat1), lon1: numTxt(r.lon1), lat2: numTxt(r.lat2), lon2: numTxt(r.lon2), n1: name(r.n1), n2: name(r.n2) }));
+  c.airspaces = (Array.isArray(c.airspaces) ? c.airspaces : []).map(cleanAirspace).filter(Boolean);
+  if (c.formulas !== undefined) c.formulas = (Array.isArray(c.formulas) ? c.formulas : []).filter(x => x && typeof x === 'object').slice(0, 200)
+    .map(x => ({ name: String(x.name ?? '').replace(/[^\w가-힣]/g, '_').slice(0, 40), unit: name(x.unit).slice(0, 20), expr: String(x.expr ?? '').slice(0, 1000), on: x.on !== false }));
+  if (c.corr !== undefined) c.corr = Object.fromEntries(Object.entries(c.corr && typeof c.corr === 'object' ? c.corr : {}).map(([k, v]) => [k, v === '' ? '' : num(v, '')]));
+  if (c.steady !== undefined) { const t = c.steady && typeof c.steady === 'object' ? c.steady : {};
+    c.steady = { crit: (Array.isArray(t.crit) ? t.crit : []).map(x => ({ k: String(x && x.k || ''), tol: num(x && x.tol, 0), on: !!(x && x.on) })), minDur: num(t.minDur, 10), air: t.air !== false, sameMode: !!t.sameMode,
+      out: (Array.isArray(t.out) ? t.out : []).map(String) }; }
+  if (c.trackPairs !== undefined) c.trackPairs = (Array.isArray(c.trackPairs) ? c.trackPairs : []).filter(x => x && typeof x === 'object')
+    .map(x => ({ cmd: String(x.cmd || ''), act: String(x.act || ''), band: num(x.band, 0), stepMin: x.stepMin === '' || x.stepMin === undefined ? '' : num(x.stepMin, ''), wrap: !!x.wrap, air: x.air !== false, mode: x.mode === '' || x.mode === undefined ? '' : String(num(x.mode, '')) }));
+  return c;
+}
 
 const S = {
   files: [], map: {}, tmap: {}, extras: [],
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
-  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; return Object.assign({}, DEF_CFG, c); })(),
+  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; return cleanCfg(c); })(),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null),
   tsSel: null, tsModeSel: null, tsRange: null,
@@ -145,7 +175,7 @@ async function extractPairs(F, pairs, prog) {
     rest = last ? '' : ls.pop();
     for (let i = 0; i < ls.length; i++) doLine(ls[i]);
     prog(Math.min(1, (pos + CHUNK) / Math.max(1, size)));
-    await new Promise(r => setTimeout(r, 0));     // 화면 갱신(진행률)
+    await new Promise(r => { setTimeout(r, 0); });     // 화면 갱신(진행률)
     if (last) break;
   }
   F.rowCount = rows;
@@ -842,7 +872,7 @@ function renderProfileUI() {
 }
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
-  if (p.cfg) S.cfg = Object.assign({}, DEF_CFG, p.cfg, { enc: S.cfg.enc });
+  if (p.cfg) S.cfg = cleanCfg(Object.assign({}, p.cfg, { enc: S.cfg.enc }));
   if ((S.cfg.cfgVer || 0) < 4 && S.cfg.rwy1Lat) S.cfg.runways = [{ name: '', lat1: S.cfg.rwy1Lat, lon1: S.cfg.rwy1Lon, lat2: S.cfg.rwy2Lat, lon2: S.cfg.rwy2Lon, n1: S.cfg.rwy1Name || '', n2: S.cfg.rwy2Name || '' }];
   S.cfg.cfgVer = 4;
   saveLS('fta.cfg', S.cfg);
@@ -858,7 +888,7 @@ async function applyProfile(p) {
   if (S.files.length) {
     await Promise.all(S.files.map(parseFile));
     resetMapping(); for (const F of S.files) { F.tcol = ''; F.toff = 0; }
-    for (const F of S.files) { const sv = p.mapping || {}; F.tcol = (sv.ftime || []).find(h => F.headers.includes(h)) || ''; F.toff = F.tcol && sv.foff && isFinite(sv.foff[F.tcol]) ? sv.foff[F.tcol] : 0; }
+    for (const F of S.files) { const sv = p.mapping || {}; F.tcol = (sv.ftime || []).find(h => F.headers.includes(h)) || ''; F.toff = F.tcol && sv.foff && isFinite(sv.foff[F.tcol]) ? +sv.foff[F.tcol] : 0; }
     filesChanged(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다. 열 지정을 확인하고 분석하세요.`);
   } else msg(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다.`, 'ok');
 }
@@ -971,7 +1001,7 @@ function renderQuality() {
 }
 
 /* ---------- 보고서: 분석 정보·품질·비행시간·이착륙 결과·조종방식 시간표·그림을 한 페이지로 (인쇄 → PDF) ---------- */
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => new Promise(r => { setTimeout(r, ms); });
 async function snapPlot(id, w = 1000, h) {
   const d = $(id); if (!d || !d.data || d.dataset.note) return null;
   try { return await Plotly.toImage(d, { format: 'png', width: w, height: h || d._fullLayout?.height || 500, scale: 1.5 }); } catch (e) { console.warn(e); return null; }
@@ -1155,7 +1185,7 @@ async function runAnalysis() {
         .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc' }])).values()];
       if (need.length) await extractPairs(F, need, x => msg(`읽는 중 (${fi + 1}/${S.files.length}) ${F.name} · ${fmtSize(F.blob.size)} · ${Math.round(x * 100)}%`));
     }
-    msg('계산 중…'); await new Promise(r => setTimeout(r, 0));
+    msg('계산 중…'); await new Promise(r => { setTimeout(r, 0); });
     // 밤샘 시험: 시각(HH:MM:SS)만 있는 파일끼리 자정 전후로 하루 어긋난 것을 맞춤 (기준 = 파일 시작시각의 중앙값)
     const starts = [];
     for (const F of S.files) {
@@ -1292,7 +1322,7 @@ function decim(T, Y, a, b, gap = Infinity) {
   for (let k = 0; k < MAXPTS; k++) {
     const s = a + Math.floor(k * step), e = Math.min(b, a + Math.floor((k + 1) * step));
     let mi = -1, ma = -1;
-    for (let i = s; i < e; i++) { const y = Y[i]; if (y !== y) continue; if (mi < 0 || y < Y[mi]) mi = i; if (ma < 0 || y > Y[ma]) ma = i; }
+    for (let i = s; i < e; i++) { const y = Y[i]; if (Number.isNaN(y)) continue; if (mi < 0 || y < Y[mi]) mi = i; if (ma < 0 || y > Y[ma]) ma = i; }
     if (mi < 0) { X.push(tx(T[s])); V.push(NaN); R.push(T[s]); continue; }
     for (const i of mi < ma ? [mi, ma] : mi > ma ? [ma, mi] : [mi]) { X.push(tx(T[i])); V.push(Y[i]); R.push(T[i]); }
   }
@@ -1797,7 +1827,6 @@ function renderTrack() {
   const altK = asel.value, alt = V[altK];
   const colorBy = $('input[name=trkColor]:checked').value, cb2 = colorBy === 'alt' ? 'mode' : colorBy;
   const evs = $('#trkEvents').checked ? eventsIn(r.a, r.b) : [];
-  const cfg = { responsive: true, displaylogo: false, scrollZoom: true };
   // ① 평면 경로
   if (!V.lat || !V.lon) { note($('#trkPlot'), '위도·경도 열을 지정하세요.'); note($('#trk3d'), ''); }
   else {
@@ -1863,7 +1892,7 @@ function renderXY() {
   const g = S.grid, V = g.v, keys = Object.keys(V);
   const r = fillRangeSel($('#xyRange'));
   const sel = $('#xyX'), xv = sel.value || (V.eas ? 'eas' : keys[0]);
-  sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}${S.sig[k].unit ? ' [' + S.sig[k].unit + ']' : ''}</option>`).join('');
+  sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}${S.sig[k].unit ? ' [' + esc(S.sig[k].unit) + ']' : ''}</option>`).join('');
   sel.value = keys.includes(xv) ? xv : keys[0];
   if (!S.xyAxes) S.xyAxes = { L: [V.alt_msl ? 'alt_msl' : keys[0]], R: [] };
   axisChips($('#xyAxEd'), S.xyAxes, () => { saveLS('fta.xyAxes', S.xyAxes); renderXY(); });
@@ -1943,7 +1972,6 @@ function renderEvt() {
   const kv = (k, val, u = '') => rowsK.push(`<tr><td>${k}</td><td class="num">${val}${u ? ' ' + u : ''}</td></tr>`);
   const rwyName = G ? (e.dir > 0 ? G.n1 : G.n2) : '';
   const rp = p => p && isFinite(p.along) ? `${f(p.along, 1)} m / ${p.cross >= 0 ? '우' : '좌'} ${f(Math.abs(p.cross), 1)} m` : '-';
-  const dt = (p, q) => p && q ? f(p.t - q.t, 2) + ' s' : '-';
   let keys, names, a, b;
   if (e.type === 'to') {
     $('#evtTitle').textContent = `이륙 #${e.k} 결과`;
@@ -2566,6 +2594,7 @@ function makeSample() {
   const go = (s) => { st = s; ts = t; };
   const toward = (a, b, r) => a + Math.max(-r * dt, Math.min(r * dt, b - a));
   let roll = 0, pitch = 0, k = 0;
+  // eslint-disable-next-line no-unmodified-loop-condition -- st 는 go() 안에서 바뀜
   while (st !== 'done') {
     const e = t - ts;
     let tr = 0;   // turn rate deg/s
@@ -2650,9 +2679,9 @@ async function addFile(name, blob) {
   if (old >= 0) S.files[old] = F; else S.files.push(F);
   // 시간 열 · 보정값 기억
   F.tcol = (saved.ftime || []).find(h => F.headers.includes(h)) || '';
-  F.toff = F.tcol && saved.foff && isFinite(saved.foff[F.tcol]) ? saved.foff[F.tcol] : 0;
+  F.toff = F.tcol && saved.foff && isFinite(saved.foff[F.tcol]) ? +saved.foff[F.tcol] : 0;
   const rf = S.pendingRecord && S.pendingRecord.files.find(x => x.name === name);
-  if (rf) { F.tcol = rf.timeColumn; F.toff = rf.timeOffset; }
+  if (rf) { F.tcol = String(rf.timeColumn ?? ''); F.toff = +rf.timeOffset || 0; }
 }
 async function loadFiles(list) {
   list = Array.from(list || []).filter(Boolean);
@@ -2778,7 +2807,7 @@ function init() {
       await applyProfile(rec.profile);
       S.pendingRecord = rec;
       // 파일별 시간 열·보정은 기록 그대로
-      for (const rf of rec.files) { const F = S.files.find(x => x.name === rf.name); if (F) { F.tcol = rf.timeColumn; F.toff = rf.timeOffset; } }
+      for (const rf of rec.files) { const F = S.files.find(x => x.name === rf.name); if (F) { F.tcol = String(rf.timeColumn ?? ''); F.toff = +rf.timeOffset || 0; } }
       renderMapping();
       const need = rec.files.filter(rf => rf.used).map(rf => rf.name), have = S.files.map(F => F.name);
       const miss = need.filter(n => !have.includes(n));
