@@ -325,7 +325,7 @@ function buildGrid() {
     hz = Math.min(50, Math.max(1, Math.round(mx)) || 10, Math.max(1, Math.floor(GRID_MAX / dur)));
   }
   if (dur * hz > 3e6) hz = 3e6 / dur;
-  const N = Math.floor(dur * hz) + 1;
+  const N = Math.floor(dur * hz + 1e-6) + 1;           // 부동소수 오차로 마지막 샘플을 잃지 않게
   const G = new Float64Array(N);
   for (let i = 0; i < N; i++) G[i] = ts + i / hz;
   const v = {};
