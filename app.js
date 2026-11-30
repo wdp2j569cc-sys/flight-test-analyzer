@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.18.1';
+const APP_VERSION = '0.19.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -744,9 +744,9 @@ function renderFiles() {
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"></td>
       <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}">빼기</button></td></tr>`).join('')
-    : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV 파일을 여기에 끌어다 놓으세요</h3>
-      <div>또는 위 <b>열기</b>(Ctrl+O) — 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다.</div>
-      <div style="margin-top:12px"><button class="btn" onclick="$('#file').click()">CSV 파일 열기</button> <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 먼저 써 보기</button></div>
+    : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
+      <div>또는 위 <b>열기</b>(Ctrl+O) — 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
+      <div style="margin-top:12px"><button class="btn" onclick="$('#file').click()">CSV · Excel 파일 열기</button> <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 먼저 써 보기</button></div>
       <div class="hint" style="margin-top:10px">자료는 이 PC 안에서만 처리되고 밖으로 나가지 않습니다.</div></div></td></tr>`;
   $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
   const tot = S.files.reduce((a, F) => a + F.blob.size, 0);
@@ -1099,7 +1099,7 @@ function analysisRecord() {
   return {
     type: 'flight-test-analysis-record', appVersion: APP_VERSION, created: new Date().toISOString(),
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
-      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range })),
+      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range, source: F.src || undefined })),
     profile: prof, results: resultsSummary(), marks: S.marks,
     traces: eventTraces(),
     corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt })),
@@ -2673,9 +2673,9 @@ function filesChanged(note) {
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
 function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; }
-async function addFile(name, blob) {
+async function addFile(name, blob, opts = {}) {
   const saved = loadLS('fta.mapping', {});
-  const F = { name, blob, enc: S.cfg.enc, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
+  const F = { name, blob, enc: opts.enc || S.cfg.enc, src: opts.src || null, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
   await parseFile(F);
   const old = S.files.findIndex(x => x.name === name);
   if (old >= 0) S.files[old] = F; else S.files.push(F);
@@ -2692,8 +2692,19 @@ async function loadFiles(list) {
   if (!list.length) return;
   msg('읽는 중…');
   S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg);
-  for (const fl of list) await addFile(fl.name, fl);
+  const errs = [], notes = [];
+  for (const fl of list) {
+    if (!XL.isExcelName(fl.name)) { await addFile(fl.name, fl); continue; }
+    try {                                    // Excel: 시트마다 CSV 로 바꿔 CSV 파일과 똑같이 다룸 (자료 있는 시트 모두)
+      msg(`Excel 읽는 중: ${fl.name} (${fmtSize(fl.size)})…`); await sleep(10);
+      const parts = await excelToFiles(fl);
+      for (const p of parts) await addFile(p.name, p.blob, p.text ? {} : { enc: 'utf-8', src: { file: fl.name, size: fl.size, sheet: p.sheet, kind: p.kind } });
+      if (parts.length > 1) notes.push(`${fl.name}: 시트 ${parts.length}개`);
+    } catch (e) { errs.push(`${fl.name}: ${e.message}`); }
+  }
   filesChanged();
+  if (errs.length) msg('열지 못한 파일 — ' + errs.join(' · '), 'err');
+  else if (notes.length) msg($('#msg').textContent + ' · ' + notes.join(' · '), 'ok');
 }
 function init() {
   applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); histLoad();

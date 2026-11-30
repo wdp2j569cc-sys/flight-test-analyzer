@@ -190,7 +190,7 @@
 
   <header class="toolbar">
     <h1 id="pageTitle">자료 · 열 지정</h1>
-    <label class="btn sub" title="CSV 파일 열기 (Ctrl+O) — 여러 개를 한 번에 골라도 됩니다"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>열기<input type="file" id="file" accept=".csv,.txt,.accdb,.mdb" multiple hidden></label>
+    <label class="btn sub" title="CSV · Excel(.xls · .xlsx) 파일 열기 (Ctrl+O) — 여러 개를 섞어 골라도 됩니다"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>열기<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx,.xlsm,.accdb,.mdb" multiple hidden></label>
     <div class="menu" id="mOpen"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="pop">
         <button id="btnSample">샘플 데이터로 시험</button>
@@ -247,7 +247,7 @@
       파일은 이 PC 안에서만 읽고, 만든 사전은 이 브라우저에 저장되어 다음부터 자동으로 씁니다.
     </p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-      <label class="btn"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>ICD 열기 (.accdb · .mdb · .csv · 사전 .json)<input type="file" id="icdFile" accept=".accdb,.mdb,.accde,.mde,.csv,.tsv,.txt,.json" multiple hidden></label>
+      <label class="btn"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>ICD 열기 (.accdb · .mdb · .xls · .xlsx · .csv · 사전 .json)<input type="file" id="icdFile" accept=".accdb,.mdb,.accde,.mde,.xls,.xlsx,.xlsm,.csv,.tsv,.txt,.json" multiple hidden></label>
       <button class="btn sub" id="icdSaveJson">사전 파일로 저장 (.json)</button>
       <button class="btn sub" id="icdClear">사전 지우기</button>
       <label class="chk" style="margin-left:10px"><input type="checkbox" data-cfg="icdScale"> ICD LSB·오프셋 적용 <span class="hint">(CSV 값이 원시 정수(카운트)일 때만 켜세요)</span></label>
@@ -567,6 +567,7 @@
   </div>
 </div>
 <script src="vendor/mdb-reader.min.js"></script>
+<script src="xls.js"></script>
 <script src="params.js"></script>
 <script src="icd.js"></script>
 <script src="geo.js"></script>

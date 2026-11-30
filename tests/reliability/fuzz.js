@@ -168,6 +168,33 @@ function mangle(F) {
     ok('B~E JS 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
     await page.close();
   }
+  /* ---------- F. 망가진 Excel: 자르기·바이트 바꾸기 → 결과 또는 오류 메시지로만, 3초 안 ---------- */
+  {
+    const fs = require('fs'), XD = path.resolve(__dirname, '..', 'fixtures', 'excel');
+    const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(URL);
+    let n = 0, okN = 0, errN = 0, slow = 0, bad = [];
+    for (const f of fs.readdirSync(XD)) {
+      const orig = fs.readFileSync(path.join(XD, f));
+      for (let k = 0; k < 8 * K; k++) {
+        const buf = Buffer.from(orig);
+        let cut = buf.length;
+        if (k % 2 === 0) cut = 1 + ri(buf.length - 1);                                   // 자르기
+        else for (let q = 0; q < 1 + ri(40); q++) buf[ri(buf.length)] = ri(256);      // 바이트 바꾸기
+        const r = await page.evaluate(async ({ b64, f }) => {
+          const file = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], f), t0 = performance.now();
+          try { const parts = await Promise.race([excelToFiles(file), new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 3000))]); return { ok: true, n: parts.length, ms: performance.now() - t0 }; }
+          catch (e) { return { ok: false, msg: String(e && e.message), isErr: e instanceof Error, ms: performance.now() - t0 }; }
+        }, { b64: buf.subarray(0, cut).toString('base64'), f });
+        n++; if (r.ms > 3000 || r.msg === 'TIMEOUT') slow++;
+        if (r.ok) okN++; else if (r.isErr) errN++; else bad.push(`${f}: ${r.msg}`);
+      }
+    }
+    ok(`F 망가진 Excel ${n}개: 결과 ${okN} + 오류 메시지 ${errN}, 그 밖의 끝남 0`, bad.length === 0, bad.slice(0, 3).join(' | '));
+    ok('F 3초 넘게 걸리거나 멈춘 경우 없음', slow === 0, `${slow}회`);
+    ok('F JS 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
   await browser.close();
   console.log('■ 퍼징·차분 시험 (씨앗 고정, 배수 ' + K + ')');
   for (const x of results) console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.ok || !x.info ? '' : '\n        ' + x.info}`);

@@ -162,6 +162,24 @@ async function scenario(browser, theme) {
   await S('화면 밝기 전환 + 모든 탭', async () => {
     for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }
   });
+  await S('CSV + Excel(.xlsx·.xls) 섞어 열기 → 분석', async () => {
+    await tab('map'); await page.click('#btnClear');
+    const base = makeFlight(), H = base.H, ix = n => H.indexOf(n), FCC = ['TIME', 'ALT_MSL', 'EAS_KMH', 'RAD_ALT', 'BRAKE_REL', 'FCS_MODE'];
+    const csv = path.join(TMP, 'fcc.csv');
+    fs.writeFileSync(csv, FCC.join(',') + '\n' + base.rows.map(([, r]) => r.split(',')).filter(c => FCC.slice(1).some(n => c[ix(n)] !== '')).map(c => FCC.map(n => c[ix(n)]).join(',')).join('\n') + '\n');
+    const XD = path.join(ROOT, 'tests', 'fixtures', 'excel');
+    await page.setInputFiles('#file', [csv, path.join(XD, 'flight_gps.xlsx'), path.join(XD, 'flight_wow.xls')]);
+    await page.waitForFunction(() => S.files.length === 3, null, { timeout: 60000 });
+    await page.evaluate(() => { for (const F of S.files) if (F.headers.includes('TIME')) F.tcol = 'TIME'; S.cfg.atoMode = '2'; cfgToUI(); renderMapping(); });
+    await page.click('#btnRun'); await page.waitForFunction(() => /분석 완료/.test($('#msg').textContent) && !S.busy, null, { timeout: 60000 });
+    const r = await page.evaluate(() => [S.ev.TO.length, S.ev.LD.length, Math.round(S.ev.TO[0].rollGS), S.files.map(F => F.src ? F.src.kind : 'csv').join(',')]);
+    ok('섞어 연 파일로 이착륙 1/1, 지상활주 ≈ 401 m, 종류 csv·xlsx·xls', r[0] === 1 && r[1] === 1 && Math.abs(r[2] - 401) <= 2 && r[3] === 'csv,xlsx,xls', JSON.stringify(r));
+    await tab('icd'); await page.setInputFiles('#icdFile', path.join(XD, 'icd_tables.xlsx'));
+    await page.waitForFunction(() => ICD.dict && ICD.dict.list.length === 3012, null, { timeout: 60000 });
+    await page.setInputFiles('#icdFile', path.join(XD, 'icd_tables.xls'));
+    await page.waitForFunction(() => ICD.dict && ICD.dict.list.length === 3012 && ICD.dict.files[0].name === 'icd_tables.xls', null, { timeout: 60000 });
+    await tab('map'); await page.setInputFiles('#file', path.join(XD, 'html_table.xls')); await page.waitForFunction(() => S.files.some(F => /html_table/.test(F.name)), null, { timeout: 30000 });
+  });
   await S('파일 모두 빼기', async () => { await tab('map'); await page.click('#btnClear'); });
   if (process.env.FTA_COVERAGE) {
     const cov = (await page.coverage.stopJSCoverage()).filter(e => /^file:.*\/flight-test-analyzer\/(?!vendor\/)[^/]+\.js$/.test(e.url));

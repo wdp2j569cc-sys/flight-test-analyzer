@@ -88,7 +88,7 @@ async function icdOpen(fileList) {
   try {
     ICD.files = []; ICD.tables = [];
     for (const file of files) {
-      const t0 = performance.now();
+      const t0 = performance.now(); let ex;
       icdMsg(`읽는 중: ${file.name} (${fmtSize(file.size)})…`); await sleep(20);
       const buf = await file.arrayBuffer();
       const h = new Sha256(); h.update(new Uint8Array(buf)); const sha = h.hex();
@@ -111,6 +111,9 @@ async function icdOpen(fileList) {
           icdClassify(t); ICD.tables.push(t);
         }
         ICD.files.push({ name: file.name, size: file.size, sha, kind: 'access', linked, ms: Math.round(performance.now() - t0) });
+      } else if (XL.isExcelName(file.name) && (ex = await excelTables(file))) {   // Excel: 시트 하나 = 표 하나
+        for (const t of ex) { icdClassify(t); ICD.tables.push(t); }
+        ICD.files.push({ name: file.name, size: file.size, sha, kind: 'excel', ms: Math.round(performance.now() - t0) });
       } else {                                      // 내보낸 CSV/TSV/TXT 표: 파일 하나 = 표 하나
         let text = new TextDecoder(S.cfg.enc || 'utf-8').decode(buf);
         if (text.includes('�') && (S.cfg.enc || 'utf-8') === 'utf-8') text = new TextDecoder('euc-kr').decode(buf);   // 한글 Access 내보내기는 흔히 EUC-KR
