@@ -26,6 +26,7 @@
   "app.js|V[x]",
   "app.js|V[y]",
   "app.js|a",
+  "app.js|cfgDiffHtml()",
   "app.js|cls",
   "app.js|cn",
   "app.js|col.경고",
@@ -110,6 +111,24 @@
   "tools.js|ty",
   "tools.js|unit",
   "tools.js|v",
-  "tools.js|w"
+  "tools.js|w",
+  "valid.js|Object.entries(VAL_KIND)",
+  "valid.js|R.push(`<tr><td>${k}</td><td class=\"num\">${v}</td></tr>`)",
+  "valid.js|UX_CNT",
+  "valid.js|VAL_KIND[k][3]",
+  "valid.js|c[VAL_KIND[k][3]]",
+  "valid.js|c[VAL_KIND[r.kind][3]]",
+  "valid.js|i",
+  "valid.js|id",
+  "valid.js|n",
+  "valid.js|nm",
+  "valid.js|r.key",
+  "valid.js|s.pass",
+  "valid.js|t.help",
+  "valid.js|t.ok",
+  "valid.js|t[k]",
+  "valid.js|u",
+  "valid.js|v",
+  "valid.js|x[1]"
  ]
 }

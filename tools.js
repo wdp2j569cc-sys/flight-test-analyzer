@@ -311,7 +311,7 @@ function histEntryFromRecord(rec, name) {
   const R = rec.results || {};
   return { id: 'h' + Date.now() + Math.random().toString(36).slice(2, 6), name: name || (rec.files || []).filter(x => x.used !== false).map(x => x.name).join(', ').slice(0, 60) || '기록',
     created: rec.created, files: (rec.files || []).map(x => x.name), clockStart: R.takeoffs && R.takeoffs[0] && R.takeoffs[0].liftoff ? R.takeoffs[0].liftoff.clock : '',
-    takeoffs: R.takeoffs || [], landings: R.landings || [], flights: R.flights || [], modes: R.modes || {}, quality: R.quality, corr: rec.corr || null, traces: rec.traces || null, steady: rec.steady || null };
+    takeoffs: R.takeoffs || [], landings: R.landings || [], flights: R.flights || [], modes: R.modes || {}, quality: R.quality, corr: rec.corr || null, traces: rec.traces || null, steady: rec.steady || null, validation: rec.validation || null };
 }
 function histClean(h) {
   if (!h || typeof h !== 'object') return null;
@@ -320,20 +320,20 @@ function histClean(h) {
   return { id: String(h.id || 'h' + Date.now() + Math.random()).slice(0, 40), name: String(h.name ?? '기록').slice(0, 100), created: h.created ? String(h.created).slice(0, 40) : '',
     files: arr(h.files).length ? [] : (Array.isArray(h.files) ? h.files.map(x => String(x)).slice(0, 50) : []), clockStart: String(h.clockStart ?? '').slice(0, 20),
     takeoffs: arr(h.takeoffs), landings: arr(h.landings), flights: arr(h.flights), modes: h.modes && typeof h.modes === 'object' ? h.modes : {}, quality: q,
-    corr: arr(h.corr), traces: h.traces && typeof h.traces === 'object' ? { to: arr(h.traces.to), ld: arr(h.traces.ld) } : null, steady: Array.isArray(h.steady) ? h.steady : null };
+    corr: arr(h.corr), traces: h.traces && typeof h.traces === 'object' ? { to: arr(h.traces.to), ld: arr(h.traces.ld) } : null, steady: Array.isArray(h.steady) ? h.steady : null, validation: valClean(h.validation) };
 }
 async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(histClean).filter(Boolean); }
 async function histSave() { await idbPut('history', TOOL.hist); }
 
 /* ==================== 화면 ==================== */
-const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['cmp', '비행 비교 · 추세']];
+const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
 function renderTool() {
   $('#toolSeg').innerHTML = SUBS.map(([k, n]) => `<button data-sub="${k}"${TOOL.sub === k ? ' class="on"' : ''}>${n}</button>`).join('');
   for (const [k] of SUBS) $('#tool-' + k).style.display = TOOL.sub === k ? '' : 'none';
-  const need = !S.grid && TOOL.sub !== 'cmp';
+  const need = !S.grid && TOOL.sub !== 'cmp' && TOOL.sub !== 'ux';
   $('#toolNeed').style.display = need ? '' : 'none';
   if (need) return;
-  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, cmp: renderCmp })[TOOL.sub]();
+  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
 }
 const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '') + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
 

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.20.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -33,6 +33,8 @@ const DEF_CFG = {
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3, wowGlitch: 0.1, bounceMinAir: 0.1, gsBridge: 10,
   runways: [], cfgVer: 4, icdScale: false,
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
+  uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
+  valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,   // 검증: 기존 방법 값의 불확도(95 %) 기본
 };
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
@@ -76,7 +78,7 @@ const S = {
 
 function loadLS(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
 function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.className = cls; }
+function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.className = cls; if (cls === 'err') uxEv('err'); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function f(v, d = 1) { return (v === null || v === undefined || !isFinite(v)) ? '-' : Number(v).toFixed(d); }
 
@@ -1048,13 +1050,14 @@ async function makeReport() {
       <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])} ~ ${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
       <tr><th>기체 프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr>
       <tr><th>보고서 작성</th><td>${new Date().toLocaleString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
+      <tr><th>기본값과 다른 판정 설정</th><td>${cfgDiff().map(x => esc(`${x.name} ${x.cur}`)).join(', ') || '없음 (모두 기본값)'}</td></tr>
       <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, 7장)` : '-'}</td></tr></table>
     <h2>1. 비행시간</h2>${flights}
     <h2>2. 이륙·착륙 결과 요약</h2>
-    <table><tr><th>구분</th><th>시각</th><th>활주로</th><th class="num">지상활주 거리 (m)</th><th class="num">지상활주 시간 (s)</th><th>시단 거리 / 중심선 편차</th><th>비고</th></tr>
+    <table><tr><th>구분</th><th>시각</th><th>활주로</th><th class="num">지상활주 거리 (m, ± 95 %)</th><th class="num">지상활주 시간 (s)</th><th>시단 거리 / 중심선 편차</th><th>비고</th></tr>
     ${img.ev.map(({ e }) => e.type === 'to'
-      ? `<tr><td>이륙 #${e.k}</td><td>${fmtT(e.pts.L.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.L.along) ? `이륙 ${f(e.pts.L.along, 1)} m / ${f(e.pts.L.cross, 1)} m` : '-'}</td><td>이륙완료까지 ${f(e.totGS, 1)} m</td></tr>`
-      : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
+      ? `<tr><td>이륙 #${e.k}</td><td>${fmtT(e.pts.L.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.L.along) ? `이륙 ${f(e.pts.L.along, 1)} m / ${f(e.pts.L.cross, 1)} m` : '-'}</td><td>이륙완료까지 ${f(e.totGS, 1)} m</td></tr>`
+      : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
     <h2>3. 비행조종방식 사용 시각 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
@@ -1085,9 +1088,9 @@ function resultsSummary() {
     grid: { hz: S.grid.hz, points: S.grid.N, start: r(S.grid.t[0]) },
     signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
-      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS) })),
+      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc })),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU) })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [modeName(v), { value: v, seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
@@ -1101,7 +1104,7 @@ function analysisRecord() {
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
       sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range, source: F.src || undefined })),
     profile: prof, results: resultsSummary(), marks: S.marks,
-    traces: eventTraces(),
+    traces: eventTraces(), validation: valRecord(),
     corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt })),
     steady: TOOL.steady ? TOOL.steady.rows.map(r => ({ t0: r.t0, t1: r.t1, mode: r.mode, mean: Object.fromEntries(TOOL.steady.out.map((k, j) => [k, r.st[j].mean])) })) : null,
     icd: typeof ICD !== 'undefined' && ICD.dict ? { files: ICD.dict.files, params: ICD.dict.list.length, made: ICD.dict.made, scale: !!S.cfg.icdScale } : null,
@@ -1131,7 +1134,7 @@ function compareRecord(rec) {
     if (k.startsWith('quality')) continue;
     n++;
     const x = a[k], y = b[k];
-    if (x === undefined && k.endsWith('rollEnded')) { n--; continue; }     // 0.17 이후에 생긴 항목은 예전 기록에 없음
+    if (x === undefined && /(rollEnded|\.rollU|\.tU|\.sinkU)$/.test(k)) { n--; continue; }     // 0.17·0.20 이후에 생긴 항목은 예전 기록에 없음
     const eqv = x === y || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= (Math.abs(x) > 1e5 ? 1e-3 : 1e-6 * Math.max(1, Math.abs(x))));
     if (!eqv) { diff++; if (diff <= 30) rows.push(['결과', k, String(x), String(y), false]); }
   }
@@ -1141,6 +1144,7 @@ function compareRecord(rec) {
 
 /* ---------- 분석 실행 ---------- */
 async function runAnalysis() {
+  uxRun();
   if (S.busy) return;
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
@@ -2027,6 +2031,7 @@ function renderEvt() {
     a = e.A > 0 ? e.A : e.D; b = e.E;
   }
   if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
+  rowsK.push(...evtUncRows(e));
   $('#evtKpi').innerHTML = rowsK.join('');
   const cols = [['시각', p => fmtT(p.t)], ['위도', p => f(p.lat, 6)], ['경도', p => f(p.lon, 6)], ['GS', p => f(p.gs, 1)], ['EAS', p => f(p.eas, 1)],
     ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)],
@@ -2383,7 +2388,7 @@ function renderOverview() {
   if (Q) {
     const bad = Q.rows.filter(r => r.status !== '정상').slice(0, 6);
     $('#ovQuality').innerHTML = (bad.length ? '<table>' + bad.map(r => `<tr><td style="color:${r.status === '경고' ? 'var(--bad)' : 'var(--warn)'};font-weight:600">${r.status}</td><td>${esc(r.sig)}</td><td class="hint">${esc(r.note)}</td></tr>`).join('') + '</table>'
-      : '<div style="color:var(--ok);font-weight:600">✔ 점검 항목 모두 정상</div>') + `<div class="hint" style="margin-top:6px">자세한 내용: 품질 · 분석 정보 (8)</div>`;
+      : '<div style="color:var(--ok);font-weight:600">✔ 점검 항목 모두 정상</div>') + `<div class="hint" style="margin-top:6px">자세한 내용: 품질 · 분석 정보 (8)</div>` + cfgDiffHtml();
   }
   if (isFinite(S.curT)) updateOvCursor(S.curT);
 }
@@ -2529,6 +2534,7 @@ function download(name, text, type = 'text/csv') {
   // 링크를 문서에 붙여야 파일 이름이 지켜짐(붙이지 않으면 'download' 로 저장되는 브라우저가 있음)
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(name); document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  uxEv('exp');
 }
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -2686,6 +2692,7 @@ async function addFile(name, blob, opts = {}) {
   if (rf) { F.tcol = String(rf.timeColumn ?? ''); F.toff = +rf.timeOffset || 0; }
 }
 async function loadFiles(list) {
+  uxEv('open');
   list = Array.from(list || []).filter(Boolean);
   const icdF = list.filter(f => /\.(accdb|mdb|accde|mde)$/i.test(f.name) || /icd.*\.json$/i.test(f.name));
   if (icdF.length) { list = list.filter(f => !icdF.includes(f)); showTab('icd'); await icdOpen(icdF); }
@@ -2707,7 +2714,7 @@ async function loadFiles(list) {
   else if (notes.length) msg($('#msg').textContent + ' · ' + notes.join(' · '), 'ok');
 }
 function init() {
-  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); histLoad();
+  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
@@ -2752,7 +2759,7 @@ function init() {
   $('#previewSel').addEventListener('change', renderPreview);
   $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });
   $('#btnSample').addEventListener('click', async () => {
-    const smp = makeSample();
+    const smp = makeSample(); uxEv('open');
     S.files = []; resetMapping();
     await addFile('sample_fcc.csv', new Blob([smp.fcc]));
     await addFile('sample_gps.csv', new Blob([smp.gps]));

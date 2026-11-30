@@ -152,6 +152,36 @@ async function scenario(browser, theme) {
     await page.setInputFiles('#cmpFile', lastDl); await wait(300);
     while (await page.$('[data-hdel]')) { await page.click('[data-hdel]'); await wait(100); }
   });
+  await S('검증 · 기존 방법 비교 · 사용성 측정 (v0.20)', async () => {
+    await tab('evt'); ok('이착륙 상세에 불확도', /불확도 \(95 %/.test(await page.textContent('#evtKpi')));
+    await tab('ov'); ok('개요에 기본값과 다른 설정', /기본값과 다른 판정 설정/.test(await page.textContent('#ovQuality')));
+    await tab('tool'); await page.click('#toolSeg [data-sub=valid]'); await wait(200);
+    await page.fill('#valMethod', '수작업'); await page.dispatchEvent('#valMethod', 'change');
+    await page.fill('[data-vref="TO1.roll"]', '380'); await page.press('[data-vref="TO1.roll"]', 'Tab'); await wait(150);
+    await page.fill('[data-vrefu="TO1.roll"]', '3'); await page.press('[data-vrefu="TO1.roll"]', 'Tab'); await wait(150);
+    await page.fill('[data-valu="valUdist"]', '4'); await page.dispatchEvent('[data-valu="valUdist"]', 'change'); await wait(150);
+    ok('검증 판정 표시', /합격|불합격/.test(await page.textContent('#valTable')));
+    let n = await dl(() => page.click('#valTpl')); ok('기준값 양식 CSV', n > 50);
+    await page.setInputFiles('#valFile', lastDl); await wait(200);
+    n = await dl(() => page.click('#valCsv')); ok('검증 결과 CSV', n > 50);
+    await page.click('#valCopy'); await page.click('#valHist'); await wait(300);
+    ok('누적 표에 1회', /검증 1회/.test(await page.textContent('#tool-valid')));
+    await page.click('#valClear'); await wait(150);
+    await page.click('#toolSeg [data-sub=ux]'); await wait(200);
+    await page.fill('#uxPid', 'P9'); await page.click('#uxStart'); await wait(300);
+    await tab('ts'); await page.click('#uxBadge'); await wait(200);
+    await page.click('[data-uxend="도움 받고 성공"]'); await wait(200);
+    await page.fill('#uxManSec', '12:30'); await page.selectOption('#uxMethod', '기존 방법'); await page.fill('#uxManErr', '2'); await page.click('#uxManAdd'); await wait(200);
+    for (let i = 0; i < 10; i++) await page.check(`input[name="sus${i}"][value="${i % 2 ? 1 : 5}"]`);
+    await page.click('#susSave'); await wait(200); ok('SUS 100', /SUS 100/.test(await page.textContent('#susOut')));
+    ok('기존 방법 대비 표', !!(await page.$('#uxRatio')));
+    n = await dl(() => page.click('#uxJson')); ok('사용성 기록 JSON', n > 100);
+    await page.click('#uxWipe'); await page.setInputFiles('#uxFile', lastDl); await wait(300);
+    ok('기록 합치기 (과업 2 + SUS 1)', (await page.evaluate(() => [uxLoad().tasks.length, uxLoad().sus.length])).join() === '2,1');
+    n = await dl(() => page.click('#uxCsv')); ok('사용성 기록 CSV', n > 100);
+    await page.click('#uxCopy'); await js('[data-uxdel="0"]'); await page.click('#uxWipe'); await wait(150);
+    await page.click('#toolSeg [data-sub=cmp]'); while (await page.$('[data-hdel]')) { await page.click('[data-hdel]'); await wait(100); }
+  });
   await S('발표 자료: PowerPoint · ZIP', async () => {
     await page.click('#btnDeck'); await page.click('#deckNone'); await page.click('#deckAll');
     let n = await dl(() => page.click('#deckPptx')); ok('PowerPoint > 300 KB', n > 300000);

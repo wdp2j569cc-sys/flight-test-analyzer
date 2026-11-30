@@ -235,7 +235,7 @@
 <section class="tab" id="tab-tool">
   <div class="card" style="padding:8px 14px"><div class="seg" id="toolSeg"></div></div>
   <div class="card" id="toolNeed" style="display:none"><span class="muted">먼저 자료를 열고 분석하세요. (비행 비교·추세는 저장한 분석 기록만으로도 됩니다)</span></div>
-  <div id="tool-calc"></div><div id="tool-steady"></div><div id="tool-track"></div><div id="tool-corr"></div><div id="tool-cmp"></div>
+  <div id="tool-calc"></div><div id="tool-steady"></div><div id="tool-track"></div><div id="tool-corr"></div><div id="tool-cmp"></div><div id="tool-valid"></div><div id="tool-ux"></div>
 </section>
 <section class="tab" id="tab-icd">
   <div class="card">
@@ -380,6 +380,12 @@
           <label>접지 강하율 계산 구간(초) <input type="number" data-cfg="sinkWin" min="0.1" step="0.1"></label>
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
+        </fieldset>
+        <fieldset><legend>결과 불확도 (센서 정확도, 1σ)</legend>
+          <label>GS (km/h) <input type="number" data-cfg="uGs" min="0" step="0.01"></label>
+          <label>높이 (m) <input type="number" data-cfg="uHt" min="0" step="0.01"></label>
+          <label>위치 (m) <input type="number" data-cfg="uPos" min="0" step="0.1"></label>
+          <div class="hint">기체 센서 사양서 값으로 바꾸세요. 이착륙 결과에 “값 ± 불확도(95 %)” 로 나옵니다.</div>
         </fieldset>
         <fieldset><legend>활주로 (양 끝 시단 좌표, WGS-84 도)</legend>
           <div id="rwyList"></div>
@@ -574,6 +580,7 @@
 <script src="vendor/pptx-template.js"></script>
 <script src="pptx.js"></script>
 <script src="tools.js"></script>
+<script src="valid.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

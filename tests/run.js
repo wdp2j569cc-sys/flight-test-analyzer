@@ -500,6 +500,101 @@ function checkCore(r, opt = {}) {
     }
   }
 
+  // ---- v0.20 검증·사용성 ----
+  cur = '31 결과 불확도 (표본 주기·센서 정확도 → ± 95 %)';
+  r = await analyze(browser, main, { post: `
+    const e = S.ev.TO[0], l = S.ev.LD[0], ue = eventUnc(e), ul = eventUnc(l);
+    return { P: [sigPeriod('wow_l'), sigPeriod('brake'), sigPeriod('gs'), S.grid.dt], v: [e.pts.R.gs, e.pts.L.gs, l.pts.D.gs, l.pts.E.gs], rollT: [e.rollT, l.rollT],
+      U: [ue.rollU, ue.tU, ul.rollU, ul.tU, ul.sinkU], chk: ue.chk && ue.chk.ok, notes: [...ue.notes, ...ul.notes], rows: evtUncRows(e).length,
+      rec: analysisRecord().results.landings[0], diff: cfgDiff().map(x => x.k), html: (renderOverview(), 0) || /기본값과 다른 판정 설정 [0-9]+개/.test($('#ovQuality').innerHTML) };` });
+  checkCore(r);
+  {
+    const p = r.post, [Pw, Pb, Pg, dt] = p.P, ms = x => Math.abs(x) / 3.6, s12 = Math.sqrt(12);
+    const U = c => 2 * Math.sqrt(c.reduce((a, x) => a + x * x, 0));
+    const toU = U([Pb * ms(p.v[0]) / s12, Pw * ms(p.v[1]) / s12, Math.hypot(ms(p.v[0]), ms(p.v[1])) * dt / s12, 0.36 / 3.6 * p.rollT[0]]);
+    const ldU = U([Pw * ms(p.v[2]) / s12, Pg * ms(p.v[3]) / s12, Math.hypot(ms(p.v[2]), ms(p.v[3])) * dt / s12, 0.36 / 3.6 * p.rollT[1]]);
+    near('이륙 지상활주 U (따로 계산한 값과 같음)', p.U[0], toU, 1e-9);
+    near('착륙 지상활주 U (따로 계산한 값과 같음)', p.U[2], ldU, 1e-9);
+    near('이륙·접지 시각 U = 2 × 0.02/√12', p.U[1], 2 * 0.02 / s12, 1e-6);
+    near('강하율 U = 2 × √2 × 0.15 / 2 s', p.U[4], 2 * Math.SQRT2 * 0.15 / 2, 1e-9);
+    is('U 가 참값을 덮음 (|이륙 거리 − 400| ≤ U, |착륙 거리 − 참값| ≤ U)', [Math.abs(r.rollDist - X.rollDist) <= p.U[0], Math.abs(r.ldRollDist - X.ldRollDist) <= p.U[2]], [true, true]);
+    is('GS 적분 ↔ 직선거리 일치 · 경고 없음', [p.chk, p.notes], [true, []]);
+    is('상세 표에 불확도 행', p.rows >= 6, true);
+    is('분석 기록에 불확도', [typeof p.rec.rollU, typeof p.rec.tU, typeof p.rec.sinkU], ['number', 'number', 'number']);
+    is('기본값과 다른 설정 목록 (atoMode)', [p.diff, p.html], [['atoMode'], true]);
+  }
+  r = await analyze(browser, main, { cfg: { uGs: 3.6 }, post: `return eventUnc(S.ev.TO[0]).roll[3][1];` });
+  near('GS 센서 3.6 km/h → 거리 성분 = 1 m/s × 활주 시간', r.post, X.liftoff - X.rollStart, 0.15);
+
+  cur = '32 검증 — 기존 방법과 비교 (차이·En·합격, 누적 통계)';
+  r = await analyze(browser, main, { post: `
+    const L = S.ev.TO[0], D = S.ev.LD[0], out = {};
+    renderValid();
+    out.keys = valItems().map(x => x.key);
+    VAL.method = '수작업';
+    VAL.ref = { 'TO1.roll': { v: '400', U: '' }, 'LD1.roll': { v: String(${X.ldRollDist}), U: '' }, 'LD1.sink': { v: '3', U: '' }, 'TO1.time': { v: fmtClock(L.pts.L.t - 0.02), U: '' }, 'FL1.dur': { v: '5:19.98', U: '' } };
+    out.rows = valRows().filter(x => isFinite(x.ref)).map(x => [x.key, +x.d.toFixed(3), x.ok]);
+    VAL.ref['TO1.roll'] = { v: '430', U: '2' };
+    const bad = valRows().find(x => x.key === 'TO1.roll'); out.bad = [+bad.d.toFixed(2), +bad.En.toFixed(2), bad.ok];
+    // 자정 걸침: 프로그램 00:00:00.005, 기존 23:59:59.995 → +0.01 s
+    const off = S.cfg.tOffset; S.cfg.tOffset = -(((L.pts.L.t) % 86400 + 86400) % 86400) + 0.005; VAL.ref['TO1.time'] = { v: '23:59:59.995', U: '' };
+    out.wrap = +valRows().find(x => x.key === 'TO1.time').d.toFixed(4); S.cfg.tOffset = off; VAL.ref['TO1.time'] = { v: fmtClock(L.pts.L.t - 0.02), U: '' };
+    const rec = analysisRecord(); out.recN = rec.validation.rows.length; out.method = rec.validation.method;
+    const h = histClean(histEntryFromRecord(JSON.parse(JSON.stringify(rec)), 'x')); TOOL.hist = [h, h];
+    const st = valStats(valHistRows()); out.st = { n: st.dist.n, pass: st.dist.pass, bias: +st.dist.bias.toFixed(2) };
+    out.csv = valImportCsv(valTemplateCsv().replace('LD1.sink,착륙 #1 접지 강하율,3,', 'LD1.sink,착륙 #1 접지 강하율,2.9,0.2'));
+    out.imp = VAL.ref['LD1.sink'];
+    out.evil = valClean({ method: '<b>', rows: [{ kind: 'dist', key: 'x', name: '<img>', d: 'abc' }, { kind: 'nope' }] });
+    renderValid(); out.html = $('#valTable').rows.length;
+    return out;` });
+  is('JS 오류 없음', r.errs, []);
+  is('검증 항목', r.post.keys, ['TO1.time', 'TO1.roll', 'LD1.time', 'LD1.sink', 'LD1.roll', 'FL1.dur']);
+  is('참값을 기존 값으로 → 모두 합격', r.post.rows.map(x => x[2]), [true, true, true, true, true]);
+  is('시각 차이 = +0.02 s (기존이 한 샘플 빠름)', r.post.rows.find(x => x[0] === 'TO1.time')[1], 0.02);
+  is('30 m 어긋난 값 → 불합격 (En > 1)', [r.post.bad[0] < -29, r.post.bad[1] > 1, r.post.bad[2]], [true, true, false]);
+  is('자정 걸친 시각 차이', r.post.wrap, 0.01);
+  is('분석 기록에 검증 (5항목, 방법)', [r.post.recN, r.post.method], [5, '수작업']);
+  is('누적: 이력 2회 × 거리 2항목', r.post.st.n, 4);
+  is('CSV 가져오기 (값·불확도)', [r.post.csv >= 1, r.post.imp], [true, { v: '2.9', U: '0.2' }]);
+  is('이력 검증값 정리 (모르는 종류 버림, 글자 수 → null)', [r.post.evil.rows.length, r.post.evil.rows[0].d, r.post.evil.method], [1, null, '<b>']);
+  is('검증 표 그림 (머리 + 6행)', r.post.html, 7);
+
+  cur = '33 사용성 측정 (과업 시간·횟수, SUS, 기존 방법 대비)';
+  {
+    const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.accept()); await pg.goto(URL);
+    const u = await pg.evaluate(async () => {
+      const o = {};
+      o.sus = [susScore([5, 1, 5, 1, 5, 1, 5, 1, 5, 1]), susScore([3, 3, 3, 3, 3, 3, 3, 3, 3, 3]), susScore([1, 5, 1, 5, 1, 5, 1, 5, 1, 5]), susScore([4, 2, 4, 2, 4, 2, 4, 2, 4]), susScore([6, 1, 5, 1, 5, 1, 5, 1, 5, 1])];
+      o.grade = [susGrade(90), susGrade(70), susGrade(40)];
+      const d = { tasks: [
+        { pid: 'P1', method: '이 프로그램', task: 'T1 x', sec: 300, result: '성공', err: 1 }, { pid: 'P2', method: '이 프로그램', task: 'T1 x', sec: 500, result: '도움 받고 성공', err: 3 },
+        { pid: 'P1', method: '기존 방법', task: 'T1 x', sec: 1200, result: '성공' }, { pid: 'P2', method: '기존 방법', task: 'T1 x', sec: 1000, result: '실패' }], sus: [{ method: '이 프로그램', score: 80 }, { method: '이 프로그램', score: 70 }] };
+      const sm = uxSummary(uxClean(d));
+      o.sum = sm.tasks.map(t => [t.method, t.n, t.med, t.ok, t.help, t.err]); o.ratio = sm.ratio.map(x => +x.r.toFixed(3)); o.susSt = sm.sus.map(x => [x.n, x.mean, +x.sd.toFixed(2)]);
+      // 실제 흐름: 과업 시작 → 파일 열기 → 설정 바꿔 분석 2번 → 오류 → 끝
+      localStorage.removeItem('fta.ux'); showTab('tool'); TOOL.sub = 'ux'; renderTool();
+      $('#uxStart').click();
+      o.badge = !!$('#uxBadge');
+      $('#btnSample').click(); await new Promise(res => { const w = () => S.files.length === 2 && !S.busy ? res() : setTimeout(w, 50); w(); }); await runAnalysis();
+      S.cfg.toHeight = 20; await runAnalysis(); msg('시험 오류', 'err');
+      showTab('tool'); TOOL.sub = 'ux'; renderTool(); $('[data-uxend="성공"]').click();
+      const t = uxLoad().tasks[0]; o.task = [t.method, t.result, t.open, t.run >= 2, t.cfg, t.err >= 1]; o.badgeGone = !$('#uxBadge');
+      o.evil = uxClean({ tasks: [{ pid: '<script>', method: 'x', task: 'T', sec: 'nan' }, { pid: '<i>', method: '기존 방법', task: '<b>T</b>', sec: 5, result: '??', run: 'x' }] }).tasks;
+      o.csv = uxCsv().split('\n')[0];
+      return o;
+    });
+    is('SUS 점수 (100·50·0·답 빠짐·범위 밖)', u.sus.map(x => x === null ? null : x), [100, 50, 0, null, null]);
+    is('SUS 해석', u.grade, ['아주 좋음', '평균 이상', '나쁨']);
+    is('과업 요약 (방법별 n·중앙값·성공·도움·오류)', u.sum, [['기존 방법', 2, 1100, 1, 0, 0], ['이 프로그램', 2, 400, 1, 1, 2]]);
+    is('기존 방법 대비 시간 비율 (400 ÷ 1100)', u.ratio, [0.364]);
+    is('SUS 통계', u.susSt, [[2, 75, 7.07]]);
+    is('과업 중 표시 / 끝나면 사라짐', [u.badge, u.badgeGone], [true, true]);
+    is('과업 중 횟수 (파일 열기·분석·설정 바꿈·오류)', u.task, ['이 프로그램', '성공', 1, true, 1, true]);
+    is('가져온 기록 정리 (시간 없음 버림, 꺾쇠 제거, 결과·숫자 정리)', u.evil.map(t => [t.pid, t.method, t.task, t.result, t.run]), [['i', '기존 방법', 'bT/b', '실패', 0]]);
+    is('기록 CSV 머리', u.csv, '종류,참가자,방법,과업,시작,걸린 시간(초),결과,분석 실행,설정 바꿈,오류 메시지,파일 열기,내보내기,SUS');
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);
