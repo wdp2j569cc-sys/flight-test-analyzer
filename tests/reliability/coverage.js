@@ -21,7 +21,7 @@ const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(__dirname, 'ou
   const files = fs.readdirSync(V8).filter(f => f.endsWith('.json'));
   for (const f of files) {
     for (const e of JSON.parse(fs.readFileSync(path.join(V8, f), 'utf8'))) {
-      const p = path.join(ROOT, decodeURIComponent(new URL(e.url).pathname).split('/flight-test-analyzer/').pop());
+      const p = require('url').fileURLToPath(e.url);   // 저장소를 어떤 폴더 이름으로 받아도 됨
       const conv = v8toIstanbul(p, 0, { source: e.source });
       await conv.load(); conv.applyCoverage(e.functions); map.merge(conv.toIstanbul());
     }

@@ -3,6 +3,7 @@
  * tests/reliability/out/v8/ 에 저장한다 (tests/run.js · fuzz.js 가 씀). 변환·합산은 coverage.js. */
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, 'out', 'v8');
+const ROOT_URL = require('url').pathToFileURL(path.resolve(__dirname, '..', '..')).href + '/';
 let n = 0;
 function wrap(browser, tag) {
   if (!process.env.FTA_COVERAGE) return browser;
@@ -14,7 +15,7 @@ function wrap(browser, tag) {
     const close = page.close.bind(page);
     page.close = async (...b) => {
       try {
-        const cov = (await page.coverage.stopJSCoverage()).filter(e => /^file:.*\/flight-test-analyzer\/(?!vendor\/)[^/]+\.js$/.test(e.url));
+        const cov = (await page.coverage.stopJSCoverage()).filter(e => e.url.startsWith(ROOT_URL) && /^[^/]+\.js$/.test(e.url.slice(ROOT_URL.length)));   // 저장소 맨 위 .js 만 (vendor 제외)
         fs.writeFileSync(path.join(OUT, `${tag}-${process.pid}-${n++}.json`), JSON.stringify(cov));
       } catch (e) { /* 이미 닫힘 */ }
       return close(...b);
