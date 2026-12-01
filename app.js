@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.0';
+const APP_VERSION = '0.20.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -743,7 +743,7 @@ function renderFiles() {
     S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
       <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
-      <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"></td>
+      <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
       <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}">빼기</button></td></tr>`).join('')
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
@@ -809,7 +809,7 @@ function readMapping() {
   for (const s of $$('[data-tmap]')) S.tmap[s.dataset.tmap] = s.value;
   for (const s of $$('[data-unit]')) S.umap[s.dataset.unit] = s.value;
   for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
-  for (const s of $$('[data-foff]')) S.files[+s.dataset.foff].toff = parseFloat(s.value) || 0;
+  for (const s of $$('[data-foff]')) { const F = S.files[+s.dataset.foff], v = parseFloat(s.value) || 0; if (v !== F.toff) F.toffMem = false; F.toff = v; }
   const name = r => unref(r)?.h || '';
   const prev = loadLS('fta.mapping', {});
   saveLS('fta.mapping', {
@@ -1244,7 +1244,8 @@ async function runAnalysis() {
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
     msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
-      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote, 'ok');
+      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote
+      + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
     if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
     if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')} → 그 항목의 시간 열을 확인하세요.`, 'err');
@@ -2688,11 +2689,24 @@ async function addFile(name, blob, opts = {}) {
   // 시간 열 · 보정값 기억
   F.tcol = (saved.ftime || []).find(h => F.headers.includes(h)) || '';
   F.toff = F.tcol && saved.foff && isFinite(saved.foff[F.tcol]) ? +saved.foff[F.tcol] : 0;
+  F.toffMem = !!F.toff;                     // 이전 자료에서 기억한 보정 — 표·분석 메시지에 표시
   const rf = S.pendingRecord && S.pendingRecord.files.find(x => x.name === name);
   if (rf) { F.tcol = String(rf.timeColumn ?? ''); F.toff = +rf.timeOffset || 0; }
 }
+/* 샘플이 쓴 설정(활주로·자동이륙 방식·GPS_TIME −18 s 같은 시각 보정 기억·열 지정)이 실제 자료에 남지 않게: 샘플 전 상태로 되돌림 */
+const SAMPLE_KEYS = ['fta.cfg', 'fta.mapping', 'fta.modeNames'];
+function leaveSample() {
+  const sn = S.sampleSnap; if (!sn) return false;
+  for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
+  try { localStorage.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
+  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null;
+  const had = S.files.some(F => F.isSample);
+  S.files = S.files.filter(F => !F.isSample); if (had) resetMapping();
+  cfgToUI(); return true;
+}
 async function loadFiles(list) {
   uxEv('open');
+  const leftSample = leaveSample();
   list = Array.from(list || []).filter(Boolean);
   const icdF = list.filter(f => /\.(accdb|mdb|accde|mde)$/i.test(f.name) || /icd.*\.json$/i.test(f.name));
   if (icdF.length) { list = list.filter(f => !icdF.includes(f)); showTab('icd'); await icdOpen(icdF); }
@@ -2710,10 +2724,12 @@ async function loadFiles(list) {
     } catch (e) { errs.push(`${fl.name}: ${e.message}`); }
   }
   filesChanged();
+  if (leftSample) notes.unshift('샘플 자료와 샘플 설정(활주로·시각 보정 등)을 치웠습니다');
   if (errs.length) msg('열지 못한 파일 — ' + errs.join(' · '), 'err');
   else if (notes.length) msg($('#msg').textContent + ' · ' + notes.join(' · '), 'ok');
 }
 function init() {
+  { const sn = loadLS('fta.sampleSnap', null); if (sn && sn.ls && sn.cfg) { S.sampleSnap = sn; leaveSample(); } }
   applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
@@ -2723,7 +2739,7 @@ function init() {
   document.body.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
   document.body.addEventListener('drop', () => document.body.classList.remove('dragover'));
   document.body.addEventListener('drop', e => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
-  $('#btnClear').addEventListener('click', () => { S.files = []; resetMapping(); filesChanged('파일을 모두 뺐습니다.'); });
+  $('#btnClear').addEventListener('click', () => { const ls = leaveSample(); S.files = []; resetMapping(); filesChanged(ls ? '파일을 모두 뺐습니다. 샘플 설정도 원래대로 되돌렸습니다.' : '파일을 모두 뺐습니다.'); });
   $('#fileTable').addEventListener('click', e => {
     const b = e.target.closest('[data-fdel]'); if (!b) return;
     readMapping();
@@ -2760,14 +2776,16 @@ function init() {
   $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });
   $('#btnSample').addEventListener('click', async () => {
     const smp = makeSample(); uxEv('open');
+    if (!S.sampleSnap) { S.sampleSnap = { ls: Object.fromEntries(SAMPLE_KEYS.map(k => [k, localStorage.getItem(k)])), cfg: JSON.stringify(S.cfg), modeNames: JSON.stringify(S.modeNames) }; saveLS('fta.sampleSnap', S.sampleSnap); }
     S.files = []; resetMapping();
     await addFile('sample_fcc.csv', new Blob([smp.fcc]));
     await addFile('sample_gps.csv', new Blob([smp.gps]));
+    for (const F of S.files) F.isSample = true;
     S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
     if (!allRunways().length) S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }];
     if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
     saveLS('fta.cfg', S.cfg); cfgToUI();
-    filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로 좌표와 자동이륙 방식(2)도 넣었습니다 — 실제 자료에서는 바꿔 주세요.');
+    filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로·자동이륙 방식·시각 보정은 샘플에만 쓰고, 실제 자료를 열거나 파일을 모두 빼면 원래 설정으로 되돌립니다.');
     if (confirm('샘플 CSV 파일 2개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) { download('sample_fcc.csv', smp.fcc); download('sample_gps.csv', smp.gps); }
   });
   $('#btnApply').addEventListener('click', runAnalysis);
