@@ -1,0 +1,36 @@
+# 비행시험 데이터 분석기: push·PR 마다 정적·회귀·퍼징·E2E 시험을 돌리고, 통과하면 배포용 ZIP 을 만든다. (1회 약 5~6분)
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: 정적 시험 (코딩 규칙·전역 이름 충돌·HTML 주입 경로·코드 실행 함수)
+        run: npm run static
+      - name: 회귀 시험
+        run: npm test
+      - name: 퍼징·차분 시험
+        run: npm run fuzz
+      - name: 시스템(E2E) 시험
+        run: npm run e2e
+      - name: 배포용 ZIP (시험 통과 시, 폴더 flight-test-analyzer/ 하나로)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg/flight-test-analyzer"
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'node_modules' --exclude 'tests' --exclude 'package*.json' --exclude '.gitignore' ./ "$RUNNER_TEMP/pkg/flight-test-analyzer/"
+          (cd "$RUNNER_TEMP/pkg" && zip -qr "$GITHUB_WORKSPACE/flight-test-analyzer.zip" flight-test-analyzer)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flight-test-analyzer-${{ github.sha }}
+          path: flight-test-analyzer.zip
