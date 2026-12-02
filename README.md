@@ -9,7 +9,7 @@
 
 - **배포용 ZIP**: GitHub → Actions → test → 최근 성공한 실행 → Artifacts. 풀어서 `flight-test-analyzer/index.html` 을 엽니다 (Chrome · Edge).
 - **폐쇄망 PC**: ZIP 을 풀어 폴더째 옮기면 됩니다(외부 연결 없음). 위성지도는 인터넷 PC 에서 받아 "지도 파일"로 옮깁니다.
-- 저장소를 받아 써도 됩니다: `index.html` 과 `*.js`, `vendor/` 만 있으면 됩니다(`tests/`, `docs/` 는 개발·문서용).
+- 저장소를 받아 써도 됩니다: `index.html` 과 `*.js`, `vendor/` 만 있으면 됩니다(`tests/`, `docs/`, `CLAUDE.md` 는 개발·문서용).
 
 ## 폴더 구성
 
@@ -283,7 +283,7 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수 | 32 / 32 (v0.20) |
 | `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E) | 구문 98.3% · 분기 98.9% · 함수 97.4% (v0.20) |
 
-GitHub 에서는 정적 → 회귀 → 퍼징 → E2E 시험이 자동으로 돌고 모두 통과해야 배포용 ZIP 을 만듭니다.
+GitHub 에서는 **코드가 바뀐 경우에만**(`*.js`·`index.html`·`vendor/`·`tests/`·`package*.json`) 정적 → 회귀 → 퍼징 → E2E 시험이 자동으로 돌고, 모두 통과해야 배포용 ZIP 을 만듭니다. 문서만 바뀌면 돌지 않습니다(필요하면 Actions → test → Run workflow).
 
 돌리는 법:
 ```
