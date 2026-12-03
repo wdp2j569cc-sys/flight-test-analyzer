@@ -839,6 +839,45 @@ function checkCore(r, opt = {}) {
     is('저장된 예전 설정을 열면 0x10 추가, 설정 버전 5', c2, ['0x10 점검\n0x20 A', 5]);
   }
 
+  cur = '40 범례 그래프 안(왼쪽·오른쪽 위) · 개요 경로에 조종방식 이름 · 고도-속도에 체계모드 · 활주로(등록 없으면 활주 경로로 추정) 경로·이착륙 그림에';
+  {
+    const base = makeFlight(), sysAt = t => t < 20 ? '000' : t < 60 ? '001' : t < 83 ? '010' : t < 395 ? '011' : '100';
+    const csv = 'SYS_MODE,' + base.head + '\n' + base.rows.map(([t, r], j) => (j % 25 === 0 ? sysAt(t) : '') + ',' + r).join('\n') + '\n';
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+      showTab('ov'); await sleep(600); const o = {};
+      const leg = id => { const L = $(id)._fullLayout.legend; return [+L.x.toFixed(2), L.xanchor, L.yanchor, L.orientation]; };
+      o.tr = [leg('#ovMap'), leg('#ovAlt')];
+      const D = $('#ovMap').data; o.lab = (D.find(t => t.name === '조종방식 이름') || {}).text || [];
+      o.ovRwy = D.filter(t => /활주로 .*\(추정\)/.test(t.name || '')).length;
+      const A = $('#ovAlt').layout; o.sysAnn = A.annotations.filter(a => ['대기', '지상', '이륙', '임무', '착륙'].includes(a.text)).map(a => a.text);
+      o.sysRect = A.shapes.filter(s => s.type === 'rect' && s.opacity === 0.15).length;
+      const E = estRunways().map(rwyGeomOf); o.est = E.map(G => [Math.round(G.len), G.n1 + '/' + G.n2, +((G.lo1 + G.lo2) / 2).toFixed(5)]);
+      const sel = $('[data-cfg=legendPos]'); sel.value = 'tl'; sel.dispatchEvent(new Event('change')); await sleep(600);
+      o.tl = leg('#ovMap'); o.tlAlt = leg('#ovAlt');
+      showTab('trk'); await sleep(900); o.trk = [leg('#trkPlot'), $('#trkPlot').data.filter(t => /\(추정\)/.test(t.name || '')).length];
+      sel.value = 'out'; sel.dispatchEvent(new Event('change')); await sleep(900); o.out = $('#trkPlot')._fullLayout.legend.x > 1;
+      sel.value = 'tr'; sel.dispatchEvent(new Event('change'));
+      showTab('evt'); await sleep(900);
+      const T = $('#evtTrk'), X = T._fullLayout.xaxis.range, rw = T.data.find(t => /\(추정\)/.test(t.name || ''));
+      o.evt = [!!rw, rw ? rw.x.every(x => x >= X[0] && x <= X[1]) : false];
+      S.cfg.rwyAuto = false; showTab('trk'); await sleep(700); o.off = $('#trkPlot').data.filter(t => /활주로/.test(t.name || '')).length;
+      S.cfg.rwyAuto = true; renderGeoUI(); await sleep(50); const b = $('#geoRwyReg'); o.btn = !!b; if (b) b.click(); await sleep(100);
+      o.reg = S.cfg.runways.map(x => x.name); await runAnalysis(); o.after = [shownRunways().every(G => !G.est), S.ev.TO[0].rwy ? 1 : 0, isFinite(S.ev.TO[0].pts.L.along)];
+      return o; }, csv);
+    is('범례 = 그래프 안 오른쪽 위 (개요 지도·고도-속도)', r.tr.map(x => x.slice(1)), [['right', 'top', 'v'], ['right', 'top', 'v']]);
+    is('범례 = 그래프 안 왼쪽 위 (설정 바꾸면 바로)', [r.tl.slice(1), r.tlAlt.slice(1), r.trk[0].slice(1)], [['left', 'top', 'v'], ['left', 'top', 'v'], ['left', 'top', 'v']]);
+    is('범례 = 그래프 밖 (예전)', r.out, true);
+    is('개요 경로에 조종방식 이름표 (바뀐 곳마다)', r.lab, ['방식 1', '방식 2', '방식 3', '방식 4', '방식 5']);
+    is('고도-속도에 체계모드 띠 5개 + 이름', [r.sysRect, r.sysAnn], [5, ['대기', '지상', '이륙', '임무', '착륙']]);
+    is('추정 활주로: 이륙·착륙 활주 경로 2곳, 길이(활주 400 · 382.64 m + 앞뒤 100 m), 방향 18/36, 경로 위', r.est.map((x, i) => [Math.abs(x[0] - [600, 582.64][i]) < 5, ['18/36', '36/18'].includes(x[1]), Math.abs(x[2] - 127) < 1e-5]), [[true, true, true], [true, true, true]]);
+    is('추정 활주로가 개요 지도 · 비행경로 탭에', [r.ovRwy, r.trk[1]], [2, 2]);
+    is('이착륙 탭 위치도에 활주로가 다 보임', r.evt, [true, true]);
+    is('추정 끄면 활주로 없음', r.off, 0);
+    is('추정 활주로 등록 → 이후 등록 활주로로 시단 거리 계산', [r.btn, r.reg, r.after], [true, ['추정', '추정'], [true, 1, true]]);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);

@@ -130,13 +130,14 @@ function distToPoly(la, lo, P) {
 /* 활주로: 실제 폭의 띠 + 가운데 선 + 시단 이름 */
 function rwyPolyTraces() {
   const w = Math.max(1, +S.cfg.rwyWidth || 45), out = [];
-  for (const G of allRunways()) {
+  for (const G of shownRunways()) {
     const k = Math.cos(G.la1 * Math.PI / 180);
     const ex = (G.lo2 - G.lo1) * k * M_PER_DEG, ny = (G.la2 - G.la1) * M_PER_DEG, L = Math.hypot(ex, ny) || 1;
     const px = -ny / L * w / 2, py = ex / L * w / 2;                 // 폭 방향 (m)
     const dLo = px / (k * M_PER_DEG), dLa = py / M_PER_DEG;
     out.push({ type: 'scatter', mode: 'lines', name: '활주로 ' + G.label, x: [G.lo1 + dLo, G.lo2 + dLo, G.lo2 - dLo, G.lo1 - dLo, G.lo1 + dLo], y: [G.la1 + dLa, G.la2 + dLa, G.la2 - dLa, G.la1 - dLa, G.la1 + dLa],
-      fill: 'toself', fillcolor: 'rgba(120,124,130,0.55)', line: { color: 'rgba(255,255,255,0.95)', width: 1.2 }, hoverinfo: 'text', hovertext: `활주로 ${G.label} · ${f(G.len, 0)} m × ${w} m`, showlegend: false, meta: { geo: 1 } });
+      fill: 'toself', fillcolor: G.est ? 'rgba(120,124,130,0.35)' : 'rgba(120,124,130,0.55)', line: { color: G.est ? '#80868b' : 'rgba(255,255,255,0.95)', width: 1.2, dash: G.est ? 'dash' : 'solid' }, hoverinfo: 'text',
+      hovertext: G.est ? `활주로 ${G.label} · 이착륙 활주 경로로 추정 · ${f(G.len, 0)} m × ${w} m (자료 탭에서 실제 좌표를 등록하면 그것을 씀)` : `활주로 ${G.label} · ${f(G.len, 0)} m × ${w} m`, showlegend: false, meta: { geo: 1 } });
     out.push({ type: 'scatter', mode: 'lines+text', name: '활주로 중심선', x: [G.lo1, G.lo2], y: [G.la1, G.la2], text: [G.n1, G.n2], textposition: ['bottom center', 'top center'],
       textfont: { size: 13, color: FG() }, line: { color: 'rgba(255,255,255,0.9)', width: 1, dash: 'dash' }, hoverinfo: 'skip', showlegend: false, meta: { geo: 1 } });
   }
@@ -397,6 +398,8 @@ function renderGeoUI() {
     <p class="hint">폐쇄망 PC: 인터넷 되는 PC 에서 "지도 받기 → 지도 파일로 저장" 후 그 파일을 가져오세요. 지도 그림은 이 PC 에 저장되어 다음에도 씁니다.</p>
     <h2 style="margin-top:8px">활주로</h2>
     <label class="chk">폭 <input type="number" id="geoRwyW" value="${+c.rwyWidth || 45}" min="5" step="1" style="width:64px"> m <span class="hint">(위치는 자료 탭 분석 설정)</span></label>
+    <label class="chk"><input type="checkbox" id="geoRwyAuto"${c.rwyAuto ? ' checked' : ''}> 등록한 활주로가 없으면 이착륙 활주 경로로 추정해 표시(점선)</label>
+    ${!allRunways().length && S.grid && estRunways().length ? `<button class="btn sub" id="geoRwyReg" title="추정한 양 끝 좌표를 활주로로 등록합니다. 그 뒤로는 시단 거리·중심선 편차도 계산합니다(실측 좌표가 있으면 자료 탭에서 고치세요)">추정 활주로 ${estRunways().length}개 등록</button>` : ''}
     <h2 style="margin-top:8px">비행 공역 <button class="lnk" id="asAdd" style="float:right">＋ 추가</button></h2>
     ${A.length ? A.map(a => cleanAirspace(a) || cleanAirspace({})).map((a, i) => `<div class="asrow" style="border-left:4px solid ${esc(asColor(a, i))}">
       <label><input type="checkbox" data-ason="${i}"${a.on !== false ? ' checked' : ''}> <b>${esc(a.name || `공역 ${i + 1}`)}</b></label>
@@ -437,6 +440,7 @@ function bindGeo() {
     else if (t.id === 'geoUrlSel') { if (t.value) { c.tileUrl = t.value; } else { c.tileUrl = ''; } saveLS('fta.cfg', c); renderGeoUI(); return; }
     else if (t.id === 'geoUrl') { c.tileUrl = t.value.trim(); saveLS('fta.cfg', c); return; }
     else if (t.id === 'geoRwyW') c.rwyWidth = +t.value || 45;
+    else if (t.id === 'geoRwyAuto') c.rwyAuto = t.checked;
     else if (t.id === 'geoFile') { if (t.files.length) await geoImport(t.files); t.value = ''; return; }
     else if (t.dataset.gimg !== undefined) { GEO.imgs[+t.dataset.gimg].on = t.checked; await geoSaveImgs(); }
     else if (t.dataset.ason !== undefined) c.airspaces[+t.dataset.ason].on = t.checked;
@@ -448,6 +452,10 @@ function bindGeo() {
     const b = e.target.closest('button'); if (!b) return;
     const c = S.cfg;
     if (b.id === 'geoFetch') return geoFetchMap($('#trkPlot'));
+    if (b.id === 'geoRwyReg') {
+      c.runways = estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' }));
+      saveLS('fta.cfg', c); renderRunwayUI(); msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok'); renderGeoUI(); return;
+    }
     if (b.id === 'geoSave') return geoExportMap();
     if (b.dataset.gdel !== undefined) { if (!confirm('이 지도 그림을 지울까요?')) return; GEO.imgs.splice(+b.dataset.gdel, 1); await geoSaveImgs(); return geoRefresh(); }
     if (b.id === 'asAdd') { GEO.editing = (c.airspaces || []).length; return renderAsEditor(); }
