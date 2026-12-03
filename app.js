@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.22.0';
+const APP_VERSION = '0.22.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -32,7 +32,7 @@ const DEF_CFG = {
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 2, winBefore: 15, winAfter: 15,
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3, wowGlitch: 0.1, bounceMinAir: 0.1, gsBridge: 10,
-  runways: [], cfgVer: 4, icdScale: false,
+  runways: [], cfgVer: 5, icdScale: false,
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,
@@ -59,6 +59,7 @@ function cleanCfg(c0) {
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
   if (c.modeTable === OLD_MODE_TABLE) c.modeTable = DEF_CFG.modeTable;      // 0.21.0 기본표 → 0x10 점검 추가
+  else if (c.cfgVer < 5 && !/^\s*(0x0*10|16)[\s=:,]/im.test(c.modeTable)) c.modeTable = '0x10 점검\n' + c.modeTable;   // 직접 고친 표에도 한 번 넣음 (그 뒤 지우면 그대로)
   for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
   c.tileAttr = name(c.tileAttr).slice(0, 200);
@@ -79,7 +80,7 @@ function cleanCfg(c0) {
 const S = {
   files: [], map: {}, tmap: {}, extras: [],
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
-  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; return cleanCfg(c); })(),
+  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; const r = cleanCfg(c); r.cfgVer = DEF_CFG.cfgVer; return r; })(),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null),
   tsSel: null, tsModeSel: null, tsRange: null,
@@ -404,6 +405,29 @@ function distGS(a, b) {
   let d = 0; const r = gsWalk(a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;
 }
 function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
+/* 속도 단위 자동 확인: 이름에 단위가 없어 기본 단위로 읽은 GS(또는 북·동 성분)를 위경도 이동 속도와 비교.
+ * 중앙값 비가 1 에서 20 % 넘게 벗어나고 다른 단위(km/h·kt·m/s·mph)와 15 % 안으로 맞으면 그 단위를 고름 */
+function speedUnitFix() {
+  const syn = S.sig.gs && /합성/.test(S.sig.gs.label || ''), keys = syn ? ['gs_n', 'gs_e'] : S.sig.gs ? ['gs'] : [];
+  if (!keys.length || !keys.every(k => S.uDef && S.uDef[k] && S.umap[k] === S.uDef[k] && UNITS.speed.list[S.umap[k]])) return null;
+  const La = S.sig.lat; if (!La || !S.sig.lon || La.n < 20) return null;
+  const st = Math.max(1, Math.floor(La.n / 20000)), rs = [];
+  for (let i = 0, j = 0; i < La.n; i += st) {
+    const ti = La.t[i]; if (j < i) j = i;
+    while (j < La.n - 1 && La.t[j] - ti < 1) j++;
+    const dt = La.t[j] - ti; if (dt < 0.5 || dt > 5) continue;
+    const lo1 = sigAt('lon', ti), lo2 = sigAt('lon', La.t[j]); if (!isFinite(lo1) || !isFinite(lo2) || !isFinite(La.v[i]) || !isFinite(La.v[j])) continue;
+    const pos = hav(La.v[i], lo1, La.v[j], lo2) / dt * 3.6, gs = sigAt('gs', (ti + La.t[j]) / 2);
+    if (pos > 20 && pos < 2000 && isFinite(gs) && gs > 1) rs.push(pos / gs);
+  }
+  if (rs.length < 20) return null;
+  rs.sort((a, b) => a - b);
+  const r = rs[rs.length >> 1]; if (Math.abs(r - 1) < 0.2) return null;
+  const from = S.umap[keys[0]], target = UNITS.speed.list[from][0] * r;
+  const [to, fu] = Object.entries(UNITS.speed.list).map(([u, c]) => [u, c[0]]).sort((a, b) => Math.abs(Math.log(a[1] / target)) - Math.abs(Math.log(b[1] / target)))[0];
+  if (to === from || Math.abs(fu / target - 1) > 0.15) return { keys, from, to: null, r };
+  return { keys, from, to, r };
+}
 function distGeo(a, b) {       // 위경도 직선거리 (m)
   const { lat, lon } = S.grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;
   return hav(lat[a], lon[a], lat[b], lon[b]);
@@ -569,7 +593,10 @@ function computeEvents() {
     const nextTD = tds.find(d => d > L) ?? N - 1;
     const prevTD = [...tds].reverse().find(d => d < L) ?? 0;
     const cand = {};
-    if (V.brake) for (let i = L; i > prevTD + 1; i--) if (eq(V.brake[i], c.brakeRel) && isFinite(V.brake[i - 1]) && !eq(V.brake[i - 1], c.brakeRel)) { cand.brake = i; break; }
+    // 브레이크 해제 값: 이륙 순간에는 브레이크가 풀려 있으므로, 그때 값이 설정과 다르면 그 값을 해제 값으로 씀 (0/1 반대 기록)
+    let rel = c.brakeRel, relAuto = false;
+    if (V.brake) { const vl = isFinite(V.brake[L - 1]) ? V.brake[L - 1] : V.brake[L]; if (isFinite(vl) && !eq(vl, c.brakeRel)) { rel = vl; relAuto = true; } }
+    if (V.brake) for (let i = L; i > prevTD + 1; i--) if (eq(V.brake[i], rel) && isFinite(V.brake[i - 1]) && !eq(V.brake[i - 1], rel)) { cand.brake = i; break; }
     if (V.mode && isFinite(ato)) for (let i = L; i > prevTD + 1; i--) if (eq(V.mode[i], ato) && !eq(V.mode[i - 1], ato)) { cand.mode = i; break; }
     if (gs) { let i = L - 1; while (i > prevTD && isFinite(gs[i]) && gs[i] > c.rollGs) i--; cand.gs = Math.min(L, i + 1); }
     const order = [c.rollRef, 'brake', 'mode', 'gs'];
@@ -591,7 +618,7 @@ function computeEvents() {
     const tL = offs.length ? Math.max(...offs) : g.t[L];
     const candT = {};
     for (const o of ['brake', 'mode']) if (cand[o] !== undefined) {
-      const isNew = o === 'brake' ? (v => eq(v, c.brakeRel)) : (v => eq(v, ato));
+      const isNew = o === 'brake' ? (v => eq(v, rel)) : (v => eq(v, ato));
       const e = rawEdges(o, g.t[cand[o]] - 2 * dt, g.t[cand[o]] + dt, isNew);
       candT[o] = e.length ? e[e.length - 1] : g.t[cand[o]];
     }
@@ -599,7 +626,7 @@ function computeEvents() {
     const pts = { R: snapT(used ? candT[used] : g.t[R], dir, R), L: snapT(tL, dir, L), C: snap(C, dir) };
     for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snapT(candT[o], dir, cand[o]);
     return {
-      type: 'to', k: k + 1, R, L, C, rwy: G, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir,
+      type: 'to', k: k + 1, R, L, C, rwy: G, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir, brakeRel: rel, brakeAuto: relAuto,
       rollGS: distGS(R, L), rollGeo: distGeo(R, L), airGS: distGS(L, C), airGeo: distGeo(L, C),
       totGS: distGS(R, C), totGeo: distGeo(R, C), rollT: pts.L.t - pts.R.t, airT: C > 0 ? g.t[C] - pts.L.t : NaN,
       maxCross: maxCross(R, L, dir), pts, wh,
@@ -673,7 +700,7 @@ function sysModeName(v) {               // 체계모드
 /* 이륙 지상활주 시작 기준 글 (브레이크 해제를 못 찾아 다른 기준을 쓰면 경고) */
 function rollRefTxt(e) {
   const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${S.cfg.rollGs} km/h` };
-  if (e.rollUsed === 'brake') return { ok: true, txt: '브레이크 해제부터' };
+  if (e.rollUsed === 'brake') return { ok: true, txt: '브레이크 해제부터' + (e.brakeAuto ? ` (해제 값 ${e.brakeRel} 자동)` : '') };
   if (e.rollUsed === S.cfg.rollRef) return { ok: true, txt: `${RN[e.rollUsed]}부터 (설정)` };
   return { ok: false, txt: `브레이크 해제를 찾지 못해 ${RN[e.rollUsed] || '이륙 시점'}부터${S.sig.brake ? ` (브레이크 해제 값 ${S.cfg.brakeRel} 확인)` : ' (브레이크 열 없음)'}` };
 }
@@ -843,8 +870,9 @@ function guessMapping(fresh = false) {
     const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
     S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
     S.umap[fd.key] = g.unit || defUnitOf(fd);
+    S.uDef = S.uDef || {}; if (g.unit) delete S.uDef[fd.key]; else if (fd.qty) S.uDef[fd.key] = S.umap[fd.key];
   }
-  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) S.umap[fd.key] = defUnitOf(fd);
+  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) { S.umap[fd.key] = defUnitOf(fd); (S.uDef = S.uDef || {})[fd.key] = S.umap[fd.key]; }
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
   S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
@@ -987,7 +1015,7 @@ async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
   if (p.cfg) S.cfg = cleanCfg(Object.assign({}, p.cfg, { enc: S.cfg.enc }));
   if ((S.cfg.cfgVer || 0) < 4 && S.cfg.rwy1Lat) S.cfg.runways = [{ name: '', lat1: S.cfg.rwy1Lat, lon1: S.cfg.rwy1Lon, lat2: S.cfg.rwy2Lat, lon2: S.cfg.rwy2Lon, n1: S.cfg.rwy1Name || '', n2: S.cfg.rwy2Name || '' }];
-  S.cfg.cfgVer = 4;
+  S.cfg.cfgVer = DEF_CFG.cfgVer;
   saveLS('fta.cfg', S.cfg);
   if (p.mapping) saveLS('fta.mapping', p.mapping);
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
@@ -1236,7 +1264,7 @@ function compareRecord(rec) {
   // 설정 차이 (원인 찾기용)
   const rc = (rec.profile && rec.profile.cfg) || {}, cc = cur.profile.cfg;
   for (const k of new Set([...Object.keys(rc), ...Object.keys(cc)])) {
-    if (k === 'enc') continue;
+    if (['enc', 'cfgVer', 'modeTable', 'sysTable', 'figPt'].includes(k)) continue;     // 결과에 영향 없는 표시용 설정
     const x = JSON.stringify(rc[k]), y = JSON.stringify(cc[k]);
     if (x !== y) rows.push(['설정', k, x ?? '-', y ?? '-', false]);
   }
@@ -1262,6 +1290,7 @@ async function runAnalysis() {
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
   try {
+    if (!S._uFixing) S.unitNote = '';
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
     readMapping();
     cfgFromUI();
@@ -1347,6 +1376,17 @@ async function runAnalysis() {
       const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
       S.sig.gs = Object.assign({}, N, { v, label: 'Ground Speed (북·동 성분 합성)', col: `√(${N.col}² + ${E.col}²)`, missT: 0, back: 0, dup: 0 });
     }
+    { const fx = S._uFixing ? null : speedUnitFix();
+      const nm = fx && fx.keys.map(k => unref(S.map[k])?.h || k).join('·');
+      if (fx && fx.to) {             // 단위를 바꿔 처음부터 다시 읽음 (한 번만)
+        for (const k of fx.keys) { S.umap[k] = fx.to; S.uDef[k] = fx.to; }
+        S.unitNote = `속도 단위 자동: ${nm} 열 이름에 단위가 없어 ${fx.from} 로 읽었더니 위경도 이동 속도와 ${f(fx.r, 2)}배 달라 ${fx.to} 로 바꿨습니다(열 지정 표에서 변경 가능)`;
+        renderMapping(); S.busy = false; S._uFixing = true;
+        try { await runAnalysis(); } finally { S._uFixing = false; }
+        return;
+      }
+      if (fx) S.unitNote = `⚠ ${nm} 속도가 위경도 이동 속도와 ${f(fx.r, 2)}배 다릅니다. 열 지정 표에서 단위를 확인하세요`;
+    }
     const um = unref(S.map.mode);
     S.modeEnum = !!(um && stanagMatch(um.h) && stanagMatch(um.h).e[2] === 'mode');
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
@@ -1371,7 +1411,7 @@ async function runAnalysis() {
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
     msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
-      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote
+      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '')
       + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
     if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
@@ -2136,6 +2176,7 @@ function renderEvt() {
     const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
     sec('지상활주');
     kv('활주 시작 기준 (사용)', RN[e.rollUsed] || '찾지 못함(이륙 시점 사용)');
+    if (S.sig.brake) kv('브레이크 해제 값', e.brakeAuto ? `${e.brakeRel} (설정 ${c.brakeRel} 과 달라 이륙 순간 값으로 자동)` : `${e.brakeRel}`);
     for (const o of ['brake', 'mode', 'gs']) kv(`└ ${RN[o]} 시점`, e.pts['r_' + o] ? `${fmtT(e.pts['r_' + o].t)} (이륙 ${f(e.pts.L.t - e.pts['r_' + o].t, 1)} s 전)` : (o === 'mode' && c.atoMode === '' ? '방식 미지정' : '-'));
     kv('지상활주 시간', f(e.rollT, 2), 's');
     kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
@@ -2841,7 +2882,7 @@ function filesChanged(note) {
   showTab('map');
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
-function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; }
+function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; S.uDef = {}; }
 async function addFile(name, blob, opts = {}) {
   const saved = loadLS('fta.mapping', {});
   const F = { name, blob, enc: opts.enc || S.cfg.enc, src: opts.src || null, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
@@ -2923,7 +2964,7 @@ function init() {
     if (u) {
       const H = headerInfo(u.h);
       S.guess[k] = { conf: '직접', why: ['직접 지정'].concat(H.unit ? [`이름의 단위 ${H.unit[1]}`] : []) };
-      if (fd.qty) S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : defUnitOf(fd);
+      if (fd.qty) { S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : defUnitOf(fd); S.uDef = S.uDef || {}; if (H.unit) delete S.uDef[k]; else S.uDef[k] = S.umap[k]; }
       // 다른 항목에 쓰이던 열이면 그쪽은 비움
       for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
     } else delete S.guess[k];
