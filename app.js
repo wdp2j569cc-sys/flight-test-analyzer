@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.21.0';
+const APP_VERSION = '0.22.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -10,7 +10,8 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 /* ---------- 정의 ---------- */
 /* 항목 = params.js 의 파라미터 사전 (core: 이착륙·조종방식 판정, extra: 추가 비행 파라미터) */
-const FIELDS = PARAMS.map(p => ({ key: p.key, label: p.label, unit: p.qty ? UNITS[p.qty].base : '', kind: p.kind, qty: p.qty || null, group: p.group }));
+const FIELDS = PARAMS.map(p => ({ key: p.key, label: p.label, unit: p.qty ? UNITS[p.qty].base : '', kind: p.kind, qty: p.qty || null, group: p.group, defUnit: p.defUnit || '' }));
+const defUnitOf = fd => fd.qty ? (fd.defUnit && UNITS[fd.qty].list[fd.defUnit] ? fd.defUnit : Object.keys(UNITS[fd.qty].list)[0]) : '';   // 열 이름에 단위가 없을 때
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
 const GUESS = { time: [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')] };
@@ -36,9 +37,10 @@ const DEF_CFG = {
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,
   // 이름표 (줄마다 "값 이름") · 내보내는 그림 글자 크기(pt)
-  modeTable: '0x20 노브\n0x30 점항법\n0x40 카메라 유도\n0x50 활주이동\n0x51 고속활주\n0x52 자동이륙\n0x53 자동착륙\n0x54 복행\n0x55 자동임무\n0x56 자동귀환\n0x57 활주중지\n0x58 이륙중지\n0x59 비행종료\n0x60 지상대기',
+  modeTable: '0x10 점검\n0x20 노브\n0x30 점항법\n0x40 카메라 유도\n0x50 활주이동\n0x51 고속활주\n0x52 자동이륙\n0x53 자동착륙\n0x54 복행\n0x55 자동임무\n0x56 자동귀환\n0x57 활주중지\n0x58 이륙중지\n0x59 비행종료\n0x60 지상대기',
   sysTable: '000 대기\n001 지상\n010 이륙\n011 임무\n100 착륙', figPt: 9,   // 검증: 기존 방법 값의 불확도(95 %) 기본
 };
+const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
 const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'],
@@ -56,6 +58,7 @@ function cleanCfg(c0) {
   { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
+  if (c.modeTable === OLD_MODE_TABLE) c.modeTable = DEF_CFG.modeTable;      // 0.21.0 기본표 → 0x10 점검 추가
   for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
   c.tileAttr = name(c.tileAttr).slice(0, 200);
@@ -667,6 +670,43 @@ function sysModeName(v) {               // 체계모드
   const ie = typeof icdEnumOf === 'function' ? icdEnumOf('sysmode') : null;
   return S.sig.sysmode?.labels?.[v] || (ie && ie[v]) || enumTable(S.cfg.sysTable)[v] || `모드 ${v}`;
 }
+/* 이륙 지상활주 시작 기준 글 (브레이크 해제를 못 찾아 다른 기준을 쓰면 경고) */
+function rollRefTxt(e) {
+  const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${S.cfg.rollGs} km/h` };
+  if (e.rollUsed === 'brake') return { ok: true, txt: '브레이크 해제부터' };
+  if (e.rollUsed === S.cfg.rollRef) return { ok: true, txt: `${RN[e.rollUsed]}부터 (설정)` };
+  return { ok: false, txt: `브레이크 해제를 찾지 못해 ${RN[e.rollUsed] || '이륙 시점'}부터${S.sig.brake ? ` (브레이크 해제 값 ${S.cfg.brakeRel} 확인)` : ' (브레이크 열 없음)'}` };
+}
+/* 체계모드 구간: 원본 샘플에서 값이 바뀌는 곳마다 나눔. 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
+const SYS_COLORS = ['#9aa0a6', '#34a853', '#e8710a', '#4285f4', '#a142f4', '#d93025', '#f9ab00', '#12b5cb'];
+function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_COLORS.length ? v : sysModeValues().indexOf(v); return i < 0 ? '#bbb' : SYS_COLORS[i % SYS_COLORS.length]; }
+function sysModeStats() {
+  const s = S.sig.sysmode; if (!s || !s.n) return null;
+  if (s._stats) return s._stats;
+  const segs = []; let cur = null;
+  for (let i = 0; i < s.t.length; i++) {
+    const v = s.v[i], t = s.t[i]; if (!isFinite(v) || !isFinite(t)) continue;
+    if (!cur || v !== cur.v) { if (cur) cur.t1 = t; cur = { v, t0: t, t1: t }; segs.push(cur); } else cur.t1 = t;
+  }
+  if (!segs.length) return null;
+  const stat = {}, tot = segs[segs.length - 1].t1 - segs[0].t0;
+  for (const g of segs) { const x = stat[g.v] || (stat[g.v] = { v: g.v, tot: 0, n: 0, t0: g.t0, t1: g.t1 }); x.tot += g.t1 - g.t0; x.n++; x.t1 = g.t1; }
+  return (s._stats = { segs, stat, values: Object.values(stat).map(x => x.v).sort((a, b) => a - b), tot, t0: segs[0].t0, t1: segs[segs.length - 1].t1 });
+}
+/* 체계모드 표 (개요·보고서): 모드별 합계 + 구간별 시작·종료 */
+function sysModeHtml(maxRows = 300, bars = true) {
+  const M = sysModeStats(); if (!M) return '';
+  const tot = M.tot || 1, sw = v => `<span class="sw" style="background:${sysColor(v)}"></span>`;
+  const sum = `<table><tr><th>체계모드</th>${bars ? '<th></th>' : ''}<th class="num">유지 시간</th><th class="num">전체 대비</th><th class="num">횟수</th><th>처음 시작</th><th>마지막 종료</th></tr>` +
+    M.values.map(v => { const x = M.stat[v]; return `<tr><td>${sw(v)}${esc(sysModeName(v))}</td>${bars ? `<td style="width:26%"><div style="height:7px;border-radius:4px;background:${sysColor(v)};width:${Math.max(2, 100 * x.tot / tot)}%"></div></td>` : ''}
+      <td class="num">${hms(x.tot, 0)}</td><td class="num">${f(100 * x.tot / tot, 1)}%</td><td class="num">${x.n}</td><td>${fmtT(x.t0)}</td><td>${fmtT(x.t1)}</td></tr>`; }).join('') +
+    `<tr><th>합계</th>${bars ? '<th></th>' : ''}<th class="num">${hms(M.tot, 0)}</th><th class="num">100%</th><th class="num">${M.segs.length}</th><th>${fmtT(M.t0)}</th><th>${fmtT(M.t1)}</th></tr></table>`;
+  const rows = M.segs.slice(0, maxRows);
+  const seg = `<table><tr><th class="num">#</th><th>체계모드</th><th>시작</th><th>종료</th><th class="num">유지 시간</th><th class="num">전체 대비</th></tr>` +
+    rows.map((g, i) => `<tr data-t="${g.t0}"><td class="num">${i + 1}</td><td>${sw(g.v)}${esc(sysModeName(g.v))}</td><td>${fmtT(g.t0)}</td><td>${fmtT(g.t1)}</td><td class="num">${hms(g.t1 - g.t0, 1)}</td><td class="num">${f(100 * (g.t1 - g.t0) / tot, 1)}%</td></tr>`).join('') + '</table>' +
+    (M.segs.length > rows.length ? `<div class="hint">구간이 많아 처음 ${rows.length}개만 보입니다 (전체 ${M.segs.length}개).</div>` : '');
+  return { sum, seg, M };
+}
 /* 이름이 있는 상태 신호(조종방식·체계모드)면 이름, 아니면 null */
 function discLabel(key, v) { return key === 'mode' ? modeName(v) : key === 'sysmode' ? sysModeName(v) : null; }
 function sigValTxt(key, v, d = 3) { const n = discLabel(key, v); return n !== null ? esc(n) : f(v, Math.abs(v) >= 1000 ? 1 : d); }
@@ -802,9 +842,9 @@ function guessMapping(fresh = false) {
   for (const fd of FIELDS) {
     const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
     S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
-    S.umap[fd.key] = g.unit || (fd.qty ? Object.keys(UNITS[fd.qty].list)[0] : '');
+    S.umap[fd.key] = g.unit || defUnitOf(fd);
   }
-  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) S.umap[fd.key] = Object.keys(UNITS[fd.qty].list)[0];
+  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) S.umap[fd.key] = defUnitOf(fd);
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
   S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
@@ -1100,7 +1140,7 @@ async function makeReport() {
     showTab('mode'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(200);
     const flights = $('#mtFlights').innerHTML, mtable = $('#mtBox').innerHTML;
     img.gantt = await snapPlot('#modeGantt', 1000, 650);
-    const c = S.cfg, Q = S.quality, rec = analysisRecord();
+    const c = S.cfg, Q = S.quality, rec = analysisRecord(), sysRep = sysModeHtml(1000, false);
     const fig = (src, cap) => src ? `<figure><img src="${src}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
     const cfgRows = [['WOW 접지 값', c.wowGround], ['상태 변화 유지시간', c.debounce + ' s'], ['접지 판정', { mainAny: '주륜 중 먼저', mainBoth: '주륜 둘 다', any: '아무 바퀴' }[c.tdRef]],
       ['바운스 확인 구간', c.bounceWin + ' s'], ['지상활주 시작 기준', { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: 'GS 기준값' }[c.rollRef]], ['브레이크 해제 값', c.brakeRel],
@@ -1129,10 +1169,10 @@ async function makeReport() {
     <h2>2. 이륙·착륙 결과 요약</h2>
     <table><tr><th>구분</th><th>시각</th><th>활주로</th><th class="num">지상활주 거리 (m, ± 95 %)</th><th class="num">지상활주 시간 (s)</th><th>시단 거리 / 중심선 편차</th><th>비고</th></tr>
     ${img.ev.map(({ e }) => e.type === 'to'
-      ? `<tr><td>이륙 #${e.k}</td><td>${fmtT(e.pts.L.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.L.along) ? `이륙 ${f(e.pts.L.along, 1)} m / ${f(e.pts.L.cross, 1)} m` : '-'}</td><td>이륙완료까지 ${f(e.totGS, 1)} m</td></tr>`
+      ? `<tr><td>이륙 #${e.k}</td><td>${fmtT(e.pts.L.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.L.along) ? `이륙 ${f(e.pts.L.along, 1)} m / ${f(e.pts.L.cross, 1)} m` : '-'}</td><td>이륙완료까지 ${f(e.totGS, 1)} m · ${esc(rollRefTxt(e).txt)}</td></tr>`
       : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
-    <h2>3. 비행조종방식 사용 시각 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}
+    <h2>3. 비행조종방식 사용 시각 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 유지 시간</h3>${sysRep.sum}<h3>체계모드 구간 (시작 · 종료)</h3>${sysRep.seg}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<h3>주요 지점 값</h3>${x.pts}${fig(x.side, '측면 프로필 (색 = 조종방식)')}${fig(x.map, '구간 위치')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
     <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
@@ -1842,6 +1882,13 @@ function renderTs() {
 }
 /* ---------- 3. 궤적 ---------- */
 /* ---- 조종방식·비행구간별 색 구분 선(경계는 이어 그림) — 비행경로·3D·고도 프로필·X-Y·측면 프로필 공용 ---- */
+/* 경로 그림 범례: 오른쪽 세로 목록 (제목 = 색 기준) */
+function modeLegend(lay, title = '비행조종방식', below = false) {
+  const text = S.modes || title !== '비행조종방식' ? title : '경로 (조종방식 열 없음)';
+  return below
+    ? { showlegend: true, legend: { orientation: 'h', x: 0, xanchor: 'left', y: -0.14, yanchor: 'top', title: { text: text + '  ', side: 'left' }, itemsizing: 'constant' }, margin: Object.assign({}, lay.margin, { b: 90 }) }
+    : { showlegend: true, legend: { orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top', title: { text }, itemsizing: 'constant' }, margin: Object.assign({}, lay.margin, { r: 150 }) };
+}
 function colorGroups(colorBy) {
   const V = S.grid.v;
   if (colorBy === 'phase') return PHASES.map((p, pi) => ({ name: p[1], color: p[2], test: i => S.ev.ph[i] === pi }));
@@ -1943,6 +1990,7 @@ function renderTrack() {
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
+    if (colorBy !== 'alt') Object.assign(lay, modeLegend(lay, colorBy === 'phase' ? '비행구간' : '비행조종방식'));
     mapImages(lay);
     drawPlot($('#trkPlot'), data, lay);
     // ② 3D 경로 — 평면·고도 프로필을 먼저 보이고 바로 뒤에 그림 (WebGL 을 만드는 데 시간이 걸림, 그래픽 카드 없는 PC·VDI)
@@ -2098,7 +2146,7 @@ function renderEvt() {
     kv('기준', `${e.href} ≥ ${c.toHeight} m`);
     kv('이륙~이륙완료 시간', f(e.airT, 2), 's');
     kv('이륙~이륙완료 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
-    kv('총 이륙거리 (활주시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
+    kv(e.rollUsed === 'brake' ? '총 이륙거리 (브레이크 해제~이륙완료)' : '총 이륙거리 (활주시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
     kv('이륙완료 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
     if (G) {
       sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
@@ -2451,7 +2499,8 @@ function renderOverview() {
   const nb = LD.reduce((a, e) => a + (e.bounce ? e.bounce.n : 0), 0);
   $('#ovKpis').innerHTML = kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])}`) +
     kp('비행', `${FL.length}회`, `총 비행시간 ${hms(ft, 0)}`) +
-    kp('이륙 지상활주', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : TO.length ? `${f(TO[0].rollT, 1)} s` : '') +
+    kp('이륙 지상활주 (브레이크 해제~이륙)', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : `${f(TO[0].rollT, 1)} s`,
+      isFinite(TO[0].totGS) ? `이륙완료까지 ${f(TO[0].totGS, 0)} m` : '', rollRefTxt(TO[0]).ok ? '' : '⚠ ' + rollRefTxt(TO[0]).txt].filter(Boolean).join(' · ') : '', TO.some(e => !rollRefTxt(e).ok) ? 'warn' : '') +
     kp('착륙 지상활주', LD.length ? `${f(LD[0].rollGS, 0)} m` : '-', LD.length ? `접지 GS ${f(LD[0].pts.D.gs, 0)} km/h` : '') +
     kp('최대 접지 강하율', isFinite(maxSink) ? `${f(maxSink, 2)} m/s` : '-', `바운스 ${nb}회`, isFinite(maxSink) && maxSink > 2 ? 'warn' : '') +
     kp('데이터 품질', Q ? (Q.summary.warn ? `경고 ${Q.summary.warn}` : '양호') : '-', Q ? `주의 ${Q.summary.caution} · 점검 ${Q.summary.items}항목` : '', Q ? (Q.summary.warn ? 'bad' : Q.summary.caution ? 'warn' : 'good') : '');
@@ -2460,12 +2509,14 @@ function renderOverview() {
   const md = $('#ovMap');
   if (V.lat && V.lon) {
     const idx = stepIdx(a, b, 30000), st = idx[1] - idx[0] || 1;
-    const data = [...rwyTraces(), ...trackTraces(a, b, 'mode', st), ...eventPointTraces(eventsIn(a, b))];
+    const mtr = trackTraces(a, b, 'mode', st);            // 범례 = 비행조종방식만 (활주로·이착륙 점은 지도에 글로 표시)
+    const data = [...rwyTraces(), ...mtr, ...eventPointTraces(eventsIn(a, b))].map(t => mtr.includes(t) ? t : Object.assign(t, { showlegend: false }));
     const t0 = isFinite(S.curT) ? S.curT : g.t[a];
     data.push({ type: 'scatter', mode: 'markers', name: '커서', x: [sigAt('lon', t0)], y: [sigAt('lat', t0)], hoverinfo: 'skip', showlegend: false,
       marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: 2.5 } } });
     md._curIdx = data.length - 1;
-    const lay = geoLayout(V.lat[a] || V.lat.find(isFinite)); lay.showlegend = false; lay.margin = { l: 60, r: 10, t: 6, b: 40 };
+    const lay = geoLayout(V.lat[a] || V.lat.find(isFinite)); lay.margin = { l: 60, r: 10, t: 6, b: 40 };
+    Object.assign(lay, modeLegend(lay, '비행조종방식', true));
     mapImages(lay);
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
@@ -2480,7 +2531,7 @@ function renderOverview() {
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
     ? `<div class="evcard" data-ev="to:${S.ev.TO.indexOf(e)}"><span class="t" style="color:#e8710a">▲ 이륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.L.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
-       <div class="v">지상활주 <b>${f(e.rollGS, 1)} m</b> · ${f(e.rollT, 1)} s · 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.pts.L.along) ? ` · 시단 ${f(e.pts.L.along, 0)} m` : ''}</div></div>`
+       <div class="v">지상활주 <b>${f(e.rollGS, 1)} m</b> (${esc((rollRefTxt(e).ok ? '' : '⚠ ') + rollRefTxt(e).txt)}) · ${f(e.rollT, 1)} s${isFinite(e.totGS) ? ` · 이륙완료까지 ${f(e.totGS, 0)} m` : ''} · 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.pts.L.along) ? ` · 시단 ${f(e.pts.L.along, 0)} m` : ''}</div></div>`
     : `<div class="evcard" data-ev="ld:${S.ev.LD.indexOf(e)}"><span class="t" style="color:#d93025">▼ 착륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.D.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
        <div class="v">강하율 <b>${f(e.sink, 2)} m/s</b> · 접지 GS ${f(e.pts.D.gs, 0)} km/h · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}${isFinite(e.pts.D.along) ? ` · 시단 ${f(e.pts.D.along, 0)} m, 편차 ${f(e.pts.D.cross, 1)} m` : ''} · 활주 ${f(e.rollGS, 0)} m</div></div>`).join('')
     || '<div class="hint">이착륙이 없습니다 (WOW 확인).</div>';
@@ -2490,6 +2541,10 @@ function renderOverview() {
     $('#ovModes').innerHTML = '<table>' + M.values.map(v => { const s = M.stat[v]; return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))}</td>
       <td style="width:42%"><div style="height:7px;border-radius:4px;background:${modeColor(v)};width:${Math.max(2, 100 * s.tot / tot)}%"></div></td><td class="num">${hms(s.tot, 0)}</td><td class="num">${f(100 * s.tot / tot, 1)}%</td></tr>`; }).join('') + '</table>';
   } else $('#ovModes').innerHTML = '<div class="hint">비행조종방식 열이 없습니다.</div>';
+  // 체계모드: 모드별 유지 시간 + 구간별 시작·종료
+  const SH = sysModeHtml();
+  $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)} ~ ${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 구간 끝 = 다음 모드가 시작한 시각. 구간 행을 누르면 그 시각으로 커서가 갑니다.</div>
+    <div class="grid2" style="gap:14px"><div>${SH.sum}</div><div style="max-height:320px;overflow:auto">${SH.seg}</div></div>` : '<div class="hint">체계모드 열이 없습니다.</div>';
   renderMarks();
   // 품질
   if (Q) {
@@ -2592,6 +2647,7 @@ function bindChrome() {
   $('#tlAll').addEventListener('click', () => setView(null));
   $('#tlMark').addEventListener('click', () => addMark(S.curT));
   $('#ovEvents').addEventListener('click', e => { const c = e.target.closest('[data-ev]'); if (!c) return; showTab('evt'); $('#evtSel').value = c.dataset.ev; renderEvt(); });
+  $('#ovSys').addEventListener('click', e => { const r = e.target.closest('tr[data-t]'); if (r) setCursorTime(+r.dataset.t); });
   $('#ovMarks').addEventListener('click', e => {
     const b = e.target.closest('[data-mk]'); if (!b) return;
     const [op, i] = b.dataset.mk.split(':'), m = S.marks[+i];
@@ -2867,7 +2923,7 @@ function init() {
     if (u) {
       const H = headerInfo(u.h);
       S.guess[k] = { conf: '직접', why: ['직접 지정'].concat(H.unit ? [`이름의 단위 ${H.unit[1]}`] : []) };
-      if (fd.qty) S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : Object.keys(UNITS[fd.qty].list)[0];
+      if (fd.qty) S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : defUnitOf(fd);
       // 다른 항목에 쓰이던 열이면 그쪽은 비움
       for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
     } else delete S.guess[k];
