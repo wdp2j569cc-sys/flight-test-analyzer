@@ -283,9 +283,9 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm test` | 기능 회귀 (정답을 아는 가상 자료 35개 사례) | 732 / 732 (v0.20.2) |
 | `npm run fuzz` | 퍼징·차분 (망가진 CSV, 수식 해석기, 좌표·ICD 숫자·CSV·시각 왕복, 안정 구간) | 15 / 15 (v0.20.2) |
 | `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 96 / 96 (v0.20.2) |
-| `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | E2E 96 / 96 · 회귀 686 / 686 (v0.20.1) |
-| `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수 | 32 / 32 (v0.20) |
-| `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E) | 구문 98.3% · 분기 98.9% · 함수 97.4% (v0.20) |
+| `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | E2E 96 / 96 · 회귀 732 / 732 (v0.20.2) |
+| `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수 | 32 / 32 (v0.20.2) |
+| `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E) | 구문 98.3% · 분기 98.9% · 함수 97.2% (v0.20.2) |
 
 GitHub 에서는 **코드가 바뀐 경우에만**(`*.js`·`index.html`·`vendor/`·`scripts/`·`tests/`·`package*.json`) 정적 → 회귀 → 퍼징 → E2E 시험이 자동으로 돌고, 단일 HTML 을 만들어 E2E 를 한 번 더 돌린 뒤, 모두 통과해야 배포용 ZIP 과 단일 HTML 을 올립니다. 문서만 바뀌면 돌지 않습니다(필요하면 Actions → test → Run workflow).
 
