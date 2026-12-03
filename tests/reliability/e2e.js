@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const { makeFlight, toCsv } = require('../cases');
 const { tile } = require('../tiles');
-const ROOT = path.resolve(__dirname, '..', '..'), URL = 'file://' + path.join(ROOT, 'index.html');
+const ROOT = path.resolve(__dirname, '..', '..'), URL = 'file://' + (process.env.FTA_HTML ? path.resolve(process.env.FTA_HTML) : path.join(ROOT, 'index.html'));   // FTA_HTML=단일 HTML 로도 시험
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fta-e2e-'));
 const results = []; let step = '';
 const ok = (name, cond, info = '') => results.push({ step, name, ok: !!cond, info });

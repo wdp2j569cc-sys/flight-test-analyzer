@@ -9,7 +9,8 @@
     "fuzz": "node tests/reliability/fuzz.js",
     "e2e": "node tests/reliability/e2e.js",
     "perf": "node tests/reliability/perf.js",
-    "coverage": "node tests/reliability/coverage.js"
+    "coverage": "node tests/reliability/coverage.js",
+    "single": "node scripts/single-html.js"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

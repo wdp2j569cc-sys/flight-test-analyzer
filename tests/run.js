@@ -10,7 +10,7 @@ const FIX = path.join(__dirname, 'fixtures');
 const sortObj = o => Object.fromEntries(Object.entries(o).sort());
 const b64 = f => [path.basename(f), fs.readFileSync(f).toString('base64')];
 
-const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const URL = process.env.FTA_HTML ? 'file://' + path.resolve(process.env.FTA_HTML) : 'file://' + path.resolve(__dirname, '..', 'index.html');   // FTA_HTML=단일 HTML 로도 시험
 const results = [];
 let cur = '';
 const near = (name, got, exp, tol) => results.push({ c: cur, name, got, exp, tol, ok: typeof got === 'number' && isFinite(got) && Math.abs(got - exp) <= tol });

@@ -9,6 +9,7 @@
 
 - **배포용 ZIP**: GitHub → Actions → test → 최근 성공한 실행 → Artifacts. 풀어서 `flight-test-analyzer/index.html` 을 엽니다 (Chrome · Edge).
 - **폐쇄망 PC**: ZIP 을 풀어 폴더째 옮기면 됩니다(외부 연결 없음). 위성지도는 인터넷 PC 에서 받아 "지도 파일"로 옮깁니다.
+- **`.js` 파일이 막히는 PC (보안 프로그램·메일 필터)**: 스크립트를 모두 HTML 안에 넣은 **단일 HTML 파일 하나**를 씁니다. Actions 의 `flight-test-analyzer-single-html-…` Artifact 를 받거나, 저장소에서 `npm run single` 로 `dist/flight-test-analyzer-<버전>.html` 을 만듭니다. 이 파일 하나만 더블클릭하면 되고 기능은 폴더판과 같습니다(약 5.5 MB, 외부 라이브러리 라이선스는 파일 끝에 들어 있음).
 - 저장소를 받아 써도 됩니다: `index.html` 과 `*.js`, `vendor/` 만 있으면 됩니다(`tests/`, `docs/`, `CLAUDE.md` 는 개발·문서용).
 
 ## 폴더 구성
@@ -24,6 +25,7 @@
 | `pptx.js` | PowerPoint 만들기 |
 | `tools.js` | 분석 도구(계산 채널·안정 구간·명령 추종·보정·비교) |
 | `valid.js` | 결과 불확도·검증 비교·사용성 측정 |
+| `scripts/single-html.js` | 단일 HTML 만들기 (`npm run single`) |
 | `vendor/` | 외부 라이브러리(Plotly, mdb-reader, PowerPoint 틀)와 라이선스 |
 | `docs/` | 판정 기준서, 신뢰성 시험 결과서, 검증·사용성 시험 절차, 변경 이력 |
 | `tests/` | 회귀·정적·퍼징·E2E·성능·커버리지 시험과 시험 자료 |
@@ -277,13 +279,14 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | 명령 | 시험 | 결과 |
 |---|---|---|
 | `npm run static` | 정적: 코딩 규칙 40개, 순환 복잡도·깊이·매개변수, 파일 사이 전역 이름 충돌, HTML 주입 경로(검토 기준 목록), 코드 실행 함수 | 위반 0 · 충돌 0 · 새 HTML 경로 0 · 실행 함수 0 |
-| `npm test` | 기능 회귀 (정답을 아는 가상 자료 33개 사례) | 678 / 678 (v0.20) |
+| `npm test` | 기능 회귀 (정답을 아는 가상 자료 34개 사례) | 686 / 686 (v0.20.1) |
 | `npm run fuzz` | 퍼징·차분 (망가진 CSV, 수식 해석기, 좌표·ICD 숫자·CSV·시각 왕복, 안정 구간) | 15 / 15 (v0.20) |
-| `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 96 / 96 (v0.20) |
+| `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 96 / 96 (v0.20.1) |
+| `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | E2E 96 / 96 · 회귀 686 / 686 (v0.20.1) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수 | 32 / 32 (v0.20) |
 | `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E) | 구문 98.3% · 분기 98.9% · 함수 97.4% (v0.20) |
 
-GitHub 에서는 **코드가 바뀐 경우에만**(`*.js`·`index.html`·`vendor/`·`tests/`·`package*.json`) 정적 → 회귀 → 퍼징 → E2E 시험이 자동으로 돌고, 모두 통과해야 배포용 ZIP 을 만듭니다. 문서만 바뀌면 돌지 않습니다(필요하면 Actions → test → Run workflow).
+GitHub 에서는 **코드가 바뀐 경우에만**(`*.js`·`index.html`·`vendor/`·`scripts/`·`tests/`·`package*.json`) 정적 → 회귀 → 퍼징 → E2E 시험이 자동으로 돌고, 단일 HTML 을 만들어 E2E 를 한 번 더 돌린 뒤, 모두 통과해야 배포용 ZIP 과 단일 HTML 을 올립니다. 문서만 바뀌면 돌지 않습니다(필요하면 Actions → test → Run workflow).
 
 돌리는 법:
 ```

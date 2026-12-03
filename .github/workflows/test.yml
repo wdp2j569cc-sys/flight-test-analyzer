@@ -1,4 +1,5 @@
 # 비행시험 데이터 분석기: 코드가 바뀐 push·PR 에서만 정적·회귀·퍼징·E2E 시험을 돌리고, 통과하면 배포용 ZIP 을 만든다. (1회 약 5~6분)
+# .js 파일을 막는 PC 용으로 스크립트를 모두 넣은 단일 HTML 도 만들어 같은 E2E 시험을 한 번 더 돌린다.
 # 문서(README·docs)만 바뀌면 돌지 않는다. 손으로 돌리려면 Actions → test → Run workflow.
 name: test
 
@@ -8,6 +9,7 @@ on:
       - '*.js'
       - 'index.html'
       - 'vendor/**'
+      - 'scripts/**'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
@@ -17,6 +19,7 @@ on:
       - '*.js'
       - 'index.html'
       - 'vendor/**'
+      - 'scripts/**'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
@@ -42,12 +45,22 @@ jobs:
         run: npm run fuzz
       - name: 시스템(E2E) 시험
         run: npm run e2e
+      - name: 단일 HTML 만들기 (.js 파일 없는 배포판)
+        run: npm run single -- flight-test-analyzer-single.html
+      - name: 단일 HTML 시스템(E2E) 시험
+        run: npm run e2e
+        env:
+          FTA_HTML: flight-test-analyzer-single.html
       - name: 배포용 ZIP (시험 통과 시, 폴더 flight-test-analyzer/ 하나로)
         run: |
           mkdir -p "$RUNNER_TEMP/pkg/flight-test-analyzer"
-          rsync -a --exclude '.git' --exclude '.github' --exclude 'node_modules' --exclude 'tests' --exclude 'package*.json' --exclude '.gitignore' ./ "$RUNNER_TEMP/pkg/flight-test-analyzer/"
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'node_modules' --exclude 'tests' --exclude 'scripts' --exclude 'dist' --exclude 'flight-test-analyzer-single.html' --exclude 'package*.json' --exclude '.gitignore' ./ "$RUNNER_TEMP/pkg/flight-test-analyzer/"
           (cd "$RUNNER_TEMP/pkg" && zip -qr "$GITHUB_WORKSPACE/flight-test-analyzer.zip" flight-test-analyzer)
       - uses: actions/upload-artifact@v4
         with:
           name: flight-test-analyzer-${{ github.sha }}
           path: flight-test-analyzer.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flight-test-analyzer-single-html-${{ github.sha }}
+          path: flight-test-analyzer-single.html
