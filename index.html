@@ -98,7 +98,13 @@
   .mapopt details.help { flex-basis:100%; } .mapopt summary { cursor:pointer; color:var(--mu); }
   .mapT:not(.tcols) .tcol { display:none; } .mapT tr.miss td:first-child { color:#c5221f; } .mapT tr.hide { display:none; }
   .mapT .conf { cursor:help; white-space:nowrap; } .mapT td { vertical-align:middle; }
-  .cfg details.fs { background:var(--th); border-radius:10px; margin:0 0 8px; padding:6px 10px; }
+  .matool { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:4px 0 8px; font-size:12.5px; }
+  .masigs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .masigs label { display:inline-flex; align-items:center; gap:3px; padding:2px 9px; border-radius:12px; background:var(--th); font-size:12px; cursor:pointer; }
+  .masigs label.on { background:var(--sel); } .masigs input { margin:0; }
+  #maSumTable tr.on td { background:var(--sel); font-weight:600; } #maSumTable td, #maSegTable td { white-space:nowrap; }
+  details.help > summary { cursor:pointer; margin-top:4px; }
+ background:var(--th); border-radius:10px; margin:0 0 8px; padding:6px 10px; }
   .cfg details.fs > summary { font-weight:700; font-size:12px; cursor:pointer; list-style:none; }
   .cfg details.fs > summary::before { content:'▸ '; color:var(--mu); } .cfg details.fs[open] > summary::before { content:'▾ '; }
   .cfg details.fs[open] > summary { margin-bottom:4px; }
@@ -191,7 +197,7 @@
 <button data-tab="trk" disabled title="비행경로 · 고도 (4)"><svg viewBox="0 0 24 24"><path d="M5 19c3-1 3-6 7-7s4-6 7-7"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/></svg><span>비행경로 · 고도</span><kbd>4</kbd></button>
 <button data-tab="xy" disabled title="교차 그래프 (X-Y) (5)"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><circle cx="9" cy="14" r="1.2"/><circle cx="12" cy="11" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="18" cy="6" r="1.2"/></svg><span>교차 그래프 (X-Y)</span><kbd>5</kbd></button>
 <button data-tab="evt" disabled title="이륙 · 착륙 (6)"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M5 18l9-9 3 1-8 8"/></svg><span>이륙 · 착륙</span><kbd>6</kbd></button>
-<button data-tab="mode" disabled title="비행조종방식 (7)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="4" rx="1.5"/><rect x="8" y="11" width="9" height="4" rx="1.5"/><rect x="13" y="17" width="8" height="3" rx="1.5"/></svg><span>비행조종방식</span><kbd>7</kbd></button>
+<button data-tab="mode" disabled title="모드 분석: 비행조종방식·체계모드 (7)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="4" rx="1.5"/><rect x="8" y="11" width="9" height="4" rx="1.5"/><rect x="13" y="17" width="8" height="3" rx="1.5"/></svg><span>모드 분석</span><kbd>7</kbd></button>
 <div class="navsec">점검</div>
 <button data-tab="info" disabled title="품질 · 분석 정보 (8)"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><span>품질 · 분석 정보</span><kbd>8</kbd></button>
 <button data-tab="tool" title="분석 도구 (9)"><svg viewBox="0 0 24 24"><path d="M14 6l4-2 2 2-2 4-4 0z"/><path d="M14 10l-9 9-2-2 9-9"/><path d="M4 7h5M6.5 4.5v5"/></svg><span>분석 도구</span><kbd>9</kbd></button>
@@ -531,10 +537,40 @@
   </div>
   <div class="card"><div id="evtProf" class="plot" style="height:400px"></div></div>
   <div class="card"><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
+  <div class="card">
+    <h2>접지점 분산 <span class="hint">(모든 착륙의 시단 거리·중심선 편차 — 평균·σ·2σ·목표 상자 안 비율)</span> <button class="btn sub" id="tdCopy" style="float:right">표 복사</button></h2>
+    <div><div style="min-width:0"><div id="tdBox" style="overflow:auto"></div>
+      <div class="hint" style="margin-top:6px">목표 상자: 조준점 ± <input type="number" data-cfg="tdBoxAlong" min="0" step="10" style="width:60px"> m, 중심선 ± <input type="number" data-cfg="tdBoxCross" min="0" step="1" style="width:50px"> m (조준점 = 1번 탭 "활공 조준점")</div></div>
+    <div style="max-width:900px"><div id="tdPlot" class="plot" style="height:360px"></div></div></div>
+  </div>
 </section>
 
 <!-- 5. 조종방식 -->
 <section class="tab" id="tab-mode">
+  <div class="card">
+    <h2>모드별 시험 데이터 분석 <span class="hint">모드마다 구간을 나눠 신호 값·유지 성능·직선 경로 이탈·소모율을 비교합니다. 행을 누르면 아래에 구간별 상세</span>
+      <span style="float:right"><button class="btn sub" id="maCopy">표 복사</button> <button class="btn sub" id="maCsv">CSV</button></span></h2>
+    <div class="matool">
+      <div class="seg" id="maKind"><button data-kind="mode">비행조종방식</button><button data-kind="sysmode">체계모드</button></div>
+      <label>구간 <select id="maRange"></select></label>
+      <label>안정 시간 <input type="number" data-cfg="maSettle" min="0" step="1" style="width:56px"> s</label>
+      <label>유지 허용 ± 고도 <input type="number" data-cfg="holdAlt" min="0" step="1" style="width:56px"> m · 속도 <input type="number" data-cfg="holdSpd" min="0" step="0.5" style="width:56px"> km/h · 각도 <input type="number" data-cfg="holdAng" min="0" step="0.5" style="width:50px"> °</label>
+    </div>
+    <div id="maSigs" class="masigs"></div>
+    <div id="maBox" style="overflow:auto"></div>
+    <div id="maEndur" class="hint" style="margin-top:6px"></div>
+    <details class="help"><summary class="hint">계산 방법</summary><p class="hint">
+      <b>평균 (최소~최대)</b>: 그 모드의 모든 구간(공통 시간축). <b>유지 오차</b>: 모드에 들어간 뒤 안정 시간이 지난 때부터 목표와의 차이 — 목표 = 명령 신호(분석 도구 ③ 명령 추종의 짝이 있으면) 아니면 그 구간의 중앙값(기수 방위는 원형 평균). RMS · 최대 · 허용 범위 안 시간 비율.
+      <b>직선 경로 이탈</b>: 공중 경로를 진행 방향이 15° 넘게 바뀌는 곳에서 나눠 20 s · 300 m 넘는 직선마다 최적 직선과의 수직 거리(횡오차). <b>소모율</b>: 연료·배터리 열의 30 s 넘는 구간의 감소량 ÷ 시간.</p></details>
+  </div>
+  <div class="row">
+    <div class="card fill" style="min-width:0"><label>그림 신호 <select id="maPlotSig"></select></label><div id="maBoxPlot" class="plot" style="height:340px"></div></div>
+    <div class="card fill" style="min-width:0"><div id="maOverlay" class="plot" style="height:370px"></div></div>
+  </div>
+  <div class="card">
+    <h2 id="maDetTitle">구간별</h2><span class="hint">행을 누르면 그 구간을 시간 그래프로 확대. 괄호 = 구간 안 변화량, 유지 오차 칸에 마우스를 올리면 목표</span>
+    <div id="maDetail" style="overflow:auto;max-height:420px"></div>
+  </div>
   <div class="card">
     <h2>비행시간 <button class="btn sub" id="mtCopy" style="float:right">표 복사 (엑셀·한글 붙여넣기)</button></h2>
     <div id="mtFlights"></div>
@@ -577,6 +613,11 @@
     <div id="qualityBox"></div>
   </div>
   <div class="card">
+    <h2>자료 끊김 · 데이터링크 <span class="hint">(신호별 끊긴 시각·길이와 그때의 지상국 거리·고도 — 통신 범위·지형 가림 확인)</span> <button class="btn sub" id="lkCopy" style="float:right">표 복사</button></h2>
+    <div class="hint" style="margin-bottom:6px">지상국 위도 <input type="text" data-cfg="gcsLat" style="width:90px" placeholder="비우면 활주 시작점"> 경도 <input type="text" data-cfg="gcsLon" style="width:90px"> · 끊김 기준 <input type="number" data-cfg="linkGap" min="0.1" step="0.5" style="width:56px"> s · 수신 세기(RSSI·링크 품질) 열이 있으면 거리와 같이 그립니다</div>
+    <div class="row"><div class="fill" style="min-width:0"><div id="lkBox"></div></div><div class="fill" style="min-width:0"><div id="lkPlot" class="plot" style="height:340px"></div></div></div>
+  </div>
+  <div class="card">
     <h2>신호별 획득 주기</h2>
     <p class="hint">빈 칸을 제외한 실제 샘플로 계산한 값입니다. 주기 = 샘플 간격의 중앙값.</p>
     <table id="infoTable"></table>
@@ -607,6 +648,7 @@
 <script src="pptx.js"></script>
 <script src="tools.js"></script>
 <script src="valid.js"></script>
+<script src="modea.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

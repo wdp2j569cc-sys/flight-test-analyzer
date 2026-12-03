@@ -124,6 +124,16 @@ const PARAMS = [
     strong: ['ail', 'aileron', 'da', ['ail', 'pos'], ['aileron', 'pos'], '도움날개', '보조익'], weak: [], neg: ['trim', 'cmd', 'tab', 'stick'] },
   { key: 'rud', label: '방향타 변위', qty: 'angle', kind: 'cont', group: 'extra', range: [-60, 60],
     strong: ['rud', 'rudder', 'dr', ['rud', 'pos'], ['rudder', 'pos'], '방향타'], weak: [], neg: ['trim', 'cmd', 'tab', 'pedal'] },
+  // 모드 분석: 소모율·체공시간, 데이터링크
+  { key: 'fuel', label: '연료량', kind: 'cont', group: 'extra',
+    strong: ['fuel', 'fuelqty', 'fqty', ['fuel', 'qty'], ['fuel', 'quantity'], ['fuel', 'level'], ['fuel', 'remain'], ['fuel', 'rem'], '연료', '연료량', '잔여연료', '연료잔량'], weak: [],
+    neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', '유량', '압력', '온도'] },
+  { key: 'batt', label: '배터리 잔량', kind: 'cont', group: 'extra',
+    strong: ['batt', 'battery', 'soc', 'bat', ['batt', 'pct'], ['batt', 'level'], ['battery', 'level'], ['battery', 'remain'], ['state', 'charge'], '배터리', '배터리잔량', '전지잔량'], weak: [],
+    neg: ['temp', 'curr', 'current', 'amp', 'cmd', 'cell', 'fail', 'warn', '온도', '전류'] },
+  { key: 'rssi', label: '데이터링크 수신 세기', kind: 'cont', group: 'extra',
+    strong: ['rssi', 'snr', 'linkq', 'lq', ['link', 'quality'], ['link', 'margin'], ['signal', 'strength'], ['rx', 'level'], ['link', 'rssi'], '수신세기', '신호세기', '링크품질', '수신감도'], weak: [],
+    neg: ['cmd', 'gps', 'gnss', 'sat', 'cn0'] },
 ];
 
 /* 열 이름 → 낱말·붙여쓴 이름·단위 */

@@ -106,6 +106,20 @@ async function scenario(browser, theme) {
     await page.click('#xyLines');
   });
   await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); } });
+  await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
+    await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
+  });
+  await S('모드 분석: 조종방식·체계모드 · 구간 · 신호 칩 · 그림 신호 · 행 · 구간 확대 · 복사 · CSV', async () => {
+    await tab('mode'); await wait(400);
+    for (const k of ['sysmode', 'mode']) { const b = await page.$(`#maKind button[data-kind=${k}]:not([disabled])`); if (b) { await b.click(); await wait(300); } }
+    for (const v of await page.$$eval('#maRange option', o => o.map(x => x.value))) { await page.selectOption('#maRange', v); await wait(200); }
+    if (await page.$('#maSigs input')) { await page.click('#maSigs input'); await wait(200); await page.click('#maSigs input'); await wait(200); }
+    const opt = await page.$$eval('#maPlotSig option', o => o.map(x => x.value)); if (opt[1]) { await page.selectOption('#maPlotSig', opt[1]); await wait(300); }
+    await page.fill('[data-cfg=maSettle]', '5'); await page.dispatchEvent('[data-cfg=maSettle]', 'change'); await wait(300);
+    if (await page.$('#maSumTable tr[data-maval]')) { await page.click('#maSumTable tr[data-maval] >> nth=-1'); await wait(300); }
+    await page.click('#maCopy'); const n = await dl(() => page.click('#maCsv')); ok('모드 분석 CSV > 100 B', n > 100);
+    await tab('mode'); await wait(300); if (await page.$('#maDetail tr[data-maseg]')) await page.click('#maDetail tr[data-maseg]');
+  });
   await S('비행조종방식: 구간 · 짧은 구간 · 이름 · 복사', async () => {
     await tab('mode'); await wait(400);
     for (const v of await page.$$eval('#mtRange option', o => o.map(x => x.value))) { await page.selectOption('#mtRange', v); await wait(200); }
@@ -115,6 +129,11 @@ async function scenario(browser, theme) {
   });
   await S('품질 · 분석 기록 저장/열기', async () => {
     await tab('info'); await wait(300);
+    await page.fill('[data-cfg=gcsLat]', '37.5'); await page.fill('[data-cfg=gcsLon]', '127.0'); await page.dispatchEvent('[data-cfg=gcsLon]', 'change'); await wait(300);
+    await page.fill('[data-cfg=linkGap]', '0.1'); await page.dispatchEvent('[data-cfg=linkGap]', 'change'); await wait(400);
+    if (await page.$('#lkTable')) await page.click('#lkCopy');
+    if (await page.$('#lkBox tr[data-lkt]')) { await page.click('#lkBox tr[data-lkt]'); await tab('info'); await wait(300); }
+    await page.fill('[data-cfg=gcsLat]', ''); await page.fill('[data-cfg=gcsLon]', ''); await page.fill('[data-cfg=linkGap]', '1'); await page.dispatchEvent('[data-cfg=linkGap]', 'change'); await wait(300);
     const n = await dl(() => js('#btnRecSave')); ok('분석 기록 > 1 KB', n > 1000);
     await page.setInputFiles('#recFile', lastDl); await wait(500);
     await page.click('#btnRun'); await page.waitForFunction(() => /분석 완료/.test($('#msg').textContent) && !S.busy, null, { timeout: 60000 });

@@ -945,6 +945,65 @@ function checkCore(r, opt = {}) {
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
+  cur = '42 모드 분석(체계모드·조종방식) · 유지 성능 · 직선 경로 이탈 · 연료 소모율·체공시간 · 접지점 분산 · 자료 끊김·데이터링크';
+  {
+    const base = makeFlight(), sysAt = t => t < 20 ? '000' : t < 60 ? '001' : t < 83 ? '010' : t < 395 ? '011' : '100';
+    // 연료 100 − t/100 (36 /h), 수신 세기 −40 − 북쪽거리/200, 200~205 s GPS 끊김
+    const y = t => (t <= 60 ? 0 : t <= 80 ? (t - 60) ** 2 : t <= 400 ? 400 + 40 * (t - 80) : 400 + 40 * 320 + 40 * Math.min(t - 400, 20) - Math.min(t - 400, 20) ** 2);
+    const csv = 'SYS_MODE,FUEL_QTY_KG,LINK_RSSI_DBM,' + base.head + '\n' + base.rows.map(([t, r], j) => { const c = r.split(','); if (t > 200 && t < 205) c[1] = c[2] = c[3] = c[4] = '';
+      return (j % 25 === 0 ? sysAt(t) : '') + ',' + (j % 50 === 0 ? (100 - t / 100).toFixed(4) : '') + ',' + (j % 10 === 0 ? (-40 - y(t) / 200).toFixed(2) : '') + ',' + c.join(','); }).join('\n') + '\n';
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async ([csv, RW]) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
+      const o = { map: [!!S.sig.sysmode, !!S.sig.fuel, !!S.sig.rssi] };
+      showTab('mode'); await sleep(400);
+      o.kinds = $$('#maKind button').map(b => [b.dataset.kind, b.disabled]);
+      $('#maKind button[data-kind=sysmode]').click(); await sleep(300);
+      const C = MA.C, rows = maByMode(C);
+      o.sys = rows.map(x => [sysModeName(x.val), +x.dur.toFixed(1)]);
+      o.sysTable = $$('#maSumTable tr[data-maval]').length;
+      const m = s => C.segs.find(g => sysModeName(g.val) === s);
+      const mis = m('임무'), stA = mis.st.alt_msl;
+      o.missionAlt = [+stA.d.toFixed(1), +stA.max.toFixed(1), stA.hold && +stA.hold.ref.toFixed(1), stA.hold && stA.hold.by];
+      o.missionFuel = +(-3600 * mis.st.fuel.d / mis.dur).toFixed(2);
+      o.xte = mis.xte && [mis.xte.legs >= 1, mis.xte.rms < 1, mis.xte.max < 3];
+      $('#maKind button[data-kind=mode]').click(); await sleep(300);
+      const s4 = MA.C.segs.find(g => g.val === 4);
+      o.m4 = [+s4.st.alt_msl.d.toFixed(0), +s4.st.alt_msl.slope.toFixed(2)];
+      const tr = $('#maSumTable tr[data-maval="3"]'); tr.click(); await sleep(300);
+      o.detail = [$$('#maSegTable tr[data-maseg]').length, $('#maOverlay').data.length, $('#maBoxPlot').data.length];
+      o.endur = maEndurance().map(x => [x.k, +x.rate.toFixed(2), Math.round(x.left / 60)]);
+      o.endurTxt = /남은 양으로 약/.test($('#maEndur').textContent);
+      // 신호 칩 끄기 → 열 줄어듦
+      const n0 = $('#maSumTable tr').cells.length; const cb = $('#maSigs input[data-makey="eas"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300);
+      o.chip = [n0 - $('#maSumTable tr').cells.length, (S.cfg.maKeys || []).includes('eas')];
+      showTab('evt'); await sleep(500);
+      const D = tdDispersion(); o.td = [D.pts.length, Math.round(D.pts[0].along), Math.abs(D.pts[0].cross) < 1, D.pts[0].inside, +D.inPct.toFixed(0), !!$('#tdTable'), $('#tdPlot').data.length];
+      showTab('info'); await sleep(500);
+      const L = linkGaps(); const g = L.gaps.find(x => x.k === 'lat');
+      o.gcs = L.G.by; o.gap = g ? [+g.dur.toFixed(1), +g.dist.toFixed(1), g.air] : null;
+      o.lkPlot = $('#lkPlot').data.map(t => t.name);
+      o.rep = modeReportHtml(); o.rep = [/비행조종방식별 시험 데이터/.test(o.rep), /체계모드별 시험 데이터/.test(o.rep), /소모율/.test(o.rep), /접지점 분산/.test(tdReportHtml())];
+      return o; }, [csv, RUNWAYS]);
+    is('연료·수신 세기·체계모드 열 자동 판단', r.map, [true, true, true]);
+    is('모드 종류 둘 다 고를 수 있음', r.kinds, [['mode', false], ['sysmode', false]]);
+    is('체계모드 5개 시간 (20·40·23·312·35 s)', r.sys.map(x => [x[0], Math.abs(x[1] - { 대기: 20, 지상: 40, 이륙: 23, 임무: 312, 착륙: 35 }[x[0]]) < 0.6]), [['대기', true], ['지상', true], ['이륙', true], ['임무', true], ['착륙', true]]);
+    is('체계모드 표 5행', r.sysTable, 5);
+    is('임무 구간 고도: 시작·끝 모두 15 m 높이라 변화 ≈ 0, 최대 450, 유지 목표 = 중앙값 450', [Math.abs(r.missionAlt[0]) < 2, r.missionAlt[1], r.missionAlt[2], r.missionAlt[3]], [true, 450, 450, '중앙값']);
+    is('임무 구간 연료 소모율 36 /h', Math.abs(r.missionFuel - 36) < 0.1, true);
+    is('직선 비행: 직선 1개 이상, 횡오차 RMS < 1 m, 최대 < 3 m', r.xte, [true, true, true]);
+    is('조종방식 4 (강하): 고도 변화 −300 m, 변화율 −3 m/s', [r.m4[0], Math.abs(r.m4[1] + 3) < 0.05], [-300, true]);
+    is('모드 행 누르면 구간 표·겹친 그림·분포 그림', r.detail, [1, 1, 5]);
+    is('연료 평균 소모율 36 /h, 남은 연료로 약 159.5 분', r.endur.map(x => [x[0], Math.abs(x[1] - 36) < 0.1, Math.abs(x[2] - 159.5) < 1]), [['fuel', true, true]]);
+    is('체공시간 문구', r.endurTxt, true);
+    is('신호 칩을 끄면 그 신호 열 2개 빠짐 · 설정에 저장', r.chip, [2, false]);
+    is('접지점 분산: 1회, 시단 300 m, 중심선 0, 목표 상자 안 100 %, 표·그림', r.td, [1, 300, true, true, 100, true, 1]);
+    is('지상국 = 첫 활주 시작점', r.gcs, '첫 활주 시작점');
+    is('GPS 5 s 끊김: 길이 ≈ 5.2 s, 지상국 거리 5.2 km, 공중', r.gap && [Math.abs(r.gap[0] - 5.2) < 0.3, Math.abs(r.gap[1] - 5.2) < 0.1, r.gap[2]], [true, true, true]);
+    is('수신 세기 대 거리 그림 + 끊김 표시', r.lkPlot, ['데이터링크 수신 세기', '자료 끊김']);
+    is('보고서: 조종방식·체계모드 모드별 표, 소모율, 접지점 분산', r.rep, [true, true, true, true]);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);
