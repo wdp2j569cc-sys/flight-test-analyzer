@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.1';
+const APP_VERSION = '0.20.2';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -153,7 +153,7 @@ async function extractPairs(F, pairs, prog) {
     for (let p = 0; p < pairs.length; p++) {
       const raw = r[pairs[p].ci]; if (raw === undefined) continue;
       const o = out[p];
-      let v = num(raw, F.commaDec);
+      let v = pairs[p].tt ? parseTime(raw) : num(raw, F.commaDec);     // tt: 같은 행의 다른 시간 열 (시간 열 맞춤용)
       if (isNaN(v)) {
         if (!pairs[p].disc) continue;
         const s = raw.trim().replace(/"/g, ''); if (!s) continue;
@@ -253,8 +253,36 @@ function num(s, commaDec) {
   return NUM_RE.test(s) ? parseFloat(s) : NaN;
 }
 
+/* ---------- 한 파일 안 시간 열 맞춤 ----------
+ * 신호마다 다른 시간 열을 쓰면(예: GPS_TIME = GPS 주 초·ms, TIME = 시각) 기본 시간 열 기준으로 바꿈.
+ * 같은 행에 둘 다 있으면: 배율(1·1000·10⁶) + 차이의 중앙값. 같은 행이 없으면: 하루 단위로만 맞춤. */
+function tShift(F, tci) { return (F.tshift && F.tshift[tci]) || { k: 1, off: 0 }; }
+function alignTimeCols(F, rel) {
+  F.tshift = {};
+  const notes = [], st = {};
+  for (const [key, c] of Object.entries(F.cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) st[tc] = Math.min(st[tc] ?? Infinity, c.t[0]); }
+  for (const { ci, tci } of rel) {
+    const c = F.cache[pairKey(ci, tci, 'tt')], n = c ? c.t.length : 0;
+    let k = 1, off = NaN, how = '같은 행';
+    if (n >= 2 && c.t[n - 1] - c.t[0] >= 1) {
+      const s = (c.v[n - 1] - c.v[0]) / (c.t[n - 1] - c.t[0]);
+      k = [1, 1e-3, 1e-6, 1e3, 1e6].find(x => Math.abs(s * x - 1) < 0.02);
+      if (k) { const d = [], step = Math.max(1, Math.floor(n / 5000)); for (let i = 0; i < n; i += step) d.push(c.t[i] - k * c.v[i]); d.sort((a, b) => a - b); off = d[d.length >> 1]; }
+    }
+    if (!isFinite(off)) {                    // 같은 행이 없거나 관계를 모름 → 시작 시각 차이를 하루 단위로
+      k = 1; how = '하루 단위'; const d = (st[tci] ?? NaN) - (st[ci] ?? NaN);
+      off = isFinite(d) && Math.abs(d) >= 43200 ? Math.round(d / 86400) * 86400 : 0;
+    }
+    if (k === 1 && Math.abs(off) < 1e-6) continue;
+    F.tshift[ci] = { k, off };
+    notes.push(`${F.headers[ci]}${k !== 1 ? ` ×${k}` : ''} ${off >= 0 ? '+' : '−'}${fmtSec(Math.abs(off))} → ${F.headers[tci]} 기준(${how})`);
+  }
+  return notes;
+}
+function fmtSec(x) { return x >= 86400 ? `${Math.floor(x / 86400)}일 ${hms(x % 86400, 3)}` : x >= 60 ? hms(x, 3) : `${+x.toFixed(3)} s`; }
+
 /* ---------- 신호 추출 ---------- */
-const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : 0}`;
+const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : kind === 'tt' ? 2 : 0}`;
 const HIGH_PREC = new Set(['lat', 'lon', 'time2']);
 function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
   const pk = pairKey(ci, tci, kind), labels = {};
@@ -263,9 +291,9 @@ function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
   for (const x of parts) { tot += x.c.t.length; missT += x.c.missT; Object.assign(labels, x.c.labels); }
   let t = new Float64Array(tot), v = new Float64Array(tot), o = 0;
   for (const { F, c } of parts) {           // 파일별 시각 보정 + 자정 맞춤 후 이어 붙임
-    const off = (F.toff || 0) + (F.dayShift || 0);
-    for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] + off; v[o++] = c.v[i]; }
-    if (c.t.length) { let a = Infinity, b = -Infinity; for (const x of c.t) { if (x < a) a = x; if (x > b) b = x; } a += off; b += off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
+    const sh = tShift(F, tci), off = sh.off + (F.toff || 0) + (F.dayShift || 0) + (F.dayBase || 0), k = sh.k;
+    for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] * k + off; v[o++] = c.v[i]; }
+    if (c.t.length) { let a = Infinity, b = -Infinity; for (const x of c.t) { if (x < a) a = x; if (x > b) b = x; } a = a * k + off; b = b * k + off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
   }
   if (conv) { const [a, b] = conv.k; for (let i = 0; i < v.length; i++) v[i] = v[i] * a + b; }   // CSV 단위 → 기준 단위
   let mdt0 = NaN;
@@ -319,7 +347,10 @@ function buildGrid() {
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
   if (!isFinite(ts)) throw new Error('유효한 (시간, 값) 샘플이 없습니다. 시간 열 형식을 확인하세요.');
   const dur = Math.max(te - ts, 1);
-  if (dur > 3 * 86400) throw new Error(`자료 길이가 ${f(dur / 3600, 0)}시간입니다. 시간 열·시각 보정이 맞는지 확인하세요.`);
+  if (dur > 3 * 86400) {
+    const by = {}; for (const s of Object.values(S.sig)) if (s.n) by[s.tcol] = Math.min(by[s.tcol] ?? Infinity, s.t[0]);
+    throw new Error(`자료 길이가 ${f(dur / 3600, 0)}시간입니다. 시간 열·시각 보정이 맞는지 확인하세요. (시간 열별 첫 값: ${Object.entries(by).map(([k, v]) => `${k} ${fmtSec(Math.abs(v))}`).join(', ')} — 서로 다른 시간 기준이면 항목 표에서 시간 열을 하나로 고르세요)`);
+  }
   // 0 = 자동: 가장 빠른 신호 주기(최대 50 Hz), 단 긴 시험은 점 수 제한. 이착륙 시각은 원본 WOW 샘플로 따로 다듬음
   let hz = +S.cfg.gridHz;
   if (!(hz > 0)) {
@@ -699,13 +730,19 @@ function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
     return multi ? `<optgroup label="${esc(groupName(F))}">${opts}</optgroup>` : opts;
   }).join('');
 }
+function guessTimeCol(hs) {       // UTC > TIME(그대로) > 그 밖의 시간 열 > GPS·TOW·WEEK (GPS 주 초는 날짜·윤초가 달라 기본으로는 안 고름)
+  const sc = h => /utc/i.test(h) ? 4 : /^\W*time\W*$/i.test(h) ? 3 : /gps|tow|week|egi|ins/i.test(h) ? 1 : 2;
+  let best = '', bs = 0;
+  for (const h of hs) if (GUESS.time.some(re => re.test(h)) && !/week/i.test(h) && sc(h) > bs) { bs = sc(h); best = h; }
+  return best;
+}
 function guessMapping(fresh = false) {
   const saved = fresh ? {} : loadLS('fta.mapping', {});
   // 파일별 기본 시간 열
   for (const F of S.files) {
     if (F.tcol && F.headers.includes(F.tcol)) continue;
     F.tcol = (saved.ftime || []).find(h => F.headers.includes(h))
-      || GUESS.time.map(re => F.headers.find(h => re.test(h))).find(Boolean) || '';
+      || guessTimeCol(F.headers) || '';
   }
   const used = new Set();
   for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
@@ -1102,7 +1139,7 @@ function analysisRecord() {
   return {
     type: 'flight-test-analysis-record', appVersion: APP_VERSION, created: new Date().toISOString(),
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
-      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, group: groupName(F), used: !!F.range, source: F.src || undefined })),
+      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, timeAlign: F.tshift && Object.keys(F.tshift).length ? Object.fromEntries(Object.entries(F.tshift).map(([ci, x]) => [F.headers[ci], x])) : undefined, group: groupName(F), used: !!F.range, source: F.src || undefined })),
     profile: prof, results: resultsSummary(), marks: S.marks,
     traces: eventTraces(), validation: valRecord(),
     corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt })),
@@ -1178,38 +1215,52 @@ async function runAnalysis() {
       plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: timeIdx(u, ''), kind: ie && ie.e ? 'disc' : 'cont', label: S.files.length > 1 ? `${lab} (${u.F.name})` : lab, unit: ie && ie.u ? ie.u : '',
         conv: sc ? { k: sc, from: `ICD×${+sc[0].toPrecision(6)}` } : null });
     }
+    // 한 파일(묶음) 안에서 시간 열을 여러 개 쓰면, 기본 시간 열(없으면 가장 많이 쓴 열)과의 관계도 읽음
+    const ttPlan = [];
+    for (const F of S.files.filter(isRep)) {
+      const used = plan.filter(p => p.F === F).map(p => p.tci), tcs = [...new Set(used)];
+      if (tcs.length < 2) continue;
+      const def = F.headers.indexOf(F.tcol), cnt = tc => used.filter(x => x === tc).length;
+      const refTc = tcs.includes(def) ? def : tcs.reduce((a, b) => cnt(b) > cnt(a) ? b : a);
+      for (const tc of tcs) if (tc !== refTc) ttPlan.push({ F, ci: tc, tci: refTc, kind: 'tt' });
+    }
     // 파일마다 필요한 열만 한 번에 읽기 (이미 읽은 열은 재사용)
     for (const [fi, F] of S.files.entries()) {
-      const mine = plan.filter(p => members(p.F).includes(F));
+      const mine = [...plan, ...ttPlan].filter(p => members(p.F).includes(F));
       const keep = new Set(mine.map(p => pairKey(p.ci, p.tci, p.kind)));
       for (const k of Object.keys(F.cache)) if (!keep.has(k)) delete F.cache[k];
       const need = [...new Map(mine.filter(p => !F.cache[pairKey(p.ci, p.tci, p.kind)])
-        .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc' }])).values()];
+        .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc', tt: p.kind === 'tt' }])).values()];
       if (need.length) await extractPairs(F, need, x => msg(`읽는 중 (${fi + 1}/${S.files.length}) ${F.name} · ${fmtSize(F.blob.size)} · ${Math.round(x * 100)}%`));
     }
     msg('계산 중…'); await new Promise(r => { setTimeout(r, 0); });
     // 밤샘 시험: 시각(HH:MM:SS)만 있는 파일끼리 자정 전후로 하루 어긋난 것을 맞춤 (기준 = 파일 시작시각의 중앙값)
-    const starts = [];
+    const starts = [], alignNotes = [];
     for (const F of S.files) {
-      F.dayShift = 0; F._st = Infinity;
-      for (const c of Object.values(F.cache)) if (c.t.length) F._st = Math.min(F._st, c.t[0] + (F.toff || 0));
+      const nt = alignTimeCols(F, ttPlan.filter(p => members(p.F).includes(F)));
+      if (nt.length) alignNotes.push(`${F.name}: ${nt.join(', ')}`);
+      F.dayShift = 0; F.dayBase = 0; F._st = Infinity;
+      for (const [key, c] of Object.entries(F.cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) { const sh = tShift(F, +tc); F._st = Math.min(F._st, c.t[0] * sh.k + sh.off + (F.toff || 0)); } }
       if (isFinite(F._st)) starts.push(F._st);
     }
-    starts.sort((a, b) => a - b);
-    const refT = starts[starts.length >> 1];
-    let dayNote = '';
-    if (S.cfg.dayAlign && starts.length && Math.abs(refT) < 3 * 86400) {
+    let dayNote = alignNotes.length ? ` · 시간 열 맞춤: ${alignNotes.join(' / ')}` : '';
+    if (S.cfg.dayAlign && starts.length) {      // 날짜가 든 시간(유닉스 초·GPS 누적 초·GPS 주 초)도 하루 단위로 맞춤
       // 파일 시작 시각을 24시간 원 위에 놓고, 가장 큰 빈 구간 바로 뒤의 파일을 하루의 시작으로 봄
       // (예: 20:00 시작 파일과 다음 날 09:00 시작 파일 → 09:00 파일을 +1일)
       const moved = [], fs = S.files.filter(F => isFinite(F._st)).map(F => ({ F, tod: ((F._st % 86400) + 86400) % 86400 })).sort((x, y) => x.tod - y.tod);
       const gapsC = fs.map((x, i) => ({ g: (i + 1 < fs.length ? fs[i + 1].tod : fs[0].tod + 86400) - x.tod, next: (i + 1) % fs.length })).sort((x, y) => y.g - x.g);
-      let anchor = fs[gapsC[0].next], byOrder = false;
+      let anchor = fs[gapsC[0].next], byOrder = false, bigDay = false;
       if (fs.length > 1 && gapsC[1] && gapsC[0].g < 2 * gapsC[1].g) { anchor = fs.find(x => x.F === S.files.find(F => isFinite(F._st))); byOrder = true; }   // 애매하면 파일 순서
       for (const { F } of fs) {
         const rel = (((F._st - anchor.F._st) % 86400) + 86400) % 86400, k = Math.round((anchor.F._st + rel - F._st) / 86400);
-        if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); }
+        if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); if (Math.abs(k) > 1) bigDay = true; }
       }
-      if (moved.length) dayNote = ` · 자정 넘김 맞춤: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서가 애매해 파일 순서로 맞춤 — 확인하세요)' : ''}`;
+      if (moved.length) dayNote += ` · ${bigDay ? '날짜 맞춤(자정 넘김·GPS 주 초·날짜가 든 시간)' : '자정 넘김 맞춤'}: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서가 애매해 파일 순서로 맞춤 — 확인하세요)' : ''}`;
+    }
+    { // 날짜가 든 시간 → 첫 자료 날 0시 기준 시각 (화면·보고서는 시각으로 보이므로 결과는 같음)
+      let s0 = Infinity; for (const F of S.files) if (isFinite(F._st)) s0 = Math.min(s0, F._st + F.dayShift);
+      const base = isFinite(s0) && (s0 >= 86400 || s0 < 0) ? Math.floor(s0 / 86400) * 86400 : 0;
+      if (base) { for (const F of S.files) F.dayBase = -base; if (base >= 30 * 86400) dayNote += ' · 날짜가 든 시간은 그날 0시 기준 시각으로 바꿈'; }
     }
     for (const F of S.files) F.range = null;
     S.sig = {};
