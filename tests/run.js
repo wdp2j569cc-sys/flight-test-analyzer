@@ -663,6 +663,72 @@ function checkCore(r, opt = {}) {
     await pg.close();
   }
 
+  cur = '36 비행조종방식(0x16진)·체계모드(2진) 이름표 + 내보내는 그림 글자 크기 하나로';
+  {
+    const base = makeFlight(), H = base.H, mi = H.indexOf('FCS_MODE');
+    const HEX = { 1: '0x60', 2: '0x52', 3: '0x55', 4: '0x53', 5: '0x50' }, SYS = { 1: '001', 2: '010', 3: '011', 4: '100', 5: '001' };
+    let cur5 = 1;
+    const mk = (fm, sm) => ['EGI_MODE,SYS_MODE,' + H.join(','), ...base.rows.map(([, r]) => { const c = r.split(','); if (c[mi] !== '') cur5 = +c[mi]; const m = c[mi] === '' ? '' : fm(+c[mi]); c[mi] = m; return ['3', sm(cur5), ...c].join(','); })].join('\n') + '\n';
+    const variants = [['0x16진 · 2진 글자', mk(v => HEX[v], v => SYS[v])], ['10진(82) · 10진(2)', mk(v => parseInt(HEX[v], 16), v => parseInt(SYS[v], 2))], ['16진 숫자만(52) · 2진 글자', mk(v => HEX[v].slice(2), v => SYS[v])]];
+    for (const [name, csv] of variants) {
+      const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+      const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]);
+        S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+        const segs = S.modes.values.map(v => modeName(v)), sys = [...new Set(Array.from(S.sig.sysmode.v))].map(sysModeName);
+        return { map: [S.map.mode, S.map.sysmode], segs, sys, nTO: S.ev.TO.length, cur: (() => { S.tsSel = ['alt_msl', 'mode', 'sysmode']; showTab('ts'); return null; })() }; }, csv);
+      is(`${name}: 열 판단 (EGI_MODE 는 조종방식 아님)`, r.map, ['0::FCS_MODE', '0::SYS_MODE']);
+      is(`${name}: 비행조종방식 이름`, r.segs.sort(), ['자동이륙', '자동임무', '자동착륙', '지상대기', '활주이동']);
+      is(`${name}: 체계모드 이름`, r.sys.sort(), ['이륙', '임무', '지상', '착륙']);
+      await pg.waitForTimeout(400);
+      const ax = await pg.evaluate(() => { const L = $('#tsPlot').layout; return Object.values(L).filter(a => a && a.ticktext).map(a => a.ticktext.join('/')); });
+      is(`${name}: 시간 그래프 눈금에 이름`, ax.some(t => /자동이륙/.test(t)) && ax.some(t => /임무/.test(t) && /착륙/.test(t) && !/자동/.test(t)), true);
+      is(`${name}: JS 오류 없음`, pe, []); await pg.close();
+    }
+    const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
+    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = [];
+      $('[data-cfg=atoMode]').value = '0x52'; $('[data-cfg=rollRef]').value = 'mode'; $('[data-cfg=figPt]').value = '12'; await runAnalysis(); S.cfg = cleanCfg(S.cfg);
+      const out = { ato: S.cfg.atoMode, roll: S.ev.TO[0].rollGS, rollRef: S.ev.TO[0].rollUsed };
+      showTab('ts'); await sleep(400);
+      const sizes = (lay) => { const s = new Set(); const walk = (o, inF) => { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (k === 'size' && inF && typeof v === 'number') s.add(v); else if (v && typeof v === 'object') walk(v, /font$/i.test(k)); } }; walk(lay, false); return [...s]; };
+      for (const [id, w, h, opt] of [['#tsPlot', 1600, 840, {}], ['#tsPlot', 800, 820, { slot: 'half' }], ['#tsPlot', 1000, 600, { placeIn: 1000 / 96, keepTitle: true }], ['#tsPlot', 1000, 500, { placeIn: REPORT_IN, keepTitle: true }]]) {
+        const { lay, px } = figLayout($(id), w, h, { placeIn: opt.placeIn ?? slotIn(w, h, opt.slot), keepTitle: !!opt.keepTitle });
+        const inch = opt.placeIn ?? slotIn(w, h, opt.slot);
+        (out.fig = out.fig || []).push({ n: sizes(lay).length, pt: +(px / (w / inch) * 72).toFixed(2), screen: sizes($(id).layout).length });
+      }
+      out.png = (await presImage($('#tsPlot'), 1600, 840) || '').slice(0, 22); out.svg = (await presImage($('#tsPlot'), 800, 400, { format: 'svg', placeIn: 800 / 96 }) || '').slice(0, 18);
+      return out; }, variants[0][1]);
+    is('자동이륙 방식 0x52 입력 → 82', r.ato, '82');
+    is('자동이륙 방식 진입 기준으로 지상활주 시작', r.rollRef, 'mode');
+    is('내보낸 그림: 글자 크기 한 가지 (화면은 여러 가지)', r.fig.map(x => [x.n, x.screen > 1]), r.fig.map(() => [1, true]));
+    is('내보낸 그림: 놓일 크기에서 12 pt (±0.05)', r.fig.map(x => Math.abs(x.pt - 12) <= 0.05), [true, true, true, true]);
+    is('PNG·SVG 만들어짐', [r.png, r.svg], ['data:image/png;base64,', 'data:image/svg+xml']);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
+  cur = '37 휠 확대·축소: 시간 그래프는 시간축만 (세로축이 같이 확대되어 선이 사라지던 문제) + 그리는 중 들어온 범위도 다시 그림';
+  {
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
+    await pg.evaluate(async () => { localStorage.clear(); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
+    const yr = id => pg.evaluate(id => { const L = $(id)._fullLayout; return { x: L.xaxis.range.map(String), y: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).map(k => L[k].range.map(v => +(+v).toFixed(3))), fixed: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).every(k => L[k].fixedrange) }; }, id);
+    for (const [tab, id] of [['ts', '#tsPlot'], ['ov', '#ovAlt'], ['evt', '#evtTs'], ['mode', '#modeGantt']]) {
+      await pg.evaluate(t => { setView(null); showTab(t); }, tab); await pg.waitForTimeout(900);
+      await pg.$eval(id, e => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
+      const b0 = await yr(id), box = await pg.$eval(id, e => { const qs = [...e.querySelectorAll('.nsewdrag')].map(x => x.getBoundingClientRect()).filter(q => q.y > 0 && q.y + q.height < innerHeight); const q = qs[qs.length >> 1]; return { x: q.x + q.width * 0.4, y: q.y + q.height * 0.3 }; });
+      await pg.mouse.move(box.x, box.y); for (let i = 0; i < 5; i++) { await pg.mouse.wheel(0, -200); await pg.waitForTimeout(60); }
+      await pg.waitForTimeout(900);
+      const b1 = await yr(id);
+      is(`${id}: 휠 → 시간축만 바뀜 (세로축 고정)`, [b0.fixed, JSON.stringify(b1.x) !== JSON.stringify(b0.x), id !== '#modeGantt' ? true : JSON.stringify(b1.y) === JSON.stringify(b0.y)], [true, true, true]);
+    }
+    // 그리는 중에 연달아 들어온 범위: 마지막 범위의 자료가 그려짐
+    const r = await pg.evaluate(async () => { setView(null); showTab('ts'); await sleep(600); const d = $('#tsPlot'), t0 = S.grid.t[0];
+      d.emit('plotly_relayout', { 'xaxis.range[0]': tx(t0 + 100), 'xaxis.range[1]': tx(t0 + 110) });
+      d.emit('plotly_relayout', { 'xaxis.range[0]': tx(t0 + 50), 'xaxis.range[1]': tx(t0 + 400) });
+      await sleep(800); const xs = d.data.filter(t => t.xaxis !== 'x2' && t.x && t.x.length).map(t => [fromTx(t.x[0]) - t0, fromTx(t.x[t.x.length - 1]) - t0]);
+      return [Math.max(...xs.map(x => x[0])), Math.min(...xs.map(x => x[1]))]; });
+    is('그리는 중 들어온 범위(50~400 s)로 다시 그림', r[0] <= 51 && r[1] >= 399, true);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);

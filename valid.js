@@ -70,6 +70,7 @@ function flightUnc() { const u = wowPeriod() / SQ12; return UNC_K * Math.SQRT2 *
 
 /* ==================== ④ 기본값과 다른 판정 설정 ==================== */
 const CFG_LABEL = {
+  modeTable: '비행조종방식 이름표', sysTable: '체계모드 이름표', figPt: '그림 글자 크기(pt)',
   tUnit: '숫자 시간 단위', tOffset: '시각 보정(초)', dayAlign: '자정 넘김 자동 맞춤', concatSame: '같은 열 구성 파일 이어 붙이기', tReverse: '시간 역순 샘플 정리',
   gridHz: '공통 시간축(Hz, 0 = 자동)', maxGap: '보간 최대 공백(초)', dedupe: '같은 값 반복 제외',
   wowGround: 'WOW 접지 값', debounce: '상태 변화 유지시간(초)', rollGs: 'GS 기준값(km/h)', toRef: '이륙완료 높이 기준', toHeight: '이륙완료 높이(m)', ldHeight: '착륙 접근 기준 높이(m)',
@@ -78,7 +79,7 @@ const CFG_LABEL = {
   uGs: 'GS 센서 정확도(km/h, 1σ)', uHt: '높이 센서 정확도(m, 1σ)', uPos: '위치 정확도(m, 1σ)',
 };
 function cfgDiff(c = S.cfg) {
-  const show = v => typeof v === 'boolean' ? (v ? '켬' : '끔') : v === '' ? '(없음)' : String(v);
+  const show = v => typeof v === 'boolean' ? (v ? '켬' : '끔') : v === '' ? '(없음)' : String(v).replace(/\n/g, ' · ');
   return Object.keys(CFG_LABEL).filter(k => JSON.stringify(c[k]) !== JSON.stringify(DEF_CFG[k])).map(k => ({ k, name: CFG_LABEL[k], def: show(DEF_CFG[k]), cur: show(c[k]) }));
 }
 function cfgDiffHtml() {

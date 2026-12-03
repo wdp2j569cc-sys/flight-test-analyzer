@@ -74,7 +74,10 @@ const PARAMS = [
     strong: ['brake', 'brk', 'brakes', 'brakerel', 'brkrel', 'parkbrake', '브레이크'], weak: [], neg: ['pressure', 'press', 'psi', 'temp', '압력', '온도'] },
   { key: 'mode', label: '비행조종방식', kind: 'disc', group: 'core', modeLike: true,
     strong: ['mode', 'fcsmode', 'afcsmode', 'apmode', 'flcmode', 'ctrlmode', 'fltmode', ['fcs', 'mode'], ['flt', 'mode'], ['ctrl', 'mode'], ['control', 'mode'], ['flight', 'mode'], '비행조종방식', '조종방식', '비행모드', '조종모드', '모드'],
-    weak: ['fcs', 'afcs', 'autopilot', 'ap', 'state', 'phase'], neg: ['time', 'gps', 'nav', 'fix', 'sat', 'eng', 'engine', 'radar', '시간'] },
+    weak: ['fcs', 'afcs', 'autopilot', 'ap', 'state', 'phase'], neg: ['time', 'gps', 'nav', 'fix', 'sat', 'eng', 'engine', 'radar', '시간', 'egi', 'ins', 'sys', 'system', 'sysmode', '체계', '시스템'] },
+  { key: 'sysmode', label: '체계모드', kind: 'disc', group: 'core', modeLike: true,
+    strong: ['sysmode', 'systemmode', 'sysmd', 'vehmode', ['sys', 'mode'], ['system', 'mode'], ['veh', 'mode'], ['vehicle', 'mode'], '체계모드', '시스템모드', '체계상태'], weak: ['sys', 'system', '체계'],
+    neg: ['time', 'gps', 'nav', 'egi', 'ins', 'eng', 'engine', 'radar', 'fcs', 'flight', 'ctrl', 'control', '조종', '시간'] },
   { key: 'time2', label: '보조 시간 (참고용)', kind: 'cont', group: 'core',
     strong: ['tow', 'gpstow', 'gpstime', 'gpssec', 'gpsweek', ['gps', 'time'], ['gps', 'tow'], ['gps', 'sec'], 'gps시간', 'gps시각'], weak: [], neg: [] },
   // ── 추가 비행 파라미터 (있으면 찾아서 그래프·X-Y·보고서에 씀)

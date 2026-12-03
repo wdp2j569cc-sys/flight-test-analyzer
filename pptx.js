@@ -121,27 +121,66 @@ async function buildPptx(slides0, meta = {}) {
 }
 
 /* ---------- 발표용 그림: 흰 바탕 · 큰 글자 · 슬라이드 비율 ---------- */
-const PRES_SIZES = { full: ['16:9 슬라이드 전체', 1600, 820], half: ['16:9 슬라이드 반쪽', 800, 820], wide: ['가로로 긴 그림 (16:6)', 1600, 600], std: ['4:3', 1200, 900], sq: ['정사각형', 900, 900] };
-function scaleFonts(o, k, inFont) {
+const PRES_SIZES = { full: ['16:9 슬라이드 전체', 1600, 820, 'full'], half: ['16:9 슬라이드 반쪽', 800, 820, 'half'], wide: ['가로로 긴 그림 (16:6)', 1600, 600, 'full'], std: ['4:3', 1200, 900, 'full'], sq: ['정사각형', 900, 900, 'full'] };
+/* ---------- 내보내는 그림의 글자 크기 하나로 ----------
+ * 눈금·축 이름·범례·표시 글·제목 모두 같은 크기. 크기(px) = 설정 pt × (그림 폭 px ÷ 실제로 놓일 폭 inch) ÷ 72
+ * 놓일 폭: PowerPoint 는 슬라이드 자리(아래 slotIn), 보고서는 A4 본문 폭, 그 밖(PNG·SVG·복사)은 96 dpi 로 봄 */
+const FIG_DPI = 96, REPORT_IN = 7.1;
+function slotIn(w, h, slot = 'full') {       // buildPptx 와 같은 자리 계산 (설명 줄이 있는 슬라이드 기준)
+  const avW = (SW - 0.9 * EMU) / EMU, avH = (SH - 0.42 * EMU - 1.3 * EMU) / EMU;
+  const bw = slot === 'left' ? avW * 0.62 : slot === 'half' ? (avW - 0.2) / 2 : avW;
+  return w * Math.min(bw / w, avH / h);
+}
+function figFontPx(w, placeIn) { return (S.cfg.figPt || 9) / 72 * (placeIn > 0 ? w / placeIn : FIG_DPI); }
+function setFonts(o, px) {
   if (!o || typeof o !== 'object' || ArrayBuffer.isView(o)) return;
-  for (const key of Object.keys(o)) {
-    const v = o[key];
-    if (key === 'size' && inFont && typeof v === 'number') o[key] = v * k;
-    else if (v && typeof v === 'object') scaleFonts(v, k, /font$/i.test(key));
+  if (Array.isArray(o)) { for (const x of o) setFonts(x, px); return; }
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (/font$/i.test(k) && v && typeof v === 'object' && !Array.isArray(v)) { v.size = px; setFonts(v, px); }
+    else if (v && typeof v === 'object') setFonts(v, px);
   }
 }
-/* 그래프 div → 발표용 PNG dataURL (지금 화면과 같은 내용, 제목은 슬라이드 제목으로 빼고 글자만 키움) */
-async function presImage(div, w = 1600, h = 820, { fontK = 1.45, keepTitle = false } = {}) {
-  if (!div || !div.data || div.dataset.note) return null;
+function figTraces(data, px) {               // 점 이름표·색 막대 글자 (자료 배열은 복사하지 않음)
+  return data.map(t => {
+    const c = Object.assign({}, t);
+    for (const k of ['textfont', 'insidetextfont', 'outsidetextfont']) if (c[k]) c[k] = Object.assign({}, c[k], { size: px });
+    if (c.colorbar) { c.colorbar = JSON.parse(JSON.stringify(c.colorbar)); setFonts(c.colorbar, px); }
+    if (c.marker && c.marker.colorbar) { c.marker = Object.assign({}, c.marker, { colorbar: JSON.parse(JSON.stringify(c.marker.colorbar)) }); setFonts(c.marker.colorbar, px); }
+    return c;
+  });
+}
+function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
   const lay = JSON.parse(JSON.stringify(div.layout, (k, v) => ArrayBuffer.isView(v) ? Array.from(v) : v));
-  lay.font = Object.assign({ size: 12 }, lay.font);
-  scaleFonts(lay, fontK, false); lay.font.size = (lay.font.size || 12);
-  if (!lay.font.size || lay.font.size < 12 * fontK) lay.font.size = 12 * fontK;
-  if (!keepTitle && lay.title) { lay.title = { text: '' }; if (lay.margin) lay.margin.t = Math.min(lay.margin.t || 30, 24); }
-  if (lay.margin) for (const s of ['l', 'b', 'r']) if (lay.margin[s]) lay.margin[s] = Math.round(lay.margin[s] * Math.min(fontK, 1.3));
+  const px = Math.round(figFontPx(w, placeIn) * 10) / 10, k = px / 11;     // 화면 글자는 약 11 px
+  lay.font = Object.assign({}, lay.font, { size: px });
+  setFonts(lay, px);
+  if (!keepTitle && lay.title) { lay.title = { text: '' }; if (lay.margin) lay.margin.t = Math.min(lay.margin.t || 30, Math.round(24 * Math.max(1, k))); }
+  if (lay.margin) for (const s of ['l', 'b', 'r', 't']) if (lay.margin[s] && (s !== 't' || keepTitle)) lay.margin[s] = Math.round(lay.margin[s] * Math.min(Math.max(k, 1), 1.8));
   lay.width = w; lay.height = h; lay.autosize = false;
-  try { return await Plotly.toImage({ data: div.data, layout: lay, config: { staticPlot: true } }, { format: 'png', width: w, height: h, scale: 2 }); }
+  // 칸이 낮아 상태값 눈금(조종방식 이름 등)이 겹치면 몇 개씩 건너 표시
+  const ph = h - ((lay.margin && lay.margin.t) || 30) - ((lay.margin && lay.margin.b) || 40);
+  for (const [k2, ax] of Object.entries(lay)) {
+    if (!/^yaxis\d*$/.test(k2) || !ax || !Array.isArray(ax.tickvals) || !Array.isArray(ax.ticktext) || ax.tickvals.length < 2) continue;
+    const dom = ax.domain || [0, 1], room = (dom[1] - dom[0]) * ph / ax.tickvals.length, step = Math.ceil(px * 1.2 / Math.max(1, room));
+    if (step > 1) ax.ticktext = ax.ticktext.map((t, i) => i % step ? '' : t);
+  }
+  return { lay, px };
+}
+/* 그래프 div → 그림 (지금 화면과 같은 내용, 글자는 한 크기). 기본: 발표용 PNG dataURL, 제목은 슬라이드 제목으로 뺌 */
+async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2 } = {}) {
+  if (!div || !div.data || div.dataset.note) return null;
+  const { lay, px } = figLayout(div, w, h, { placeIn: placeIn ?? slotIn(w, h, slot), keepTitle });
+  try { return await Plotly.toImage({ data: figTraces(div.data, px), layout: lay, config: { staticPlot: true } }, { format, width: w, height: h, scale }); }
   catch (e) { console.warn(e); return null; }
+}
+/* 도구줄 PNG·SVG: 화면 크기 그대로, 글자만 한 크기 */
+async function saveFigFile(div, format) {
+  const w = div.clientWidth || 1000, h = (div._fullLayout && div._fullLayout.height) || div.clientHeight || 600;
+  const url = await presImage(div, w, h, { placeIn: w / FIG_DPI, keepTitle: true, format, scale: format === 'png' ? 2 : 1 });
+  if (!url) return;
+  const blob = format === 'svg' ? new Blob([decodeURIComponent(url.slice(url.indexOf(',') + 1))], { type: 'image/svg+xml' }) : new Blob([dataUrlBytes(url)], { type: 'image/png' });
+  saveBlob(`${imgName(div)}.${format}`, blob);
 }
 /* 다크 화면이면 잠시 라이트로 다시 그려 fn 실행 */
 async function withLight(fn, redraw = () => showTab(curTab)) {
@@ -152,7 +191,7 @@ async function withLight(fn, redraw = () => showTab(curTab)) {
 }
 async function copyPlot(div) {
   try {
-    const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; return presImage(d, Math.max(900, d.clientWidth || 1000), Math.max(500, (d._fullLayout && d._fullLayout.height) || 600), { fontK: 1.15 }); });
+    const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; const w = Math.max(900, d.clientWidth || 1000); return presImage(d, w, Math.max(500, (d._fullLayout && d._fullLayout.height) || 600), { placeIn: w / FIG_DPI }); });
     if (!url) throw new Error('그림이 없습니다');
     const blob = await (await fetch(url)).blob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -160,11 +199,11 @@ async function copyPlot(div) {
   } catch (e) { msg('복사하지 못했습니다(' + e.message + '). "발표용 PNG"로 저장해 넣으세요.', 'err'); }
 }
 async function savePresPlot(div, size) {
-  const [nm, w, h] = PRES_SIZES[size] || PRES_SIZES.full;
-  const url = await withLight(() => presImage((div.id && $('#' + div.id)) || div, w, h));
+  const [nm, w, h, slot] = PRES_SIZES[size] || PRES_SIZES.full;
+  const url = await withLight(() => presImage((div.id && $('#' + div.id)) || div, w, h, { slot }));
   if (!url) return;
   saveBlob(`${imgName(div)}_${size}.png`, new Blob([dataUrlBytes(url)], { type: 'image/png' }));
-  msg(`발표용 그림(${nm}, ${w * 2}×${h * 2} 픽셀, 흰 바탕·큰 글자)을 저장했습니다.`, 'ok');
+  msg(`발표용 그림(${nm}, ${w * 2}×${h * 2} 픽셀, 흰 바탕·글자 ${S.cfg.figPt} pt)을 저장했습니다.`, 'ok');
 }
 
 /* ---------- 발표 자료 한 번에 ---------- */
@@ -191,7 +230,7 @@ async function makeDeck(kind = 'pptx') {
   S.busy = true;
   if (dark) document.documentElement.dataset.theme = 'light';
   const slides = [], files = [];
-  const pic = async (id, w = 1600, h = 820) => { const src = await presImage($(id), w, h); return src ? { src, w, h } : null; };
+  const pic = async (id, w = 1600, h = 820, slot = 'full') => { const src = await presImage($(id), w, h, { slot }); return src ? { src, w, h } : null; };
   const add = (s, fname) => { slides.push(s); if (s.img && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.png`, data: dataUrlBytes(s.img.src) });
     if (s.table && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.csv`, data: '﻿' + [s.table.head, ...s.table.rows].map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\r\n') }); };
   const g = S.grid, FL = flightList(), tot = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
@@ -236,7 +275,7 @@ async function makeDeck(kind = 'pptx') {
               ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
           : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
               ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];
-        add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
+        add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820, 'left'), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
         const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
         const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
       }
