@@ -55,7 +55,7 @@ function fxVars() {
     const s = S.sig[k];
     if (k.startsWith('x:')) { const u = unref(k.slice(2)); if (u) out[u.h] = k; }
     if (s && s.label) out[s.label] = out[s.label] || k;
-    if (k.startsWith('f:')) out[k.slice(2)] = k;
+    if (k.startsWith('f:') && !(k.slice(2) in out) && !g.v[k.slice(2)]) out[k.slice(2)] = k;   // 기본 신호 이름은 가리지 않음
   }
   return out;
 }

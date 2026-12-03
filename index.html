@@ -90,6 +90,18 @@
   .scroll { max-height:300px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 6px; background:var(--field); }
   .sw { display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:5px; }
   /* 설정 (시스템 설정 느낌) */
+  .ready { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+  .ready span { padding:3px 9px; border-radius:12px; font-size:12px; background:var(--th); }
+  .ready .ok { background:#e6f4ea; color:#137333; } .ready .no { background:#fce8e6; color:#c5221f; } .ready .opt { background:#fef7e0; color:#b06000; }
+  html[data-theme="dark"] .ready .ok { background:#1e3a2a; color:#81c995; } html[data-theme="dark"] .ready .no { background:#4a2020; color:#f28b82; } html[data-theme="dark"] .ready .opt { background:#3f3415; color:#fdd663; }
+  .mapopt { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:6px; font-size:12.5px; }
+  .mapopt details.help { flex-basis:100%; } .mapopt summary { cursor:pointer; color:var(--mu); }
+  .mapT:not(.tcols) .tcol { display:none; } .mapT tr.miss td:first-child { color:#c5221f; } .mapT tr.hide { display:none; }
+  .mapT .conf { cursor:help; white-space:nowrap; } .mapT td { vertical-align:middle; }
+  .cfg details.fs { background:var(--th); border-radius:10px; margin:0 0 8px; padding:6px 10px; }
+  .cfg details.fs > summary { font-weight:700; font-size:12px; cursor:pointer; list-style:none; }
+  .cfg details.fs > summary::before { content:'▸ '; color:var(--mu); } .cfg details.fs[open] > summary::before { content:'▾ '; }
+  .cfg details.fs[open] > summary { margin-bottom:4px; }
   .cfg fieldset { border:0; background:var(--th); border-radius:10px; margin:0 0 10px; padding:8px 10px 6px; }
   .cfg legend { font-weight:700; font-size:12px; padding:0; margin-bottom:2px; float:left; width:100%; }
   .cfg label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:4px 0; clear:both; }
@@ -281,6 +293,7 @@
     <div class="card"><h2>이륙 · 착륙 <span class="hint">(누르면 상세)</span></h2><div id="ovEvents"></div></div>
     <div class="card"><h2>비행조종방식</h2><div id="ovModes"></div></div>
   </div>
+  <div class="card"><h2>비행별 요약 <span class="hint">(이륙 ~ 접지 동안 최대값 · 상승/강하율은 1 초 앞뒤 고도 차로)</span> <button class="btn sub" id="ovFlCopy" style="float:right">표 복사</button></h2><div id="ovFlights" style="overflow:auto"></div></div>
   <div class="card"><h2>체계모드 <span class="hint">(모드별 시작 · 종료 · 유지 시간)</span></h2><div id="ovSys"></div></div>
   <div class="grid2">
     <div class="card"><h2>시험점 · 메모 <span class="hint">(타임라인의 ＋ 시험점 / 시간 그래프에서 추가)</span></h2><div id="ovMarks"></div></div>
@@ -299,15 +312,19 @@
         <button class="btn sub" id="btnClear">파일 모두 빼기</button>
       </div>
       <div class="card">
-        <h2>각 항목이 CSV의 어느 열인지 지정하세요 <button class="btn sub" id="btnReguess" style="float:right">열 이름으로 다시 판단</button></h2>
-        <p class="hint">
-          파일을 열면 1행 열 이름(약어·영문·한글)과 <b>단위 표시</b>([deg], (kt), _ft, KCAS 등), <b>앞부분 값의 범위</b>를 보고 고도·속도·받음각·옆미끄럼각·자세·WOW·조종방식 등 어느 파라미터인지 판단해 미리 골라 둡니다.
-          신뢰도 <b style="color:#137333">높음</b> = 이름이 확실히 맞음, <b style="color:#b06000">보통</b> = 일반 이름+단위·값으로 추정(확인 필요). 틀리면 고르면 되고, 고친 내용은 저장되어 다음 시험 파일에서도 씁니다.<br>
-          <b>CSV 단위</b>: 열의 값이 kt·ft·rad 등이면 고르세요(이름에서 찾으면 자동). 분석할 때 km/h·m·° 로 바꿔 계산합니다.
-          <b>시간 열</b>: 기본은 그 파일의 기본 시간 열, 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.
-        </p>
+        <h2>열 지정 <span class="hint">파일을 열면 열 이름·단위·값 범위로 자동으로 고릅니다. 틀린 것만 고치세요 (고친 것은 다음 파일에도 씀)</span>
+          <button class="btn sub" id="btnReguess" style="float:right">자동으로 다시 고르기</button></h2>
+        <div id="mapReady" class="ready"></div>
         <div id="stanagNote" class="hint" style="background:var(--sel);border-radius:8px;padding:0 8px;margin-bottom:8px"></div>
-        <table id="mapTable"></table>
+        <div class="mapopt">
+          <label><input type="checkbox" id="mapShowAll"> 못 찾은 추가 항목도 보기</label>
+          <label><input type="checkbox" id="mapShowTime"> 항목별 시간 열 보기</label>
+          <details class="help"><summary>도움말</summary><p class="hint">
+            <b>판단</b> 색: <b style="color:#137333">높음</b> 이름이 확실 · <b style="color:#b06000">보통</b> 일반 이름 + 단위·값으로 추정(확인 필요) · <b style="color:#1a73e8">저장</b> 전에 직접 고른 열. 칩에 마우스를 올리면 근거가 나옵니다.<br>
+            <b>단위</b>: 열 값의 단위(kt·ft·rad 등). 이름에서 찾으면 자동이고, 분석할 때 km/h·m·° 로 바꿔 계산합니다.<br>
+            <b>시간 열</b>: 기본은 그 파일의 시간 열. 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.</p></details>
+        </div>
+        <table id="mapTable" class="mapT"></table>
       </div>
       <div class="card">
         <h2>추가 신호 <span class="hint">(자세각, 엔진, 조종면 등 그래프로 보고 싶은 다른 열)</span></h2>
@@ -326,8 +343,8 @@
     </div>
     <div class="side" style="width:330px">
       <div class="card cfg" id="cfgBox">
-        <h2>분석 설정</h2>
-        <fieldset><legend>기체 프로파일</legend>
+        <h2>분석 설정 <span class="hint">자주 쓰는 것만 펼쳐 둠</span></h2>
+        <details class="fs" data-fs="기체 프로파일" open><summary>기체 프로파일</summary>
           <div class="hint">기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·그래프 칸 배치를 묶어 저장합니다.</div>
           <label>저장된 프로파일 <select id="profSel" style="width:150px"></select></label>
           <div style="display:flex;gap:4px;margin:3px 0"><button class="btn sub" id="profApply" style="flex:1">적용</button><button class="btn sub" id="profDel" style="flex:1">삭제</button></div>
@@ -336,27 +353,27 @@
           <div style="display:flex;gap:4px"><button class="btn sub" id="profExport" style="flex:1">파일로 내보내기</button><button class="btn sub" id="profImport" style="flex:1">파일에서 가져오기</button></div>
           <input type="file" id="profFile" accept=".json" hidden>
           <div id="profInfo" class="hint"></div>
-        </fieldset>
-        <fieldset><legend>CSV 읽기</legend>
+        </details>
+        <details class="fs" data-fs="CSV 읽기"><summary>CSV 읽기</summary>
           <label>열 이름 행 번호 <input type="number" data-cfg="headerRow" min="1" step="1"></label>
           <label>열 이름 다음 건너뛸 행 수 <input type="number" data-cfg="skipRows" min="0" step="1"></label>
           <div class="hint">단위 행 등이 있으면 건너뛸 행 수를 1로.</div>
-        </fieldset>
-        <fieldset><legend>시간</legend>
+        </details>
+        <details class="fs" data-fs="시간"><summary>시간</summary>
           <label>숫자 시간 단위 <select data-cfg="tUnit"><option value="1">초</option><option value="0.001">ms</option><option value="0.000001">µs</option></select></label>
           <label>그래프 시간 표시 <select data-cfg="timeDisp"><option value="clock">시각(HH:MM:SS)</option><option value="hms">경과(시:분:초)</option><option value="elapsed">경과시간(초)</option></select></label>
           <label>시각 보정(초) <input type="number" data-cfg="tOffset" step="1"></label>
           <div class="hint">GPS 시각을 UTC로 보려면 -18 (2017년 이후 윤초), KST는 +32400.</div>
           <label>자정 넘김 자동 맞춤(밤샘 시험) <input type="checkbox" data-cfg="dayAlign"></label>
           <div class="hint">시각만 있는 자료(날짜 없음)에서 한 열 안의 자정 넘김은 항상 이어 붙이고, 이 옵션은 자정 이후에 시작한 파일·열을 다음 날로 맞춥니다.</div>
-        </fieldset>
-        <fieldset><legend>서로 다른 주기 맞추기</legend>
+        </details>
+        <details class="fs" data-fs="서로 다른 주기 맞추기"><summary>서로 다른 주기 맞추기</summary>
           <label>공통 시간축 주기(Hz, 0=자동) <input type="number" data-cfg="gridHz" min="0" step="1"></label>
           <label>보간 허용 최대 공백(초, 0=자동) <input type="number" data-cfg="maxGap" min="0" step="0.1"></label>
           <label>같은 값 반복은 갱신 안 됨으로 보고 제외 <input type="checkbox" data-cfg="dedupe"></label>
           <div class="hint">그래프는 각 신호의 원래 샘플로 그리고, 이착륙·조종방식 계산은 공통 시간축(자동 = 가장 빠른 신호 주기, 최대 50 Hz. 연속값=선형보간, WOW·조종방식=직전값 유지)으로 합니다. 신호 주기의 5배(자동)보다 긴 공백은 보간하지 않고 비워 둡니다.</div>
-        </fieldset>
-        <fieldset><legend>WOW (전륜·좌우 주륜)</legend>
+        </details>
+        <details class="fs" data-fs="WOW (전륜·좌우 주륜)"><summary>WOW (전륜·좌우 주륜)</summary>
           <label>WOW 지상(접지) 값 <input type="number" data-cfg="wowGround" step="1"></label>
           <label>상태 변화 인정 유지시간(초) <input type="number" data-cfg="debounce" min="0" step="0.1"></label>
           <label>접지 판정 <select data-cfg="tdRef"><option value="mainAny">주륜 중 먼저 닿은 쪽</option><option value="mainBoth">주륜 둘 다 닿음</option><option value="any">아무 바퀴나</option></select></label>
@@ -365,8 +382,8 @@
           <label>바운스 최소 공중 시간(초) <input type="number" data-cfg="bounceMinAir" min="0" step="0.05"></label>
           <label>GS 공백 직선 보간 최대(초) <input type="number" data-cfg="gsBridge" min="0" step="1"></label>
           <div class="hint">이륙 = 모든 바퀴가 떨어진 순간. 접지 후 튀었다가 다시 닿으면, 이 구간 안의 첫 접촉을 접지로 잡고 바운스 횟수를 표시합니다.</div>
-        </fieldset>
-        <fieldset><legend>이륙 판정</legend>
+        </details>
+        <details class="fs" data-fs="이륙 판정" open><summary>이륙 판정</summary>
           <label>지상활주 시작 기준 <select data-cfg="rollRef"><option value="brake">브레이크 해제 신호</option><option value="mode">자동이륙 방식 진입</option><option value="gs">GS 기준값 초과</option></select></label>
           <label>브레이크 '해제' 값 <input type="number" data-cfg="brakeRel" step="1"></label>
           <label>자동이륙 방식 기록값 <input type="text" data-cfg="atoMode" style="width:80px" placeholder="예: 0x52"></label>
@@ -374,37 +391,37 @@
           <div class="hint">고른 기준 신호가 없으면 브레이크 → 자동이륙 → GS 순으로 대신 씁니다. 세 기준의 시점은 상세 탭에 모두 표시됩니다.</div>
           <label>이륙완료 기준 <select data-cfg="toRef"><option value="radalt">레이더 고도</option><option value="alt">해발고도 상승량</option></select></label>
           <label>이륙완료 높이(m) <input type="number" data-cfg="toHeight" min="0" step="0.5"></label>
-        </fieldset>
-        <fieldset><legend>착륙 판정</legend>
+        </details>
+        <details class="fs" data-fs="착륙 판정" open><summary>착륙 판정</summary>
           <label>접근 기준 높이(m) <input type="number" data-cfg="ldHeight" min="0" step="0.5"></label>
           <label>착륙활주 끝: GS 미만(km/h) <input type="number" data-cfg="stopGs" min="0" step="1"></label>
           <label>접지 강하율 계산 구간(초) <input type="number" data-cfg="sinkWin" min="0.1" step="0.1"></label>
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
-        </fieldset>
-        <fieldset><legend>결과 불확도 (센서 정확도, 1σ)</legend>
+        </details>
+        <details class="fs" data-fs="결과 불확도 (센서 정확도, 1σ)"><summary>결과 불확도 (센서 정확도, 1σ)</summary>
           <label>GS (km/h) <input type="number" data-cfg="uGs" min="0" step="0.01"></label>
           <label>높이 (m) <input type="number" data-cfg="uHt" min="0" step="0.01"></label>
           <label>위치 (m) <input type="number" data-cfg="uPos" min="0" step="0.1"></label>
           <div class="hint">기체 센서 사양서 값으로 바꾸세요. 이착륙 결과에 “값 ± 불확도(95 %)” 로 나옵니다.</div>
-        </fieldset>
-        <fieldset><legend>활주로 (양 끝 시단 좌표, WGS-84 도)</legend>
+        </details>
+        <details class="fs" data-fs="활주로" open><summary>활주로 (양 끝 시단 좌표, WGS-84 도)</summary>
           <div id="rwyList"></div>
           <button class="btn sub" id="rwyAdd" style="margin-top:4px">활주로 추가</button>
           <div class="hint">여러 개를 등록하면 이착륙마다 위치가 가장 가까운 활주로(중심선 300 m 이내)를 자동으로 씁니다. "1→2 방향 이름" = 1번 끝에서 2번 끝 쪽으로 쓸 때의 이름(비우면 진북 방위로 자동). 사용 방향은 이동 방향으로 판단하고, 시단부터 거리와 중심선 좌우 편차(진행방향 오른쪽 +)를 계산합니다.</div>
-        </fieldset>
-        <fieldset><legend>이름표 · 그림 글자</legend>
+        </details>
+        <details class="fs" data-fs="이름표 · 그림 글자"><summary>이름표 · 그림 글자</summary>
           <label style="display:block">비행조종방식 이름표<br><textarea data-cfg="modeTable" rows="7" style="width:100%;font-family:monospace"></textarea></label>
           <label style="display:block">체계모드 이름표<br><textarea data-cfg="sysTable" rows="5" style="width:100%;font-family:monospace"></textarea></label>
           <div class="hint">줄마다 "값 이름". 값은 10진(82)·16진(0x52)·2진 글자(010) 모두 됩니다. 자료에 0x52·82·52 중 어느 꼴로 기록돼 있어도, 010·2·10 중 어느 꼴이어도 이름이 붙습니다. 6번 탭에서 방식마다 직접 넣은 이름이 이 표보다 우선합니다.</div>
           <label>내보내는 그림 글자 크기(pt) <input type="number" data-cfg="figPt" min="6" max="40" step="1"></label>
           <label>범례 위치 <select data-cfg="legendPos"><option value="tr">그래프 안 오른쪽 위</option><option value="tl">그래프 안 왼쪽 위</option><option value="out">그래프 밖 (예전)</option></select></label>
           <div class="hint">PowerPoint·발표용 PNG·복사·PNG·SVG·보고서 그림의 <b>모든 글자(눈금·축 이름·범례·표시 글)</b>를 이 크기 하나로 맞춥니다. PowerPoint 는 슬라이드에 놓인 크기 기준으로 이 pt 가 됩니다.</div>
-        </fieldset>
-        <fieldset><legend>상세 보기 창</legend>
+        </details>
+        <details class="fs" data-fs="상세 보기 창"><summary>상세 보기 창</summary>
           <label>이벤트 앞(초) <input type="number" data-cfg="winBefore" min="0" step="1"></label>
           <label>이벤트 뒤(초) <input type="number" data-cfg="winAfter" min="0" step="1"></label>
-        </fieldset>
+        </details>
         <button class="btn" id="btnApply" style="width:100%" disabled>열 지정 적용 &amp; 분석</button>
 
       </div>

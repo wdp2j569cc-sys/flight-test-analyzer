@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.23.0';
+const APP_VERSION = '0.24.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -58,8 +58,6 @@ function cleanCfg(c0) {
   { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
-  if (c.modeTable === OLD_MODE_TABLE) c.modeTable = DEF_CFG.modeTable;      // 0.21.0 기본표 → 0x10 점검 추가
-  else if (c.cfgVer < 5 && !/^\s*(0x0*10|16)[\s=:,]/im.test(c.modeTable)) c.modeTable = '0x10 점검\n' + c.modeTable;   // 직접 고친 표에도 한 번 넣음 (그 뒤 지우면 그대로)
   for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
   c.tileAttr = name(c.tileAttr).slice(0, 200);
@@ -77,10 +75,26 @@ function cleanCfg(c0) {
   return c;
 }
 
+/* 예전 설정 고치기: 저장된 cfgVer 이 없으면 0 으로 보고 단계마다 한 번만. 시작할 때와 설정 묶음을 불러올 때 같이 씀 */
+function migrateCfg(c) {
+  c = Object.assign({}, c && typeof c === 'object' ? c : {});
+  const v = +c.cfgVer || 0;
+  if (v < 2) c.tReverse = true;
+  if (v < 3 && c.gridHz === 10) c.gridHz = 0;
+  if (v < 4) { if (c.rwy1Lat && !(Array.isArray(c.runways) && c.runways.length)) c.runways = [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }];
+    for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; }
+  if (v < 5 && typeof c.modeTable === 'string') {
+    if (c.modeTable === OLD_MODE_TABLE) c.modeTable = DEF_CFG.modeTable;      // 0.21.0 기본표 → 0x10 점검 추가
+    else if (!/^\s*(0x0*10|16)[\s=:,]/im.test(c.modeTable)) c.modeTable = '0x10 점검\n' + c.modeTable;   // 직접 고친 표에도 한 번 넣음 (그 뒤 지우면 그대로)
+  }
+  c.cfgVer = DEF_CFG.cfgVer;
+  return c;
+}
+
 const S = {
   files: [], map: {}, tmap: {}, extras: [],
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
-  cfg: (() => { const c = loadLS('fta.cfg', {}); if ((c.cfgVer || 0) < 2) c.tReverse = true; if ((c.cfgVer || 0) < 3 && c.gridHz === 10) c.gridHz = 0; if ((c.cfgVer || 0) < 4) { c.runways = c.rwy1Lat ? [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }] : []; for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; } c.cfgVer = 4; const r = cleanCfg(c); r.cfgVer = DEF_CFG.cfgVer; return r; })(),
+  cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null),
   tsSel: null, tsModeSel: null, tsRange: null,
@@ -115,7 +129,7 @@ async function parseFile(F) {
   if (!whole) lines.pop();                                   // 잘린 마지막 줄
   const hi = Math.max(0, (S.cfg.headerRow | 0) - 1), hl = lines[hi] || '';
   const delim = [',', ';', '\t'].map(d => [d, hl.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  F.split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
+  F.delim = delim; F.split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
   F.commaDec = delim !== ',' && lines.slice(hi + 1, hi + 200).some(l => /(^|[;\t])\s*-?\d+,\d+\s*($|[;\t])/.test(l));
   const seen = {};
   F.headers = F.split(hl).map((h, i) => {
@@ -140,60 +154,153 @@ class Grow {
   push(x) { if (this.n === this.a.length) { const b = new this.T(this.n * 2); b.set(this.a); this.a = b; } this.a[this.n++] = x; }
   done() { return this.a.slice(0, this.n); }
 }
-/* 파일을 한 번 훑어 여러 (값 열, 시간 열) 쌍의 샘플을 뽑음. 시간 열마다 자정 넘김을 이어 붙임 */
-async function extractPairs(F, pairs, prog) {
-  const tcis = [...new Set(pairs.map(p => p.tci))];
-  const tk = pairs.map(p => tcis.indexOf(p.tci));
-  const tst = tcis.map(() => ({ add: 0, prev: NaN }));
-  const tv = new Float64Array(tcis.length);
-  const out = pairs.map(() => ({ t: new Grow(Float64Array), v: new Grow(Float64Array), missT: 0, codes: {}, labels: {}, next: 1 }));
-  const dec = new TextDecoder(F.enc), size = F.blob.size;
+/* 파일을 훑어 여러 (값 열, 시간 열) 쌍의 샘플을 뽑음. 시간 열마다 자정 넘김을 이어 붙임
+ * 큰 파일은 줄 경계로 나눠 여러 Web Worker 가 동시에 읽고(CPU 코어 수만큼), 파일 지문(SHA-256)도 따로 동시에 계산.
+ * 나눈 조각마다 자정 넘김·글자 상태값 번호를 따로 매긴 뒤, 여기서 순서대로 이어 붙여 한 번에 읽은 것과 같게 맞춤 */
+const PAR_MIN = 8 << 20;              // 이보다 작은 파일은 그냥 한 번에 (Worker 를 띄우는 시간이 더 큼)
+function readRangeSrc() {             // Worker 와 화면 쪽이 같이 쓰는 읽기 함수 (문자열로 Worker 에 넘김 → 바깥 변수 쓰지 않음)
+  return `const NUM_RE = ${NUM_RE};\n` + [Grow, splitQuoted, fastNum, clockSec, parseTimeU, numU, pickCols, readRange].map(fn => fn.toString()).join('\n');
+}
+/* 필요한 열만 잘라냄 (열이 수백 개인 파일에서 줄 전체를 나누지 않음) */
+function pickCols(l, d, idx, out) {
+  if (l.indexOf('"') >= 0) { const r = splitQuoted(l, d); for (let k = 0; k < idx.length; k++) out[k] = r[idx[k]]; return; }
+  let col = 0, pos = 0, k = 0;
+  while (k < idx.length) {
+    const e = l.indexOf(d, pos);
+    if (col === idx[k]) { out[k++] = e < 0 ? l.slice(pos) : l.slice(pos, e); while (k < idx.length && idx[k] === col) { out[k] = out[k - 1]; k++; } }
+    if (e < 0) { while (k < idx.length) out[k++] = undefined; break; }
+    pos = e + d.length; col++;
+  }
+}
+/* blob 의 [s, e) 바이트(줄 시작 ~ 줄 시작)를 읽음. skip = 앞에서 건너뛸 줄 수(머리글) */
+async function readRange(blob, s, e, o, prog) {
+  const P = o.pairs, tcis = o.tcis, tk = P.map(p => tcis.indexOf(p.tci));
+  const cols = [...new Set([...tcis, ...P.map(p => p.ci)])].sort((a, b) => a - b), at = c => cols.indexOf(c);
+  const tPos = tcis.map(at), vPos = P.map(p => at(p.ci)), cell = new Array(cols.length);
+  const tst = tcis.map(() => ({ add: 0, prev: NaN, first: NaN, firstClock: false })), tv = new Float64Array(tcis.length);
+  const out = P.map(() => ({ t: new Grow(Float64Array), v: new Grow(Float64Array), missT: 0, cpos: null, lab: [], ids: {} }));
+  const dec = new TextDecoder(o.enc), CH = 16 << 20;
   let rest = '', line = 0, rows = 0;
   const doLine = l => {
-    if (line++ < F.start) return;
+    if (line++ < o.skip) return;
     if (l.charCodeAt(l.length - 1) === 13) l = l.slice(0, -1);
     if (!l || !l.trim()) return;
     rows++;
-    const r = F.split(l);
+    pickCols(l, o.delim, cols, cell);
     for (let k = 0; k < tcis.length; k++) {
-      const rawT = r[tcis[k]]; let v = parseTime(rawT);
-      if (isFinite(v)) { const s = tst[k]; if (isFinite(s.prev) && v + s.add < s.prev - 43200 && /^\s*"?\d{1,2}:\d{2}/.test(rawT || '')) s.add += 86400; v += s.add; s.prev = v; }
+      const rawT = cell[tPos[k]]; let v = parseTimeU(rawT, o.tUnit);
+      if (!Number.isNaN(v)) {
+        const st = tst[k];
+        if (Number.isNaN(st.first)) { st.first = v; st.firstClock = /^\s*"?\d{1,2}:\d{2}/.test(rawT || ''); }
+        else if (v + st.add < st.prev - 43200 && /^\s*"?\d{1,2}:\d{2}/.test(rawT || '')) st.add += 86400;
+        v += st.add; st.prev = v;
+      }
       tv[k] = v;
     }
-    for (let p = 0; p < pairs.length; p++) {
-      const raw = r[pairs[p].ci]; if (raw === undefined) continue;
-      const o = out[p];
-      let v = pairs[p].tt ? parseTime(raw) : num(raw, F.commaDec);     // tt: 같은 행의 다른 시간 열 (시간 열 맞춤용)
-      if (isNaN(v)) {
-        if (!pairs[p].disc) continue;
-        const s = raw.trim().replace(/"/g, ''); if (!s) continue;
-        const u = s.toUpperCase();
+    for (let p = 0; p < P.length; p++) {
+      const raw = cell[vPos[p]]; if (raw === undefined) continue;
+      const q = out[p];
+      let v = P[p].tt ? parseTimeU(raw, o.tUnit) : numU(raw, o.commaDec);       // tt: 같은 행의 다른 시간 열 (시간 열 맞춤용)
+      let code = null;
+      if (Number.isNaN(v)) {
+        if (!P[p].disc) continue;
+        const sv = raw.trim().replace(/"/g, ''); if (!sv) continue;
+        const u = sv.toUpperCase();
         if (/^0X[0-9A-F]+$/.test(u)) v = parseInt(u, 16);                   // 0x52 처럼 16진으로 기록된 상태값
         else if (/^(TRUE|ON|GND|GROUND|ON[ _]?GROUND|WOW|WEIGHT[ _]?ON[ _]?WHEELS?|접지|지상|T|Y|YES)$/.test(u)) v = 1; else if (/^(FALSE|OFF|AIR|AIRBORNE|IN[ _]?AIR|FLIGHT|공중|비행|F|N|NO)$/.test(u)) v = 0;
-        else { if (!(s in o.codes)) { o.codes[s] = 1000 + o.next++; o.labels[o.codes[s]] = s; } v = o.codes[s]; }
+        else { if (!(sv in q.ids)) { q.ids[sv] = q.lab.length; q.lab.push(sv); } code = q.ids[sv]; v = code; }
       }
       const t = tv[tk[p]];
-      if (!isFinite(t)) { o.missT++; continue; }
-      o.t.push(t); o.v.push(v);
+      if (Number.isNaN(t) || t === Infinity || t === -Infinity) { q.missT++; continue; }
+      if (code !== null) (q.cpos || (q.cpos = new Grow(Uint32Array))).push(q.t.n);
+      q.t.push(t); q.v.push(v);
     }
   };
-  const hash = new Sha256();
-  for (let pos = 0; pos < size || pos === 0; pos += CHUNK) {
-    const last = pos + CHUNK >= size;
-    const bytes = new Uint8Array(await F.blob.slice(pos, pos + CHUNK).arrayBuffer());
-    hash.update(bytes);
-    let txt = rest + dec.decode(bytes, { stream: !last });
+  for (let pos = s; pos < e; pos += CH) {
+    const last = pos + CH >= e;
+    let txt = rest + dec.decode(new Uint8Array(await blob.slice(pos, Math.min(e, pos + CH)).arrayBuffer()), { stream: !last });
     if (pos === 0 && txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
     const ls = txt.split('\n');
     rest = last ? '' : ls.pop();
     for (let i = 0; i < ls.length; i++) doLine(ls[i]);
-    prog(Math.min(1, (pos + CHUNK) / Math.max(1, size)));
-    await new Promise(r => { setTimeout(r, 0); });     // 화면 갱신(진행률)
-    if (last) break;
+    if (prog) await prog(Math.min(1, (pos + CH - s) / Math.max(1, e - s)));
   }
-  F.rowCount = rows;
-  F.sha256 = hash.hex();
-  pairs.forEach((p, k) => { const o = out[k]; F.cache[p.key] = { t: o.t.done(), v: o.v.done(), missT: o.missT, labels: o.labels }; });
+  return { rows, tc: tst.map(x => ({ first: x.first, firstClock: x.firstClock, lastEff: x.prev })),
+    pairs: out.map(q => ({ t: q.t.done(), v: q.v.done(), missT: q.missT, lab: q.lab, cpos: q.cpos ? q.cpos.done() : null })) };
+}
+/* 줄 경계로 나눔: 대략 같은 크기 n 조각의 시작 바이트 */
+async function lineCuts(blob, n) {
+  const size = blob.size, cuts = [0];
+  for (let k = 1; k < n; k++) {
+    let p = Math.floor(size * k / n); if (p <= cuts[cuts.length - 1]) continue;
+    for (let tries = 0; tries < 64 && p < size; tries++) {
+      const b = new Uint8Array(await blob.slice(p, p + 65536).arrayBuffer()), i = b.indexOf(10);
+      if (i >= 0) { p += i + 1; break; } p += b.length;
+    }
+    if (p < size && p > cuts[cuts.length - 1]) cuts.push(p);
+  }
+  cuts.push(size); return cuts;
+}
+let WORKER_URL = null;
+function workerUrl() {
+  if (!WORKER_URL) WORKER_URL = URL.createObjectURL(new Blob([`'use strict';\n${readRangeSrc()}\n${Sha256.toString()}
+self.onmessage = async ev => { const m = ev.data;
+  try {
+    if (m.hash) { const h = new Sha256(), CH = 16 << 20; for (let p = 0; p < m.blob.size; p += CH) h.update(new Uint8Array(await m.blob.slice(p, p + CH).arrayBuffer())); self.postMessage({ hash: h.hex() }); return; }
+    let lastP = 0; const r = await readRange(m.blob, m.s, m.e, m.o, x => { if (x - lastP > 0.05) { lastP = x; self.postMessage({ prog: x }); } });
+    const tr = []; for (const p of r.pairs) { tr.push(p.t.buffer, p.v.buffer); if (p.cpos) tr.push(p.cpos.buffer); }
+    self.postMessage({ r }, tr);
+  } catch (e) { self.postMessage({ err: String(e && e.message || e) }); } };`], { type: 'text/javascript' }));
+  return WORKER_URL;
+}
+function runWorker(msgData, onProg) {
+  return new Promise((res, rej) => {
+    let w; try { w = new Worker(workerUrl()); } catch (e) { rej(e); return; }
+    w.onmessage = ev => { const d = ev.data; if (d.prog !== undefined) { if (onProg) onProg(d.prog); return; } w.terminate(); if (d.err) rej(new Error(d.err)); else res(d); };
+    w.onerror = e => { w.terminate(); rej(new Error(e.message || 'Worker 오류')); };
+    w.postMessage(msgData);
+  });
+}
+const nWorkers = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+async function extractPairs(F, pairs, prog) {
+  const tcis = [...new Set(pairs.map(p => p.tci))];
+  const o = { pairs, tcis, enc: F.enc, delim: F.delim || ',', commaDec: !!F.commaDec, tUnit: S.cfg.tUnit, skip: F.start };
+  const size = F.blob.size, par = typeof Worker === 'function' && size >= PAR_MIN && !/^utf-16/i.test(F.enc) && !S.noWorkers;
+  let parts = null, hashP = null;
+  if (par) {
+    try {
+      const cuts = await lineCuts(F.blob, Math.min(nWorkers(), Math.ceil(size / (4 << 20)))), pr = new Array(cuts.length - 1).fill(0);
+      hashP = F.sha256 ? null : runWorker({ hash: 1, blob: F.blob }).then(d => d.hash, () => null);
+      const tick = () => prog(pr.reduce((a, x, i) => a + x * (cuts[i + 1] - cuts[i]), 0) / size);
+      parts = (await Promise.all(cuts.slice(0, -1).map((c, i) => runWorker({ blob: F.blob, s: c, e: cuts[i + 1], o: Object.assign({}, o, { skip: i ? 0 : o.skip }) }, x => { pr[i] = x; tick(); })))).map(d => d.r);
+      S.readMode = `동시 읽기 ${parts.length}개`;
+    } catch (e) { console.warn('Worker 로 읽기 실패 → 한 번에 읽음', e); parts = null; }
+  }
+  if (!parts) {
+    const hash = F.sha256 ? null : new Sha256();
+    const blob = hash ? { slice: (a, b) => { const sl = F.blob.slice(a, b); return { arrayBuffer: async () => { const ab = await sl.arrayBuffer(); hash.update(new Uint8Array(ab)); return ab; } }; } } : F.blob;
+    parts = [await readRange(blob, 0, size, o, async x => { prog(x); await new Promise(r => { setTimeout(r, 0); }); })];
+    if (hash) F.sha256 = hash.hex();
+    S.readMode = '한 번에 읽기';
+  }
+  // 이어 붙이기: 시간 열마다 조각 사이 자정 넘김(누적 +86400), 글자 상태값 번호(처음 나온 순서대로 1000, 1001, …)
+  const A = tcis.map(() => 0), prev = tcis.map(() => NaN), tk = pairs.map(p => tcis.indexOf(p.tci));
+  const codes = pairs.map(() => ({ map: {}, labels: {}, next: 1 }));
+  for (const r of parts) {
+    const add = tcis.map((_, k) => {
+      const c = r.tc[k];
+      if (!Number.isNaN(c.first)) { if (!Number.isNaN(prev[k]) && c.first + A[k] < prev[k] - 43200 && c.firstClock) A[k] += 86400; prev[k] = c.lastEff + A[k]; }
+      return A[k];
+    });
+    r.pairs.forEach((q, p) => {
+      const a = add[tk[p]]; if (a) for (let i = 0; i < q.t.length; i++) q.t[i] += a;
+      if (q.cpos) { const C = codes[p], g = q.lab.map(sv => { if (!(sv in C.map)) { C.map[sv] = 1000 + C.next++; C.labels[C.map[sv]] = sv; } return C.map[sv]; }); for (const i of q.cpos) q.v[i] = g[q.v[i]]; }
+    });
+  }
+  const cat = arrs => { if (arrs.length === 1) return arrs[0]; const n = arrs.reduce((a, x) => a + x.length, 0), out = new Float64Array(n); let o2 = 0; for (const x of arrs) { out.set(x, o2); o2 += x.length; } return out; };
+  pairs.forEach((p, k) => { F.cache[p.key] = { t: cat(parts.map(r => r.pairs[k].t)), v: cat(parts.map(r => r.pairs[k].v)), missT: parts.reduce((a, r) => a + r.pairs[k].missT, 0), labels: codes[k].labels }; });
+  F.rowCount = parts.reduce((a, r) => a + r.rows, 0);
+  if (hashP) F.sha256 = await hashP;
 }
 /* ---------- SHA-256 (파일 지문: 같은 파일인지 확인. 조각 단위로 계산) ---------- */
 class Sha256 {
@@ -241,11 +348,36 @@ class Sha256 {
 
 /* ---------- 시간/숫자 ---------- */
 const NUM_RE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-function parseTime(s) {
+/* 빠른 숫자: Number() 로 읽고, NUM_RE 와 다르게 받아들이는 것(빈칸·0x·0b·0o·Infinity·따옴표)은 NaN → 느린 길에서 다시 판단 */
+function fastNum(s) {
+  const x = +s;
+  if (Number.isNaN(x) || x === Infinity || x === -Infinity) return NaN;
+  let i = 0; while (i < s.length && s.charCodeAt(i) <= 32) i++;
+  if (i === s.length) return NaN;                                       // 빈칸뿐
+  const c = s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45 ? s.charCodeAt(i + 1) : s.charCodeAt(i), c2 = s.charCodeAt(i + (s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45 ? 2 : 1));
+  if (c === 48 && (c2 | 32) >= 98 && (c2 | 32) <= 120 && ((c2 | 32) === 98 || (c2 | 32) === 111 || (c2 | 32) === 120)) return NaN;   // 0b·0o·0x
+  return x;
+}
+/* HH:MM:SS(.s) 를 정규식 없이 (가장 흔한 시각 형식) — 다른 꼴이면 NaN */
+function clockSec(s) {
+  let i = 0, n = s.length; while (i < n && s.charCodeAt(i) <= 32) i++; while (n > i && s.charCodeAt(n - 1) <= 32) n--;
+  const hp = [0, 0, 0]; let k = 0, d = 0;
+  for (; i < n; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 48 && c <= 57) { hp[k] = hp[k] * 10 + c - 48; if (++d > 2) return NaN; }
+    else if (c === 58) { if (!d || k === 2) return NaN; k++; d = 0; }
+    else if ((c === 46 || c === 44) && k === 2 && d) { const fr = parseFloat('0.' + s.slice(i + 1, n)); if (Number.isNaN(fr) || !/^\d+$/.test(s.slice(i + 1, n))) return NaN; return hp[0] * 3600 + hp[1] * 60 + hp[2] + fr; }
+    else return NaN;
+  }
+  return k === 2 && d ? hp[0] * 3600 + hp[1] * 60 + hp[2] : NaN;
+}
+function parseTimeU(s, u) {
   if (s === undefined) return NaN;
+  const x = fastNum(s); if (!Number.isNaN(x)) return x * u;
+  const c = clockSec(s); if (!Number.isNaN(c)) return c;
   s = s.trim().replace(/"/g, '');
   if (!s) return NaN;
-  if (NUM_RE.test(s)) return parseFloat(s) * S.cfg.tUnit;
+  if (NUM_RE.test(s)) return parseFloat(s) * u;
   let m;
   if ((m = s.match(/^(\d{1,3}):(\d{1,2}):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/)))   // DDD:HH:MM:SS(IRIG)
     return ((+m[1]) * 24 + (+m[2])) * 3600 + (+m[3]) * 60 + parseFloat(m[4]);
@@ -255,14 +387,17 @@ function parseTime(s) {
     return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 0) / 1000 + parseFloat(m[6]);
   return NaN;
 }
-function num(s, commaDec) {
+function parseTime(s) { return parseTimeU(s, S.cfg.tUnit); }
+function numU(s, commaDec) {
   if (s === undefined) return NaN;
+  const x = fastNum(s); if (!Number.isNaN(x)) return x;
   s = s.trim();
   if (!s) return NaN;
   if (s[0] === '"') s = s.replace(/"/g, '').trim();
   if (commaDec && s.indexOf(',') > 0) s = s.replace(',', '.');           // 12,5 (유럽식 소수점, 구분자가 ; 나 탭일 때)
   return NUM_RE.test(s) ? parseFloat(s) : NaN;
 }
+const num = numU;
 
 /* ---------- 한 파일 안 시간 열 맞춤 ----------
  * 신호마다 다른 시간 열을 쓰면(예: GPS_TIME = GPS 주 초·ms, TIME = 시각) 기본 시간 열 기준으로 바꿈.
@@ -354,6 +489,7 @@ function resample(sig, G, gridDt, Type = Float64Array) {
 }
 const GRID_MAX = 1.5e6;   // 공통 시간축 최대 점 수 (12시간 시험이면 약 34 Hz)
 function buildGrid() {
+  S._cumKm = null;                  // 거리 위 축 캐시 (자료가 바뀌면 다시)
   let ts = Infinity, te = -Infinity;
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
   if (!isFinite(ts)) throw new Error('유효한 (시간, 값) 샘플이 없습니다. 시간 열 형식을 확인하세요.');
@@ -476,7 +612,7 @@ function estRunways() {
     const X = P.map(p => [(p[1] - lo0) * kx, (p[0] - la0) * ky]);
     let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of X) { sxx += x * x; syy += y * y; sxy += x * y; }
     const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), u = [Math.cos(th), Math.sin(th)];
-    const al = X.map(([x, y]) => x * u[0] + y * u[1]), a0 = Math.min(...al) - 100, a1 = Math.max(...al) + 100;
+    const al = X.map(([x, y]) => x * u[0] + y * u[1]), a0 = al.reduce((m, x) => x < m ? x : m, Infinity) - 100, a1 = al.reduce((m, x) => x > m ? x : m, -Infinity) + 100;
     if (a1 - a0 < 350) continue;
     const pt = a => [la0 + a * u[1] / ky, lo0 + a * u[0] / kx];
     const [p1, p2] = [pt(a0), pt(a1)];
@@ -535,6 +671,12 @@ function rawEdges(key, t0, t1, isNew) {
   return out;
 }
 
+/* 지상 레이더고도: GS 가 느릴 때(<15 kt 정도) RA 의 하위 5 % 값, 0~3 m 범위만 인정 */
+function raGround(ra, gs) {
+  const x = []; for (let i = 0; i < ra.length; i += Math.max(1, ra.length >> 16)) if (isFinite(ra[i]) && (!gs || (isFinite(gs[i]) && gs[i] < 8))) x.push(ra[i]);
+  if (x.length < 10) return 0; x.sort((a, b) => a - b); const p = x[Math.floor(x.length * 0.05)];
+  return p > 0 && p < 3 ? p : 0;
+}
 /* ---------- 이착륙 ---------- */
 const WHEELS = [['wow_n', '전륜'], ['wow_l', '좌 주륜'], ['wow_r', '우 주륜']];
 function computeEvents() {
@@ -545,8 +687,9 @@ function computeEvents() {
   for (const [k] of WHEELS) if (V[k]) { const a = new Int8Array(N); for (let i = 0; i < N; i++) a[i] = isNaN(V[k][i]) ? -1 : (eq(V[k][i], c.wowGround) ? 1 : 0); Wh[k] = a; }
   let wk = Object.keys(Wh), wowSrc = 'WOW ' + wk.map(k => WHEELS.find(w => w[0] === k)[1]).join('·');
   if (!wk.length && V.radalt) {
-    const a = new Int8Array(N); for (let i = 0; i < N; i++) a[i] = isNaN(V.radalt[i]) ? -1 : (V.radalt[i] < 0.5 ? 1 : 0);
-    Wh.ra = a; wk = ['ra']; wowSrc = '레이더고도<0.5m (WOW 대체)';
+    const ra0 = raGround(V.radalt, V.gs), th = ra0 + 0.5;       // 지상 RA 는 안테나 높이만큼 0 이 아닐 수 있음
+    const a = new Int8Array(N); for (let i = 0; i < N; i++) a[i] = isNaN(V.radalt[i]) ? -1 : (V.radalt[i] < th ? 1 : 0);
+    Wh.ra = a; wk = ['ra']; wowSrc = `레이더고도<${f(th, 1)}m (WOW 대체${ra0 ? `, 지상 ${f(ra0, 1)}m` : ''})`;
   }
   const mains = ['wow_l', 'wow_r'].filter(k => Wh[k]);
   const tdKeys = c.tdRef === 'any' || !mains.length ? wk : mains;
@@ -671,7 +814,9 @@ function computeEvents() {
     if (h) { for (let i = D - 1; i > prevL; i--) { const x = h(i); if (isFinite(x) && x >= c.ldHeight) { A = i; break; } } }
     let E = D;
     let rollTrunc = false;
-    if (gs) { let i = D; while (i < nextL - 1 && (!isFinite(gs[i]) || gs[i] > c.stopGs)) i++; E = i; rollTrunc = !(isFinite(gs[E]) && gs[E] <= c.stopGs); }
+    if (gs) { const gap = Math.max(1, Math.round((+c.gsBridge || 0) / dt)); let i = D, lastOk = isFinite(gs[D]) ? D : -1;
+      while (i < nextL - 1 && (!isFinite(gs[i]) || gs[i] > c.stopGs)) { if (isFinite(gs[i])) lastOk = i; else if (lastOk >= 0 && i - lastOk > gap) break; else if (lastOk < 0 && i - D > gap) break; i++; }
+      E = isFinite(gs[i]) ? i : Math.max(D, lastOk); rollTrunc = !(isFinite(gs[E]) && gs[E] <= c.stopGs); }     // GS 가 gsBridge 초보다 오래 끊기면 마지막 값에서 멈춤
     if (A > 0) for (let i = A; i < D; i++) ph[i] = PH.appr;
     for (let i = D; i <= E; i++) ph[i] = PH.ld_roll;
     const kk = Math.max(1, Math.round(c.sinkWin / dt));
@@ -940,10 +1085,14 @@ function renderMapping() {
     const sig = S.sig[fd.key], g = S.guess && S.guess[fd.key];
     const info = sig ? `${sig.n.toLocaleString()}개 · ${f(sig.hz, sig.hz < 10 ? 2 : 1)} Hz` : '';
     const units = fd.qty ? `<select data-unit="${fd.key}">${Object.keys(UNITS[fd.qty].list).map(u => `<option${S.umap[fd.key] === u ? ' selected' : ''}>${u}</option>`).join('')}</select>` : '<span class="muted">-</span>';
-    const why = fd.key === 'gs' && !S.map.gs && S.map.gs_n && S.map.gs_e ? '<span class="conf" style="background:#1a73e8">합성</span> <span class="hint">아래 북·동 성분으로 GS = √(U² + V²) 계산</span>' : S.map[fd.key] && g ? `<span class="conf" style="background:${confCol[g.conf] || '#5f6368'}">${g.conf}</span> <span class="hint">${esc((g.why || []).join(' · '))}</span>` : (S.map[fd.key] ? '' : '<span class="hint">못 찾음</span>');
-    return `<tr><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
+    const gsSum = fd.key === 'gs' && !S.map.gs && S.map.gs_n && S.map.gs_e;
+    const why = gsSum ? '<span class="conf" style="background:#1a73e8" title="아래 북·동 성분으로 GS = √(N² + E²) 계산">합성</span>' : S.map[fd.key] && g ? `<span class="conf" style="background:${confCol[g.conf] || '#5f6368'}" title="${esc((g.why || []).join(' · '))}">${g.conf}</span>` : (S.map[fd.key] ? '<span class="conf" style="background:#5f6368">직접</span>' : '<span class="hint">못 찾음</span>');
+    const need = { lat: 1, lon: 1, gs: !(S.map.gs_n && S.map.gs_e), alt_msl: !S.map.alt_wgs }[fd.key];       // 없으면 결과가 안 나오는 것만 빨갛게
+    const spare = (fd.key === 'gs_n' || fd.key === 'gs_e') && S.map.gs;                                   // GS 가 있으면 북·동 성분은 안 써도 됨
+    const cls = S.map[fd.key] || gsSum ? '' : need ? 'miss' : fd.group === 'core' && !spare ? 'muted' : 'opt';
+    return `<tr class="${cls}"><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
       <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
-      <td><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td>${units}</td><td>${why}</td><td class="muted">${info}</td></tr>`;
+      <td>${units}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
   $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
@@ -951,12 +1100,37 @@ function renderMapping() {
     const m = icdMatchStats();
     $('#stanagNote').innerHTML += `<div><b>ICD 사전 사용</b> (${esc(ICD.dict.files.map(x => x.name).join(', ') || '가져온 사전')}): CSV 열 ${m.tot}개 중 ${m.hit}개를 ICD에서 찾아 설명·단위로 판단했습니다. 단위는 ICD 단위를 따릅니다(열 이름에 괄호 단위가 있으면 그것이 먼저). 자세한 것은 왼쪽 <b>ICD 사전</b>.</div>`;
   }
-  $('#mapTable').innerHTML = `<tr><th>항목</th><th>값 열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>시간 열</th><th>CSV 단위</th><th>자동 판단 (신뢰도 · 근거)</th><th>샘플 · 주기</th></tr>` +
+  $('#mapTable').innerHTML = `<tr><th>항목</th><th>열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>단위</th><th>판단</th><th class="tcol">시간 열</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
-    `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·옆미끄럼각·자세·하중계수·엔진 등, 찾은 것 ${nExtra}개 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
+    `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
     FIELDS.filter(fd => fd.group === 'extra').map(row).join('');
+  mapView();
+  renderReady();
   renderExtraList();
   renderPreview();
+}
+/* 열 지정 보기: 못 찾은 추가 항목 숨김 · 항목별 시간 열 숨김 (체크하면 보임) */
+function mapView() {
+  const T = $('#mapTable'), all = $('#mapShowAll').checked;
+  T.classList.toggle('tcols', $('#mapShowTime').checked || FIELDS.some(fd => S.map[fd.key] && S.tmap[fd.key]));     // 전용 시간 열을 쓰는 항목이 있으면 늘 보임
+  for (const tr of T.querySelectorAll('tr.opt')) tr.classList.toggle('hide', !all);
+}
+/* 분석 준비 상태: 결과에 꼭 필요한 신호가 있는지 한 줄로 */
+function readyItems() {
+  const m = k => !!S.map[k];
+  return [
+    ['이착륙 판정', m('wow_n') || m('wow_l') || m('wow_r') ? 'WOW' : m('radalt') ? '레이더고도로 대신' : '', true],
+    ['속도(GS)', m('gs') ? 'GS' : m('gs_n') && m('gs_e') ? '북·동 성분 합성' : '', true],
+    ['위치', m('lat') && m('lon') ? '위경도' : '', true],
+    ['고도', m('alt_msl') ? '해발' : m('alt_wgs') ? 'WGS-84' : m('radalt') ? '레이더' : '', true],
+    ['활주 시작', m('brake') ? '브레이크' : m('mode') && S.cfg.atoMode !== '' ? '자동이륙 방식' : m('gs') || (m('gs_n') && m('gs_e')) ? 'GS 기준값으로 대신' : '', false],
+    ['조종방식', m('mode') ? '있음' : '', false],
+  ];
+}
+function renderReady() {
+  const el = $('#mapReady'); if (!el) return;
+  if (!S.files.length) { el.innerHTML = ''; return; }
+  el.innerHTML = readyItems().map(([n, v, need]) => `<span class="${v ? 'ok' : need ? 'no' : 'opt'}" title="${v ? esc(v) : need ? '없으면 이 결과를 계산하지 못합니다' : '없어도 분석은 됩니다'}">${v ? '✓' : need ? '✕' : '–'} ${n}${v ? ` <small>${esc(v)}</small>` : ''}</span>`).join('');
 }
 function renderExtraList() {
   const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.filter(isRep).length > 1;
@@ -1043,17 +1217,18 @@ function renderProfileUI() {
 }
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
-  if (p.cfg) S.cfg = cleanCfg(Object.assign({}, p.cfg, { enc: S.cfg.enc }));
-  if ((S.cfg.cfgVer || 0) < 4 && S.cfg.rwy1Lat) S.cfg.runways = [{ name: '', lat1: S.cfg.rwy1Lat, lon1: S.cfg.rwy1Lon, lat2: S.cfg.rwy2Lat, lon2: S.cfg.rwy2Lon, n1: S.cfg.rwy1Name || '', n2: S.cfg.rwy2Name || '' }];
-  S.cfg.cfgVer = DEF_CFG.cfgVer;
+  if (p.cfg) S.cfg = cleanCfg(Object.assign(migrateCfg(p.cfg), { enc: S.cfg.enc }));
   saveLS('fta.cfg', S.cfg);
   if (p.mapping) saveLS('fta.mapping', p.mapping);
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
-  if (p.panels && p.axes) { S.panels = p.panels; saveLS('fta.panels2', S.panels); }
-  if (p.axes) { S.axes = p.axes; saveLS('fta.axes', S.axes); }
-  if (p.xTop) { S.xTop = p.xTop; saveLS('fta.xTop', S.xTop); }
-  if (p.ovAxes) { S.ovAxes = p.ovAxes; saveLS('fta.ovAxes', S.ovAxes); }
-  if (p.xyAxes) { S.xyAxes = p.xyAxes; saveLS('fta.xyAxes', S.xyAxes); }
+  const strObj = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).map(([k, v]) => [String(k), typeof v === 'number' ? v : String(v ?? '').replace(/[<>&"]/g, '').slice(0, 60)]));
+  const lr = o => ({ L: (Array.isArray(o && o.L) ? o.L : []).map(String), R: (Array.isArray(o && o.R) ? o.R : []).map(String) });   // 축 칩 {L:[], R:[]}
+  if (p.modeNames) p.modeNames = strObj(p.modeNames);
+  if (p.panels && p.axes) { S.panels = strObj(p.panels); saveLS('fta.panels2', S.panels); }
+  if (p.axes) { S.axes = strObj(p.axes); saveLS('fta.axes', S.axes); }
+  if (p.xTop && XTOP_NAME[p.xTop] !== undefined) { S.xTop = p.xTop; saveLS('fta.xTop', S.xTop); }
+  if (p.ovAxes) { S.ovAxes = lr(p.ovAxes); saveLS('fta.ovAxes', S.ovAxes); }
+  if (p.xyAxes) { S.xyAxes = lr(p.xyAxes); saveLS('fta.xyAxes', S.xyAxes); }
   if (p.name) saveLS('fta.profileCur', p.name);
   cfgToUI();
   if (S.files.length) {
@@ -1186,7 +1361,7 @@ async function makeReport() {
   try {
     msg('보고서 만드는 중…');
     const img = { ev: [] };
-    showTab('trk'); $('#trkRange').value = '0'; renderTrack(); await sleep(300);
+    showTab('trk'); selectWholeRange(); renderTrack(); await sleep(300);
     img.track = await snapPlot('#trkPlot', 900, 650); img.prof = await snapPlot('#trkProf', 1000, 380);
     showTab('evt');
     const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
@@ -1263,7 +1438,7 @@ function resultsSummary() {
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
       sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU) })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
-    modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [modeName(v), { value: v, seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
+    modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
   };
 }
@@ -1281,6 +1456,7 @@ function analysisRecord() {
     icd: typeof ICD !== 'undefined' && ICD.dict ? { files: ICD.dict.files, params: ICD.dict.list.length, made: ICD.dict.made, scale: !!S.cfg.icdScale } : null,
   };
 }
+const CMP_SKIP = ['enc', 'cfgVer', 'modeTable', 'sysTable', 'figPt', 'legendPos', 'rwyAuto', 'timeDisp', 'mapBg', 'mapOpacity', 'rwyWidth', 'tileUrl', 'tileAttr', 'airspaces', 'theme'];
 /* 기록과 지금 결과 비교 (같은 버전·같은 파일·같은 설정이면 모두 같아야 함) */
 function compareRecord(rec) {
   const rows = [], cur = analysisRecord();
@@ -1294,12 +1470,16 @@ function compareRecord(rec) {
   // 설정 차이 (원인 찾기용)
   const rc = (rec.profile && rec.profile.cfg) || {}, cc = cur.profile.cfg;
   for (const k of new Set([...Object.keys(rc), ...Object.keys(cc)])) {
-    if (['enc', 'cfgVer', 'modeTable', 'sysTable', 'figPt', 'legendPos', 'rwyAuto'].includes(k)) continue;     // 결과에 영향 없는 표시용 설정
+    if (CMP_SKIP.includes(k)) continue;     // 결과에 영향 없는 표시용 설정
+    if (rc[k] === undefined && JSON.stringify(cc[k]) === JSON.stringify(DEF_CFG[k])) continue;     // 예전 기록에 없던 설정이 기본값이면 같음
     const x = JSON.stringify(rc[k]), y = JSON.stringify(cc[k]);
     if (x !== y) rows.push(['설정', k, x ?? '-', y ?? '-', false]);
   }
   const flat = (o, pre = '', out = {}) => { if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) flat(v, pre ? pre + '.' + k : k, out); } else out[pre] = o; return out; };
-  const a = flat(rec.results), b = flat(cur.results);
+  const old = Object.assign({}, rec.results);
+  if (old.modes && Object.values(old.modes).some(o => o && o.value !== undefined))     // 0.24 이전: 이름이 열쇠
+    old.modes = Object.fromEntries(Object.values(old.modes).map(o => [String(o.value), { name: modeName(o.value), seconds: o.seconds, segments: o.segments }]));
+  const a = flat(old), b = flat(cur.results);
   let diff = 0, n = 0;
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (k.startsWith('quality')) continue;
@@ -1315,8 +1495,9 @@ function compareRecord(rec) {
 
 /* ---------- 분석 실행 ---------- */
 async function runAnalysis() {
-  uxRun();
   if (S.busy) return;
+  if (!S._uFixing) uxRun();
+  for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = {}; }      // 이전 자료의 값 표시·커서·고정 범위
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
   try {
@@ -1453,7 +1634,7 @@ async function runAnalysis() {
     }
     $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
     S.view = null; S.curT = NaN; $('#timeline').classList.add('on');
-    showTab('ov'); setView(null); requestAnimationFrame(drawTimeline);
+    showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
   } catch (e) {
     console.error(e);
     msg('오류: ' + (e && e.name === 'RangeError' ? '메모리가 부족합니다. 추가 신호를 줄이거나 공통 시간축 주기를 낮춰 보세요. (' + e.message + ')' : e.message), 'err');
@@ -1471,6 +1652,7 @@ function fromTx(x) {
   return S.cfg.timeDisp === 'clock' ? ms / 1000 - S.cfg.tOffset : ms / 1000 + S.t0;
 }
 function hms(x, d = 2) {
+  if (!isFinite(x)) return '-';
   const neg = x < 0; x = Math.abs(x);
   const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x % 60;
   return `${neg ? '-' : ''}${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
@@ -1538,7 +1720,7 @@ function eventMarks(only) {
   return out;
 }
 /* 그래프 자리에 안내문 표시 / 제거 (Plotly 상태를 깨지 않도록 purge 후) */
-function note(div, t) { Plotly.purge(div); div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
+function note(div, t) { Plotly.purge(div); div._spBound = div._lbBound = false; div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* ===== 시간 그래프: 시간 = 가로축(아래, 위 보조 눈금 선택), 칸마다 왼쪽·오른쪽 세로축 여러 개 ===== */
 const PARAM_COLORS = ['#0a84ff', '#ff9f0a', '#30b0c7', '#ff375f', '#5e5ce6', '#34c759', '#bf5af2', '#a2845e', '#64d2ff', '#ffd60a'];
@@ -2038,6 +2220,8 @@ function flightRanges() {
   }
   return out;
 }
+/* 보고서·발표 자료: 타임라인에서 구간을 골라 두었어도 "전체" 비행경로 */
+function selectWholeRange() { const sel = $('#trkRange'); fillRangeSel(sel); const i = [...sel.options].findIndex(o => o.textContent === '전체'); if (i >= 0) sel.value = String(i); }
 function fillRangeSel(sel) {
   const v = sel.value, R = flightRanges();
   if (S.view) { const { a, b } = viewIdx(); R.unshift({ label: `타임라인 선택 구간 (${fmtT(S.grid.t[a])} ~ ${fmtT(S.grid.t[b])})`, a, b }); }
@@ -2409,6 +2593,27 @@ function flightList() {
     return { k: e.k, t0: e.pts.L.t, t1: ld ? ld.pts.D.t : NaN, r0: e.pts.R.t, r1: ld ? ld.pts.E.t : NaN, end: !ld };
   });
 }
+/* 비행별 요약: 이륙~접지 동안 최대 고도·속도·상승/강하율과 이착륙 거리 (개요 카드·복사) */
+function flightSummary() {
+  const g = S.grid, V = g.v, alt = V.alt_msl || V.alt_wgs, k = Math.max(1, Math.round(1 / g.dt));
+  const mx = (a, i0, i1) => { let m = -Infinity, at = -1; if (a) for (let i = i0; i <= i1; i++) if (a[i] > m) { m = a[i]; at = i; } return at < 0 ? [NaN, NaN] : [m, g.t[at]]; };
+  return S.ev.TO.map(e => {
+    const ld = S.ev.LD.find(l => l.D > e.L), i0 = e.L, i1 = ld ? ld.D : g.N - 1;
+    let up = NaN, dn = NaN;
+    if (alt) for (let i = i0 + k; i <= i1 - k; i++) { const v = (alt[i + k] - alt[i - k]) / (2 * k * g.dt); if (!isFinite(v)) continue; if (!(v <= up)) up = v; if (!(v >= dn)) dn = v; }
+    const [hMax, hT] = mx(alt, i0, i1), base = alt ? alt[i0] : NaN;
+    return { k: e.k, t0: e.pts.L.t, t1: ld ? ld.pts.D.t : NaN, dur: ld ? ld.pts.D.t - e.pts.L.t : NaN, hMax, hT, hAgl: hMax - base, ra: mx(V.radalt, i0, i1)[0],
+      eas: mx(V.eas, i0, i1)[0], gs: mx(V.gs, i0, i1)[0], up, dn: -dn, toRoll: e.rollGS, ldRoll: ld ? ld.rollGS : NaN, sink: ld ? ld.sink : NaN, end: !ld };
+  });
+}
+function flightSummaryHtml() {
+  const R = flightSummary(); if (!R.length) return '';
+  const c = (v, d) => `<td class="num">${f(v, d)}</td>`;
+  return `<table class="mt" id="ovFlTable"><tr><th>비행</th><th>이륙 ~ 접지</th><th class="num">비행시간</th><th class="num">최대 고도 m<br><small>(이륙점 위)</small></th><th class="num">최대 RA m</th>
+    <th class="num">최대 EAS<br>km/h</th><th class="num">최대 GS<br>km/h</th><th class="num">최대 상승률<br>m/s</th><th class="num">최대 강하율<br>m/s</th><th class="num">이륙 활주 m</th><th class="num">착륙 활주 m</th><th class="num">접지 강하율 m/s</th></tr>` +
+    R.map(r => `<tr><td>${r.k}</td><td>${fmtT(r.t0)} ~ ${r.end ? '<span class="muted">자료 끝</span>' : fmtT(r.t1)}</td><td class="num">${hms(r.dur, 0)}</td>
+      <td class="num" title="${fmtT(r.hT)}">${f(r.hMax, 0)} <small class="muted">(${f(r.hAgl, 0)})</small></td>${c(r.ra, 0)}${c(r.eas, 0)}${c(r.gs, 0)}${c(r.up, 1)}${c(r.dn, 1)}${c(r.toRoll, 0)}${c(r.ldRoll, 0)}${c(r.sink, 2)}</tr>`).join('') + '</table>';
+}
 /* 조종방식 구간을 [a, b] 시각 범위로 자름 */
 function modeIntervals(a, b) {
   const g = S.grid, out = [];
@@ -2521,7 +2726,7 @@ function placeLegend(L, dark, line) {
 }
 function themeLayout(L) {
   const dark = isDark(), fg = dark ? '#e8e8ed' : '#1d1d1f', grid = dark ? '#36363a' : '#e9e9ee', line = dark ? '#505055' : '#c7c7cc';
-  L.paper_bgcolor = 'rgba(0,0,0,0)'; L.plot_bgcolor = 'rgba(0,0,0,0)';
+  L.paper_bgcolor = 'rgba(0,0,0,0)'; if (!L.plot_bgcolor) L.plot_bgcolor = 'rgba(0,0,0,0)';      // 바탕 지도 칸 색(geo.js)은 그대로
   L.font = Object.assign({ family: '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', size: 11 }, L.font || {}, { color: fg });
   L.hoverlabel = Object.assign({ bgcolor: dark ? '#2c2c2e' : '#ffffff', bordercolor: line, font: { color: fg } }, L.hoverlabel || {});
   placeLegend(L, dark, line);
@@ -2565,7 +2770,7 @@ function setView(r, from) {
   drawTimeline();
   $('#tlInfo').innerHTML = S.view ? `구간 <b>${fmtT(S.view[0])} ~ ${fmtT(S.view[1])}</b> (${fmtDur(S.view[1] - S.view[0])}) — 모든 그래프에 적용 · 더블클릭/Esc = 전체`
     : '드래그 = 구간 선택(모든 그래프에 적용) · 클릭 = 커서 · 더블클릭 = 전체';
-  if (from === 'ts') return;                       // 시간 그래프 확대에서 온 것은 그 그래프가 이미 그 구간
+  if (from === 'ts' || from === 'init') return;     // 시간 그래프 확대에서 온 것은 그 그래프가 이미 그 구간, init = 분석 직후(방금 그림)
   if (curTab === 'ts') { S.tsRange = S.view; renderTs(); }
   else if (curTab === 'trk') renderTrack();
   else if (curTab === 'xy') renderXY();
@@ -2652,6 +2857,7 @@ function renderOverview() {
     $('#ovModes').innerHTML = '<table>' + M.values.map(v => { const s = M.stat[v]; return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))}</td>
       <td style="width:42%"><div style="height:7px;border-radius:4px;background:${modeColor(v)};width:${Math.max(2, 100 * s.tot / tot)}%"></div></td><td class="num">${hms(s.tot, 0)}</td><td class="num">${f(100 * s.tot / tot, 1)}%</td></tr>`; }).join('') + '</table>';
   } else $('#ovModes').innerHTML = '<div class="hint">비행조종방식 열이 없습니다.</div>';
+  { const FH = flightSummaryHtml(); $('#ovFlights').innerHTML = FH || '<div class="hint">이륙이 없습니다 (지상 시험이거나 공중에서 시작한 자료).</div>'; $('#ovFlCopy').hidden = !FH; }
   // 체계모드: 모드별 유지 시간 + 구간별 시작·종료
   const SH = sysModeHtml();
   $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)} ~ ${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 구간 끝 = 다음 모드가 시작한 시각. 구간 행을 누르면 그 시각으로 커서가 갑니다.</div>
@@ -2811,7 +3017,8 @@ function download(name, text, type = 'text/csv') {
   uxEv('exp');
 }
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
-const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !isFinite(+s)) s = "'" + s;     // Excel 수식으로 읽히지 않게
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function exportGrid() {
   const g = S.grid, keys = Object.keys(g.v);
   const parts = ['\uFEFF' + ['time_abs_s', 'time', 'phase', ...keys.map(k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : ''))].map(csvCell).join(',') + '\n'];
@@ -2821,8 +3028,7 @@ function exportGrid() {
     if (buf.length === 20000) { parts.push(buf.join('\n') + '\n'); buf = []; }
   }
   if (buf.length) parts.push(buf.join('\n') + '\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'text/csv;charset=utf-8' }));
-  a.download = `${base()}_grid_${g.hz}Hz.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveBlob(`${base()}_grid_${g.hz}Hz.csv`, new Blob(parts, { type: 'text/csv;charset=utf-8' }));
 }
 function metaLines() {
   return ['[분석 정보]', `프로그램,비행시험 데이터 분석기 ${APP_VERSION}`, `분석 시각,${new Date().toISOString()}`, `프로파일,${csvCell(loadLS('fta.profileCur', '') || '-')}`,
@@ -3026,6 +3232,10 @@ function init() {
     for (const fd of FIELDS) { const u = unref(S.map[fd.key]); if (u && u.F === F) setAutoTmap(fd.key); }
     renderMapping();
   });
+  for (const id of ['#mapShowAll', '#mapShowTime']) $(id).addEventListener('change', mapView);
+  { const op = loadLS('fta.fsOpen', {});           // 설정 칸 펼침 상태 기억
+    for (const d of $$('details.fs')) { if (op[d.dataset.fs] !== undefined) d.open = !!op[d.dataset.fs];
+      d.addEventListener('toggle', () => { op[d.dataset.fs] = d.open; saveLS('fta.fsOpen', op); }); } }
   $('#mapTable').addEventListener('change', e => {
     const k = e.target.dataset.map; if (k === undefined) return;
     readMapping();
@@ -3097,6 +3307,7 @@ function init() {
   });
   $('#mtRange').addEventListener('change', renderModeTimes);
   $('#mtMin').addEventListener('input', renderModeTimes);
+  $('#ovFlCopy').addEventListener('click', () => copyTables(['#ovFlTable']));
   $('#mtCopy').addEventListener('click', () => copyTables(['#mtFlights table', '#mtTable'].filter(id => $(id))));
   $('#modeSegs').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-seg]'); if (!tr) return;

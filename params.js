@@ -10,7 +10,7 @@
 /* 단위: 기준 단위로 바꾸는 [곱, 더함] */
 const UNITS = {
   speed:  { base: 'km/h', list: { 'km/h': [1, 0], kt: [1.852, 0], 'm/s': [3.6, 0], mph: [1.609344, 0] } },
-  len:    { base: 'm',    list: { m: [1, 0], ft: [0.3048, 0] } },
+  len:    { base: 'm',    list: { m: [1, 0], ft: [0.3048, 0], km: [1000, 0] } },
   vspeed: { base: 'm/s',  list: { 'm/s': [1, 0], 'ft/min': [0.00508, 0], 'm/min': [1 / 60, 0], 'ft/s': [0.3048, 0], 'm/s (+아래)': [-1, 0] } },
   angle:  { base: '°',    list: { deg: [1, 0], rad: [180 / Math.PI, 0] } },
   temp:   { base: '°C',   list: { '°C': [1, 0], K: [1, -273.15], '°F': [5 / 9, -32 * 5 / 9] } },
@@ -21,7 +21,7 @@ const UNITS = {
 const UNIT_WORDS = {
   kt: ['speed', 'kt'], kts: ['speed', 'kt'], knot: ['speed', 'kt'], knots: ['speed', 'kt'], kn: ['speed', 'kt'],
   kmh: ['speed', 'km/h'], kph: ['speed', 'km/h'], kmph: ['speed', 'km/h'], 'km/h': ['speed', 'km/h'], mps: ['speed', 'm/s'], 'm/s': ['speed', 'm/s'], mph: ['speed', 'mph'],
-  ft: ['len', 'ft'], feet: ['len', 'ft'], m: ['len', 'm'], meter: ['len', 'm'], meters: ['len', 'm'],
+  ft: ['len', 'ft'], feet: ['len', 'ft'], km: ['len', 'km'], m: ['len', 'm'], meter: ['len', 'm'], meters: ['len', 'm'],
   fpm: ['vspeed', 'ft/min'], 'ft/min': ['vspeed', 'ft/min'], ftmin: ['vspeed', 'ft/min'], 'm/min': ['vspeed', 'm/min'],
   deg: ['angle', 'deg'], degree: ['angle', 'deg'], degrees: ['angle', 'deg'], '°': ['angle', 'deg'], 도: ['angle', 'deg'], rad: ['angle', 'rad'],
   degc: ['temp', '°C'], '°c': ['temp', '°C'], '℃': ['temp', '°C'], c: ['temp', '°C'], celsius: ['temp', '°C'], degf: ['temp', '°F'], '°f': ['temp', '°F'], kelvin: ['temp', 'K'],
@@ -29,6 +29,7 @@ const UNIT_WORDS = {
   k: ['temp', 'K'], degk: ['temp', 'K'], '°k': ['temp', 'K'], 'ft/s': ['vspeed', 'ft/s'], fps: ['vspeed', 'ft/s'], 'ft/sec': ['vspeed', 'ft/s'],
   rpm: ['rot', 'rpm·%'], 'rad/s': ['rot', 'rad/s'], 'rad/sec': ['rot', 'rad/s'],
 };
+const MID_UNIT = ['kt', 'kts', 'knot', 'knots', 'kmh', 'kph', 'mps', 'mph', 'ft', 'feet', 'fpm', 'deg', 'rad', 'degc', 'degf'];
 /* 이름에 숨은 단위 (KCAS = kt, ALT_FT …) */
 const IMPLIED_UNIT = { kcas: ['speed', 'kt'], kias: ['speed', 'kt'], ktas: ['speed', 'kt'], keas: ['speed', 'kt'], kgs: ['speed', 'kt'] };
 
@@ -152,6 +153,7 @@ function headerInfo(h) {
     const w = UNIT_WORDS[two] || UNIT_WORDS[last];          // 'deg'+'c' → degC
     if (w && !(w[1] === 'm' && tokens.length < 2)) unit = w;
   }
+  if (!unit) for (const t of tokens.slice(1, -1)) if (MID_UNIT.includes(t)) { unit = UNIT_WORDS[t]; break; }    // Altitude_ft_MSL 처럼 가운데 단위 (헷갈리는 m·c·g·k 는 빼고)
   if (!unit && /℃/.test(h)) unit = ['temp', '°C'];
   if (!unit) for (const t of toks) if (IMPLIED_UNIT[t]) { unit = IMPLIED_UNIT[t]; break; }
   if (!unit && /km\/h|㎞\/h/i.test(h)) unit = ['speed', 'km/h'];

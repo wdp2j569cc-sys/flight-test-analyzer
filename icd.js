@@ -258,6 +258,7 @@ async function icdImportJson(file) {
     if (!d || !Array.isArray(d.list)) throw new Error('ICD 사전 파일(.json)이 아닙니다.');
     for (const e of d.list) { for (const k of ['lo', 'hi', 'k', 'o']) e[k] = icdNum(e[k]); for (const k of ['n', 'id', 'd', 'u', 'g', 'm', 'ty', 'src']) e[k] = icdStr(e[k]);
       if (e.e && typeof e.e === 'object') e.e = Object.fromEntries(Object.entries(e.e).map(([v, x]) => [v, icdStr(x)])); else delete e.e; }
+    d.nEnumGroups = +d.nEnumGroups || 0;     // 화면에 그대로 들어가는 값: 숫자만
     d.files = Array.isArray(d.files) ? d.files.map(x => ({ name: icdStr(x && x.name), size: +(x && x.size) || 0, sha: icdStr(x && x.sha), kind: icdStr(x && x.kind) })) : [];
     ICD.dict = d; ICD.tables = []; ICD.files = [];
     icdIndex(); await icdSave(); icdApplyToApp();

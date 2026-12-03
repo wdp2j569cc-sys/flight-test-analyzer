@@ -250,7 +250,7 @@ async function makeDeck(kind = 'pptx') {
     }
     if (sel.flights && FL.length) add({ title: '비행시간', table: { head: ['비행', '이륙', '접지', '비행시간'], rows: [...FL.map((x, i) => [`#${i + 1}`, fmtT(x.t0), fmtT(x.t1), hms(x.t1 - x.t0, 1)]), ['합계', '', '', hms(tot, 1)]], num: [0, 0, 0, 1] } }, 'flights');
     if (sel.track || sel.d3 || sel.prof) {
-      showTab('trk'); $('#trkRange').value = '0'; renderTrack(); await sleep(400);
+      showTab('trk'); selectWholeRange(); renderTrack(); await sleep(400);
       for (let w = 0; w < 300 && S.grid.v[$('#trkAlt').value] && !S._t3dDone; w++) await sleep(50);   // 3D 는 뒤에 그려짐
       if (sel.track) { const im = await pic('#trkPlot', 1300, 820); if (im) add({ title: '비행경로', sub: `색 = ${$('input[name=trkColor]:checked').parentNode.textContent.trim()}${airspaces().length ? ' · 공역 표시' : ''}${GEO.imgs.length && S.cfg.mapBg !== 'off' ? ' · 바탕 지도' : ''}`, img: im }, 'track'); }
       if (sel.d3) { const im = await pic('#trk3d', 1300, 820); if (im) add({ title: '3D 비행경로', img: im }, 'track3d'); }
