@@ -15,7 +15,8 @@ async function scenario(browser, theme) {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await ctx.newPage(); ctx.newPage = undefined;
-  const errs = []; page.on('pageerror', e => errs.push(`[${step}] ${e.message}`));
+  const errs = []; page.on('pageerror', e => errs.push(`[${step}] ${e.message}${(e.stack || '').split('\n').slice(1, 3).map(x => ' ' + x.trim().replace(/^.*\//, '')).join('')}`));
+  if (process.env.FTA_CPU) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.FTA_CPU });
   page.on('dialog', d => d.type() === 'prompt' ? d.accept('37.92 37.80 127.10 127.26') : d.accept());
   page.on('popup', async p => { await p.waitForTimeout(500); await p.close().catch(() => {}); });
   await page.route('https://server.arcgisonline.com/**', r => { const m = r.request().url().match(/tile\/(\d+)\/(\d+)\/(\d+)/); r.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: tile(+m[1], +m[3], +m[2], 127.19, 37.87) }); });
