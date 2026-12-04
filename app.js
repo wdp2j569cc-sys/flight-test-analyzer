@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.28.0';
+const APP_VERSION = '0.29.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1847,6 +1847,7 @@ function ensureToolbar(div, cursor = false) {
     `<button class="btn sub" data-img="png" title="화면 그대로 고해상도 그림(2배), 글자는 설정한 크기 하나로">PNG</button><button class="btn sub" data-img="svg" title="확대해도 깨지지 않는 그림(보고서·한글·파워포인트)">SVG</button>` +
     (isMap ? `<button class="btn sub" data-getmap title="지금 보이는 범위의 위성지도를 받아 바탕에 깝니다 (인터넷 또는 내부 지도 서버)">이 범위 지도 받기</button>` : '') +
     `<button class="btn sub" data-lbclear>값 표시 지우기</button>` +
+    `<button class="btn sub" data-redraw title="이 탭의 그림을 모두 비우고 처음부터 다시 그립니다 (선이 빠졌거나 그림이 이상할 때)">↻ 다시 그리기</button>` +
     (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B (두 점 비교)</label></span>` : '') +
     `<span class="hint" title="점을 누르면 그 값이 옆에 표시됩니다. 같은 점이나 글상자를 다시 누르면 지워지고, 글상자는 끌어서 옮길 수 있습니다.">ⓘ 점을 누르면 값 표시</span>`;
   div.parentNode.insertBefore(tb, div); div._tb = tb;
@@ -1856,13 +1857,14 @@ function ensureToolbar(div, cursor = false) {
     if (b.dataset.lbclear !== undefined) { div._labels = []; applyLabels(div); }
     if (b.dataset.copy !== undefined) copyPlot(div);
     if (b.dataset.getmap !== undefined) geoFetchMap(div);
+    if (b.dataset.redraw !== undefined) redrawTab();
   });
   tb.addEventListener('change', e => { if (e.target.dataset.pres !== undefined && e.target.value) { savePresPlot(div, e.target.value); e.target.value = ''; } });
   tb.addEventListener('change', e => {
     if (!e.target.name || !e.target.name.startsWith('cm_')) return;
     S.clickMode = e.target.value;
     for (const r of $$(`.ptool input[value="${S.clickMode}"]`)) r.checked = true;
-    for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'x unified' : 'closest' });
+    for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) plotOp(d, 'hm', () => Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'x unified' : 'closest' }));
     msg(S.clickMode === 'cursor' ? '그래프를 누르면 커서 A, 한 번 더 누르면 B 를 찍어 두 시각의 값과 차이를 봅니다.' : '그래프의 점을 누르면 그 값이 옆에 표시됩니다.', 'ok');
   });
 }
@@ -1901,7 +1903,7 @@ function addLabel(div, pt) {
 function applyLabels(div) {
   if (!div.data) return;
   const L = div._labels || [];
-  if (div._is3d) return Plotly.relayout(div, { 'scene.annotations': L });
+  if (div._is3d) return plotOp(div, 'lab', () => Plotly.relayout(div, { 'scene.annotations': L }));
   const baseA = div._sp ? div._sp.ann.concat(cursorDeco(div._cur).ann) : (div._baseAnn || []);
   const upd = { annotations: baseA.concat(L) };
   // 표시 글상자 때문에 축 범위가 넓어지지 않게: 그 축의 지금 범위를 고정 (모두 지우면 되돌림)
@@ -1912,7 +1914,7 @@ function applyLabels(div) {
     if (ax && ax.autorange && !div._frozen.has(nm)) { upd[nm + '.range'] = ax.range.slice(); upd[nm + '.autorange'] = false; div._frozen.add(nm); }
   }
   if (!L.length && div._frozen.size && !div._sp) { for (const nm of div._frozen) upd[nm + '.autorange'] = true; div._frozen.clear(); }
-  return Plotly.relayout(div, upd);
+  return plotOp(div, 'lab', () => Plotly.relayout(div, upd));
 }
 function bindLabelClick(div) {
   if (div._lbBound) return;
@@ -1928,13 +1930,72 @@ function bindLabelClick(div) {
   });
 }
 /* 공통 그리기: 도구줄 + 저장 설정 + 남아 있는 값 표시 + 클릭 연결 */
+/* ===== 그리기 안전장치 (v0.29) =====
+ * ① 한 그림에 대한 그리기·고치기 요청을 한 줄로 세움: 앞의 그리기가 끝나기 전에 같은 종류 요청이 또 오면 마지막 것 하나만 그림
+ *    (휠·드래그·커서·탭 전환이 겹쳐 그리기가 뒤엉키던 것을 막음)
+ * ② 그린 뒤 감시: 보이는 범위에 자료가 있는 선이 실제로 그려졌는지 세어 보고, 모자라면 다시 그림(최대 2번), 그래도 안 되면 알림
+ * ③ 그리기 오류가 나면 그 그림을 비우고 탭을 한 번 다시 그림(10 초에 3번까지), 오류는 품질·분석 정보 탭에 기록 */
+const DIAG = { draws: 0, merged: 0, retried: 0, failed: 0, rebuilt: 0, errors: [] };
+function plotOp(div, kind, fn) {
+  const q = div._pq || (div._pq = { run: Promise.resolve(), pend: {} });
+  const old = q.pend[kind];
+  if (old) { old.fn = fn; DIAG.merged++; return old.p; }
+  const job = { fn }; q.pend[kind] = job;
+  job.p = q.run = q.run.then(() => { if (q.pend[kind] === job) delete q.pend[kind]; DIAG.draws++; return job.fn(); })
+    .then(r => { if (kind === 'fig') watchDraw(div); return r; }, e => { drawFail(div, e); });
+  return job.p;
+}
+/* 보이는 범위에 유한한 점이 2개 이상인 선 수 − 실제로 그려진 선 수 (> 0 이면 선이 빠짐) */
+function linesMissing(div) {
+  const L = div._fullLayout; if (!L || !div._fullData) return 0;
+  let want = 0;
+  for (const t of div._fullData) {
+    if (t.visible !== true || t.type !== 'scatter' || !/lines/.test(t.mode || '') || !t.x || !t.y) continue;
+    const xa = L[(t.xaxis || 'x').replace('x', 'xaxis')], ya = L[(t.yaxis || 'y').replace('y', 'yaxis')];
+    if (!xa || !ya || !xa.range || !ya.range) continue;
+    const xr = xa.range.map(xa.r2l), yr = ya.range.map(ya.r2l), x0 = Math.min(...xr), x1 = Math.max(...xr), y0 = Math.min(...yr), y1 = Math.max(...yr);
+    let n = 0;
+    for (let i = 0; i < t.x.length && n < 2; i++) { if (t.y[i] === null || t.x[i] === null) continue; const x = xa.d2l(t.x[i]), y = ya.d2l(t.y[i]); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) n++; }
+    if (n >= 2) want++;
+  }
+  if (!want) return 0;
+  const drawn = [...div.querySelectorAll('.scatterlayer .trace path.js-line')].filter(e => (e.getAttribute('d') || '').length > 8).length;
+  return want - drawn;
+}
+function watchDraw(div) {
+  if (div.offsetParent === null || div._is3d || div.dataset.note) return;
+  if (linesMissing(div) <= 0) { div._wd = 0; return; }
+  div._wd = (div._wd || 0) + 1;
+  if (div._wd > 2) { DIAG.failed++; div._wd = 0; msg('그림 일부가 그려지지 않았습니다 — 그림 위 도구줄의 ↻ 다시 그리기를 누르세요.', 'err'); return; }
+  DIAG.retried++;
+  plotOp(div, 'fig', () => Plotly.redraw(div));
+}
+let rebuildAt = [];
+function drawFail(div, e) {
+  const m = `${fmtNow()} ${div.id || '그림'}: ${(e && e.message) || e}`;
+  DIAG.errors.push(m); if (DIAG.errors.length > 30) DIAG.errors.shift();
+  console.warn('그리기 오류', m);
+  try { Plotly.purge(div); } catch (x) { /* 이미 비어 있음 */ }
+  div._spBound = div._lbBound = false; div._pq = null;
+  const now = Date.now(); rebuildAt = rebuildAt.filter(t => now - t < 10000);
+  if (rebuildAt.length >= 3 || !S.grid) return;
+  rebuildAt.push(now); DIAG.rebuilt++;
+  clearTimeout(drawFail.t); drawFail.t = setTimeout(() => { if (S.grid) showTab(curTab); }, 200);
+}
+function fmtNow() { const d = new Date(); return d.toTimeString().slice(0, 8); }
+/* 이 탭의 그림을 처음부터 다시 (도구줄 ↻) */
+function redrawTab() {
+  const sec = $('#tab-' + curTab); if (!sec) return;
+  for (const d of sec.querySelectorAll('.js-plotly-plot')) { try { Plotly.purge(d); } catch (x) { /* */ } d._spBound = d._lbBound = false; d._pq = null; }
+  showTab(curTab);
+}
 function drawPlot(div, data, layout) {
   div._is3d = !!layout.scene;
   ensureToolbar(div);
   div._baseAnn = layout.annotations || [];
   if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
   themeLayout(layout);
-  return Plotly.react(div, data, layout, plotConfig(div)).then(() => bindLabelClick(div));
+  return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => bindLabelClick(div));
 }
 /* 데이터 커서: 그래프를 클릭하면 A, 한 번 더 클릭하면 B. 두 시각의 모든 신호 값과 차이 */
 const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', '╍', '─·'];
@@ -1949,7 +2010,7 @@ function cursorDeco(cur = {}) {
 function drawCursor(div) {
   const sp = div._sp; if (!sp) return;
   const cd = cursorDeco(div._cur);
-  Plotly.relayout(div, { shapes: sp.shapes.concat(cd.shapes), annotations: sp.ann.concat(cd.ann, div._labels || []) });
+  plotOp(div, 'deco', () => Plotly.relayout(div, { shapes: sp.shapes.concat(cd.shapes), annotations: sp.ann.concat(cd.ann, div._labels || []) }));
   renderCursor(div);
 }
 function seriesAt(s, t) {
@@ -2069,7 +2130,8 @@ function stackPlot(div, series, opt = {}) {
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
   if (opt.hint) opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 확대하면 원본 샘플로 다시 그립니다.' : '';
   themeLayout(layout);
-  Plotly.react(div, data, layout, plotConfig(div)).then(() => {
+  plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => {
+    if (!div.data) return;
     renderCursor(div);
     bindLabelClick(div);
     if (div._spBound) return;
@@ -2091,7 +2153,7 @@ function stackPlot(div, series, opt = {}) {
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       sp.busy = true; sp.drawn = r;
-      Plotly.react(div, data, div.layout).then(() => {
+      plotOp(div, 'fig', () => Plotly.react(div, data, div.layout)).then(() => {
         sp.busy = false;
         if (sp.pending !== undefined) { const p = sp.pending; sp.pending = undefined; if (div._sp === sp && JSON.stringify(p) !== JSON.stringify(sp.drawn)) redraw(p); }
       }, () => { sp.busy = false; sp.pending = undefined; });
@@ -2103,8 +2165,7 @@ function stackPlot(div, series, opt = {}) {
       else if (ev['xaxis.range[0]'] !== undefined) r = [fromTx(ev['xaxis.range[0]']), fromTx(ev['xaxis.range[1]'])].sort((a, b) => a - b);
       else if (ev['xaxis.range']) r = ev['xaxis.range'].map(fromTx).sort((a, b) => a - b);
       else return;
-      if (sp.busy) { sp.pending = r; return; }
-      redraw(r);
+      clearTimeout(sp.wheelT); sp.wheelT = setTimeout(() => { if (div._sp !== sp) return; if (sp.busy) { sp.pending = r; return; } redraw(r); }, 90);     // 휠을 연달아 굴리면 마지막 범위로 한 번 (v0.29)
     });
   });
 }
@@ -2433,9 +2494,10 @@ function renderXY() {
   const SYM = ['circle', 'diamond', 'square', 'triangle-up', 'cross', 'x'];
   const data = [];
   let j = 0;
+  const nY = Math.max(1, S.xyAxes.L.filter(k => V[k]).length + S.xyAxes.R.filter(k => V[k]).length);
   for (const sd of ['L', 'R']) for (const yk of S.xyAxes[sd].filter(k => V[k])) {
     const Y = V[yk], ya = sd === 'R' ? 'y2' : 'y', sym = SYM[j % SYM.length], nm = S.sig[yk].label;
-    const idx = stepIdx(r.a, r.b, XY_PTS).filter(i => isFinite(X[i]) && isFinite(Y[i]));
+    const idx = stepIdx(r.a, r.b, mode === 'markers' ? Math.max(800, Math.floor(XY_PTS / nY)) : XY_PTS).filter(i => isFinite(X[i]) && isFinite(Y[i]));     // 점 그림은 그림 하나에 합쳐 8000 점까지 (점마다 화면 요소, v0.29)
     const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
     if (colorBy === 'time') data.push({ type: 'scatter', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
       marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 1, color: '#9aa0a6' } });
@@ -2905,6 +2967,8 @@ function renderInfo() {
     Object.values(S.sig).map(s => `<tr><td>${esc(s.label)}</td><td>${esc(s.col)}</td><td>${esc(s.tcol)}</td><td class="num">${s.n.toLocaleString()}</td>
       <td class="num">${f(s.hz, 2)}</td><td class="num">${f(s.mdt, 4)}</td><td class="num">${f(s.maxGap, 2)}</td><td>${fmtT(s.t[0])}</td><td>${fmtT(s.t[s.n - 1])}</td></tr>`).join('') +
     `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])} ~ ${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
+  $('#infoMeta').insertAdjacentHTML('beforeend', `<p class="hint" id="drawDiag">그리기 상태: 그리기 ${DIAG.draws.toLocaleString()}번 · 겹친 요청 합침 ${DIAG.merged.toLocaleString()} · 빠진 선 다시 그림 ${DIAG.retried.toLocaleString()} · 다시 그려도 실패 ${DIAG.failed.toLocaleString()} · 오류 뒤 탭 복구 ${DIAG.rebuilt.toLocaleString()}` +
+    (DIAG.errors.length ? '<br>최근 오류: ' + esc(DIAG.errors.slice(-5).join(' / ')) : '') + '</p>');
 }
 
 function recompute() { computeEvents(); computeModes(); computeQuality(); showTab(curTab); }
@@ -3009,7 +3073,7 @@ function updateOvCursor(t) {
   for (const k of NOW_KEYS) if (S.sig[k]) { const s = S.sig[k], v = sigAt(k, t); h += `<tr><th>${esc(s.label)}</th><td class="num">${s.kind === 'disc' ? f(v, 0) : f(v, Math.abs(v) >= 100 ? 1 : 2)} ${esc(s.unit || '')}</td></tr>`; }
   $('#ovNow').innerHTML = h + '</table>';
   const d = $('#ovMap');
-  if (d && d.data && d._curIdx !== undefined && S.sig.lat) Plotly.restyle(d, { x: [[sigAt('lon', t)]], y: [[sigAt('lat', t)]] }, [d._curIdx]);
+  if (d && d.data && d._curIdx !== undefined && S.sig.lat) plotOp(d, 'cur', () => d.data && d.data[d._curIdx] ? Plotly.restyle(d, { x: [[sigAt('lon', t)]], y: [[sigAt('lat', t)]] }, [d._curIdx]) : null);
 }
 
 /* ---- 개요 ---- */
@@ -3204,6 +3268,7 @@ function showTab(t) {
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;
   renderSideFoot();
   for (const s of $$('section.tab')) s.classList.toggle('on', s.id === 'tab-' + t);
+  { const d3 = $('#trk3d'); if (t !== 'trk' && d3 && d3.data) { Plotly.purge(d3); d3._pq = null; } }      // 3D(WebGL 그림판)는 비행경로 탭을 떠나면 비움 (v0.29)
   if (t === 'icd') renderIcd();
   if (t === 'tool') renderTool();
   if (!S.grid) return;
