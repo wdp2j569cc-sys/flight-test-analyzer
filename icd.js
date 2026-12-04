@@ -234,8 +234,11 @@ function idb() {
     q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
   });
 }
-async function idbPut(k, v) { try { const db = await idb(); await new Promise((res, rej) => { const tr = db.transaction('kv', 'readwrite'); tr.objectStore('kv').put(v, k); tr.oncomplete = res; tr.onerror = () => rej(tr.error); }); db.close(); return true; } catch (e) { return false; } }
-async function idbGet(k) { try { const db = await idb(); const v = await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); db.close(); return v; } catch (e) { return undefined; } }
+async function idbPut(k, v) { try { if (v != null && typeof VAULT !== 'undefined') v = await VAULT.seal(v); const db = await idb(); await new Promise((res, rej) => { const tr = db.transaction('kv', 'readwrite'); tr.objectStore('kv').put(v, k); tr.oncomplete = res; tr.onerror = () => rej(tr.error); }); db.close(); return true; } catch (e) { return false; } }
+async function idbGet(k) { try { const db = await idb(); const v = await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); db.close();
+  if (v && v.ftaSealed) return await VAULT.unseal(v);
+  if (v != null && typeof VAULT !== 'undefined' && VAULT.isUnlocked()) await idbPut(k, v);   // 이전 판이 평문으로 남긴 값: 암호화해 다시 저장
+  return v; } catch (e) { return undefined; } }
 async function icdSave() { if (ICD.dict) ICD.saved = await idbPut('icd', ICD.dict); }
 async function icdRestore() {
   const d = await idbGet('icd');

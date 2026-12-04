@@ -240,6 +240,7 @@
         <hr><button id="btnRecSave" disabled>분석 기록 저장 (재현용 .json)</button>
       </div>
     </div>
+    <button class="btn sub" id="btnLock" title="화면을 잠급니다 (열어 둔 자료는 그대로)">🔒 잠금</button>
     <div class="sep"></div>
     <div class="seg" id="themeSeg" title="화면 밝기">
       <button data-theme="auto" title="시스템 설정 따름">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button>
@@ -437,6 +438,12 @@
         <details class="fs" data-fs="상세 보기 창"><summary>상세 보기 창</summary>
           <label>이벤트 앞(초) <input type="number" data-cfg="winBefore" min="0" step="1"></label>
           <label>이벤트 뒤(초) <input type="number" data-cfg="winAfter" min="0" step="1"></label>
+        </details>
+        <details class="fs" data-fs="보안 · 잠금"><summary>보안 · 잠금</summary>
+          <div class="hint">저장 정보(설정·활주로·공역·프로파일·열 지정·ICD 사전·비행 이력·지도 그림)는 앱 암호로 암호화해 이 PC 에 보관합니다 (AES-256-GCM).</div>
+          <label>자동 잠금 <select id="lockAuto"><option value="0">안 함</option><option value="5">5분</option><option value="15">15분</option><option value="30">30분</option><option value="60">1시간</option><option value="120">2시간</option></select> 동안 조작 없으면</label>
+          <label><input type="checkbox" id="encFiles"> 분석 기록·프로파일 파일을 내보낼 때 암호 걸기</label>
+          <div style="display:flex;gap:4px;margin:3px 0"><button class="btn sub" id="lockPw" style="flex:1">앱 암호 바꾸기</button><button class="btn sub" id="lockNow2" style="flex:1">지금 잠그기</button></div>
         </details>
         <button class="btn" id="btnApply" style="width:100%" disabled>열 지정 적용 &amp; 분석</button>
 
@@ -653,6 +660,7 @@
 </div>
 <script src="vendor/mdb-reader.min.js"></script>
 <script src="xls.js"></script>
+<script src="vault.js"></script>
 <script src="params.js"></script>
 <script src="icd.js"></script>
 <script src="geo.js"></script>

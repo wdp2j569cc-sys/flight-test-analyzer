@@ -34,7 +34,7 @@ function writeLong(file, hours) {
   return { n, size: fs.statSync(file).size };
 }
 (async () => {
-  const browser = await chromium.launch({ args: ['--js-flags=--expose-gc'] });
+  const browser = require('../testpw').arm(await chromium.launch({ args: ['--js-flags=--expose-gc'] }));
   const scal = [];
   for (const h of [1, 3, 6, 12]) {
     const file = path.join(TMP, `long_${h}h.csv`), info = writeLong(file, h);

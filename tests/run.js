@@ -97,7 +97,7 @@ function checkCore(r, opt = {}) {
 }
 
 (async () => {
-  const browser = require('./reliability/covhook').wrap(await chromium.launch(), 'run');
+  const browser = require('./reliability/covhook').wrap(require('./testpw').arm(await chromium.launch()), 'run');
   const base = makeFlight();
   const main = [['flight.csv', toCsv(base)]];
   let r;
@@ -572,7 +572,7 @@ function checkCore(r, opt = {}) {
       const sm = uxSummary(uxClean(d));
       o.sum = sm.tasks.map(t => [t.method, t.n, t.med, t.ok, t.help, t.err]); o.ratio = sm.ratio.map(x => +x.r.toFixed(3)); o.susSt = sm.sus.map(x => [x.n, x.mean, +x.sd.toFixed(2)]);
       // 실제 흐름: 과업 시작 → 파일 열기 → 설정 바꿔 분석 2번 → 오류 → 끝
-      localStorage.removeItem('fta.ux'); showTab('tool'); TOOL.sub = 'ux'; renderTool();
+      LS.removeItem('fta.ux'); showTab('tool'); TOOL.sub = 'ux'; renderTool();
       $('#uxStart').click();
       o.badge = !!$('#uxBadge');
       $('#btnSample').click(); await new Promise(res => { const w = () => S.files.length === 2 && !S.busy ? res() : setTimeout(w, 50); w(); }); await runAnalysis();
@@ -606,7 +606,7 @@ function checkCore(r, opt = {}) {
     const run = async () => pg.evaluate(async () => { await runAnalysis(); const e = S.ev.TO[0], l = S.ev.LD[0];
       return { toff: S.files.map(F => F.toff), roll: e.rollGS, ld: l.rollGS, rwy: S.ev.rwys.map(G => G.label), ato: S.cfg.atoMode, msg: $('#msg').textContent }; });
     // ① 샘플 → 실제 자료 열기
-    await pg.evaluate(async () => { localStorage.clear(); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
+    await pg.evaluate(async () => { (localStorage.clear(), VAULT._testClear()); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
     await pg.evaluate(new Function('files', mk + 'return loadFiles(files.map(mk));'), files);
     const r1 = await run();
     is('샘플 뒤 실제 자료: 시각 보정 0 (샘플 −18 s 안 남음)', r1.toff, [0, 0, 0]);
@@ -616,7 +616,7 @@ function checkCore(r, opt = {}) {
     // ② 샘플을 연 채 창을 닫았다가 다시 열기
     await pg.evaluate(async () => { $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
     await pg.reload();
-    is('샘플 연 채 닫고 다시 열면 샘플 전 설정', await pg.evaluate(() => [S.cfg.runways.length, S.cfg.atoMode, (loadLS('fta.mapping', {}).foff || {}).GPS_TIME ?? null, localStorage.getItem('fta.sampleSnap')]), [0, '', 0, null]);   // GPS_TIME 0 = ① 실제 자료가 남긴 값 (샘플의 −18 아님)
+    is('샘플 연 채 닫고 다시 열면 샘플 전 설정', await pg.evaluate(() => [S.cfg.runways.length, S.cfg.atoMode, (loadLS('fta.mapping', {}).foff || {}).GPS_TIME ?? null, LS.getItem('fta.sampleSnap')]), [0, '', 0, null]);   // GPS_TIME 0 = ① 실제 자료가 남긴 값 (샘플의 −18 아님)
     // ③ 사용자가 넣은 보정은 기억되고, 다음 파일에는 "기억된 값" 으로 보임
     await pg.evaluate(new Function('files', mk + 'return loadFiles(files.map(mk));'), files);
     await pg.evaluate(() => { const el = $('[data-foff="1"]'); el.value = '1.5'; el.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -645,7 +645,7 @@ function checkCore(r, opt = {}) {
       .concat([['파일 분리: FCC 시각 + GPS 주 초(−18 s)', [['fcc.csv', fcc], ['gps.csv', gps]], 0], ['파일 분리: GPS 주 초(−18 s) + FCC 유닉스 초', [['gps.csv', gps], ['fcc.csv', fccUnix]], 0]]);
     for (const [name, files, t0] of cases) {
       const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-      const r = await pg.evaluate(async (files) => { localStorage.clear(); await loadFiles(files.map(([n, t]) => new File([t], n)));
+      const r = await pg.evaluate(async (files) => { (localStorage.clear(), VAULT._testClear()); await loadFiles(files.map(([n, t]) => new File([t], n)));
         Object.assign(S.cfg, { atoMode: '2', rollRef: 'brake' }); cfgToUI(); for (const F of S.files) if (F.name === 'gps.csv') F.toff = -18; renderMapping(); await runAnalysis();
         return { ok: !!S.ev, tcol: S.files.find(F => F.name !== 'gps.csv').tcol, msg: $('#msg').textContent, to: S.ev && S.ev.TO[0] && S.ev.TO[0].rollGS, ld: S.ev && S.ev.LD[0] && S.ev.LD[0].rollGS, t0: S.ev && ((S.t0 % 86400) + 86400) % 86400 }; }, files);
       is(`${name}: 분석됨 · 기본 시간 열 TIME`, [r.ok, r.tcol], [true, 'TIME']);
@@ -672,7 +672,7 @@ function checkCore(r, opt = {}) {
     const variants = [['0x16진 · 2진 글자', mk(v => HEX[v], v => SYS[v])], ['10진(82) · 10진(2)', mk(v => parseInt(HEX[v], 16), v => parseInt(SYS[v], 2))], ['16진 숫자만(52) · 2진 글자', mk(v => HEX[v].slice(2), v => SYS[v])]];
     for (const [name, csv] of variants) {
       const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-      const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]);
+      const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]);
         S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
         const segs = S.modes.values.map(v => modeName(v)), sys = [...new Set(Array.from(S.sig.sysmode.v))].map(sysModeName);
         return { map: [S.map.mode, S.map.sysmode], segs, sys, nTO: S.ev.TO.length, cur: (() => { S.tsSel = ['alt_msl', 'mode', 'sysmode']; showTab('ts'); return null; })() }; }, csv);
@@ -685,7 +685,7 @@ function checkCore(r, opt = {}) {
       is(`${name}: JS 오류 없음`, pe, []); await pg.close();
     }
     const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = [];
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = [];
       $('[data-cfg=atoMode]').value = '0x52'; $('[data-cfg=rollRef]').value = 'mode'; $('[data-cfg=figPt]').value = '12'; await runAnalysis(); S.cfg = cleanCfg(S.cfg);
       const out = { ato: S.cfg.atoMode, roll: S.ev.TO[0].rollGS, rollRef: S.ev.TO[0].rollUsed };
       showTab('ts'); await sleep(400);
@@ -708,7 +708,7 @@ function checkCore(r, opt = {}) {
   cur = '37 휠 확대·축소: 시간 그래프는 시간축만 (세로축이 같이 확대되어 선이 사라지던 문제) + 그리는 중 들어온 범위도 다시 그림';
   {
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
-    await pg.evaluate(async () => { localStorage.clear(); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
+    await pg.evaluate(async () => { (localStorage.clear(), VAULT._testClear()); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
     const yr = id => pg.evaluate(id => { const L = $(id)._fullLayout; return { x: L.xaxis.range.map(String), y: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).map(k => L[k].range.map(v => +(+v).toFixed(3))), fixed: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).every(k => L[k].fixedrange) }; }, id);
     for (const [tab, id] of [['ts', '#tsPlot'], ['ov', '#ovAlt'], ['evt', '#evtTs'], ['mode', '#modeGantt']]) {
       await pg.evaluate(t => { setView(null); showTab(t); }, tab); await pg.waitForTimeout(900);
@@ -747,7 +747,7 @@ function checkCore(r, opt = {}) {
       ['NorthVel · EastVel', mk('NorthVel', 'EastVel'), 'm/s'], ['VEL_N [kt] · VEL_E [kt]', mk('VEL_N [kt]', 'VEL_E [kt]', { k: 1.852 / 3.6 }), 'kt'], ['북쪽속도 · 동쪽속도', mk('북쪽속도', '동쪽속도'), 'm/s']];
     for (const [name, csv, unit] of variants) {
       const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-      const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+      const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
         return { map: [S.map.gs || '', !!S.map.gs_n, !!S.map.gs_e], u: [S.umap.gs_n, S.umap.gs_e], lab: S.sig.gs && S.sig.gs.label, roll: S.ev.TO[0] && S.ev.TO[0].rollGS, used: S.ev.TO[0] && S.ev.TO[0].rollUsed,
           ld: S.ev.LD[0] && S.ev.LD[0].rollGS }; }, csv);
       is(`${name}: 북·동 성분 열 찾음, GS 열 없음`, r.map, ['', true, true]);
@@ -760,7 +760,7 @@ function checkCore(r, opt = {}) {
     }
     // 개요: 체계모드 표 · 경로 범례 · 이륙거리 글 / 보고서 표 / 브레이크 없을 때 경고 / 0x10 점검
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       showTab('ov'); await sleep(500);
       const M = sysModeStats(), out = {};
       out.segs = M.segs.map(g => [sysModeName(g.v), +(g.t0 - M.t0).toFixed(2), +(g.t1 - M.t0).toFixed(2)]);
@@ -792,7 +792,7 @@ function checkCore(r, opt = {}) {
     is('예전 기본 이름표 → 0x10 점검 추가 / 사용자가 고친 표는 그대로', [r.mig, r.keep], [true, '0x20 내 이름']);
     is('JS 오류 없음', pe, []); await pg.close();
     const pg2 = await browser.newPage(); const pe2 = []; pg2.on('pageerror', e => pe2.push(e.message)); pg2.on('dialog', d => d.dismiss()); await pg2.goto(URL);
-    const w = await pg2.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'nb.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis(); showTab('ov'); await sleep(300);
+    const w = await pg2.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'nb.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis(); showTab('ov'); await sleep(300);
       return { used: S.ev.TO[0].rollUsed, warn: $('#ovKpis').querySelector('.warn') ? $('#ovKpis').querySelector('.warn').textContent : '', ev: $('#ovEvents').textContent }; }, mk('VEL_N', 'VEL_E', { noBrake: true }));
     is('브레이크 열 없음 → GS 기준으로 대신 + 경고', [w.used, /브레이크 해제를 찾지 못해/.test(w.warn), /⚠/.test(w.ev)], ['gs', true, true]);
     is('JS 오류 없음 (브레이크 없음)', pe2, []); await pg2.close();
@@ -808,7 +808,7 @@ function checkCore(r, opt = {}) {
         const b = c[bi + 1]; if (inv && b !== '') c[bi + 1] = b === '1' ? '0' : '1'; return c.join(','); }).join('\n') + '\n';
     };
     const run = async (csv, pre) => { const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-      const r = await pg.evaluate(async ([csv, pre]) => { localStorage.clear(); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping();
+      const r = await pg.evaluate(async ([csv, pre]) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping();
         if (pre) { $('[data-unit=gs_n]').value = pre; $('[data-unit=gs_e]').value = pre; }
         await runAnalysis(); const e = S.ev.TO[0];
         return { u: [S.umap.gs_n, S.umap.gs_e], roll: e && e.rollGS, used: e && e.rollUsed, rel: e && [e.brakeRel, e.brakeAuto], msg: $('#msg').textContent, ld: S.ev.LD[0] && S.ev.LD[0].rollGS,
@@ -844,7 +844,7 @@ function checkCore(r, opt = {}) {
     const base = makeFlight(), sysAt = t => t < 20 ? '000' : t < 60 ? '001' : t < 83 ? '010' : t < 395 ? '011' : '100';
     const csv = 'SYS_MODE,' + base.head + '\n' + base.rows.map(([t, r], j) => (j % 25 === 0 ? sysAt(t) : '') + ',' + r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'v.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       showTab('ov'); await sleep(600); const o = {};
       const leg = id => { const L = $(id)._fullLayout.legend; return [+L.x.toFixed(2), L.xanchor, L.yanchor, L.orientation]; };
       o.tr = [leg('#ovMap'), leg('#ovAlt')];
@@ -881,7 +881,7 @@ function checkCore(r, opt = {}) {
   cur = '41 검토 결함 조치: 설정 이전 한 번만 · 예전 프로파일 활주로 · 표시용 설정은 재현 차이 아님 · GS 끊긴 착륙활주 끝 · 지상 RA 0 아님 · 큰 군집 활주로 추정 · 동시 읽기 = 한 번에 읽기';
   {
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('fta.cfg', JSON.stringify({ cfgVer: 5, modeTable: '0x20 노브\n0x52 자동이륙' })); });
+    await pg.evaluate(() => { (localStorage.clear(), VAULT._testClear()); localStorage.setItem('fta.cfg', JSON.stringify({ cfgVer: 5, modeTable: '0x20 노브\n0x52 자동이륙' })); });
     await pg.reload();
     const base = makeFlight(), lines = base.rows.map(([, r]) => r);
     // GS·위치가 접지 1 초 뒤 끊기고, 지상에 10 분 더 있음
@@ -896,7 +896,7 @@ function checkCore(r, opt = {}) {
       o.keep = [S.cfg.modeTable, S.cfg.cfgVer];
       await applyProfile({ cfg: { rwy1Lat: '37.5', rwy1Lon: '127', rwy2Lat: '37.52', rwy2Lon: '127', gridHz: 10, tReverse: false } });
       o.prof = [S.cfg.runways.length, S.cfg.gridHz, S.cfg.tReverse];
-      localStorage.clear(); S.cfg = cleanCfg(migrateCfg({})); S.cfg.runways = []; cfgToUI();
+      (localStorage.clear(), VAULT._testClear()); S.cfg = cleanCfg(migrateCfg({})); S.cfg.runways = []; cfgToUI();
       await loadFiles([new File([csvMain], 'm.csv')]); cfgToUI(); renderMapping(); await runAnalysis();
       { const F = flightSummary()[0]; showTab('ov'); await sleep(300);
         o.fs = [flightSummary().length, Math.abs(F.toRoll - 400) < 2, Math.abs(F.ldRoll - 382.64) < 3, F.up > 0 && F.dn > 0, F.hAgl > 100, !!$('#ovFlTable'), $('#ovFlTable').rows.length];
@@ -933,7 +933,7 @@ function checkCore(r, opt = {}) {
     const big = L.join('\n') + '\n';
     const pg = await browser.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
     const r = await pg.evaluate(async big => {
-      localStorage.clear(); const run = async nw => { S.noWorkers = nw; S.files = []; resetMapping(); await loadFiles([new File([big], 'big.csv')]); renderMapping();
+      (localStorage.clear(), VAULT._testClear()); const run = async nw => { S.noWorkers = nw; S.files = []; resetMapping(); await loadFiles([new File([big], 'big.csv')]); renderMapping();
         S.map.alt_msl = ref(0, 'ALT_MSL'); S.map.mode = ref(0, 'TXT'); renderMapping(); await runAnalysis();
         const s = S.sig.alt_msl;
         return { mode: S.readMode, n: s.n, t0: s.t[0], t1: s.t[s.n - 1], sum: Array.from(s.v).reduce((a, b) => a + b, 0), m: Array.from(S.sig.mode.v.slice(-3)).join() + '/' + S.sig.mode.v[0], txt: S.modes.values.map(v => modeName(v)).join(), sha: S.files[0].sha256, size: big.length }; };
@@ -953,7 +953,7 @@ function checkCore(r, opt = {}) {
     const csv = 'SYS_MODE,FUEL_QTY_KG,LINK_RSSI_DBM,' + base.head + '\n' + base.rows.map(([t, r], j) => { const c = r.split(','); if (t > 200 && t < 205) c[1] = c[2] = c[3] = c[4] = '';
       return (j % 25 === 0 ? sysAt(t) : '') + ',' + (j % 50 === 0 ? (100 - t / 100).toFixed(4) : '') + ',' + (j % 10 === 0 ? (-40 - y(t) / 200).toFixed(2) : '') + ',' + c.join(','); }).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async ([csv, RW]) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async ([csv, RW]) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
       const o = { map: [!!S.sig.sysmode, !!S.sig.fuel, !!S.sig.rssi] };
       showTab('mode'); await sleep(400);
       o.kinds = $$('#maKind button').map(b => [b.dataset.kind, b.disabled]);
@@ -1011,7 +1011,7 @@ function checkCore(r, opt = {}) {
     const csv = 'WIND_SPD_KMH,WIND_DIR_DEG,' + base.head.replace('RAD_ALT', 'RALT_altitude') + '\n' +
       base.rows.map(([t, r], j) => (j % 50 === 0 ? '30,90' : ',') + ',' + r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async ([csv, RW]) => { localStorage.clear(); await loadFiles([new File([csv], 'w.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async ([csv, RW]) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'w.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
       const o = { map: [S.sig.radalt && S.sig.radalt.col, !!S.sig.wspd, !!S.sig.wdir] };
       showTab('ov'); await sleep(500);
       const d = $('#ovAlt'), L = d.layout, cells = a => Math.round((a.range[1] - a.range[0]) / a.dtick);
@@ -1063,7 +1063,7 @@ function checkCore(r, opt = {}) {
     const base = makeFlight({ extra: true }), sysAt = t => t < 20 ? '000' : t < 60 ? '001' : t < 83 ? '010' : t < 395 ? '011' : '100';
     const csv = 'SYS_MODE,' + base.head + '\n' + base.rows.map(([t, r], j) => (j % 25 === 0 ? sysAt(t) : '') + ',' + r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 's.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 's.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       const o = {}, pick = (sel, v) => { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
       const noText = id => $(id).data.filter(t => /text/.test(t.mode || '')).length;
       showTab('ov'); await sleep(500);
@@ -1080,13 +1080,13 @@ function checkCore(r, opt = {}) {
       showTab('trk'); await sleep(900); o.path.push(noText('#trkPlot'));
       // 고도 프로필: 오른쪽 세로축에 EAS
       pick($('#prAxEd [data-add="0|R"]'), 'eas'); await sleep(900);
-      o.prof = [!!$('#trkProf').layout.yaxis2, $('#trkProf').data.some(t => /오른쪽 축/.test(t.name || '') && t.yaxis === 'y2'), JSON.parse(localStorage.getItem('fta.prAxes')).R];
+      o.prof = [!!$('#trkProf').layout.yaxis2, $('#trkProf').data.some(t => /오른쪽 축/.test(t.name || '') && t.yaxis === 'y2'), JSON.parse(LS.getItem('fta.prAxes')).R];
       showTab('evt'); await sleep(900); o.path.push(noText('#evtTrk'));
       { const dv = document.createElement('div'); dv.style.width = '900px'; document.body.appendChild(dv); const t = S.ev.TO[0].pts.L.t;
         stackPlot(dv, [Object.assign(sigSeries('gs', 'raw', null), { panel: 1, axis: 'L1' })], { events: [{ t, label: 'A', color: '#000' }, { t: t + 0.5, label: 'B', color: '#000' }, { t: t + 200, label: 'C', color: '#000' }] });
         await sleep(400); o.stag = dv.layout.annotations.filter(a => a.textangle === -90).map(a => a.y); Plotly.purge(dv); document.body.removeChild(dv); }
       pick($('#evtAxEd [data-add="0|R"]'), 'hdg'); await sleep(900);
-      o.evt = [S.evtLay && S.evtLay.hdg, JSON.parse(localStorage.getItem('fta.evtLay') || '{}').hdg, $('#evtTs').data.some(t => t.meta && t.meta.key === 'hdg')];
+      o.evt = [S.evtLay && S.evtLay.hdg, JSON.parse(LS.getItem('fta.evtLay') || '{}').hdg, $('#evtTs').data.some(t => t.meta && t.meta.key === 'hdg')];
       $('#evtAxEd [data-rm$="|brake"]').click(); await sleep(900); o.evtRm = [S.evtLay.brake === undefined, $('#evtTs').data.some(t => t.meta && t.meta.key === 'brake')];
       // 시간 그래프: 칸 1 오른쪽에 기수방위(단위 다름 → 우2), 왼쪽에 브레이크(단위 다름 → 좌2), × 로 빼기, 새 칸
       showTab('ts'); await sleep(700);
@@ -1145,7 +1145,7 @@ function checkCore(r, opt = {}) {
     const head = 'ADS 2 Airspeed,ADS 2_AOA,ADS 1_AOA,' + H.join(',');
     const csv = head + '\n' + base.rows.map(([, r]) => { const c = r.split(','); const e = c[ie]; return [e === '' ? '' : (+e + 3).toFixed(2), e === '' ? '' : '3.5', e === '' ? '' : '3.0', ...c].join(','); }).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'ads.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'ads.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       const o = { map: ['eas', 'aoa', 'radalt'].map(k => S.sig[k] ? S.sig[k].col.replace(/^.*: /, '') : null) };
       showTab('ov'); await sleep(500);
       o.ovMap = $('#ovMap').data.filter(t => /markers/.test(t.mode || '') && t.name !== '커서').length;
@@ -1175,7 +1175,7 @@ function checkCore(r, opt = {}) {
   {
     const base = makeFlight({ extra: true }), csv = base.head + '\n' + base.rows.map(([, r]) => r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'g.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'g.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       const o = {}, D = () => Object.assign({}, DIAG), drawn = d => d.querySelectorAll('.scatterlayer .trace path.js-line').length;
       showTab('ov'); await sleep(600); const div = $('#ovAlt');
       // ① 한 그림에 그리기 요청 6번을 한꺼번에 → 마지막 것으로 그려지고 중간 요청은 합쳐짐
@@ -1227,7 +1227,7 @@ function checkCore(r, opt = {}) {
     let j = 0; const rows = base.rows.map(([t, r]) => { const c = r.split(','); if (c[ih] !== '') { j++; c[ih] = j === 500 ? '90.0' : (j % 2 ? '359.9' : '0.1'); } return c.join(','); });
     const csv = base.head + '\n' + rows.join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'h.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'h.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       const q = S.quality.rows.find(x => x.item === '신호' && x.sig === S.sig.hdg.label); return q.note; }, csv);
     is('359.9° ↔ 0.1° 를 오가는 기수 방위: 튐 1개(가운데 90° 한 점만)', (r.match(/튐 (\d+)개/) || [])[1], '1');
     is('JS 오류 없음', pe, []); await pg.close();
@@ -1237,7 +1237,7 @@ function checkCore(r, opt = {}) {
   {
     const base = makeFlight({ extra: true }), csv = base.head + '\n' + base.rows.map(([, r]) => r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
-    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+    const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
       const o = {};
       // ① 무작위 배열(중복·음수 포함, 길이 1~2001) 300 개: maNth = 정렬했을 때 같은 자리 값
       let bad = 0, seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1258,6 +1258,76 @@ function checkCore(r, opt = {}) {
     is('이벤트를 다시 계산하면 모드 분석도 새로', r.ev, true);
     is('유지 성능 기준 중앙값 = 직접 정렬한 중앙값', r.med, true);
     is('JS 오류 없음', pe, []); await pg.close();
+  }
+
+  cur = '49 앱 잠금 · 저장 정보 암호화 (v0.30): 처음 암호 설정 · 평문 옮기고 지움 · IndexedDB 봉함 · 틀린 암호 · 잠가도 자료 유지 · 암호 변경 · 파일 암호';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  {
+    const ctx = await browser.rawNewContext(); let pg = await ctx.newPage(); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.accept());
+    await pg.addInitScript(() => { if (!localStorage.getItem('ftalock.vault') && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('fta.cfg', JSON.stringify({ tileUrl: 'https://tiles.example/SECRET-AREA/{z}/{x}/{y}.png' })); localStorage.setItem('fta.theme', JSON.stringify('dark')); } });
+    await pg.goto(URL);
+    const rawIdb = () => pg.evaluate(() => new Promise(res => { const q = indexedDB.open('fta', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('history'); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
+    await pg.evaluate(() => new Promise(res => { const q = indexedDB.open('fta', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const tr = q.result.transaction('kv', 'readwrite'); tr.objectStore('kv').put([{ id: 'h1', name: 'SECRET-FLIGHT', takeoffs: [], landings: [] }], 'history'); tr.oncomplete = () => { q.result.close(); res(); }; }; }));
+    is('처음 열면 암호 설정 화면 · 앱은 아직 시작 안 함', [await pg.isVisible('#lock #p2'), await pg.evaluate(() => VAULT.isUnlocked())], [true, false]);
+    await pg.fill('#p1', 'abcdefgh'); await pg.fill('#p2', 'abcdefgh'); await pg.click('#lb');
+    const weak = await pg.textContent('#le');
+    await pg.fill('#p1', 'password1234'); await pg.fill('#p2', 'password1234'); await pg.click('#lb');
+    const weak2 = await pg.textContent('#le');
+    is('짧은 암호 · 흔한 암호 거절', [/10자/.test(weak), /단순/.test(weak2)], [true, true]);
+    const PW1 = 'Rk8#vT2!mQ9z';
+    await pg.fill('#p1', PW1); await pg.fill('#p2', PW1 + 'x'); await pg.click('#lb');
+    is('확인 암호가 다르면 거절', await pg.textContent('#le'), '두 암호가 다릅니다.');
+    await pg.fill('#p2', PW1); await pg.click('#lb'); await pg.waitForFunction(() => VAULT.isUnlocked()); await sleep(600);
+    const st = await pg.evaluate(() => ({ keys: Object.keys(localStorage).sort(), plain: JSON.stringify(localStorage).includes('SECRET'), tile: S.cfg.tileUrl, hist: TOOL.hist.map(h => h.name), v: JSON.parse(localStorage.getItem('ftalock.vault')) }));
+    const idb1 = await rawIdb();
+    is('평문 설정은 금고로 옮기고 지움 · 화면 밝기만 평문', [st.keys, st.plain, st.tile.includes('SECRET-AREA')], [['fta.theme', 'ftalock.vault'], false, true]);
+    is('금고 형식: AES-GCM · PBKDF2 600,000회 · 솔트 16바이트', [st.v.v, st.v.iter, atob(st.v.salt).length, atob(st.v.iv).length], [1, 600000, 16, 12]);
+    is('IndexedDB 의 이전 평문(비행 이력)은 읽은 뒤 봉해 다시 저장', [st.hist, !!(idb1 && idb1.ftaSealed), JSON.stringify(idb1).includes('SECRET')], [['SECRET-FLIGHT'], true, false]);
+    await pg.evaluate(() => document.getElementById('btnSample').click()); await sleep(1500);
+    await pg.click('#btnLock');
+    is('잠그면 잠금 화면 · 뒤 화면 조작 막음 · 연 자료 유지', [await pg.isVisible('#lock #p1'), await pg.evaluate(() => document.querySelector('main').closest('[inert]') !== null), await pg.evaluate(() => S.files.length)], [true, true, 2]);
+    for (let i = 0; i < 3; i++) { await pg.fill('#p1', 'Wrong-pass-' + i); await pg.click('#lb'); await pg.waitForFunction(() => document.getElementById('lb').textContent === '잠금 해제'); }
+    const fail = await pg.evaluate(() => JSON.parse(localStorage.getItem('ftalock.fail')));
+    is('틀린 암호 3번 → 잠금 유지 · 5초 기다림', [fail.n, fail.until > Date.now(), await pg.isDisabled('#lb'), await pg.evaluate(() => VAULT.isUnlocked())], [3, true, true, false]);
+    await pg.evaluate(() => localStorage.setItem('ftalock.fail', JSON.stringify({ n: 3, until: 0 }))); await sleep(1100);
+    await pg.fill('#p1', PW1); await pg.click('#lb'); await pg.waitForFunction(() => VAULT.isUnlocked());
+    is('맞는 암호로 풀면 자료 그대로 · 틀린 횟수 지움', [await pg.evaluate(() => S.files.length), await pg.evaluate(() => localStorage.getItem('ftalock.fail'))], [2, null]);
+    const PW2 = 'Zt5$wP1@nL7c';
+    const chg = pg.evaluate(() => VAULT.changePassword());
+    await pg.waitForSelector('#vdlg'); await pg.fill('#vo', 'not-the-old-one'); await pg.fill('#v1', PW2); await pg.fill('#v2', PW2); await pg.click('#vk');
+    is('지금 암호가 틀리면 바꾸지 않음', await chg, false);
+    const chg2 = pg.evaluate(() => VAULT.changePassword());
+    await pg.waitForSelector('#vdlg'); await pg.fill('#vo', PW1); await pg.fill('#v1', PW2); await pg.fill('#v2', PW2); await pg.click('#vk');
+    is('암호 바꾸기 성공 · 솔트 새로', [await chg2, await pg.evaluate(s => JSON.parse(localStorage.getItem('ftalock.vault')).salt !== s, st.v.salt)], [true, true]);
+    await pg.click('#btnLock'); await pg.fill('#p1', PW1); await pg.click('#lb'); await pg.waitForFunction(() => document.getElementById('lb').textContent === '잠금 해제');
+    const oldNo = await pg.evaluate(() => VAULT.isUnlocked());
+    await pg.evaluate(() => localStorage.removeItem('ftalock.fail')); await pg.fill('#p1', PW2); await pg.click('#lb'); await pg.waitForFunction(() => VAULT.isUnlocked());
+    const kept = await pg.evaluate(async ([p1, p2]) => { const v = JSON.parse(localStorage.getItem('ftalock.vault')); let oldOk = true; try { await VAULT.decryptFile(v, p1); } catch (e) { oldOk = false; }
+      const d = JSON.parse(await VAULT.decryptFile(v, p2)), h = await new Promise(res => { const q = indexedDB.open('fta', 1); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('history'); g.onsuccess = () => { q.result.close(); res(g.result); }; }; });
+      return [oldOk, d['fta.cfg'].includes('SECRET-AREA'), !!h.ftaSealed, (await VAULT.unseal(h))[0].name]; }, [PW1, PW2]);
+    is('옛 암호 거절 · 저장된 금고는 새 암호로 풀림 · 비행 이력(IndexedDB)도 새 키로 다시 봉함', [oldNo, ...kept], [false, false, true, true, 'SECRET-FLIGHT']);
+    await pg.evaluate(() => localStorage.removeItem('ftalock.vault')); await pg.reload(); await pg.waitForSelector('#lock #lb');
+    const lbTxt = await pg.textContent('#lb'); await pg.fill('#p1', PW2); await pg.click('#lb'); await pg.waitForFunction(() => VAULT.isUnlocked()); await sleep(300);
+    is('localStorage 의 금고가 안 보여도 IndexedDB 사본으로 잠금 해제 (처음 설정으로 덮어쓰지 않음)', [lbTxt, await pg.evaluate(() => S.cfg.tileUrl.includes('SECRET-AREA'))], ['잠금 해제', true]);
+    // 파일 암호
+    const fr = await pg.evaluate(async () => { const t = await VAULT.encryptFile('{"type":"flight-test-analysis-record","x":"SECRET-REC"}', 'File-pw#9876', 'record'); return { t, j: JSON.parse(t) }; });
+    is('암호 건 분석 기록 파일: 내용 안 보임 · 표시 있음', [fr.t.includes('SECRET'), fr.j.type, fr.j.kind, fr.j.iter], [false, 'flight-test-analyzer-encrypted', 'record', 600000]);
+    const rd = pg.evaluate(t => readMaybeEncrypted(t, '분석 기록').then(r => r && r.x), fr.t);
+    await pg.waitForSelector('#vdlg'); await pg.fill('#v1', 'nope-nope-1'); await pg.click('#vk');
+    await pg.waitForFunction(() => /맞지 않습니다/.test(document.querySelector('#vdlg p') ? document.querySelector('#vdlg p').textContent : '')); await pg.fill('#v1', 'File-pw#9876'); await pg.click('#vk');
+    is('틀린 파일 암호 → 다시 물음 → 맞는 암호로 열림', await rd, 'SECRET-REC');
+    is('암호 안 건 파일은 그대로 읽음', await pg.evaluate(() => readMaybeEncrypted('{"a":1}', 'x').then(r => r.a)), 1);
+    const exp = pg.evaluate(async () => { saveLS('fta.encFiles', true); return sealExport('{"q":"SECRET-PROF"}', 'profile'); });
+    await pg.waitForSelector('#vdlg'); await pg.fill('#v1', 'Prof-pw#2468x'); await pg.fill('#v2', 'Prof-pw#2468x'); await pg.click('#vk');
+    const et = await exp;
+    is('"내보낼 때 암호 걸기" 켜면 프로파일 파일도 암호화', [JSON.parse(et).type === 'flight-test-analyzer-encrypted', et.includes('SECRET')], [true, false]);
+    is('JS 오류 없음', pe, []); await ctx.close();
+    // 잊음 → 초기화 (새 창: 금고와 저장 정보가 있는 상태로 시작)
+    const ctx2 = await browser.rawNewContext(), pg2 = await ctx2.newPage(); const pe2 = []; pg2.on('pageerror', e => pe2.push(e.message)); pg2.on('dialog', d => d.accept());
+    await pg2.addInitScript(v => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', 1); localStorage.setItem('ftalock.vault', JSON.stringify(v)); localStorage.setItem('fta.theme', '"dark"'); localStorage.setItem('fta.cfg', '{}'); } }, JSON.parse(fr.t));
+    await pg2.goto(URL); await pg2.click('#lr'); await pg2.waitForSelector('#lock #p2');
+    is('암호를 잊었어요 → 두 번 확인 → 저장 정보 모두 지우고 설정 화면', await pg2.evaluate(() => Object.keys(localStorage).filter(k => k !== 'fta.theme')), []);
+    is('JS 오류 없음 (초기화)', pe2, []); await ctx2.close();
   }
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';

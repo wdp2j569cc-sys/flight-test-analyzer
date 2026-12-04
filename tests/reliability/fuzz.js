@@ -42,7 +42,7 @@ function mangle(F) {
 }
 
 (async () => {
-  const browser = require('./covhook').wrap(await chromium.launch(), 'fuzz');
+  const browser = require('./covhook').wrap(require('../testpw').arm(await chromium.launch()), 'fuzz');
   const t00 = Date.now();
   /* ---------- A ---------- */
   {

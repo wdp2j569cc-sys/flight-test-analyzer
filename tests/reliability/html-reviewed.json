@@ -152,6 +152,8 @@
   "valid.js|t[k]",
   "valid.js|u",
   "valid.js|v",
-  "valid.js|x[1]"
+  "valid.js|x[1]",
+  "vault.js|html",
+  "vault.js|id"
  ]
 }

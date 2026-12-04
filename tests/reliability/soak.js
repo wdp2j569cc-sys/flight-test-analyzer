@@ -68,13 +68,13 @@ const CHECK = () => {
 
 (async () => {
   const file = path.join(TMP, 'soak.csv'), nFl = DATA === 'real' ? (writeLongFlight(file, HOURS), 1) : writeLong(file, HOURS);
-  const browser = await chromium.launch({ args: ['--js-flags=--expose-gc'] });
+  const browser = require('../testpw').arm(await chromium.launch({ args: ['--js-flags=--expose-gc'] }));
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
   const errs = []; page.on('pageerror', e => errs.push(`${e.message}${(e.stack || '').split('\n').slice(1, 3).map(x => ' ' + x.trim().replace(/^.*\//, '')).join('')}`));
   page.on('dialog', d => d.accept()); page.on('popup', p => p.close().catch(() => {}));
   await page.goto(URL);
   if (process.env.FTA_SOAK_DUMP) await page.evaluate(() => { window.__soakDump = true; });
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => (localStorage.clear(), VAULT._testClear()));
   await (await page.$('input[type=file]')).setInputFiles(file);
   await page.waitForFunction(() => S.files.length === 1, null, { timeout: 120000 });
   await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 180000 });

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.29.2';
+const APP_VERSION = '0.30.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -103,8 +103,13 @@ const S = {
   tsSel: null, tsModeSel: null, tsRange: null,
 };
 
-function loadLS(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function loadLS(k, d) { try { return JSON.parse(LS.getItem(k)) || d; } catch (e) { return d; } }
+function saveLS(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} }   // LS: vault.js (민감 항목은 암호화 보관)
+/* 잠금을 푼 뒤 저장된 설정을 다시 읽음 (처음 읽을 때는 잠겨 있어 기본값) */
+function loadState() {
+  Object.assign(S, { cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))), modeNames: loadLS('fta.modeNames', {}),
+    panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null) });
+}
 function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.className = cls; if (cls === 'err') uxEv('err'); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function f(v, d = 1) { return (v === null || v === undefined || !isFinite(v)) ? '-' : Number(v).toFixed(d); }
@@ -3454,8 +3459,8 @@ async function addFile(name, blob, opts = {}) {
 const SAMPLE_KEYS = ['fta.cfg', 'fta.mapping', 'fta.modeNames'];
 function leaveSample() {
   const sn = S.sampleSnap; if (!sn) return false;
-  for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
-  try { localStorage.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
+  for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) LS.removeItem(k); else LS.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
+  try { LS.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
   S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null;
   const had = S.files.some(F => F.isSample);
   S.files = S.files.filter(F => !F.isSample); if (had) resetMapping();
@@ -3485,7 +3490,35 @@ async function loadFiles(list) {
   if (errs.length) msg('열지 못한 파일 — ' + errs.join(' · '), 'err');
   else if (notes.length) msg($('#msg').textContent + ' · ' + notes.join(' · '), 'ok');
 }
+/* 분석 기록·프로파일 파일 암호 (보안 · 잠금 설정에서 켬). 결과: 저장할 글 또는 null(취소) */
+async function sealExport(text, kind) {
+  if (!loadLS('fta.encFiles', false)) return text;
+  const pw = await VAULT.askPassword({ title: '파일 암호 정하기', text: '이 파일을 열 때 넣을 암호입니다. 받는 사람에게는 파일과 다른 경로(전화 등)로 알려 주세요. 잊으면 열 수 없습니다.', confirm: true, check: true });
+  if (!pw) { msg('저장을 취소했습니다.'); return null; }
+  return VAULT.encryptFile(text, pw, kind);
+}
+async function readMaybeEncrypted(text, what) {
+  const j = JSON.parse(text);
+  if (!VAULT.isEncryptedFile(j)) return j;
+  for (let i = 0; i < 5; i++) {
+    const pw = await VAULT.askPassword({ title: `암호가 걸린 ${what} 파일`, text: i ? '암호가 맞지 않습니다. 다시 넣으세요.' : '파일을 만들 때 정한 암호를 넣으세요.' });
+    if (!pw) return null;
+    try { return JSON.parse(await VAULT.decryptFile(j, pw)); } catch (e) { /* 틀린 암호 */ }
+  }
+  throw new Error('암호가 5번 틀렸습니다.');
+}
+function bindLock() {
+  $('#btnLock').addEventListener('click', () => VAULT.lockNow());
+  $('#lockNow2').addEventListener('click', () => VAULT.lockNow());
+  $('#lockPw').addEventListener('click', async () => { if (await VAULT.changePassword()) msg('앱 암호를 바꿨습니다. 저장 정보를 새 암호로 다시 암호화했습니다.', 'ok'); });
+  const sel = $('#lockAuto'), m = VAULT.getAutoMin();
+  if (![...sel.options].some(o => +o.value === m)) sel.insertAdjacentHTML('beforeend', `<option value="${m}">${m}분</option>`);
+  sel.value = String(m); sel.addEventListener('change', () => VAULT.setAutoMin(sel.value));
+  $('#encFiles').checked = !!loadLS('fta.encFiles', false);
+  $('#encFiles').addEventListener('change', e => saveLS('fta.encFiles', e.target.checked));
+}
 function init() {
+  loadState(); bindLock();
   { const sn = loadLS('fta.sampleSnap', null); if (sn && sn.ls && sn.cfg) { S.sampleSnap = sn; leaveSample(); } }
   applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
@@ -3537,7 +3570,7 @@ function init() {
   $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });
   $('#btnSample').addEventListener('click', async () => {
     const smp = makeSample(); uxEv('open');
-    if (!S.sampleSnap) { S.sampleSnap = { ls: Object.fromEntries(SAMPLE_KEYS.map(k => [k, localStorage.getItem(k)])), cfg: JSON.stringify(S.cfg), modeNames: JSON.stringify(S.modeNames) }; saveLS('fta.sampleSnap', S.sampleSnap); }
+    if (!S.sampleSnap) { S.sampleSnap = { ls: Object.fromEntries(SAMPLE_KEYS.map(k => [k, LS.getItem(k)])), cfg: JSON.stringify(S.cfg), modeNames: JSON.stringify(S.modeNames) }; saveLS('fta.sampleSnap', S.sampleSnap); }
     S.files = []; resetMapping();
     await addFile('sample_fcc.csv', new Blob([smp.fcc]));
     await addFile('sample_gps.csv', new Blob([smp.gps]));
@@ -3596,13 +3629,13 @@ function init() {
   $('#btnExpGrid').addEventListener('click', exportGrid);
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
-  $('#btnRecSave').addEventListener('click', () => download(`${base()}_record.json`, JSON.stringify(analysisRecord(), null, 2), 'application/json'));
+  $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); });
   $('#btnReport').addEventListener('click', makeReport);
   $('#btnRecOpen').addEventListener('click', () => $('#recFile').click());
   $('#recFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
     try {
-      const rec = JSON.parse(await fl.text());
+      const rec = await readMaybeEncrypted(await fl.text(), '분석 기록'); if (!rec) { e.target.value = ''; return; }
       if (rec.type !== 'flight-test-analysis-record') throw new Error('분석 기록 파일이 아닙니다.');
       await applyProfile(rec.profile);
       S.pendingRecord = rec;
@@ -3624,13 +3657,13 @@ function init() {
   $('#profDel').addEventListener('click', () => { const n = $('#profSel').value, P = profiles(); if (!n) return; delete P[n]; saveLS('fta.profiles', P); if (loadLS('fta.profileCur', '') === n) saveLS('fta.profileCur', ''); renderProfileUI(); msg(`프로파일 "${n}"을 지웠습니다.`, 'ok'); });
   $('#profExport').addEventListener('click', () => {
     const n = $('#profName').value.trim() || $('#profSel').value || '기체';
-    download('aircraft_profile.json', JSON.stringify(currentProfile(n), null, 2), 'application/json');
+    sealExport(JSON.stringify(currentProfile(n), null, 2), 'profile').then(t => { if (t != null) download('aircraft_profile.json', t, 'application/json'); });
   });
   $('#profImport').addEventListener('click', () => $('#profFile').click());
   $('#profFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
     try {
-      const j = JSON.parse(await fl.text());
+      const j = await readMaybeEncrypted(await fl.text(), '프로파일'); if (!j) { e.target.value = ''; return; }
       if (!j.cfg && !j.mapping) throw new Error('프로파일 파일이 아닙니다.');
       const n = j.name || fl.name.replace(/\.json$/i, '');
       j.name = n; const P = profiles(); P[n] = j; saveLS('fta.profiles', P);
@@ -3647,4 +3680,4 @@ function init() {
   $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
   $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); saveLS('fta.cfg', S.cfg); });
 }
-init();
+VAULT.ready(init);

@@ -253,7 +253,7 @@ async function scenario(browser, theme) {
 (async () => {
   const t0 = Date.now();
   // 로캘이 없는 리눅스(LANG 비어 있음)에서는 한글 파일 이름이 'download' 로 바뀌므로 UTF-8 로캘로 띄움
-  const browser = await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) });
+  const browser = require('../testpw').arm(await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) }));
   for (const th of ['light', 'dark']) await scenario(browser, th);
   await browser.close();
   console.log('■ 시스템(E2E) 시험');

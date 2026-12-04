@@ -55,6 +55,11 @@ jobs:
         run: npm run e2e
         env:
           FTA_HTML: flight-test-analyzer-single.html
+      - name: 잠근 배포판 시험 (시험용 임시 암호로 잠가 열기·분석 확인 — 실제 공유 암호는 저장소·CI 에 없음)
+        run: |
+          export FTA_LOCK_PW="ci-$(openssl rand -hex 12)"
+          npm run lock -- flight-test-analyzer-single.html "$RUNNER_TEMP/locked.html"
+          node tests/reliability/locked.js "$RUNNER_TEMP/locked.html"
       - name: 배포용 ZIP (시험 통과 시, 폴더 flight-test-analyzer/ 하나로)
         run: |
           mkdir -p "$RUNNER_TEMP/pkg/flight-test-analyzer"
