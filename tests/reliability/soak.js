@@ -35,16 +35,16 @@ const CHECK = () => {
     const L = d._fullLayout, gl = d.querySelectorAll('canvas.gl-canvas').length;
     if (gl) out.push(`${d.id}: WebGL 그림판 ${gl}`);
     if (d._sp && d._sp.busy) out.push(`${d.id}: 다시 그리기 멈춤(busy)`);
-    // 보이는 범위 안에 유한한 점이 2개 이상인 선 = 그려져 있어야 함
+    // 보이는 범위 안에 서로 다른 점이 2개 이상인 선 = 그려져 있어야 함
     let want = 0;
     for (const t of d._fullData || []) {
       if (t.visible !== true || !/lines/.test(t.mode || '') || t.type !== 'scatter' || !t.x || !t.y) continue;
       const xa = L[(t.xaxis || 'x').replace('x', 'xaxis')], ya = L[(t.yaxis || 'y').replace('y', 'yaxis')];
       if (!xa || !ya || !xa.range || !ya.range) continue;
       const x0 = Math.min(...xa.range.map(xa.r2l)), x1 = Math.max(...xa.range.map(xa.r2l)), y0 = Math.min(...ya.range.map(ya.r2l)), y1 = Math.max(...ya.range.map(ya.r2l));
-      let n = 0;
-      for (let i = 0; i < t.x.length && n < 2; i++) { const x = xa.d2l(t.x[i]), y = ya.d2l(t.y[i]); if (isFinite(x) && isFinite(y) && y !== null && t.y[i] !== null && x >= x0 && x <= x1 && y >= y0 && y <= y1) n++; }
-      if (n >= 2) want++;
+      let p0 = null, ok = false;     // 서로 다른 점 2개 (한 자리에 모인 점 = 길이 0 선은 그릴 것 없음)
+      for (let i = 0; i < t.x.length && !ok; i++) { const x = xa.d2l(t.x[i]), y = ya.d2l(t.y[i]); if (!(isFinite(x) && isFinite(y) && y !== null && t.y[i] !== null && x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue; if (!p0) p0 = [x, y]; else if (x !== p0[0] || y !== p0[1]) ok = true; }
+      if (ok) want++;
     }
     const drawn = [...d.querySelectorAll('.scatterlayer .trace path.js-line')].filter(p => (p.getAttribute('d') || '').length > 8).length;
     if (drawn < want) {
@@ -52,7 +52,12 @@ const CHECK = () => {
       const miss = (d._fullData || []).filter(t => t.visible === true && /lines/.test(t.mode || '') && t.type === 'scatter' && !got.has(t.index)).map(t => {
         let pair = 0, inr = 0; const xa = L[(t.xaxis || 'x').replace('x', 'xaxis')], ya = L[(t.yaxis || 'y').replace('y', 'yaxis')];
         for (let i = 0; i < (t.x || []).length; i++) { const ok = v => v !== null && v !== undefined && isFinite(+v); if (ok(t.y[i]) && ok(xa.d2l(t.x[i]))) { inr++; if (i && ok(t.y[i - 1]) && ok(xa.d2l(t.x[i - 1]))) pair++; } }
-        return `${t.name}(점 ${inr}, 이어진 쌍 ${pair}, y범위 ${ya.range.map(v => +(+v).toFixed(1))})`; });
+        let dump = '';
+        if (window.__soakDump) { const ins = []; const x0 = Math.min(...xa.range.map(xa.r2l)), x1 = Math.max(...xa.range.map(xa.r2l)), y0 = Math.min(...ya.range), y1 = Math.max(...ya.range);
+          for (let i = 0; i < t.x.length; i++) { const x = xa.d2l(t.x[i]), y = +t.y[i]; if (t.y[i] !== null && x >= x0 && x <= x1 && y >= y0 && y <= y1) ins.push([i, +x.toFixed(1), +y.toFixed(1)]); }
+          const g = [...d.querySelectorAll('.scatterlayer .trace')].find(g => { try { return g.__data__[0].trace.index === t.index; } catch (e) { return false; } });
+          dump = ` [x범위 ${xa.range} 안 점 ${ins.length}: ${JSON.stringify(ins.slice(0, 6))}…${JSON.stringify(ins.slice(-3))} · 선 요소 ${g ? 'd=' + ((g.querySelector('path.js-line') || {}).getAttribute ? g.querySelector('path.js-line').getAttribute('d').slice(0, 120) : '없음') : '없음'} · line ${JSON.stringify(t.line)} · fill ${t.fill} · connectgaps ${t.connectgaps} · mode ${t.mode} · ax ${t.xaxis}/${t.yaxis}]`; }
+        return `${t.name}(점 ${inr}, 이어진 쌍 ${pair}, y범위 ${ya.range.map(v => +(+v).toFixed(1))})${dump}`; });
       out.push(`${d.id}: 그려야 할 선 ${want}, 그려진 선 ${drawn} · 빠진 선: ${miss.join(', ')}`);
     }
   }
@@ -66,6 +71,7 @@ const CHECK = () => {
   const errs = []; page.on('pageerror', e => errs.push(`${e.message}${(e.stack || '').split('\n').slice(1, 3).map(x => ' ' + x.trim().replace(/^.*\//, '')).join('')}`));
   page.on('dialog', d => d.accept()); page.on('popup', p => p.close().catch(() => {}));
   await page.goto(URL);
+  if (process.env.FTA_SOAK_DUMP) await page.evaluate(() => { window.__soakDump = true; });
   await page.evaluate(() => localStorage.clear());
   await (await page.$('input[type=file]')).setInputFiles(file);
   await page.waitForFunction(() => S.files.length === 1, null, { timeout: 120000 });

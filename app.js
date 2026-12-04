@@ -1945,7 +1945,7 @@ function plotOp(div, kind, fn) {
     .then(r => { if (kind === 'fig') watchDraw(div); return r; }, e => { drawFail(div, e); });
   return job.p;
 }
-/* 보이는 범위에 유한한 점이 2개 이상인 선 수 − 실제로 그려진 선 수 (> 0 이면 선이 빠짐) */
+/* 보이는 범위에 서로 다른 점이 2개 이상인 선 수 − 실제로 그려진 선 수 (> 0 이면 선이 빠짐) */
 function linesMissing(div) {
   const L = div._fullLayout; if (!L || !div._fullData) return 0;
   let want = 0;
@@ -1954,9 +1954,9 @@ function linesMissing(div) {
     const xa = L[(t.xaxis || 'x').replace('x', 'xaxis')], ya = L[(t.yaxis || 'y').replace('y', 'yaxis')];
     if (!xa || !ya || !xa.range || !ya.range) continue;
     const xr = xa.range.map(xa.r2l), yr = ya.range.map(ya.r2l), x0 = Math.min(...xr), x1 = Math.max(...xr), y0 = Math.min(...yr), y1 = Math.max(...yr);
-    let n = 0;
-    for (let i = 0; i < t.x.length && n < 2; i++) { if (t.y[i] === null || t.x[i] === null) continue; const x = xa.d2l(t.x[i]), y = ya.d2l(t.y[i]); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) n++; }
-    if (n >= 2) want++;
+    let p0 = null, ok = false;      // 보이는 범위 안에 서로 다른 점 2개 (모두 한 자리인 선 = 정지 구간은 길이 0 이라 그릴 것 없음)
+    for (let i = 0; i < t.x.length && !ok; i++) { if (t.y[i] === null || t.x[i] === null) continue; const x = xa.d2l(t.x[i]), y = ya.d2l(t.y[i]); if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue; if (!p0) p0 = [x, y]; else if (x !== p0[0] || y !== p0[1]) ok = true; }
+    if (ok) want++;
   }
   if (!want) return 0;
   const drawn = [...div.querySelectorAll('.scatterlayer .trace path.js-line')].filter(e => (e.getAttribute('d') || '').length > 8).length;

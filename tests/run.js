@@ -1185,6 +1185,10 @@ function checkCore(r, opt = {}) {
       // ② 선이 그려지지 않은 상태(경로 비움)를 만들고 감시 → 다시 그려 선 복구
       { const r0 = DIAG.retried; for (const e of div.querySelectorAll('.scatterlayer .trace path.js-line')) e.setAttribute('d', '');
         o.miss0 = linesMissing(div) > 0; watchDraw(div); await sleep(600); o.watch = [DIAG.retried - r0 >= 1, linesMissing(div) <= 0]; }
+      // ②-1 한 자리에 모인 선(정지 구간, 길이 0)은 '빠진 선'으로 보지 않음 (v0.29 장시간 시험에서 찾은 오탐)
+      { const tmp = document.createElement('div'); tmp.style.width = '600px'; document.body.appendChild(tmp);
+        await Plotly.newPlot(tmp, [{ type: 'scatter', mode: 'lines', x: [0, 0, 0], y: [150, 150, 150] }], { xaxis: { range: [0, 0.16] }, yaxis: { range: [0, 160] } });
+        o.still = linesMissing(tmp); Plotly.purge(tmp); document.body.removeChild(tmp); }
       // ③ 그리기 오류 → 그 그림 비우고 탭을 다시 그려 복구, 오류 기록
       { const b0 = DIAG.rebuilt; rebuildAt = [];
         await plotOp(div, 'fig', () => { throw new Error('시험용 그리기 오류'); }); await sleep(900);
@@ -1207,6 +1211,7 @@ function checkCore(r, opt = {}) {
       return o; }, csv);
     is('그리기 요청 6번 한꺼번에 → 마지막 그림(T6) · 중간 요청 합침', r.merge, ['T6', true, 6]);
     is('선이 빠진 상태를 감시가 찾아 다시 그림 → 선 복구', [r.miss0, ...r.watch], [true, true, true]);
+    is('한 자리에 모인 선(정지 구간)은 빠진 선 아님', r.still, 0);
     is('그리기 오류 → 탭 1번 다시 그려 복구 · 오류 기록 · 선 있음', r.fail, [1, true, true, true]);
     is('오류가 5번 계속돼도 복구는 3번까지 (끝없이 다시 그리지 않음)', r.guard, 3);
     is('↻ 다시 그리기: 새로 그림 · 선 있음', r.redraw, [true, true, true]);
