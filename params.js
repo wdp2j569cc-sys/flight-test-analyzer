@@ -46,7 +46,7 @@ const PARAMS = [
     strong: ['wgs', 'wgs84', 'hae', 'ellipsoid', 'gpsalt', 'gnssalt', ['gps', 'alt'], ['gnss', 'alt'], ['gps', 'height'], '타원체고', 'gps고도'],
     weak: [], neg: ['rad', 'ralt', 'radar', 'rate', 'dot', 'msl'] },
   { key: 'eas', label: '대기속도 EAS', qty: 'speed', kind: 'cont', group: 'core', range: [-5, 2000],
-    strong: ['eas', 'keas', 'vequiv', 'veas', ['equivalent', 'airspeed'], '등가대기속도', '등가속도'],
+    strong: ['eas', 'keas', 'vequiv', 'veas', ['equivalent', 'airspeed'], ['ads', 'airspeed'], ['adc', 'airspeed'], ['ads', 'aspd'], ['adc', 'aspd'], '등가대기속도', '등가속도'],     // ADS 1 Airspeed (대기자료 계통, v0.28)
     weak: ['airspeed', 'aspd', '대기속도'], neg: ['gs', 'ground', 'gnd', 'tas', 'true', 'cas', 'ias', 'kcas', 'kias', 'cmd', 'sel', 'tgt', 'target', 'bug', 'rate', '지상', '진대기', '목표'] },
   { key: 'gs', label: 'Ground Speed', qty: 'speed', kind: 'cont', group: 'core', range: [-5, 2000],
     strong: ['gs', 'gspd', 'gndspd', 'gndspeed', 'groundspeed', 'gnd_spd', ['ground', 'speed'], ['gnd', 'spd'], ['gnd', 'speed'], '지상속도', '대지속도'],
@@ -196,6 +196,13 @@ function synHit(syn, H) {
   if (/[가-힣]/.test(syn)) return H.compact.includes(syn);
   return H.toks.has(syn) || H.compact === syn;
 }
+/* 이중 계통 번호: ADS 1 / ADS 2, ADC1_… → 1 (없으면 0). 같은 항목이 계통마다 있으면 1번을 기본으로 (v0.28) */
+const SENSOR_SRC = ['ads', 'adc', 'adiru', 'adu', 'adahrs', 'egi', 'ins', 'irs', 'ahrs'];
+function sensorNo(H) {
+  for (const t of H.toks) { const m = t.match(/^([a-z]+)([1-4])$/); if (m && SENSOR_SRC.includes(m[1])) return +m[2]; }
+  if (SENSOR_SRC.some(w => H.toks.has(w))) for (const d of ['1', '2', '3', '4']) if (H.toks.has(d)) return +d;
+  return 0;
+}
 /* 항목 P 에 대한 열 점수와 근거 */
 function scoreColumn(P, H, st) {
   let sc = 0; const why = [];
@@ -205,6 +212,8 @@ function scoreColumn(P, H, st) {
   else return { sc: -99 };
   const neg = P.neg.find(s => synHit(s, H));
   if (neg) { sc -= 10; why.push(`'${[].concat(neg).join('+')}' 포함(감점)`); }
+  const no = sensorNo(H);
+  if (no === 1) { sc += 1; why.push('1번 계통(기본)'); } else if (no > 1) { sc -= 1; why.push(`${no}번 계통(예비)`); }
   if (H.unit) {
     if (P.qty && H.unit[0] === P.qty) { sc += 3; why.push(`단위 ${H.unit[1]}`); }
     else if (P.qty === 'len' && H.unit[0] === 'speed') { sc -= 6; why.push(`단위 ${H.unit[1]}(속도)`); }

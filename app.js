@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.27.1';
+const APP_VERSION = '0.28.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1713,6 +1713,9 @@ function sigSeries(key, src, range) {
 }
 /* 긴 자료: 화면에 보이는 구간을 구간별 최소·최대값으로 줄여 그림 (확대하면 원본 해상도로 다시 그림) */
 const MAXPTS = 5000;
+/* 2D 그림은 WebGL(scattergl) 을 쓰지 않음 (v0.28): 브라우저가 한 번에 쓸 수 있는 WebGL 판은 16개 안팎이라, 휠 확대·다시 그리기를 거듭하면
+ * 오래된 판이 버려져 선만 사라지고 축·점선·활주로만 남았음. 대신 그리는 점 수를 줄임(화면 폭보다 훨씬 많아 모양은 같음) */
+const PATH_PTS = 8000, XY_PTS = 8000;
 function decim(T, Y, a, b, gap = Infinity) {
   const n = b - a, X = [], V = [], R = [];
   if (n <= MAXPTS * 2) {
@@ -1807,7 +1810,7 @@ function spTraces(series, range, byMode) {
     const [X, Y0, red, R] = decim(s.T, s.Y, a, b, s.gap);
     const Y = s.rank ? Array.from(Y0, v => { const i = s.rank.indexOf(v); return i < 0 ? null : i; }) : Y0;
     reduced = reduced || red;
-    const base = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } , ...(s.rank ? { text: Array.from(Y, i => i === null ? '' : discLabel(s.key, s.rank[i])), hovertemplate: `${esc(s.name)}: %{text}<extra></extra>` } : {}) };
+    const base = { type: 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } , ...(s.rank ? { text: Array.from(Y, i => i === null ? '' : discLabel(s.key, s.rank[i])), hovertemplate: `${esc(s.name)}: %{text}<extra></extra>` } : {}) };
     if (byMode && S.modes && S.sig.mode && s.key !== 'mode') {
       // 선 색 = 그 시각의 조종방식 (같은 축의 신호는 선 모양으로 구분)
       const md = modeAtTimes(R);
@@ -2288,7 +2291,7 @@ function trackTraces(a, b, colorBy, step = 1) {
   if (!V.lat || !V.lon) return [];
   const idx = []; for (let i = a; i <= b; i += step) idx.push(i);
   const alt = V.alt_msl || V.alt_wgs;
-  const T = idx.length > 15000 ? 'scattergl' : 'scatter';
+  const T = 'scatter';
   if (colorBy === 'alt' && alt)
     return [{ type: T, mode: 'markers', x: idx.map(i => V.lon[i]), y: idx.map(i => V.lat[i]), text: idx.map(ptHover), hoverinfo: 'text',
       marker: { size: 4, color: idx.map(i => alt[i]), colorscale: 'Viridis', showscale: true, colorbar: { title: { text: '고도 m' } } }, name: '고도' }];
@@ -2347,7 +2350,7 @@ function renderTrack() {
   if (!V.lat || !V.lon) { note($('#trkPlot'), '위도·경도 열을 지정하세요.'); note($('#trk3d'), ''); }
   else {
     clearNote($('#trkPlot'));
-    const idx = stepIdx(r.a, r.b, 30000), st = idx[1] - idx[0] || 1;
+    const idx = stepIdx(r.a, r.b, PATH_PTS), st = idx[1] - idx[0] || 1;
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
@@ -2388,8 +2391,8 @@ function renderTrack() {
   // ③ 고도 프로필 (가로 = 이동 거리)
   if (!alt || !V.gs) { note($('#trkProf'), '고도·GS 열이 있어야 그립니다.'); return; }
   clearNote($('#trkProf'));
-  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, S.prAxes && S.prAxes.R.some(k => V[k]) ? 8000 : 20000);     // 오른쪽 보조 축이 있으면 WebGL 없이 (v0.27.1)
-  const T = idx.length > 15000 ? 'scattergl' : 'scatter';
+  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, PATH_PTS);
+  const T = 'scatter';
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
   // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
   if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
@@ -2432,11 +2435,11 @@ function renderXY() {
   let j = 0;
   for (const sd of ['L', 'R']) for (const yk of S.xyAxes[sd].filter(k => V[k])) {
     const Y = V[yk], ya = sd === 'R' ? 'y2' : 'y', sym = SYM[j % SYM.length], nm = S.sig[yk].label;
-    const idx = stepIdx(r.a, r.b, 20000).filter(i => isFinite(X[i]) && isFinite(Y[i]));
+    const idx = stepIdx(r.a, r.b, XY_PTS).filter(i => isFinite(X[i]) && isFinite(Y[i]));
     const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
-    if (colorBy === 'time') data.push({ type: 'scattergl', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
+    if (colorBy === 'time') data.push({ type: 'scatter', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
       marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 1, color: '#9aa0a6' } });
-    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scattergl', mode, msize: 4, width: 1.5 })) {
+    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scatter', mode, msize: 4, width: 1.5 })) {
       tr.yaxis = ya; tr.marker = Object.assign(tr.marker || {}, { symbol: sym }); tr.name = (S.xyAxes.L.length + S.xyAxes.R.length > 1 ? nm + ' · ' : '') + tr.name; data.push(tr);
     }
     j++;
@@ -2677,7 +2680,7 @@ function renderEvt() {
   const i0 = Math.max(0, a - Math.round(c.winBefore / g.dt)), i1 = Math.min(g.N - 1, b + Math.round(c.winAfter / g.dt));
   const range = [g.t[i0], g.t[i1]];
   // 위치도
-  const tr = trackTraces(i0, i1, 'phase');
+  const tr = trackTraces(i0, i1, 'phase', Math.max(1, Math.ceil((i1 - i0 + 1) / PATH_PTS)));
   if (tr.length) {
     tr.unshift(...rwyTraces());
     tr.push(...eventPointTraces([e]), ...wheelPointTraces(e));
@@ -3028,9 +3031,9 @@ function renderOverview() {
   // 비행경로 + 커서 점
   const md = $('#ovMap');
   if (V.lat && V.lon) {
-    const idx = stepIdx(a, b, 30000), st = idx[1] - idx[0] || 1;
+    const idx = stepIdx(a, b, PATH_PTS), st = idx[1] - idx[0] || 1;
     const mtr = trackTraces(a, b, 'mode', st);      // 범례 = 비행조종방식. 경로 위 글씨(방식 이름·이착륙 이름)는 없음, 이착륙 점은 마우스를 올리면 이름 (v0.26)
-    const data = [...rwyTraces(), ...mtr, ...eventPointTraces(eventsIn(a, b))].map(t => mtr.includes(t) ? t : Object.assign(t, { showlegend: false }));
+    const data = [...rwyTraces(), ...mtr].map(t => mtr.includes(t) ? t : Object.assign(t, { showlegend: false }));     // v0.28: 이착륙 지점 표시 없음 (경로·활주로만)
     const t0 = isFinite(S.curT) ? S.curT : g.t[a];
     data.push({ type: 'scatter', mode: 'markers', name: '커서', x: [sigAt('lon', t0)], y: [sigAt('lat', t0)], hoverinfo: 'skip', showlegend: false,
       marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: 2.5 } } });
@@ -3047,7 +3050,7 @@ function renderOverview() {
   const ser = [], put = [];
   for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach(k => { const ax = unitAxis(put, sd, k); put.push([k, ax]); ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: ax })); });   // 단위가 다르면 좌2·우2 눈금
   // v0.27: 배경 = 체계모드만 (조종방식 띠·이벤트 이름 글씨 없음, 이벤트는 점선만)
-  stackPlot($('#ovAlt'), ser, { height: 460, bands: false, sysBands: !!S.sig.sysmode, events: eventMarks(), evLabels: false, range: S.view ? range : null, legend: true });
+  stackPlot($('#ovAlt'), ser, { height: 460, bands: false, sysBands: !!S.sig.sysmode, events: [], range: S.view ? range : null, legend: true });     // v0.28: 이벤트 점선도 없음
   { const colOf = Object.fromEntries(ser.map(x => [x.key, x.color])); axisChips($('#ovAxEd'), S.ovAxes, () => { saveLS('fta.ovAxes', S.ovAxes); renderOverview(); }, { color: k => colOf[k] }); }
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
