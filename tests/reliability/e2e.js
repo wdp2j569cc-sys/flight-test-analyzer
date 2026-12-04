@@ -106,7 +106,9 @@ async function scenario(browser, theme) {
     for (const v of ['phase', 'time', 'mode']) { if (await page.$(`input[name=xyColor][value=${v}]`)) { await page.check(`input[name=xyColor][value=${v}]`); await wait(200); } }
     await page.click('#xyLines');
   });
-  await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); } });
+  await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); await page.click('#evtWindCopy'); }
+    ok('이착륙 경로·높이 그림', await page.evaluate(() => $('#evtProf').data.length > 3)); ok('이착륙 바람 그림·표', await page.evaluate(() => $('#evtWind').data.length > 0 && !!$('#evtWindTable'))); });
+  await S('세로축 0 부터 끄기·켜기', async () => { await tab('map'); await page.evaluate(() => { for (const d of $$('details.fs')) d.open = true; }); for (let k = 0; k < 2; k++) { await page.click('[data-cfg=yZero]'); await wait(300); } await tab('ts'); await wait(300); });
   await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
     await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
   });

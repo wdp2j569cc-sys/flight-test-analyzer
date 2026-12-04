@@ -422,6 +422,7 @@
           <div class="hint">줄마다 "값 이름". 값은 10진(82)·16진(0x52)·2진 글자(010) 모두 됩니다. 자료에 0x52·82·52 중 어느 꼴로 기록돼 있어도, 010·2·10 중 어느 꼴이어도 이름이 붙습니다. 6번 탭에서 방식마다 직접 넣은 이름이 이 표보다 우선합니다.</div>
           <label>내보내는 그림 글자 크기(pt) <input type="number" data-cfg="figPt" min="6" max="40" step="1"></label>
           <label>범례 위치 <select data-cfg="legendPos"><option value="tr">그래프 안 오른쪽 위</option><option value="tl">그래프 안 왼쪽 위</option><option value="out">그래프 밖 (예전)</option></select></label>
+          <label>세로축 0 부터 · 칸 맞춤 <input type="checkbox" data-cfg="yZero"></label>
           <div class="hint">PowerPoint·발표용 PNG·복사·PNG·SVG·보고서 그림의 <b>모든 글자(눈금·축 이름·범례·표시 글)</b>를 이 크기 하나로 맞춥니다. PowerPoint 는 슬라이드에 놓인 크기 기준으로 이 pt 가 됩니다.</div>
         </details>
         <details class="fs" data-fs="상세 보기 창"><summary>상세 보기 창</summary>
@@ -533,9 +534,11 @@
       <h2 style="margin-top:12px">주요 지점 값</h2>
       <div style="overflow:auto"><table id="evtPts"></table></div>
     </div>
-    <div class="fill card"><div id="evtTrk" class="plot" style="height:520px"></div></div>
+    <div class="fill card"><div id="evtProf" class="plot" style="height:640px"></div></div>
   </div>
-  <div class="card"><div id="evtProf" class="plot" style="height:400px"></div></div>
+  <div class="card"><h2>이착륙 바람 — 정풍 · 측풍 성분 <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
+    <div id="evtWind" class="plot" style="height:380px"></div><div id="evtWindTbl" style="overflow:auto;margin-top:6px"></div></div>
+  <div class="card"><div id="evtTrk" class="plot" style="height:440px"></div></div>
   <div class="card"><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
   <div class="card">
     <h2>접지점 분산 <span class="hint">(모든 착륙의 시단 거리·중심선 편차 — 평균·σ·2σ·목표 상자 안 비율)</span> <button class="btn sub" id="tdCopy" style="float:right">표 복사</button></h2>

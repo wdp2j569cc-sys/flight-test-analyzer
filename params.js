@@ -134,6 +134,12 @@ const PARAMS = [
   { key: 'rssi', label: '데이터링크 수신 세기', kind: 'cont', group: 'extra',
     strong: ['rssi', 'snr', 'linkq', 'lq', ['link', 'quality'], ['link', 'margin'], ['signal', 'strength'], ['rx', 'level'], ['link', 'rssi'], '수신세기', '신호세기', '링크품질', '수신감도'], weak: [],
     neg: ['cmd', 'gps', 'gnss', 'sat', 'cn0'] },
+  { key: 'wspd', label: '풍속', qty: 'speed', kind: 'cont', group: 'extra', range: [-1, 400],
+    strong: ['windspeed', 'windspd', 'wspd', 'wndspd', 'ws', ['wind', 'speed'], ['wind', 'spd'], ['wind', 'vel'], ['wind', 'velocity'], '풍속'], weak: [],
+    neg: ['dir', 'direction', 'cmd', 'gust', 'max', '풍향'] },
+  { key: 'wdir', label: '풍향 (불어오는 쪽)', qty: 'angle', kind: 'cont', group: 'extra', range: [-180, 360],
+    strong: ['winddir', 'winddirection', 'wdir', 'wnddir', 'wd', ['wind', 'dir'], ['wind', 'direction'], ['wind', 'from'], '풍향'], weak: [],
+    neg: ['speed', 'spd', 'vel', 'cmd', '풍속'] },
 ];
 
 /* 열 이름 → 낱말·붙여쓴 이름·단위 */
