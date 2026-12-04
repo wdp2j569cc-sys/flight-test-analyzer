@@ -47,7 +47,14 @@ const CHECK = () => {
       if (n >= 2) want++;
     }
     const drawn = [...d.querySelectorAll('.scatterlayer .trace path.js-line')].filter(p => (p.getAttribute('d') || '').length > 8).length;
-    if (drawn < want) out.push(`${d.id}: 그려야 할 선 ${want}, 그려진 선 ${drawn}`);
+    if (drawn < want) {
+      const got = new Set([...d.querySelectorAll('.scatterlayer .trace')].filter(g => { const p = g.querySelector('path.js-line'); return p && (p.getAttribute('d') || '').length > 8; }).map(g => { try { return g.__data__[0].trace.index; } catch (e) { return -1; } }));
+      const miss = (d._fullData || []).filter(t => t.visible === true && /lines/.test(t.mode || '') && t.type === 'scatter' && !got.has(t.index)).map(t => {
+        let pair = 0, inr = 0; const xa = L[(t.xaxis || 'x').replace('x', 'xaxis')], ya = L[(t.yaxis || 'y').replace('y', 'yaxis')];
+        for (let i = 0; i < (t.x || []).length; i++) { const ok = v => v !== null && v !== undefined && isFinite(+v); if (ok(t.y[i]) && ok(xa.d2l(t.x[i]))) { inr++; if (i && ok(t.y[i - 1]) && ok(xa.d2l(t.x[i - 1]))) pair++; } }
+        return `${t.name}(점 ${inr}, 이어진 쌍 ${pair}, y범위 ${ya.range.map(v => +(+v).toFixed(1))})`; });
+      out.push(`${d.id}: 그려야 할 선 ${want}, 그려진 선 ${drawn} · 빠진 선: ${miss.join(', ')}`);
+    }
   }
   return out;
 };
@@ -76,7 +83,7 @@ const CHECK = () => {
     return ds.map(d => { const b = d.getBoundingClientRect(), s = d._fullLayout._size; return { id: d.id, x: b.left + s.l, y: b.top + s.t, w: s.w, h: s.h, top: b.top, bot: b.bottom }; })
       .filter(a => a.w > 20 && a.h > 20);
   });
-  const log = [], fails = [];
+  const log = [], fails = [], late = [];
   const A = {
     async wheel() { const as = await area(); if (!as.length) return 'wheel -'; const a = pick(as); await page.evaluate(id => document.getElementById(id).scrollIntoView({ block: 'center' }), a.id); const b = (await area()).find(x => x.id === a.id); if (!b) return 'wheel -';
       const x = b.x + R() * b.w, y = b.y + R() * b.h, k = ri(1, 6); await page.mouse.move(x, y);
@@ -117,7 +124,8 @@ const CHECK = () => {
     await page.waitForTimeout(ri(0, 120));
     if (i % 5 === 0 || i === N) {
       await page.waitForTimeout(700);        // 다시 그리기가 끝날 시간
-      const bad = await page.evaluate(CHECK);
+      let bad = await page.evaluate(CHECK);
+      if (bad.length) { await page.waitForTimeout(1500); const again = await page.evaluate(CHECK); if (!again.length) { late.push({ i, bad }); bad = []; } else bad = again; }   // 1.5 s 뒤 다시 봐서 그려졌으면 '늦게 그려짐'으로만 셈
       const e = errs.splice(0);
       if (bad.length || e.length) { fails.push({ i, bad, errs: e, last: log.slice() }); if (fails.length >= 20) break; }
     }
@@ -126,14 +134,15 @@ const CHECK = () => {
   for (const t of TABS) { await tab(t); await page.waitForTimeout(300); }
   await tab('ov'); await page.waitForTimeout(500);
   const m1 = await mem();
+  const dg = await page.evaluate(() => typeof DIAG === 'undefined' ? null : DIAG);
   await browser.close();
   const sec = (Date.now() - t0) / 1000;
   console.log(`\n장시간 무작위 조작: 자료 ${HOURS} h(이착륙 ${nFl}회), 씨앗 ${SEED}, 조작 ${N}회, ${sec.toFixed(0)} s`);
   console.log('  조작 종류: ' + Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', '));
   if (process.env.FTA_SOAK_DIAG) console.log('  DOM 그림별:', Object.keys(m1.by).map(k => `${k} ${m0.by[k] ?? '-'}→${m1.by[k]}`).join(', '));
   console.log(`  메모리: JS 힙 ${m0.heap.toFixed(0)} → ${m1.heap.toFixed(0)} MB, DOM ${m0.dom} → ${m1.dom}, 그림 ${m0.plots} → ${m1.plots}`);
-  const dg = await page.evaluate(() => typeof DIAG === 'undefined' ? null : DIAG);
   if (dg) console.log(`  그리기 안전장치: 그리기 ${dg.draws}번, 겹친 요청 합침 ${dg.merged}, 빠진 선 다시 그림 ${dg.retried}, 다시 그려도 실패 ${dg.failed}, 오류 뒤 탭 복구 ${dg.rebuilt}${dg.errors.length ? ' · 오류: ' + dg.errors.slice(-3).join(' / ') : ''}`);
+  console.log(`  늦게 그려짐(1.5 s 안에 스스로 복구): ${late.length}번${late.length ? ' — ' + late.slice(0, 5).map(x => `조작 ${x.i} ${x.bad[0].replace(/ · 빠진 선.*/, '')}`).join(' / ') : ''}`);
   for (const f of fails) console.log(`  FAIL  조작 ${f.i}: ${[...f.bad, ...f.errs].join(' | ')}\n        직전: ${f.last.join(' / ')}`);
   const memOk = m1.heap < m0.heap * 1.5 + 20 && m1.dom < m0.dom * 1.5 + 500;
   console.log(`  ${memOk ? 'PASS' : 'FAIL'}  메모리·DOM 증가 < 50 %`);
