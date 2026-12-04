@@ -6,6 +6,7 @@
  *  4) 화면 반응: 탭마다 그리는 시간 */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
+const { writeLongFlight } = require('../longflight');
 const { makeFlight, EXPECT: X } = require('../cases');
 const URL = 'file://' + path.resolve(__dirname, '..', '..', 'index.html');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fta-perf-'));
@@ -64,6 +65,28 @@ function writeLong(file, hours) {
     await page.close();
     fs.rmSync(file);
   }
+  // 실제형 12시간 비행 1회: 열 64개 · 기록 주기 20/10/5/1 Hz · ADS 1/2 · RALT_alitu (tests/longflight.js), 열 지정은 자동 판단 그대로
+  let real = null;
+  { const file = path.join(TMP, 'flight_12h_real.csv'), info = writeLongFlight(file, 12);
+    const page = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(URL);
+    await page.setInputFiles('#file', file); await page.waitForFunction(() => S.files.length === 1 && !$('#btnApply').disabled, null, { timeout: 120000 });
+    real = await page.evaluate(async () => {
+      window.gc(); const m0 = performance.memory.usedJSHeapSize;
+      const t0 = performance.now(); await runAnalysis(); const ta = performance.now() - t0;
+      window.gc(); const m1 = performance.memory.usedJSHeapSize;
+      const idle = ms => new Promise(r => setTimeout(r, ms)); await idle(1500);
+      const tabs = {}; for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info']) { showTab('map'); await idle(400); const a = performance.now(); showTab(t); await new Promise(r => requestAnimationFrame(r)); tabs[t] = Math.round(performance.now() - a);
+        if (t === 'trk') { while (!S._t3dDone && performance.now() - a < 30000) await idle(20); tabs.trk3d = Math.round(S._t3dDone - a); } }
+      const col = k => S.sig[k] ? S.sig[k].col.replace(/^.*: /, '') : null, g0 = S.grid.t[0];
+      const heaps = []; for (let k = 0; k < 3; k++) { await runAnalysis(); window.gc(); heaps.push(performance.memory.usedJSHeapSize / 1048576); }
+      return { ta, heap: (m1 - m0) / 1048576, hz: S.grid.hz, N: S.grid.N, nSig: Object.keys(S.sig).length, map: ['eas', 'aoa', 'radalt', 'sysmode'].map(col),
+        nTO: S.ev.TO.length, nLD: S.ev.LD.length, tLO: S.ev.TO[0] ? S.ev.TO[0].pts.L.t - g0 : NaN, tTD: S.ev.LD[0] ? S.ev.LD[0].pts.D.t - g0 : NaN, tabs, heaps,
+        qual: S.quality ? S.quality.filter(q => q.status === '경고' || q.status === '주의').map(q => q.sig || q.item) : [] };
+    });
+    real.dataMB = await page.evaluate(DATA_MB); real.size = info.size; real.cols = info.cols; real.gen = info; real.errs = errs;
+    await page.close(); fs.rmSync(file);
+  }
   await browser.close();
   console.log('■ 성능·부하·메모리');
   console.log('  길이  파일(MB)  공통시간축          분석(s)  자료 배열(MB)  이착륙   탭 그리기(ms)');
@@ -77,6 +100,15 @@ function writeLong(file, hours) {
     ok(`${r.h} h: 탭마다 화면 바뀜 3 s 안`, Object.entries(r.tabs).every(([k, v]) => k === 'trk3d' || v < 3000), JSON.stringify(r.tabs));
     ok(`${r.h} h: 3D 경로까지 5 s 안 (그래픽 카드 없는 소프트웨어 렌더링)`, r.tabs.trk3d < 5000, `${r.tabs.trk3d} ms`);
   }
+  { const r = real, I = r.gen;
+    console.log(`  실제형 12 h 비행 1회: 파일 ${(r.size / 1048576).toFixed(0)} MB · 열 ${r.cols}개 · 신호 ${r.nSig}개 · ${r.hz} Hz × ${r.N} · 분석 ${(r.ta / 1000).toFixed(1)} s · 자료 배열 ${r.dataMB.toFixed(0)} MB · 탭 ${Object.entries(r.tabs).map(([k, v]) => `${k} ${v}`).join(', ')} ms`);
+    ok('실제형 12 h: JS 오류 없음', r.errs.length === 0, r.errs.join(' | '));
+    ok('실제형 12 h: 열 자동 판단 (ADS 1 Airspeed · ADS 1_AOA · RALT_alitu · SYS_MODE)', JSON.stringify(r.map) === JSON.stringify(['ADS 1 Airspeed', 'ADS 1_AOA', 'RALT_alitu', 'SYS_MODE']), JSON.stringify(r.map));
+    ok('실제형 12 h: 이륙 1 · 접지 1, 이륙·접지 시각 = 생성값 ± 0.2 s', r.nTO === 1 && r.nLD === 1 && Math.abs(r.tLO - I.tLO) <= 0.2 && Math.abs(r.tTD - I.tTD) <= 0.2, `${r.nTO}/${r.nLD}, 이륙 ${r.tLO.toFixed(2)} (${I.tLO.toFixed(2)}), 접지 ${r.tTD.toFixed(2)} (${I.tTD.toFixed(2)})`);
+    ok('실제형 12 h: 분석 60 s 안', r.ta < 60000, `${(r.ta / 1000).toFixed(1)} s`);
+    ok('실제형 12 h: 탭마다 화면 바뀜 3 s 안', Object.entries(r.tabs).every(([k, v]) => k === 'trk3d' || v < 3000), JSON.stringify(r.tabs));
+    ok('실제형 12 h: 분석 3회 반복 JS 힙 증가 < 10%', (r.heaps[2] - r.heaps[0]) / r.heaps[0] < 0.1, r.heaps.map(x => x.toFixed(0)).join(' → ') + ' MB');
+  }
   const a = scal[0], z = scal[scal.length - 1];
   ok(`확장성: 12 h 분석 시간 ≤ 1 h 의 ${(z.h / a.h * 1.5).toFixed(0)}배 (선형의 1.5배 이내)`, z.ta <= a.ta * z.h / a.h * 1.5, `${(a.ta / 1000).toFixed(1)} s → ${(z.ta / 1000).toFixed(1)} s`);
   const L = z.leak;
@@ -86,7 +118,7 @@ function writeLong(file, hours) {
   for (const x of results) console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.info ? '  (' + x.info + ')' : ''}`);
   const fail = results.filter(x => !x.ok).length;
   console.log(`\n합계: ${results.length - fail} 통과 / ${fail} 실패`);
-  fs.writeFileSync(path.join(__dirname, 'out', 'perf.json'), JSON.stringify(scal.map(({ errs, ...r }) => r), null, 1));
+  fs.writeFileSync(path.join(__dirname, 'out', 'perf.json'), JSON.stringify({ scal: scal.map(({ errs, ...r }) => r), real: (({ errs, ...r }) => r)(real) }, null, 1));
   fs.rmSync(TMP, { recursive: true, force: true });
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.29.0';
+const APP_VERSION = '0.29.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1259,6 +1259,7 @@ async function applyProfile(p) {
 const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [-20, 1500], gs: [-20, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
   wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1], cas: [-20, 1500], tas: [-20, 2500], mach: [-0.05, 5], aoa: [-90, 90], aos: [-90, 90],
   pitch: [-90, 90], roll: [-180, 180], hdg: [-180, 360], vs: [-200, 200], nz: [-10, 15], oat: [-90, 80] };
+const CIRCULAR = new Set(['hdg', 'wdir', 'roll', 'lon', 'trk']);
 function computeQuality() {
   const rows = [], g = S.grid, V = g.v, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
   for (const [k, s] of Object.entries(S.sig)) {
@@ -1285,12 +1286,14 @@ function computeQuality() {
     // 튐: 앞뒤로 크게 튀었다가 돌아오는 점 (차분의 상위 1% 크기의 10배 넘게)
     let spikes = 0, spikeAt = NaN;
     if (s.kind === 'cont' && n > 20) {
+      // 방위·풍향·롤각·경도는 한 바퀴 도는 값: 359.9° → 0.1° 는 0.2° 차이 (튐 아님, v0.29)
+      const dif = CIRCULAR.has(k) ? (p, q) => ((p - q + 540) % 360) - 180 : (p, q) => p - q;
       const st = Math.max(1, Math.floor(n / 20000)), ds = [];
-      for (let i = 1; i < n; i += st) ds.push(Math.abs(Y[i] - Y[i - 1]));
+      for (let i = 1; i < n; i += st) ds.push(Math.abs(dif(Y[i], Y[i - 1])));
       ds.sort((a, b) => a - b);
       const thr = 10 * (ds[Math.floor(ds.length * 0.99)] || ds[ds.length - 1] || 0);
       if (thr > 0) for (let i = 1; i < n - 1; i++) {
-        const a = Y[i] - Y[i - 1], b = Y[i + 1] - Y[i];
+        const a = dif(Y[i], Y[i - 1]), b = dif(Y[i + 1], Y[i]);
         if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b)) { spikes++; if (!isFinite(spikeAt)) spikeAt = T[i]; }
       }
     }

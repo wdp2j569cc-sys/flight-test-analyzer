@@ -4,12 +4,14 @@
  * 정해진 씨앗(FTA_SEED)으로 무작위로 FTA_SOAK_N 번(기본 1500) 하고, 5 번마다 멈춰서 불변 조건을 확인한다.
  *  ① JS 오류 없음  ② 보이는 2D 그림마다: 자료가 있는 선 수 ≤ 실제로 그려진 선 수 (= 선이 사라지지 않음)
  *  ③ 2D 그림에 WebGL 그림판 없음  ④ 다시 그리기가 멈춘 채 남지 않음(busy)  ⑤ 끝에 메모리·DOM 이 크게 늘지 않음
- * 자료: 1시간(50 Hz, 이착륙 8회) 가상 비행. 실패하면 씨앗·몇 번째 조작·직전 조작 10개를 남겨 그대로 다시 재현할 수 있다. */
+ * 자료: 기본 = 실제형 12시간 비행 1회(열 64개, 20/10/5/1 Hz, tests/longflight.js, FTA_SOAK_H 로 길이).
+ *       FTA_SOAK_DATA=pattern 이면 예전 자료(430 s 장주 비행을 FTA_SOAK_H 시간만큼, 50 Hz 13열). 실패하면 씨앗·몇 번째 조작·직전 조작 10개를 남겨 그대로 다시 재현할 수 있다. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const { makeFlight, clock } = require('../cases');
 const ROOT = path.resolve(__dirname, '..', '..'), URL = 'file://' + (process.env.FTA_HTML ? path.resolve(process.env.FTA_HTML) : path.join(ROOT, 'index.html'));
-const N = +process.env.FTA_SOAK_N || 1500, SEED = +process.env.FTA_SEED || 20261204, HOURS = +process.env.FTA_SOAK_H || 1;
+const N = +process.env.FTA_SOAK_N || 1500, SEED = +process.env.FTA_SEED || 20261204, DATA = process.env.FTA_SOAK_DATA || 'real', HOURS = +process.env.FTA_SOAK_H || (DATA === 'real' ? 12 : 1);
+const { writeLongFlight } = require('../longflight');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fta-soak-'));
 
 function writeLong(file, hours) {
@@ -65,7 +67,7 @@ const CHECK = () => {
 };
 
 (async () => {
-  const file = path.join(TMP, 'soak.csv'), nFl = writeLong(file, HOURS);
+  const file = path.join(TMP, 'soak.csv'), nFl = DATA === 'real' ? (writeLongFlight(file, HOURS), 1) : writeLong(file, HOURS);
   const browser = await chromium.launch({ args: ['--js-flags=--expose-gc'] });
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
   const errs = []; page.on('pageerror', e => errs.push(`${e.message}${(e.stack || '').split('\n').slice(1, 3).map(x => ' ' + x.trim().replace(/^.*\//, '')).join('')}`));
@@ -143,7 +145,7 @@ const CHECK = () => {
   const dg = await page.evaluate(() => typeof DIAG === 'undefined' ? null : DIAG);
   await browser.close();
   const sec = (Date.now() - t0) / 1000;
-  console.log(`\n장시간 무작위 조작: 자료 ${HOURS} h(이착륙 ${nFl}회), 씨앗 ${SEED}, 조작 ${N}회, ${sec.toFixed(0)} s`);
+  console.log(`\n장시간 무작위 조작: 자료 ${DATA === 'real' ? '실제형 ' : '장주 반복 '}${HOURS} h(이착륙 ${nFl}회, ${(fs.statSync(file).size / 1048576).toFixed(0)} MB), 씨앗 ${SEED}, 조작 ${N}회, ${sec.toFixed(0)} s`);
   console.log('  조작 종류: ' + Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', '));
   if (process.env.FTA_SOAK_DIAG) console.log('  DOM 그림별:', Object.keys(m1.by).map(k => `${k} ${m0.by[k] ?? '-'}→${m1.by[k]}`).join(', '));
   console.log(`  메모리: JS 힙 ${m0.heap.toFixed(0)} → ${m1.heap.toFixed(0)} MB, DOM ${m0.dom} → ${m1.dom}, 그림 ${m0.plots} → ${m1.plots}`);
