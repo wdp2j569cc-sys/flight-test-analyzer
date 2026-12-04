@@ -1233,6 +1233,33 @@ function checkCore(r, opt = {}) {
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
+  cur = '48 모드 분석 속도: 중앙값(quickselect) = 정렬 결과 · 같은 조건이면 계산 재사용 · 설정·이벤트가 바뀌면 다시 계산';
+  {
+    const base = makeFlight({ extra: true }), csv = base.head + '\n' + base.rows.map(([, r]) => r).join('\n') + '\n';
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async (csv) => { localStorage.clear(); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
+      const o = {};
+      // ① 무작위 배열(중복·음수 포함, 길이 1~2001) 300 개: maNth = 정렬했을 때 같은 자리 값
+      let bad = 0, seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let t = 0; t < 300; t++) { const m = 1 + Math.floor(R() * 2001), v = new Float64Array(m + 5); for (let i = 0; i < m; i++) v[i] = Math.round((R() - 0.5) * (t % 3 ? 1000 : 6)); const srt = Array.from(v.subarray(0, m)).sort((p, q) => p - q), k = Math.floor(R() * m); if (maNth(v, m, k) !== srt[k]) bad++; }
+      o.nth = bad;
+      // ② 같은 조건 = 같은 결과 객체(재사용), 안정 시간 바꾸면 새로, 되돌리면 다시 같은 값
+      showTab('mode'); await sleep(300); const c1 = maCompute(MA.kind), c2 = maCompute(MA.kind);
+      const s0 = S.cfg.maSettle; S.cfg.maSettle = (+s0 || 0) + 3; const c3 = maCompute(MA.kind); S.cfg.maSettle = s0;
+      o.cache = [c1 === c2, c3 !== c1, maCompute(MA.kind) === c1];
+      // ③ 이벤트를 다시 계산하면 새로 계산
+      computeEvents(); o.ev = maCompute(MA.kind) !== c1;
+      // ④ 유지 성능(중앙값 기준) 값이 구간 값을 직접 정렬한 중앙값과 같음
+      const k = MA.keys.find(x => !MA_ANGLE.has(x)), sg = c1.segs.find(x => x.st[k] && x.st[k].hold && x.st[k].hold.by === '중앙값');
+      if (sg) { const a2 = sg.a + Math.round((+S.cfg.maSettle || 0) / S.grid.dt), Y = S.grid.v[k], v = []; for (let i = a2; i <= sg.b; i++) if (isFinite(Y[i])) v.push(Y[i]); v.sort((p, q) => p - q); o.med = sg.st[k].hold.ref === v[v.length >> 1]; } else o.med = 'no seg';
+      return o; }, csv);
+    is('quickselect 300 개 배열 모두 정렬 결과와 같음', r.nth, 0);
+    is('같은 조건 재사용 · 안정 시간 바꾸면 새로 · 되돌리면 재사용', r.cache, [true, true, true]);
+    is('이벤트를 다시 계산하면 모드 분석도 새로', r.ev, true);
+    is('유지 성능 기준 중앙값 = 직접 정렬한 중앙값', r.med, true);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);

@@ -61,6 +61,16 @@ function maSegStat(k, a, b) {
   Object.assign(r, maHold(k, a, b));
   return r;
 }
+/* 앞 m 개 중 정렬했을 때 k 번째 값 (quickselect, 평균 O(m), v 의 순서는 바뀜) */
+function maNth(v, m, k) {
+  let lo = 0, hi = m - 1;
+  while (hi > lo) {
+    const x = v[(lo + hi) >> 1]; let i = lo, j = hi;
+    while (i <= j) { while (v[i] < x) i++; while (v[j] > x) j--; if (i <= j) { const t = v[i]; v[i] = v[j]; v[j] = t; i++; j--; } }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else return v[k];
+  }
+  return v[k];
+}
 /* 유지 성능: 진입 후 안정 시간(maSettle) 뒤부터, 목표 = 명령 신호(명령 추종 짝) 또는 그 구간 중앙값 */
 function maHold(k, a, b) {
   const g = S.grid, Y = g.v[k], ang = MA_ANGLE.has(k), a2 = a + Math.round((+S.cfg.maSettle || 0) / g.dt);
@@ -68,10 +78,10 @@ function maHold(k, a, b) {
   const cmd = maCmdOf(k), C = cmd ? g.v[cmd] : null, band = maBand(k);
   let ref = NaN;
   if (!C) {
-    const v = []; for (let i = a2; i <= b; i++) if (isFinite(Y[i])) v.push(Y[i]);
-    if (!v.length) return { hold: null };
-    if (ang) { let sx = 0, sy = 0; for (const x of v) { sx += Math.cos(x * Math.PI / 180); sy += Math.sin(x * Math.PI / 180); } ref = Math.atan2(sy, sx) * 180 / Math.PI; }
-    else { v.sort((p, q) => p - q); ref = v[v.length >> 1]; }
+    const v = new Float64Array(b - a2 + 1); let m = 0; for (let i = a2; i <= b; i++) if (isFinite(Y[i])) v[m++] = Y[i];
+    if (!m) return { hold: null };
+    if (ang) { let sx = 0, sy = 0; for (let j = 0; j < m; j++) { sx += Math.cos(v[j] * Math.PI / 180); sy += Math.sin(v[j] * Math.PI / 180); } ref = Math.atan2(sy, sx) * 180 / Math.PI; }
+    else ref = maNth(v, m, m >> 1);       // 정렬했을 때 m>>1 번째 값 (전체 정렬 없이, v0.29.2)
   }
   let n = 0, e2 = 0, emax = 0, inb = 0;
   for (let i = a2; i <= b; i++) {
@@ -118,12 +128,17 @@ function maXte(a, b) {
 function maRange() { const sel = $('#maRange'); return sel ? fillRangeSel(sel) : { a: 0, b: S.grid.N - 1 }; }
 function maCompute(kind, R = maRange()) {
   const keys = maKeys(), out = [];
+  // 같은 분석 결과·같은 구간·같은 신호·같은 설정이면 지난 계산을 그대로 (탭을 다시 열 때 12시간 자료 1.9 s → 0, v0.29.2)
+  const P = typeof trackPairs === 'function' ? trackPairs().map(x => x.act + '>' + x.cmd).join(',') : '';
+  const sig = [kind, R.a, R.b, keys.join(','), S.cfg.maSettle, S.cfg.holdAlt, S.cfg.holdSpd, S.cfg.holdAng, P].join('|');
+  const E = S.ev || S.grid; E._maC = E._maC || {};       // 이벤트를 다시 계산하면(공중·지상 바뀜) 새로 계산
+  if (E._maC[sig]) return E._maC[sig];
   for (const sg of maSegs(kind)) {
     const a = Math.max(sg.a, R.a), b = Math.min(sg.b, R.b); if (b <= a) continue;
     const st = {}; for (const k of keys) st[k] = maSegStat(k, a, b);
     out.push({ val: sg.val, a, b, t0: S.grid.t[a], t1: S.grid.t[b], dur: (b - a + 1) * S.grid.dt, st, xte: maXte(a, b) });
   }
-  return { kind, keys, segs: out, R };
+  return (E._maC[sig] = { kind, keys, segs: out, R });
 }
 /* 모드별 합계: 시간 가중 평균, 전체 최소·최대, 유지 오차 RMS(구간 RMS 를 시간 가중), 소모량·소모율 */
 function maByMode(C) {
