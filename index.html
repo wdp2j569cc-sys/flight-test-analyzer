@@ -156,6 +156,15 @@
   .axeds { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
   .axed { display:flex; flex-wrap:wrap; align-items:center; gap:4px; font-size:12px; }
   .axlab { color:var(--mu); font-weight:600; min-width:92px; }
+  .seqbar { display:flex; height:12px; border-radius:4px; overflow:hidden; margin:2px 0 8px; }
+  .seqbar span { min-width:1px; }
+  .seqT tr.seq-pre td, .seqT tr.seq-post td { opacity:.55; }
+  .seqT tr.seqev td { background:var(--sel); font-size:12px; }
+  .seqT tr[data-t] { cursor:pointer; }
+  .axrow { display:flex; align-items:flex-start; gap:8px; padding:3px 0; border-top:1px dashed var(--line); }
+  .axrow:first-child { border-top:0; }
+  .axno { flex:0 0 auto; font-size:11px; font-weight:700; color:var(--mu); background:var(--sel); border-radius:6px; padding:2px 6px; margin-top:2px; }
+  .axsides { display:flex; flex-direction:column; gap:3px; flex:1; min-width:0; }
   .chip { display:inline-flex; align-items:center; gap:2px; background:var(--sel); color:var(--text); border-radius:12px; padding:1px 4px 1px 9px; font-size:12px; }
   .chip button { border:0; background:none; color:var(--mu); cursor:pointer; font-size:13px; line-height:1; padding:0 3px; border-radius:8px; }
   .chip button:hover { background:var(--hover); color:var(--bad); }
@@ -300,7 +309,7 @@
     <div class="card"><h2>비행조종방식</h2><div id="ovModes"></div></div>
   </div>
   <div class="card"><h2>비행별 요약 <span class="hint">(이륙 ~ 접지 동안 최대값 · 상승/강하율은 1 초 앞뒤 고도 차로)</span> <button class="btn sub" id="ovFlCopy" style="float:right">표 복사</button></h2><div id="ovFlights" style="overflow:auto"></div></div>
-  <div class="card"><h2>체계모드 <span class="hint">(모드별 시작 · 종료 · 유지 시간)</span></h2><div id="ovSys"></div></div>
+  <div class="card"><h2>체계모드 <span class="hint">(비행 시작부터 종료까지 수행한 순서 · 시각)</span></h2><div id="ovSys"></div></div>
   <div class="grid2">
     <div class="card"><h2>시험점 · 메모 <span class="hint">(타임라인의 ＋ 시험점 / 시간 그래프에서 추가)</span></h2><div id="ovMarks"></div></div>
     <div class="card"><h2>데이터 품질</h2><div id="ovQuality"></div></div>
@@ -465,7 +474,7 @@
       </div>
       <button class="btn" id="tsDraw" style="width:100%">다시 그리기</button>
     </div>
-    <div class="fill"><div class="card"><div id="tsCursor" style="margin-bottom:6px"></div><div id="tsHint" class="hint"></div><div id="tsPlot" class="plot"></div></div><div class="card" id="tsStats"></div></div>
+    <div class="fill"><div class="card"><div id="tsAxEd" class="axeds"></div><div id="tsCursor" style="margin-bottom:6px"></div><div id="tsHint" class="hint"></div><div id="tsPlot" class="plot"></div></div><div class="card" id="tsStats"></div></div>
   </div>
 </section>
 
@@ -493,7 +502,7 @@
         <div class="card fill"><div id="trkPlot" class="plot" style="height:600px"></div></div>
         <div class="card fill"><div id="trk3d" class="plot" style="height:600px"></div></div>
       </div>
-      <div class="card"><div id="trkProf" class="plot" style="height:380px"></div></div>
+      <div class="card"><div id="prAxEd" class="axeds" title="고도 프로필에 함께 그릴 신호 — 왼쪽 = 고도와 같은 눈금, 오른쪽 = 따로 눈금"></div><div id="trkProf" class="plot" style="height:380px"></div></div>
     </div>
   </div>
 </section>
@@ -539,7 +548,7 @@
   <div class="card"><h2>이착륙 바람 — 정풍 · 측풍 성분 <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
     <div id="evtWind" class="plot" style="height:380px"></div><div id="evtWindTbl" style="overflow:auto;margin-top:6px"></div></div>
   <div class="card"><div id="evtTrk" class="plot" style="height:440px"></div></div>
-  <div class="card"><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
+  <div class="card"><div id="evtAxEd" class="axeds"></div><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
   <div class="card">
     <h2>접지점 분산 <span class="hint">(모든 착륙의 시단 거리·중심선 편차 — 평균·σ·2σ·목표 상자 안 비율)</span> <button class="btn sub" id="tdCopy" style="float:right">표 복사</button></h2>
     <div><div style="min-width:0"><div id="tdBox" style="overflow:auto"></div>

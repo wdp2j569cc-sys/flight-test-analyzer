@@ -109,6 +109,16 @@ async function scenario(browser, theme) {
   await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); await page.click('#evtWindCopy'); }
     ok('이착륙 경로·높이 그림', await page.evaluate(() => $('#evtProf').data.length > 3)); ok('이착륙 바람 그림·표', await page.evaluate(() => $('#evtWind').data.length > 0 && !!$('#evtWindTable'))); });
   await S('세로축 0 부터 끄기·켜기', async () => { await tab('map'); await page.evaluate(() => { for (const d of $$('details.fs')) d.open = true; }); for (let k = 0; k < 2; k++) { await page.click('[data-cfg=yZero]'); await wait(300); } await tab('ts'); await wait(300); });
+  await S('왼쪽·오른쪽 세로축 편집기 (시간 그래프·이착륙·고도 프로필·개요): 넣기 · 빼기 · 새 칸', async () => {
+    const add = async (sel) => { const v = await page.$$eval(`${sel} option`, o => o.map(x => x.value).filter(Boolean)); if (v.length) { await page.selectOption(sel, v[v.length - 1]); await wait(400); } return v.length; };
+    await tab('ts'); await wait(300);
+    ok('시간 그래프 편집기 칸 줄 있음', (await page.$$('#tsAxEd .axrow')).length > 0);
+    await add('#tsAxEd [data-add="0|R"]'); await add('#tsAxEd [data-add="0|L"]'); await add('#tsAxEd [data-addrow]');
+    const rm = await page.$('#tsAxEd [data-rm] >> nth=-1'); if (rm) { await rm.click(); await wait(400); }
+    await tab('evt'); await wait(400); await add('#evtAxEd [data-add="0|R"]'); const er = await page.$('#evtAxEd [data-rm] >> nth=-1'); if (er) { await er.click(); await wait(400); }
+    await tab('trk'); await wait(400); await add('#prAxEd [data-add="0|R"]'); ok('고도 프로필 오른쪽 축', await page.evaluate(() => !!$('#trkProf').layout.yaxis2));
+    await tab('ov'); await wait(400); await add('#ovAxEd [data-add="0|R"]');
+  });
   await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
     await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
   });

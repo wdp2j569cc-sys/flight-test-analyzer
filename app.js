@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.26.0';
+const APP_VERSION = '0.27.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -99,7 +99,7 @@ const S = {
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
   cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))),
   modeNames: loadLS('fta.modeNames', {}),
-  panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null),
+  panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null),
   tsSel: null, tsModeSel: null, tsRange: null,
 };
 
@@ -906,9 +906,19 @@ function sysModeHtml(maxRows = 300, bars = true) {
     M.values.map(v => { const x = M.stat[v]; return `<tr><td>${sw(v)}${esc(sysModeName(v))}</td>${bars ? `<td style="width:26%"><div style="height:7px;border-radius:4px;background:${sysColor(v)};width:${Math.max(2, 100 * x.tot / tot)}%"></div></td>` : ''}
       <td class="num">${hms(x.tot, 0)}</td><td class="num">${f(100 * x.tot / tot, 1)}%</td><td class="num">${x.n}</td><td>${fmtT(x.t0)}</td><td>${fmtT(x.t1)}</td></tr>`; }).join('') +
     `<tr><th>합계</th>${bars ? '<th></th>' : ''}<th class="num">${hms(M.tot, 0)}</th><th class="num">100%</th><th class="num">${M.segs.length}</th><th>${fmtT(M.t0)}</th><th>${fmtT(M.t1)}</th></tr></table>`;
-  const rows = M.segs.slice(0, maxRows);
-  const seg = `<table><tr><th class="num">#</th><th>체계모드</th><th>시작</th><th>종료</th><th class="num">유지 시간</th><th class="num">전체 대비</th></tr>` +
-    rows.map((g, i) => `<tr data-t="${g.t0}"><td class="num">${i + 1}</td><td>${sw(g.v)}${esc(sysModeName(g.v))}</td><td>${fmtT(g.t0)}</td><td>${fmtT(g.t1)}</td><td class="num">${hms(g.t1 - g.t0, 1)}</td><td class="num">${f(100 * (g.t1 - g.t0) / tot, 1)}%</td></tr>`).join('') + '</table>' +
+  // 순서표 (v0.27): 비행 시작(첫 이륙)부터 비행 종료(마지막 접지)까지 수행한 순서대로 + 이륙·착륙 시각을 사이에 끼움. 경과 = 비행 시작 기준
+  const rows = M.segs.slice(0, maxRows), TO = S.ev ? S.ev.TO.filter(e => e.pts.L) : [], LD = S.ev ? S.ev.LD.filter(e => e.pts.D) : [];
+  const fs = TO.length ? TO[0].pts.L.t : NaN, fe = LD.length ? LD[LD.length - 1].pts.D.t : NaN;
+  const el = t => isFinite(fs) ? `T${t < fs ? '−' : '+'}${hms(Math.abs(t - fs), 0)}` : '-';
+  const where = g => !isFinite(fs) ? '' : g.t1 <= fs ? 'pre' : isFinite(fe) && g.t0 >= fe ? 'post' : 'fl';
+  const evs = [...TO.map(e => ({ t: e.pts.L.t, txt: `▲ 이륙 #${e.k}${e === TO[0] ? ' — 비행 시작' : ''}`, c: '#e8710a' })), ...LD.map(e => ({ t: e.pts.D.t, txt: `▼ 접지 #${e.k}${e === LD[LD.length - 1] ? ' — 비행 종료' : ''}`, c: '#d93025' }))].sort((a, b) => a.t - b.t);
+  const seq = []; let ei = 0;       // 이벤트 행은 그 시각이 든 모드 구간 바로 뒤
+  while (ei < evs.length && rows.length && evs[ei].t < rows[0].t0) seq.push({ ev: evs[ei++] });
+  rows.forEach((g, i) => { seq.push({ g, i }); const nx = rows[i + 1] ? rows[i + 1].t0 : Infinity; while (ei < evs.length && evs[ei].t < nx) seq.push({ ev: evs[ei++] }); });
+  const strip = `<div class="seqbar" title="체계모드 순서 (가로 = 시간)">` + M.segs.map(g => `<span style="flex:${Math.max(1e-3, g.t1 - g.t0)};background:${sysColor(g.v)}" title="${esc(sysModeName(g.v))} ${fmtT(g.t0)} ~ ${fmtT(g.t1)}"></span>`).join('') + '</div>';
+  const seg = (bars ? strip : '') + `<table class="seqT"><tr><th class="num">순서</th><th>체계모드</th><th>시작</th><th>종료</th><th class="num">유지 시간</th><th class="num">전체 대비</th><th class="num" title="비행 시작(첫 이륙) 기준 경과 시간">비행 경과</th></tr>` +
+    seq.map(r => r.ev ? `<tr class="seqev"><td></td><td colspan="2" style="color:${r.ev.c};font-weight:600">${r.ev.txt}</td><td>${fmtT(r.ev.t)}</td><td></td><td></td><td class="num">${el(r.ev.t)}</td></tr>`
+      : `<tr data-t="${r.g.t0}" class="seq-${where(r.g)}"><td class="num">${r.i + 1}</td><td>${sw(r.g.v)}${esc(sysModeName(r.g.v))}</td><td>${fmtT(r.g.t0)}</td><td>${fmtT(r.g.t1)}</td><td class="num">${hms(r.g.t1 - r.g.t0, 1)}</td><td class="num">${f(100 * (r.g.t1 - r.g.t0) / tot, 1)}%</td><td class="num">${el(r.g.t0)}</td></tr>`).join('') + '</table>' +
     (M.segs.length > rows.length ? `<div class="hint">구간이 많아 처음 ${rows.length}개만 보입니다 (전체 ${M.segs.length}개).</div>` : '');
   return { sum, seg, M };
 }
@@ -1209,7 +1219,7 @@ function currentProfile(name) {
   cfgFromUI();
   const cfg = Object.assign({}, S.cfg); delete cfg.enc;
   return { type: 'flight-test-analyzer-profile', name, appVersion: APP_VERSION, saved: new Date().toISOString(),
-    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes };
+    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes, evtLay: S.evtLay, prAxes: S.prAxes };
 }
 function profiles() { return loadLS('fta.profiles', {}); }
 function renderProfileUI() {
@@ -1232,6 +1242,9 @@ async function applyProfile(p) {
   if (p.xTop && XTOP_NAME[p.xTop] !== undefined) { S.xTop = p.xTop; saveLS('fta.xTop', S.xTop); }
   if (p.ovAxes) { S.ovAxes = lr(p.ovAxes); saveLS('fta.ovAxes', S.ovAxes); }
   if (p.xyAxes) { S.xyAxes = lr(p.xyAxes); saveLS('fta.xyAxes', S.xyAxes); }
+  if (p.prAxes) { S.prAxes = lr(p.prAxes); saveLS('fta.prAxes', S.prAxes); }
+  if (p.evtLay && typeof p.evtLay === 'object') { S.evtLay = Object.fromEntries(Object.entries(p.evtLay).filter(([, v]) => Array.isArray(v) && AX_LIST.includes(v[1]))
+    .map(([k, v]) => [String(k), [Math.max(1, Math.min(16, Math.round(+v[0]) || 1)), v[1]]])); saveLS('fta.evtLay', S.evtLay); }
   if (p.name) saveLS('fta.profileCur', p.name);
   cfgToUI();
   if (S.files.length) {
@@ -1409,7 +1422,7 @@ async function makeReport() {
       : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
     ${tdReportHtml()}
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
-    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 유지 시간</h3>${sysRep.sum}<h3>체계모드 구간 (시작 · 종료)</h3>${sysRep.seg}` : ''}
+    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작 ~ 종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
     ${modeReportHtml()}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<h3>주요 지점 값</h3>${x.pts}${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분')}${fig(x.map, '구간 위치 (지도)')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
@@ -1651,6 +1664,9 @@ async function runAnalysis() {
 /* ---------- 그래프 공통 ---------- */
 /* 시간 표시: elapsed = 경과 초, hms = 경과 시:분:초, clock = 시각 */
 const tx = t => (S.cfg.timeDisp === 'clock' ? (t + S.cfg.tOffset) * 1000 : S.cfg.timeDisp === 'hms' ? (t - S.t0) * 1000 : t - S.t0);
+/* 그림에 지금 보이는 시간 구간 (확대한 상태면 그 구간, 아니면 null) */
+function shownRange(div) { const sp = div && div._sp; if (!sp || !div._fullLayout) return null; const r = div._fullLayout.xaxis.range.map(fromTx).sort((a, b) => a - b);
+  return isFinite(r[0]) && isFinite(r[1]) && (r[0] > sp.tAll[0] + 1e-6 || r[1] < sp.tAll[1] - 1e-6) ? r : null; }
 function fromTx(x) {
   if (S.cfg.timeDisp === 'elapsed') return +x + S.t0;
   let ms = x;
@@ -1729,12 +1745,15 @@ function eventMarks(only) {
 function note(div, t) { Plotly.purge(div); div._spBound = div._lbBound = false; div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* ===== 시간 그래프: 시간 = 가로축(아래, 위 보조 눈금 선택), 칸마다 왼쪽·오른쪽 세로축 여러 개 ===== */
-const PARAM_COLORS = ['#0a84ff', '#ff9f0a', '#30b0c7', '#ff375f', '#5e5ce6', '#34c759', '#bf5af2', '#a2845e', '#64d2ff', '#ffd60a'];
+// 흰 바탕·검은 바탕 모두에서 잘 보이는 색만 (v0.27: 연한 하늘색·노랑 → 청록·황토로), 이웃한 색은 색상이 멀게
+const PARAM_COLORS = ['#0a84ff', '#e8710a', '#12a4af', '#e0245e', '#5e5ce6', '#2e9e44', '#b04fe0', '#8d6e63', '#c99a00', '#7a8691'];
 const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4,
   wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6, sysmode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 };
 const DEFAULT_AXIS = { alt_msl: 'L1', alt_wgs: 'L1', eas: 'R1', cas: 'R1', tas: 'R1', gs: 'R1', gs_n: 'R1', gs_e: 'R1', radalt: 'L1', vs: 'R1', aoa: 'L1', aos: 'L1', pitch: 'R1', roll: 'R1',
   hdg: 'L1', nz: 'R1', wow_n: 'L1', wow_l: 'L1', wow_r: 'L1', brake: 'R1', mode: 'L1', sysmode: 'R1', mach: 'L1', oat: 'R1', rpm: 'L1', trq: 'R1', thr: 'R2', elev: 'L1', ail: 'L1', rud: 'L1', lat: 'L1', lon: 'R1', time2: 'L1' };
+/* 이착륙 탭 시간 그래프 기본 배치: 키 → [칸, 축] (6 칸 = 시단 거리·편차, 따로 붙음) */
+const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'L1'], vs: [2, 'R1'], pitch: [3, 'L1'], aoa: [3, 'R1'], wow_n: [4, 'L1'], wow_l: [4, 'L1'], wow_r: [4, 'L1'], brake: [4, 'R1'], mode: [5, 'L1'] };
 /* 보기 템플릿: 신호·칸·축을 한 번에 */
 const TS_TEMPLATES = {
   '기본': { sel: ['alt_msl', 'eas', 'gs', 'radalt', 'vs', 'aoa', 'aos', 'pitch', 'roll', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode', 'sysmode'], panels: {}, axes: {} },
@@ -1785,9 +1804,10 @@ function spTraces(series, range, byMode) {
   for (const s of series) {
     let a = 0, b = s.T.length;
     if (range) { a = Math.max(0, lowerBound(s.T, range[0]) - 1); b = Math.min(s.T.length, lowerBound(s.T, range[1]) + 1); }
-    const [X, Y, red, R] = decim(s.T, s.Y, a, b, s.gap);
+    const [X, Y0, red, R] = decim(s.T, s.Y, a, b, s.gap);
+    const Y = s.rank ? Array.from(Y0, v => { const i = s.rank.indexOf(v); return i < 0 ? null : i; }) : Y0;
     reduced = reduced || red;
-    const base = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } };
+    const base = { type: X.length > 15000 ? 'scattergl' : 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } , ...(s.rank ? { text: Array.from(Y, i => i === null ? '' : discLabel(s.key, s.rank[i])), hovertemplate: `${esc(s.name)}: %{text}<extra></extra>` } : {}) };
     if (byMode && S.modes && S.sig.mode && s.key !== 'mode') {
       // 선 색 = 그 시각의 조종방식 (같은 축의 신호는 선 모양으로 구분)
       const md = modeAtTimes(R);
@@ -1847,7 +1867,7 @@ function ensureToolbar(div, cursor = false) {
 function labelText(div, pt) {
   const tr = pt.data, m = tr.meta || {};
   if (div._sp) {
-    const t = fromTx(pt.x), v = pt.y;
+    const t = fromTx(pt.x), v = m.key && div._sp.series.find(x => x.key === m.key && x.rank) ? seriesAt(div._sp.series.find(x => x.key === m.key), t) : pt.y;
     return `<b>${esc(m.name || tr.name)}</b> ${sigValTxt(m.key, v)}${m.unit ? ' ' + esc(m.unit) : ''}<br>${fmtT(t)}`;
   }
   const tx_ = pt.text || pt.hovertext;
@@ -1972,7 +1992,8 @@ function stackPlot(div, series, opt = {}) {
   const height = opt.height || Math.max(380, np * (opt.panelHeight || 190) + mt + mb);
   const gap = np > 1 ? Math.min(0.06, 30 / (height - mt - mb)) : 0;
   const shapes = [], ann = [];
-  const layout = { height, margin: { l: 66, r: nR ? 66 : 18, t: mt, b: mb }, showlegend: !!opt.legend, legend: { orientation: 'h', x: 0, y: -0.16 },
+  // 범례는 그래프 위 한 줄 (그래프 안에 두면 선을 가림, v0.27)
+  const layout = { height, margin: { l: 66, r: nR ? 66 : 18, t: mt + (opt.legend ? 22 : 0), b: mb }, showlegend: !!opt.legend, legend: { orientation: 'h', x: 0, xanchor: 'left', y: 1, yanchor: 'bottom', _keep: 1 },
     shapes, annotations: ann, hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'x unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
   let yi = 0, ci = 0;
   const firstY = [], pNice = [];
@@ -1987,13 +2008,16 @@ function stackPlot(div, series, opt = {}) {
       const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
-      const ttl = sers.map(x => (opt.modeColor && x.key !== 'mode' && sers.length > 1 ? DASH_GLYPH[sers.indexOf(x) % 4] + ' ' : '') + x.name).join(' · ') + unit;
+      // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
+      const ttl = sers.map(x => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[sers.indexOf(x) % 4]} ${esc(x.name)}</span>` : esc(x.name)).join(' · ') + unit;
       const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: 10.5, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
       if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
-      if (sers.some(x => x.key === 'mode') && S.modes) { ax.tickmode = 'array'; ax.tickvals = S.modes.values; ax.ticktext = S.modes.values.map(modeName); }
-      else if (sers.some(x => x.key === 'sysmode') && S.sig.sysmode) { const vs = sysModeValues(); ax.tickmode = 'array'; ax.tickvals = vs; ax.ticktext = vs.map(sysModeName); }
+      // 상태 신호(조종방식·체계모드)는 값 대신 순번(0, 1, 2 …)으로 그려 이름 눈금이 고르게 (값이 0·1·10·100 처럼 벌어져도 겹치지 않게, v0.27)
+      const rankAx = (key, vs, nm) => { sers.filter(x => x.key === key).forEach(x => { x.rank = vs; }); ax.tickmode = 'array'; ax.tickvals = vs.map((_, i) => i); ax.ticktext = vs.map(nm); ax.range = [-0.4, Math.max(1, vs.length - 1) + 0.4]; };
+      if (sers.some(x => x.key === 'mode') && S.modes) rankAx('mode', S.modes.values, modeName);
+      else if (sers.some(x => x.key === 'sysmode') && S.sig.sysmode) rankAx('sysmode', sysModeValues(), sysModeName);
       else if (sers.every(x => ['wow_n', 'wow_l', 'wow_r', 'brake'].includes(x.key))) { ax.range = [-0.2, 1.2]; ax.dtick = 1; }
       else if (S.cfg.yZero !== false) { const sc = niceSpan(sers, opt.range); if (sc) { ax._nice = sc; pNice.push(ax); } }
       if (first) ax.overlaying = first; else { first = id; firstY.push(id); }
@@ -2024,9 +2048,15 @@ function stackPlot(div, series, opt = {}) {
         font: { size: 10.5, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
     }
   }
-  for (const e of (opt.events || [])) {
-    shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.3, dash: 'dot' } }, vband(e.t, e.t)));
-    ann.push({ text: e.label, showarrow: false, font: { size: 9.5, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
+  {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
+    const r0 = opt.range || tAll, near = Math.max(1e-9, r0[1] - r0[0]) * 0.022; let lastT = -Infinity, lvl = 0;
+    for (const e of [...(opt.events || [])].sort((a, b) => a.t - b.t)) {
+      shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.3, dash: 'dot' } }, vband(e.t, e.t)));
+      if (opt.evLabels === false) continue;
+      lvl = e.t - lastT < near ? (lvl + 1) % 3 : 0; lastT = e.t;
+      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lvl * 0.2, xanchor: 'right', yanchor: 'top', textangle: -90,
+        bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
+    }
   }
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
@@ -2125,13 +2155,41 @@ function renderTsStats(series, r) {
   $('#tsStatCopy').onclick = () => copyTables(['#tsStatTable']);
 }
 /* 축 편집 칩: model = {L:[키…], R:[키…]} */
-function axisChips(el, model, onChange) {
-  const opts = side => Object.keys(S.sig).filter(k => !model[side].includes(k)).map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}</option>`).join('');
-  el.innerHTML = [['L', '◧ 왼쪽 세로축'], ['R', '◨ 오른쪽 세로축']].map(([sd, nm]) => `<div class="axed"><span class="axlab">${nm}</span>` +
-    model[sd].filter(k => S.sig[k]).map((k, i) => `<span class="chip">${esc(S.sig[k].label)}<button data-rm="${sd}|${i}" title="빼기">×</button></span>`).join('') +
-    `<select data-add="${sd}"><option value="">＋ 추가</option>${opts(sd)}</select></div>`).join('');
-  el.onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [sd, i] = b.dataset.rm.split('|'); model[sd] = model[sd].filter(k => S.sig[k]); model[sd].splice(+i, 1); onChange(); };
-  el.onchange = e => { const s = e.target.closest('[data-add]'); if (!s || !s.value) return; model[s.dataset.add].push(s.value); onChange(); };
+/* 왼쪽·오른쪽 세로축 편집기 (모든 그래프 공통, v0.27): 칸마다 ◧ 왼쪽 / ◨ 오른쪽에 신호를 고르면 바로 그림에 반영.
+   rows = [{ title, L: [키], R: [키] }], cb = { add(행, 'L'|'R', 키), rm(행, 'L'|'R', 키), addRow?(키) }, o.color(키) = 그림의 선 색 */
+function panelAxisEd(el, rows, cb, o = {}) {
+  const opt = ex => Object.keys(S.sig).filter(k => !ex.includes(k)).map(k => `<option value="${esc(k)}">${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
+  const chip = (ri, sd, k) => { const c = o.color && o.color(k);
+    return `<span class="chip"${c ? ` style="box-shadow:inset 3px 0 0 ${c}"` : ''} title="${esc(S.sig[k].col || k)}">${esc(S.sig[k].label)}<button data-rm="${ri}|${sd}|${esc(k)}" title="빼기">×</button></span>`; };
+  const side = (r, ri, sd) => `<div class="axed"><span class="axlab">${sd === 'L' ? '◧ 왼쪽 세로축' : '◨ 오른쪽 세로축'}</span>` + r[sd].filter(k => S.sig[k]).map(k => chip(ri, sd, k)).join('') +
+    `<select data-add="${ri}|${sd}" title="${sd === 'L' ? '왼쪽' : '오른쪽'} 세로축에 신호 넣기 — 고르면 바로 그립니다"><option value="">＋ 추가</option>${opt([...r.L, ...r.R])}</select></div>`;
+  el.innerHTML = rows.map((r, ri) => `<div class="axrow">${r.title ? `<span class="axno">${esc(r.title)}</span>` : ''}<div class="axsides">${side(r, ri, 'L')}${side(r, ri, 'R')}</div></div>`).join('') +
+    (cb.addRow ? `<div class="axed"><span class="axlab">＋ 새 칸</span><select data-addrow="1" title="아래에 새 칸을 만들고 그 왼쪽 세로축에 넣기"><option value="">신호 고르기</option>${opt([])}</select></div>` : '');
+  el.onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [ri, sd, k] = b.dataset.rm.split('|'); cb.rm(+ri, sd, k); };
+  el.onchange = e => { const s = e.target.closest('select'); if (!s || !s.value) return;
+    if (s.dataset.addrow) cb.addRow(s.value); else { const [ri, sd] = s.dataset.add.split('|'); cb.add(+ri, sd, s.value); } };
+}
+/* 한 칸 하나의 축 모델 {L, R} (개요·교차 그래프·고도 프로필) */
+function axisChips(el, model, onChange, o) {
+  panelAxisEd(el, [model], { add: (ri, sd, k) => { model[sd] = model[sd].filter(x => S.sig[x] && x !== k); model[sd === 'L' ? 'R' : 'L'] = model[sd === 'L' ? 'R' : 'L'].filter(x => x !== k); model[sd].push(k); onChange(); },
+    rm: (ri, sd, k) => { model[sd] = model[sd].filter(x => S.sig[x] && x !== k); onChange(); } }, o);
+}
+/* 같은 쪽에서 단위가 같으면 같은 눈금(좌1), 다르면 좌2·좌3 … 로 나눔 */
+function unitAxis(others, sd, k) {
+  const u = S.sig[k] ? S.sig[k].unit || '' : '';
+  const same = others.find(([x, a]) => a[0] === sd && S.sig[x] && (S.sig[x].unit || '') === u);
+  if (same) return same[1];
+  const used = new Set(others.map(([, a]) => a));
+  return [1, 2, 3].map(n => sd + n).find(a => !used.has(a)) || sd + '3';
+}
+/* 칸·축 배치 모델(키 → [칸, 축])을 칸별 편집기로: L = { keys(), pa(k), set(k, p, a), del(k) } */
+function layoutAxisEd(el, L, redraw, color) {
+  const keys = L.keys().filter(k => S.sig[k]);
+  const nums = [...new Set(keys.map(k => L.pa(k)[0]))].sort((a, b) => a - b);
+  const rows = nums.map((p, i) => ({ p, title: `칸 ${i + 1}`, L: keys.filter(k => L.pa(k)[0] === p && L.pa(k)[1][0] === 'L'), R: keys.filter(k => L.pa(k)[0] === p && L.pa(k)[1][0] === 'R') }));
+  const put = (p, sd, k) => { const others = L.keys().filter(x => x !== k && S.sig[x] && L.pa(x)[0] === p).map(x => [x, L.pa(x)[1]]); L.set(k, p, unitAxis(others, sd, k)); redraw(); };
+  panelAxisEd(el, rows, { add: (ri, sd, k) => put(rows[ri].p, sd, k), rm: (ri, sd, k) => { L.del(k); redraw(); },
+    addRow: k => put((nums.length ? Math.max(...nums) : 0) + 1, 'L', k) }, { color });
 }
 /* ---------- 2. 시간 그래프 ---------- */
 function renderTsControls() {
@@ -2172,6 +2230,11 @@ function renderTs() {
   });
   stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint'),
     modeColor: $('#tsModeColor').checked, cursorEl: $('#tsCursor'), xTop: S.xTop });
+  // 그래프 바로 위 칸별 왼쪽·오른쪽 세로축 편집기 (v0.27) — 고르면 바로 다시 그림, 보던 시간 구간은 그대로
+  const colOf = Object.fromEntries(series.map(x => [x.key, x.color]));
+  layoutAxisEd($('#tsAxEd'), { keys: () => S.tsSel, pa: k => [panelOf(k), axisOf(k)],
+    set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); S.panels[k] = Math.min(16, p); S.axes[k] = a; saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes); },
+    del: k => { S.tsSel = S.tsSel.filter(x => x !== k); } }, () => { S.tsRange = shownRange($('#tsPlot')); renderTsControls(); renderTs(); }, k => colOf[k]);
   renderTsStats(series, S.tsRange);
   S.tsRange = null;
 }
@@ -2328,8 +2391,13 @@ function renderTrack() {
   const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, 20000);
   const T = idx.length > 15000 ? 'scattergl' : 'scatter';
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
-  if (altK !== 'radalt' && V.radalt) data.push({ type: T, mode: 'lines', name: S.sig.radalt.label, x: idx.map(i => cd[i - r.a] / 1000), y: idx.map(i => V.radalt[i]),     // 레이더 고도 함께 (v0.26)
-    line: { color: FG(), width: 1.4, dash: 'dot' }, hoverinfo: 'x+y+name' });
+  // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
+  if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
+  const PC = ['#3c4043', '#9334e6', '#e37400', '#129eaf', '#b06000', '#d01884'], prL = S.prAxes.L.filter(k => V[k] && k !== altK), prR = S.prAxes.R.filter(k => V[k] && k !== altK), prCol = {};
+  [...prL, ...prR].forEach((k, j) => { prCol[k] = k === 'radalt' ? FG() : PC[j % PC.length];
+    data.push({ type: T, mode: 'lines', name: S.sig[k].label + (prR.includes(k) ? ' (오른쪽 축)' : ''), x: idx.map(i => cd[i - r.a] / 1000), y: idx.map(i => V[k][i]), yaxis: prR.includes(k) ? 'y2' : 'y',
+      line: { color: prCol[k], width: 1.4, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
+  axisChips($('#prAxEd'), S.prAxes, () => { saveLS('fta.prAxes', S.prAxes); renderTrack(); }, { color: k => prCol[k] });
   const defs = { R: ['활주시작', 'triangle-up', '#188038'], L: ['이륙', 'diamond', '#e8710a'], C: ['이륙완료', 'star', '#f9ab00'], A: ['접근 기준높이', 'triangle-down', '#a142f4'], D: ['접지', 'x', '#d93025'], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
     const ps = evs.map(e => e.pts[k]).filter(p => p && p.i >= r.a && p.i <= r.b);
@@ -2339,8 +2407,9 @@ function renderTrack() {
   if (altK === 'alt_msl' || altK === 'alt_wgs') airspaces().filter(a => a.check).forEach((a, i) => { const L = asLimits(a), col = asColor(a, i);
     for (const [z, nm] of [[L.hi, '상한'], [L.lo, '하한']]) if (isFinite(z)) { asShapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z, y1: z, line: { color: col, width: 1.5, dash: 'dash' } });
       asAnn.push({ xref: 'paper', x: 1, y: z, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`, font: { size: 10, color: col } }); } });
-  drawPlot($('#trkProf'), data, { margin: { l: 70, r: 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
-    legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: S.sig[altK].label + (altK !== 'radalt' && V.radalt ? ' · 레이더 고도' : '') + ' (m)' }, rangemode: 'tozero' } });
+  drawPlot($('#trkProf'), data, { margin: { l: 70, r: prR.length ? 70 : 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
+    legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: [altK, ...prL].map(k => S.sig[k].label + ((S.sig[k].unit || 'm') === 'm' ? '' : ` [${S.sig[k].unit}]`)).join(' · ') + ' (m)' }, rangemode: 'tozero' },
+    ...(prR.length ? { yaxis2: { overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero', title: { text: prR.map(k => S.sig[k].label + (S.sig[k].unit ? ` [${S.sig[k].unit}]` : '')).join(' · ') } } } : {}) });
   renderAsCheck();
 }
 /* ---------- 교차 그래프 (X-Y) ---------- */
@@ -2626,9 +2695,9 @@ function renderEvt() {
     drawPlot($('#evtTrk'), tr, lay);
   } else note($('#evtTrk'), '위도·경도 없음');
   // 시간 그래프
-  const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'L1'], vs: [2, 'R1'], pitch: [3, 'L1'], aoa: [3, 'R1'], wow_n: [4, 'L1'], wow_l: [4, 'L1'], wow_r: [4, 'L1'], brake: [4, 'R1'], mode: [5, 'L1'] };
-  const keysTs = Object.keys(EVT_LAYOUT).filter(k => S.sig[k]);
-  const series = keysTs.map(k => Object.assign(sigSeries(k, 'raw', range), { panel: EVT_LAYOUT[k][0], axis: EVT_LAYOUT[k][1] }));
+  const LAY = S.evtLay || EVT_LAYOUT;      // 칸·축 배치: 그래프 위 편집기로 바꿈 (v0.27, 저장됨)
+  const keysTs = Object.keys(LAY).filter(k => S.sig[k]);
+  const series = keysTs.map(k => Object.assign(sigSeries(k, 'raw', range), { panel: LAY[k][0], axis: LAY[k][1] }));
   const T = g.t.subarray(i0, i1 + 1);
   if (G && g.v.lat) {
     const pos = Array.from(T, (_, j) => rwyPos(G, g.v.lat[i0 + j], g.v.lon[i0 + j], e.dir));
@@ -2640,6 +2709,9 @@ function renderEvt() {
   }
   $('#evtTs')._cur = {};
   stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
+  { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
+    layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(16, p), ax]; }, del: k => { delete edit()[k]; } },
+      () => { saveLS('fta.evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }
   renderSideProfile(e, i0, i1);
   renderEvtWind(e, i0, i1);
 }
@@ -2970,11 +3042,12 @@ function renderOverview() {
   // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
   if (!S.ovAxes) S.ovAxes = { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, a) => S.sig[k] && a.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 };
   if (!S.ovAxes.ra && S.sig.radalt) { if (!S.ovAxes.L.includes('radalt') && !S.ovAxes.R.includes('radalt')) S.ovAxes.L.push('radalt'); S.ovAxes.ra = 1; saveLS('fta.ovAxes', S.ovAxes); }     // v0.26: 레이더 고도 함께
-  axisChips($('#ovAxEd'), S.ovAxes, () => { saveLS('fta.ovAxes', S.ovAxes); renderOverview(); });
   const range = [g.t[a], g.t[b]];
-  const ser = [];
-  for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach((k, j) => ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: sd + '1' })));
-  stackPlot($('#ovAlt'), ser, { height: 460, bands: !S.sig.sysmode, sysBands: !!S.sig.sysmode, events: eventMarks(), range: S.view ? range : null, legend: true });
+  const ser = [], put = [];
+  for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach(k => { const ax = unitAxis(put, sd, k); put.push([k, ax]); ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: ax })); });   // 단위가 다르면 좌2·우2 눈금
+  // v0.27: 배경 = 체계모드만 (조종방식 띠·이벤트 이름 글씨 없음, 이벤트는 점선만)
+  stackPlot($('#ovAlt'), ser, { height: 460, bands: false, sysBands: !!S.sig.sysmode, events: eventMarks(), evLabels: false, range: S.view ? range : null, legend: true });
+  { const colOf = Object.fromEntries(ser.map(x => [x.key, x.color])); axisChips($('#ovAxEd'), S.ovAxes, () => { saveLS('fta.ovAxes', S.ovAxes); renderOverview(); }, { color: k => colOf[k] }); }
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
@@ -2992,8 +3065,8 @@ function renderOverview() {
   { const FH = flightSummaryHtml(); $('#ovFlights').innerHTML = FH || '<div class="hint">이륙이 없습니다 (지상 시험이거나 공중에서 시작한 자료).</div>'; $('#ovFlCopy').hidden = !FH; }
   // 체계모드: 모드별 유지 시간 + 구간별 시작·종료
   const SH = sysModeHtml();
-  $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)} ~ ${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 구간 끝 = 다음 모드가 시작한 시각. 구간 행을 누르면 그 시각으로 커서가 갑니다.</div>
-    <div class="grid2" style="gap:14px"><div>${SH.sum}</div><div style="max-height:320px;overflow:auto">${SH.seg}</div></div>` : '<div class="hint">체계모드 열이 없습니다.</div>';
+  $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)} ~ ${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 위에서 아래로 = 수행한 순서, 비행 경과 = 첫 이륙(비행 시작) 기준. 흐린 행 = 비행 전·후. 행을 누르면 그 시각으로 커서가 갑니다.</div>
+    <div style="max-height:420px;overflow:auto">${SH.seg}</div><details style="margin-top:8px"><summary>모드별 합계 (유지 시간 · 횟수)</summary>${SH.sum}</details>` : '<div class="hint">체계모드 열이 없습니다.</div>';
   renderMarks();
   // 품질
   if (Q) {
