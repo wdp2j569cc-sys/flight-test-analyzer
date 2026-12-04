@@ -81,8 +81,7 @@ function writeLong(file, hours) {
       const col = k => S.sig[k] ? S.sig[k].col.replace(/^.*: /, '') : null, g0 = S.grid.t[0];
       const heaps = []; for (let k = 0; k < 3; k++) { await runAnalysis(); window.gc(); heaps.push(performance.memory.usedJSHeapSize / 1048576); }
       return { ta, heap: (m1 - m0) / 1048576, hz: S.grid.hz, N: S.grid.N, nSig: Object.keys(S.sig).length, map: ['eas', 'aoa', 'radalt', 'sysmode'].map(col),
-        nTO: S.ev.TO.length, nLD: S.ev.LD.length, tLO: S.ev.TO[0] ? S.ev.TO[0].pts.L.t - g0 : NaN, tTD: S.ev.LD[0] ? S.ev.LD[0].pts.D.t - g0 : NaN, tabs, heaps,
-        qual: S.quality ? S.quality.filter(q => q.status === '경고' || q.status === '주의').map(q => q.sig || q.item) : [] };
+        nTO: S.ev.TO.length, nLD: S.ev.LD.length, tLO: S.ev.TO[0] ? S.ev.TO[0].pts.L.t - g0 : NaN, tTD: S.ev.LD[0] ? S.ev.LD[0].pts.D.t - g0 : NaN, tabs, heaps };
     });
     real.dataMB = await page.evaluate(DATA_MB); real.size = info.size; real.cols = info.cols; real.gen = info; real.errs = errs;
     await page.close(); fs.rmSync(file);
