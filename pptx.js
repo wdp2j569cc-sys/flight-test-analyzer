@@ -144,6 +144,7 @@ function setFonts(o, px) {
 function figTraces(data, px) {               // 점 이름표·색 막대 글자 (자료 배열은 복사하지 않음)
   return data.map(t => {
     const c = Object.assign({}, t);
+    if (c.type === 'scattergl') c.type = 'scatter';     // 내보내는 그림은 WebGL 없이 (GPU 없는 PC·SVG 에서도 그려지게, v0.27.1)
     for (const k of ['textfont', 'insidetextfont', 'outsidetextfont']) if (c[k]) c[k] = Object.assign({}, c[k], { size: px });
     if (c.colorbar) { c.colorbar = JSON.parse(JSON.stringify(c.colorbar)); setFonts(c.colorbar, px); }
     if (c.marker && c.marker.colorbar) { c.marker = Object.assign({}, c.marker, { colorbar: JSON.parse(JSON.stringify(c.marker.colorbar)) }); setFonts(c.marker.colorbar, px); }

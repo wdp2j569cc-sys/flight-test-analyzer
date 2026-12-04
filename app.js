@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.27.0';
+const APP_VERSION = '0.27.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -2388,14 +2388,15 @@ function renderTrack() {
   // ③ 고도 프로필 (가로 = 이동 거리)
   if (!alt || !V.gs) { note($('#trkProf'), '고도·GS 열이 있어야 그립니다.'); return; }
   clearNote($('#trkProf'));
-  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, 20000);
+  const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, S.prAxes && S.prAxes.R.some(k => V[k]) ? 8000 : 20000);     // 오른쪽 보조 축이 있으면 WebGL 없이 (v0.27.1)
   const T = idx.length > 15000 ? 'scattergl' : 'scatter';
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
   // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
   if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
   const PC = ['#3c4043', '#9334e6', '#e37400', '#129eaf', '#b06000', '#d01884'], prL = S.prAxes.L.filter(k => V[k] && k !== altK), prR = S.prAxes.R.filter(k => V[k] && k !== altK), prCol = {};
+  const idx2 = stepIdx(r.a, r.b, 6000);     // 더 그리는 선은 WebGL 없이 (보조 축과 WebGL 을 같이 쓰면 다시 그릴 때 셰이더 오류, v0.27.1)
   [...prL, ...prR].forEach((k, j) => { prCol[k] = k === 'radalt' ? FG() : PC[j % PC.length];
-    data.push({ type: T, mode: 'lines', name: S.sig[k].label + (prR.includes(k) ? ' (오른쪽 축)' : ''), x: idx.map(i => cd[i - r.a] / 1000), y: idx.map(i => V[k][i]), yaxis: prR.includes(k) ? 'y2' : 'y',
+    data.push({ type: 'scatter', mode: 'lines', name: S.sig[k].label + (prR.includes(k) ? ' (오른쪽 축)' : ''), x: idx2.map(i => cd[i - r.a] / 1000), y: idx2.map(i => V[k][i]), yaxis: prR.includes(k) ? 'y2' : 'y',
       line: { color: prCol[k], width: 1.4, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
   axisChips($('#prAxEd'), S.prAxes, () => { saveLS('fta.prAxes', S.prAxes); renderTrack(); }, { color: k => prCol[k] });
   const defs = { R: ['활주시작', 'triangle-up', '#188038'], L: ['이륙', 'diamond', '#e8710a'], C: ['이륙완료', 'star', '#f9ab00'], A: ['접근 기준높이', 'triangle-down', '#a142f4'], D: ['접지', 'x', '#d93025'], E: ['착륙활주 끝', 'square', FG()] };

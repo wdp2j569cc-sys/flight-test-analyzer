@@ -1108,6 +1108,7 @@ function checkCore(r, opt = {}) {
       const t0 = $('#tsPlot').data.find(t => t.meta && t.meta.key === 'sysmode'); o.hov = t0 ? [t0.y.every(v => v === null || (v >= 0 && v <= 4)), t0.text.includes('임무')] : null;
       // 프로파일로 저장된 이착륙 배치 받기 (잘못된 축은 버림)
       await applyProfile({ evtLay: { gs: [2, 'R1'], bad: [1, 'X9'], aoa: [99, 'L2'] } }); o.prf = S.evtLay;
+      o.gl = figTraces([{ type: 'scattergl', x: [1], y: [1] }, { type: 'scatter' }], 9).map(t => t.type);
       return o; }, csv);
     is('경로 그림(개요·비행경로·이착륙)에 글씨 없음', r.path, [0, 0, 0]);
     is('개요 고도-속도: 조종방식 띠 0, 체계모드 띠 5, 이벤트 이름 글씨 0, 이벤트 점선 있음', r.ov, [0, 5, 0, true]);
@@ -1131,6 +1132,7 @@ function checkCore(r, opt = {}) {
     is('한 축에 여럿이면 축 제목 이름마다 선 색', r.ttl, true);
     is('칩마다 선 색 표시', r.chip, true);
     is('프로파일의 이착륙 배치 받기 (잘못된 축 버림, 칸 1~16)', r.prf, { gs: [2, 'R1'], aoa: [16, 'L2'] });
+    is('내보내는 그림은 WebGL 없이 (scattergl → scatter, v0.27.1)', r.gl, ['scatter', 'scatter']);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
