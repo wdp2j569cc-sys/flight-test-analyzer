@@ -241,7 +241,7 @@ async function scenario(browser, theme) {
     const r = await page.evaluate(() => [S.ev.TO.length, S.ev.LD.length, Math.round(S.ev.TO[0].rollGS), S.files.map(F => F.src ? F.src.kind : 'csv').join(','), S.ev.TO[0].rollUsed, +(S.ev.TO[0].pts.R.t - S.t0).toFixed(2), +(S.ev.TO[0].pts.L.t - S.t0).toFixed(2), S.cfg.rollRef, S.cfg.atoMode, S.cfg.rollGs, S.cfg.brakeRel, unref(S.map.gs) && unref(S.map.gs).h, S.umap.gs, unref(S.map.brake) && unref(S.map.brake).h]);
     ok('섞어 연 파일로 이착륙 1/1, 지상활주 ≈ 401 m, 종류 csv·xlsx·xls', r[0] === 1 && r[1] === 1 && Math.abs(r[2] - 401) <= 2 && r[3] === 'csv,xlsx,xls', JSON.stringify(r));
     await tab('icd'); await page.setInputFiles('#icdFile', path.join(XD, 'icd_tables.xlsx'));
-    await page.waitForFunction(() => ICD.dict && ICD.dict.list.length === 3012, null, { timeout: 60000 });
+    await page.waitForFunction(() => ICD.dict && ICD.dict.list.length === 3012 && ICD.dict.files[0].name === 'icd_tables.xlsx' && !ICD.busy, null, { timeout: 60000 });
     await page.setInputFiles('#icdFile', path.join(XD, 'icd_tables.xls'));
     await page.waitForFunction(() => ICD.dict && ICD.dict.list.length === 3012 && ICD.dict.files[0].name === 'icd_tables.xls', null, { timeout: 60000 });
     await tab('map'); await page.setInputFiles('#file', path.join(XD, 'html_table.xls')); await page.waitForFunction(() => S.files.some(F => /html_table/.test(F.name)), null, { timeout: 30000 });

@@ -1256,6 +1256,12 @@ function checkCore(r, opt = {}) {
     is('이착륙 바람 그림을 지워도 탭 갔다 오면 다시 그림', r.evt, [true, true]);
     is('모드 분석 탭 없음', r.noMode, [false, false]);
     is('품질·분석 정보 탭: 조종방식 이름표·시각표·시간 그림', [r.info[0] > 0, r.info[1], r.info[2]], [true, true, true]);
+    // ICD 파일을 읽는 중에 또 넣으면 끝난 뒤 이어서 읽음 (예전엔 두 번째 파일을 말없이 무시 — CI E2E 에서 발견, v0.31.1)
+    const XD = path.join(FIX, 'excel'), icdF = ['icd_tables.xlsx', 'icd_tables.xls'].map(n => b64(path.join(XD, n)));
+    const q = await pg.evaluate(async F => { const mk = ([n, b]) => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n);
+      const p1 = icdOpen([mk(F[0])]), p2 = icdOpen([mk(F[1])]); await Promise.all([p1, p2]);
+      return [ICD.dict && ICD.dict.list.length, ICD.dict && ICD.dict.files[0].name, ICD.busy]; }, icdF);
+    is('ICD 를 읽는 중에 다른 파일을 넣으면 이어서 읽음 (나중 파일이 사전)', q, [3012, 'icd_tables.xls', false]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 

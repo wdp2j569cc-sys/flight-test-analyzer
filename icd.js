@@ -79,12 +79,13 @@ const icdStr = x => x === null || x === undefined ? '' : (x instanceof Date ? x.
 function delimOf(line) { const c = { '\t': 0, ',': 0, ';': 0, '|': 0 }; for (const ch of line) if (ch in c) c[ch]++; return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
 
 async function icdOpen(fileList) {
-  if (ICD.busy) return;
-  const files = [...fileList];
+  const files = [...fileList];                       // 읽는 중에 또 넣으면 앞 파일이 끝난 뒤 이어서 읽음 (예전엔 말없이 무시, v0.31.1)
   let json = files.find(f => /\.json$/i.test(f.name));
   if (!json && files.length === 1 && !/\.(accdb|mdb|accde|mde|csv|tsv|txt)$/i.test(files[0].name) && /^\s*\{/.test(await files[0].slice(0, 64).text())) json = files[0];   // 확장자 없는 사전 파일
+  for (let w = 0; ICD.busy && w < 6000; w++) await sleep(50);
+  if (ICD.busy) { icdMsg('앞 파일을 아직 읽고 있습니다. 끝난 뒤 다시 넣어 주세요.', 'err'); return; }
   if (json) return icdImportJson(json);
-  ICD.busy = true;
+  ICD.busy = true;                                   // 기다림 뒤 await 없이 바로 잡음
   try {
     ICD.files = []; ICD.tables = [];
     for (const file of files) {
