@@ -260,7 +260,7 @@ async function makeDeck(kind = 'pptx') {
     if (sel.altspd) { showTab('ov'); await sleep(400); const im = await pic('#ovAlt', 1600, 820); if (im) add({ title: '고도 · 속도', sub: '가로 = 시간 · 배경색 = 비행조종방식', img: im }, 'alt_speed'); }
     if (sel.ts) { showTab('ts'); await sleep(500); const im = await pic('#tsPlot', 1600, 840); if (im) add({ title: '시간 그래프', img: im }, 'timeseries'); }
     if (sel.modes && S.modes) {
-      showTab('mode'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(400);
+      showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(400);
       const im = await pic('#modeGantt', 1600, 820);
       const M = S.modes, totM = M.values.reduce((a, v) => a + M.stat[v].tot, 0) || 1;
       const table = { head: ['조종방식', '사용 시간', '비율'], rows: M.values.map(v => [modeName(v), hms(M.stat[v].tot, 1), f(M.stat[v].tot / totM * 100, 1) + ' %']), num: [0, 1, 1], widths: [0.5, 0.3, 0.2] };
@@ -272,7 +272,7 @@ async function makeDeck(kind = 'pptx') {
         $('#evtSel').value = v; renderEvt(); await sleep(400);
         const nm = e.type === 'to' ? `이륙 #${e.k}` : `착륙 #${e.k}`;
         const P = e.pts, rows = e.type === 'to'
-          ? [['브레이크 해제 / 활주 시작', fmtT(P.R.t)], ['이륙 (모든 바퀴 공중)', fmtT(P.L.t)], ['지상활주 거리', f(e.rollGS, 1) + ' m'], ['지상활주 시간', f(e.rollT, 2) + ' s'],
+          ? [['브레이크 해제 / 이륙 시작', fmtT(P.R.t)], ['이륙 (모든 바퀴 공중)', fmtT(P.L.t)], ['지상활주 거리', f(e.rollGS, 1) + ' m'], ['지상활주 시간', f(e.rollT, 2) + ' s'],
               ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
           : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
               ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];

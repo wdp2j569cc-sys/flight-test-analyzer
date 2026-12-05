@@ -79,7 +79,7 @@ const CHECK = () => {
   await page.waitForFunction(() => S.files.length === 1, null, { timeout: 120000 });
   await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 180000 });
   const R = rng(SEED), pick = a => a[Math.floor(R() * a.length)], ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const TABS = ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info'];
+  const TABS = ['ov', 'ts', 'trk', 'xy', 'evt', 'info'];
   const tab = t => page.click(`#tabs button[data-tab=${t}]`);
   for (const t of TABS) { await tab(t); await page.waitForTimeout(300); }      // 한 바퀴 돌고 기준 메모리
   await tab('ov'); await page.waitForTimeout(500);

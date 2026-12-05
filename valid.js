@@ -27,7 +27,7 @@ function eventUnc(e) {
   const P1 = isTO ? Pw : sigPeriod('gs');
   const v0 = ms(p0 && p0.gs), v1 = ms(p1 && p1.gs);
   const roll = [
-    [`시작 시각 분해능 (${isTO ? '활주 시작' : '접지'} 신호 주기 ${f(P0 || dt, 3)} s × ${f(v0, 1)} m/s)`, (P0 || dt) * v0 / SQ12],
+    [`시작 시각 분해능 (${isTO ? '이륙 시작' : '접지'} 신호 주기 ${f(P0 || dt, 3)} s × ${f(v0, 1)} m/s)`, (P0 || dt) * v0 / SQ12],
     [`끝 시각 분해능 (${isTO ? 'WOW' : 'GS'} 주기 ${f(P1 || dt, 3)} s × ${f(v1, 1)} m/s)`, (P1 || dt) * v1 / SQ12],
     [`공통 시간축 간격 ${f(dt, 3)} s (양 끝)`, Math.hypot(v0, v1) * dt / SQ12],
     [`GS 센서 정확도 ${f(c.uGs, 2)} km/h × ${f(e.rollT, 1)} s`, c.uGs / 3.6 * (isFinite(e.rollT) ? e.rollT : 0)],
@@ -74,7 +74,7 @@ const CFG_LABEL = {
   tUnit: '숫자 시간 단위', tOffset: '시각 보정(초)', dayAlign: '자정 넘김 자동 맞춤', concatSame: '같은 열 구성 파일 이어 붙이기', tReverse: '시간 역순 샘플 정리',
   gridHz: '공통 시간축(Hz, 0 = 자동)', maxGap: '보간 최대 공백(초)', dedupe: '같은 값 반복 제외',
   wowGround: 'WOW 접지 값', debounce: '상태 변화 유지시간(초)', rollGs: 'GS 기준값(km/h)', toRef: '이륙완료 높이 기준', toHeight: '이륙완료 높이(m)', ldHeight: '착륙 접근 기준 높이(m)',
-  stopGs: '착륙활주 끝 GS(km/h)', sinkWin: '접지 강하율 구간(초)', rollRef: '지상활주 시작 기준', brakeRel: '브레이크 해제 값', atoMode: '자동이륙 방식 값', tdRef: '접지 판정',
+  stopGs: '착륙활주 끝 GS(km/h)', sinkWin: '접지 강하율 구간(초)', sinkCaution: '강하율 주의(m/s)', sinkWarn: '강하율 경고(m/s)', nzHard: '하드랜딩 의심 nz(g)', fullStopGs: '완전 정지 GS(km/h)', rollRef: '지상활주 시작 기준', brakeRel: '브레이크 해제 값', atoMode: '자동이륙 방식 값', tdRef: '접지 판정',
   bounceWin: '바운스 확인 구간(초)', wowGlitch: 'WOW 떨림 무시(초)', bounceMinAir: '바운스 최소 공중시간(초)', gsBridge: 'GS 공백 보간 최대(초)', icdScale: 'ICD LSB·오프셋 적용',
   uGs: 'GS 센서 정확도(km/h, 1σ)', uHt: '높이 센서 정확도(m, 1σ)', uPos: '위치 정확도(m, 1σ)',
 };

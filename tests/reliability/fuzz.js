@@ -71,7 +71,7 @@ function mangle(F) {
         if (S.modes) { const tot = S.modes.values.reduce((a, v) => a + S.modes.stat[v].tot, 0); chk(tot <= (g.t[g.N - 1] - g.t[0]) + 2 * g.dt + 1e-6, '조종방식 시간 합 ≤ 자료 길이'); }
         chk(S.quality && Array.isArray(S.quality.rows), '품질 점검');
         // 화면도 그려 봄
-        for (const t of ['ov', 'ts', 'trk', 'evt', 'mode', 'info']) showTab(t);
+        for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info']) showTab(t);
         return { m, ev: true, bad };
       }, { txt, RUNWAYS });
       const dt = Date.now() - t0; if (dt > 20000) slow++;

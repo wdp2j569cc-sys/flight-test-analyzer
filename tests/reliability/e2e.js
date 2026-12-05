@@ -122,23 +122,27 @@ async function scenario(browser, theme) {
   await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
     await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
   });
-  await S('모드 분석: 조종방식·체계모드 · 구간 · 신호 칩 · 그림 신호 · 행 · 구간 확대 · 복사 · CSV', async () => {
-    await tab('mode'); await wait(400);
-    for (const k of ['sysmode', 'mode']) { const b = await page.$(`#maKind button[data-kind=${k}]:not([disabled])`); if (b) { await b.click(); await wait(300); } }
-    for (const v of await page.$$eval('#maRange option', o => o.map(x => x.value))) { await page.selectOption('#maRange', v); await wait(200); }
-    if (await page.$('#maSigs input')) { await page.click('#maSigs input'); await wait(200); await page.click('#maSigs input'); await wait(200); }
-    const opt = await page.$$eval('#maPlotSig option', o => o.map(x => x.value)); if (opt[1]) { await page.selectOption('#maPlotSig', opt[1]); await wait(300); }
-    await page.fill('[data-cfg=maSettle]', '5'); await page.dispatchEvent('[data-cfg=maSettle]', 'change'); await wait(300);
-    if (await page.$('#maSumTable tr[data-maval]')) { await page.click('#maSumTable tr[data-maval] >> nth=-1'); await wait(300); }
-    await page.click('#maCopy'); const n = await dl(() => page.click('#maCsv')); ok('모드 분석 CSV > 100 B', n > 100);
-    await tab('mode'); await wait(300); if (await page.$('#maDetail tr[data-maseg]')) await page.click('#maDetail tr[data-maseg]');
+  await S('시간 그래프: 시간 구간 · 조종방식 구간 · 전체', async () => {
+    await tab('ts'); await wait(400);
+    await page.fill('#tsT0', '60'); await page.fill('#tsT1', '+00:03:00'); await page.click('#tsRangeGo'); await wait(400);
+    await page.fill('#tsT1', 'zz'); await page.press('#tsT1', 'Enter'); await wait(200);
+    for (const v of (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean).slice(0, 6)) { await page.selectOption('#tsSeg', v); await wait(300); }
+    await page.uncheck('#tsSegOnly'); const v1 = (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean)[0]; if (v1) { await page.selectOption('#tsSeg', v1); await wait(300); }
+    await page.check('#tsSegOnly'); await page.click('#tsRangeAll'); await wait(400);
   });
-  await S('비행조종방식: 구간 · 짧은 구간 · 이름 · 복사', async () => {
-    await tab('mode'); await wait(400);
+  await S('교차 그래프: 깊이(Z) 3D · 색 구분 · 2D 로', async () => {
+    await tab('xy'); await wait(400);
+    const zs = (await page.$$eval('#xyZ option', o => o.map(x => x.value))).filter(Boolean);
+    if (zs[0]) { await page.selectOption('#xyZ', zs[zs.length > 2 ? 2 : 0]); await wait(800);
+      for (const v of ['phase', 'time', 'mode']) { await page.check(`input[name=xyColor][value=${v}]`); await wait(400); }
+      await page.check('#xyLines'); await wait(400); await page.uncheck('#xyLines'); await wait(300);
+      await tab('ts'); await wait(200); await tab('xy'); await wait(800); await page.selectOption('#xyZ', ''); await wait(500); }
+  });
+  await S('비행조종방식(품질·분석 정보 탭): 구간 · 짧은 구간 · 이름 · 복사', async () => {
+    await tab('info'); await wait(400);
     for (const v of await page.$$eval('#mtRange option', o => o.map(x => x.value))) { await page.selectOption('#mtRange', v); await wait(200); }
     await page.fill('#mtMin', '5'); await page.dispatchEvent('#mtMin', 'change'); await page.click('#mtCopy');
     if (await page.$('[data-mname]')) { await page.fill('[data-mname]', '수동'); await page.dispatchEvent('[data-mname]', 'change'); await wait(300); }
-    if (await page.$('#modeSegs tr.click')) await page.click('#modeSegs tr.click');
   });
   await S('품질 · 분석 기록 저장/열기', async () => {
     await tab('info'); await wait(300);
@@ -222,7 +226,7 @@ async function scenario(browser, theme) {
   });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {
-    for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'mode', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }
+    for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }
   });
   await S('CSV + Excel(.xlsx·.xls) 섞어 열기 → 분석', async () => {
     await tab('map'); await page.click('#btnClear');

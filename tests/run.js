@@ -516,7 +516,7 @@ function checkCore(r, opt = {}) {
     near('이륙 지상활주 U (따로 계산한 값과 같음)', p.U[0], toU, 1e-9);
     near('착륙 지상활주 U (따로 계산한 값과 같음)', p.U[2], ldU, 1e-9);
     near('이륙·접지 시각 U = 2 × 0.02/√12', p.U[1], 2 * 0.02 / s12, 1e-6);
-    near('강하율 U = 2 × √2 × 0.15 / 2 s', p.U[4], 2 * Math.SQRT2 * 0.15 / 2, 1e-9);
+    near('강하율 U = 2 × √2 × 0.15 / 1 s (v0.31 구간 1 s)', p.U[4], 2 * Math.SQRT2 * 0.15 / 1, 1e-9);
     is('U 가 참값을 덮음 (|이륙 거리 − 400| ≤ U, |착륙 거리 − 참값| ≤ U)', [Math.abs(r.rollDist - X.rollDist) <= p.U[0], Math.abs(r.ldRollDist - X.ldRollDist) <= p.U[2]], [true, true]);
     is('GS 적분 ↔ 직선거리 일치 · 경고 없음', [p.chk, p.notes], [true, []]);
     is('상세 표에 불확도 행', p.rows >= 6, true);
@@ -710,7 +710,7 @@ function checkCore(r, opt = {}) {
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); await pg.goto(URL);
     await pg.evaluate(async () => { (localStorage.clear(), VAULT._testClear()); $('#btnSample').click(); await new Promise(r => { const w = () => S.files.length === 2 ? r() : setTimeout(w, 30); w(); }); await runAnalysis(); });
     const yr = id => pg.evaluate(id => { const L = $(id)._fullLayout; return { x: L.xaxis.range.map(String), y: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).map(k => L[k].range.map(v => +(+v).toFixed(3))), fixed: Object.keys(L).filter(k => /^yaxis\d*$/.test(k)).every(k => L[k].fixedrange) }; }, id);
-    for (const [tab, id] of [['ts', '#tsPlot'], ['ov', '#ovAlt'], ['evt', '#evtTs'], ['mode', '#modeGantt']]) {
+    for (const [tab, id] of [['ts', '#tsPlot'], ['ov', '#ovAlt'], ['evt', '#evtTs'], ['info', '#modeGantt']]) {
       await pg.evaluate(t => { setView(null); showTab(t); }, tab); await pg.waitForTimeout(900);
       await pg.$eval(id, e => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
       const b0 = await yr(id), box = await pg.$eval(id, e => { const qs = [...e.querySelectorAll('.nsewdrag')].map(x => x.getBoundingClientRect()).filter(q => q.y > 0 && q.y + q.height < innerHeight); const q = qs[qs.length >> 1]; return { x: q.x + q.width * 0.4, y: q.y + q.height * 0.3 }; });
@@ -836,7 +836,7 @@ function checkCore(r, opt = {}) {
       cleanCfg(migrateCfg({ cfgVer: 4, modeTable: '0x10 내 점검\n0x20 노브' })).modeTable, (() => { localStorage.setItem('fta.cfg', JSON.stringify({ cfgVer: 4, modeTable: '0x20 A' })); return 1; })()]);
     await pg.reload(); const c2 = await pg.evaluate(() => [S.cfg.modeTable, S.cfg.cfgVer]); await pg.close();
     is('직접 고친 이름표(예전 설정)에 0x10 점검 추가 / 새 설정·이미 있으면 그대로', c.slice(0, 3), ['0x10 점검\n0x20 내 이름', '0x20 내 이름', '0x10 내 점검\n0x20 노브']);
-    is('저장된 예전 설정을 열면 0x10 추가, 설정 버전 5', c2, ['0x10 점검\n0x20 A', 5]);
+    is('저장된 예전 설정을 열면 0x10 추가, 설정 버전 6', c2, ['0x10 점검\n0x20 A', 6]);
   }
 
   cur = '40 범례 그래프 안(왼쪽·오른쪽 위) · 개요 경로에 조종방식 이름 · 고도-속도에 체계모드 · 활주로(등록 없으면 활주 경로로 추정) 경로·이착륙 그림에';
@@ -917,7 +917,7 @@ function checkCore(r, opt = {}) {
     is('개요 비행별 요약: 1회 · 이륙 400 m · 착륙 382.64 m · 상승/강하율 · 최대 고도 · 표', r.fs, [1, true, true, true, true, true, 2]);
     is('열 지정 준비 표시: 6개 모두 찾음 (✓)', r.ready, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
     is('항목별 시간 열은 접어 두고(전용 시간 열을 쓰는 항목이 있으면 펼침) 체크하면 보임 · 못 찾은 추가 항목은 숨기고 체크하면 보임', [r.hidT, r.showT, r.optHid, r.optShow], [true, true, true, 0]);
-    is('저장된 새 설정(cfgVer 5)은 다시 열어도 이름표 그대로', r.keep, ['0x20 노브\n0x52 자동이륙', 5]);
+    is('저장된 새 설정(cfgVer 6)은 다시 열어도 이름표 그대로', r.keep, ['0x20 노브\n0x52 자동이륙', 6]);
     is('예전 프로파일(cfgVer 없음): 활주로 옮김 · gridHz 10→자동 · tReverse 켬', r.prof, [1, 0, true]);
     is('표시용 설정(시간 표시·지도 투명도)만 바꾸면 재현 확인 일치', r.cmp, [true, 0]);
     is('예전 기록에 없던 설정이 기본값이면 같음', r.cmpOld, true);
@@ -945,7 +945,7 @@ function checkCore(r, opt = {}) {
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
-  cur = '42 모드 분석(체계모드·조종방식) · 유지 성능 · 직선 경로 이탈 · 연료 소모율·체공시간 · 접지점 분산 · 자료 끊김·데이터링크';
+  cur = '42 접지점 분산 · 자료 끊김·데이터링크 (모드 분석 탭은 v0.31 에서 지움)';
   {
     const base = makeFlight(), sysAt = t => t < 20 ? '000' : t < 60 ? '001' : t < 83 ? '010' : t < 395 ? '011' : '100';
     // 연료 100 − t/100 (36 /h), 수신 세기 −40 − 북쪽거리/200, 200~205 s GPS 끊김
@@ -955,52 +955,20 @@ function checkCore(r, opt = {}) {
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
     const r = await pg.evaluate(async ([csv, RW]) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
       const o = { map: [!!S.sig.sysmode, !!S.sig.fuel, !!S.sig.rssi] };
-      showTab('mode'); await sleep(400);
-      o.kinds = $$('#maKind button').map(b => [b.dataset.kind, b.disabled]);
-      $('#maKind button[data-kind=sysmode]').click(); await sleep(300);
-      const C = MA.C, rows = maByMode(C);
-      o.sys = rows.map(x => [sysModeName(x.val), +x.dur.toFixed(1)]);
-      o.sysTable = $$('#maSumTable tr[data-maval]').length;
-      const m = s => C.segs.find(g => sysModeName(g.val) === s);
-      const mis = m('임무'), stA = mis.st.alt_msl;
-      o.missionAlt = [+stA.d.toFixed(1), +stA.max.toFixed(1), stA.hold && +stA.hold.ref.toFixed(1), stA.hold && stA.hold.by];
-      o.missionFuel = +(-3600 * mis.st.fuel.d / mis.dur).toFixed(2);
-      o.xte = mis.xte && [mis.xte.legs >= 1, mis.xte.rms < 1, mis.xte.max < 3];
-      $('#maKind button[data-kind=mode]').click(); await sleep(300);
-      const s4 = MA.C.segs.find(g => g.val === 4);
-      o.m4 = [+s4.st.alt_msl.d.toFixed(0), +s4.st.alt_msl.slope.toFixed(2)];
-      const tr = $('#maSumTable tr[data-maval="3"]'); tr.click(); await sleep(300);
-      o.detail = [$$('#maSegTable tr[data-maseg]').length, $('#maOverlay').data.length, $('#maBoxPlot').data.length];
-      o.endur = maEndurance().map(x => [x.k, +x.rate.toFixed(2), Math.round(x.left / 60)]);
-      o.endurTxt = /남은 양으로 약/.test($('#maEndur').textContent);
-      // 신호 칩 끄기 → 열 줄어듦
-      const n0 = $('#maSumTable tr').cells.length; const cb = $('#maSigs input[data-makey="eas"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300);
-      o.chip = [n0 - $('#maSumTable tr').cells.length, (S.cfg.maKeys || []).includes('eas')];
       showTab('evt'); await sleep(500);
       const D = tdDispersion(); o.td = [D.pts.length, Math.round(D.pts[0].along), Math.abs(D.pts[0].cross) < 1, D.pts[0].inside, +D.inPct.toFixed(0), !!$('#tdTable'), $('#tdPlot').data.length];
       showTab('info'); await sleep(500);
       const L = linkGaps(); const g = L.gaps.find(x => x.k === 'lat');
       o.gcs = L.G.by; o.gap = g ? [+g.dur.toFixed(1), +g.dist.toFixed(1), g.air] : null;
       o.lkPlot = $('#lkPlot').data.map(t => t.name);
-      o.rep = modeReportHtml(); o.rep = [/비행조종방식별 시험 데이터/.test(o.rep), /체계모드별 시험 데이터/.test(o.rep), /소모율/.test(o.rep), /접지점 분산/.test(tdReportHtml())];
+      o.rep = [/접지점 분산/.test(tdReportHtml()), typeof modeReportHtml, typeof maCompute, !!$('#tab-mode'), !!$('#tabs [data-tab=mode]')];
       return o; }, [csv, RUNWAYS]);
     is('연료·수신 세기·체계모드 열 자동 판단', r.map, [true, true, true]);
-    is('모드 종류 둘 다 고를 수 있음', r.kinds, [['mode', false], ['sysmode', false]]);
-    is('체계모드 5개 시간 (20·40·23·312·35 s)', r.sys.map(x => [x[0], Math.abs(x[1] - { 대기: 20, 지상: 40, 이륙: 23, 임무: 312, 착륙: 35 }[x[0]]) < 0.6]), [['대기', true], ['지상', true], ['이륙', true], ['임무', true], ['착륙', true]]);
-    is('체계모드 표 5행', r.sysTable, 5);
-    is('임무 구간 고도: 시작·끝 모두 15 m 높이라 변화 ≈ 0, 최대 450, 유지 목표 = 중앙값 450', [Math.abs(r.missionAlt[0]) < 2, r.missionAlt[1], r.missionAlt[2], r.missionAlt[3]], [true, 450, 450, '중앙값']);
-    is('임무 구간 연료 소모율 36 /h', Math.abs(r.missionFuel - 36) < 0.1, true);
-    is('직선 비행: 직선 1개 이상, 횡오차 RMS < 1 m, 최대 < 3 m', r.xte, [true, true, true]);
-    is('조종방식 4 (강하): 고도 변화 −300 m, 변화율 −3 m/s', [r.m4[0], Math.abs(r.m4[1] + 3) < 0.05], [-300, true]);
-    is('모드 행 누르면 구간 표·겹친 그림·분포 그림', r.detail, [1, 1, 5]);
-    is('연료 평균 소모율 36 /h, 남은 연료로 약 159.5 분', r.endur.map(x => [x[0], Math.abs(x[1] - 36) < 0.1, Math.abs(x[2] - 159.5) < 1]), [['fuel', true, true]]);
-    is('체공시간 문구', r.endurTxt, true);
-    is('신호 칩을 끄면 그 신호 열 2개 빠짐 · 설정에 저장', r.chip, [2, false]);
     is('접지점 분산: 1회, 시단 300 m, 중심선 0, 목표 상자 안 100 %, 표·그림', r.td, [1, 300, true, true, 100, true, 1]);
-    is('지상국 = 첫 활주 시작점', r.gcs, '첫 활주 시작점');
+    is('지상국 = 첫 이륙 시작점', r.gcs, '첫 이륙 시작점');
     is('GPS 5 s 끊김: 길이 ≈ 5.2 s, 지상국 거리 5.2 km, 공중', r.gap && [Math.abs(r.gap[0] - 5.2) < 0.3, Math.abs(r.gap[1] - 5.2) < 0.1, r.gap[2]], [true, true, true]);
     is('수신 세기 대 거리 그림 + 끊김 표시', r.lkPlot, ['데이터링크 수신 세기', '자료 끊김']);
-    is('보고서: 조종방식·체계모드 모드별 표, 소모율, 접지점 분산', r.rep, [true, true, true, true]);
+    is('보고서 접지점 분산 · 모드 분석 탭·함수 없음', r.rep, [true, 'undefined', 'undefined', false, false]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
@@ -1028,7 +996,7 @@ function checkCore(r, opt = {}) {
       o.ts = [pa('radalt') === pa('alt_msl'), ax('radalt') === ax('alt_msl')];
       showTab('evt'); $('#evtSel').value = 'to:0'; renderEvt(); await sleep(600);
       const P = $('#evtProf').data, mk = nm => P.find(t => t.name === nm && t.yaxis === 'y');
-      o.toX = ['활주시작', '이륙', '이륙완료'].map(nm => Math.round(mk(nm).x[0]));
+      o.toX = ['이륙시작', '이륙', '이륙완료'].map(nm => Math.round(mk(nm).x[0]));
       o.toPlan = [P.some(t => t.yaxis === 'y' && t.mode === 'lines' && t.x.length > 50), $('#evtProf').layout.xaxis.range[0] <= 0, Math.abs(mk('이륙').y[0]) < 1];
       const ra = P.find(t => /RA\)/.test(t.name)), ag = P.find(t => /− 지면/.test(t.name));
       o.toH = [!!ra && ra.yaxis === 'y2', !!ag && ag.yaxis === 'y2', Math.round(P.find(t => t.name === '이륙완료' && t.yaxis === 'y2').y[0])];
@@ -1048,7 +1016,7 @@ function checkCore(r, opt = {}) {
     is('시간축을 0.5 s 로 확대해도 세로축 그대로, 선이 그려짐', r.zoom, [true, true]);
     is('"세로축 0 부터" 끄면 자동 범위', r.off, [true, true]);
     is('시간 그래프 기본: 레이더 고도 = 고도와 같은 칸·같은 축', r.ts, [true, true]);
-    is('이륙 경로: 진행 거리(시단 기준) 활주시작 100 → 이륙 501 → 이륙완료 > 이륙 (왼쪽 → 오른쪽)', [r.toX[0], Math.abs(r.toX[1] - Math.round(X.toAlong)) <= 1, r.toX[2] > r.toX[1]], [100, true, true]);
+    is('이륙 경로: 진행 거리(시단 기준) 이륙시작 100 → 이륙 501 → 이륙완료 > 이륙 (왼쪽 → 오른쪽)', [r.toX[0], Math.abs(r.toX[1] - Math.round(X.toAlong)) <= 1, r.toX[2] > r.toX[1]], [100, true, true]);
     is('이륙 평면: 경로 선 · 가로축 0 부터 · 중심선 편차 0', r.toPlan, [true, true, true]);
     is('높이 칸: 레이더 고도 · 고도−지면 둘 다, 이륙완료 높이 15 m', r.toH, [true, true, 15]);
     is('바람(이륙): 기준 방위 0°, 측정 정풍 0·측풍 +30, 공중 추정 정풍 20·측풍 0, TAS−GS 20', [r.windTO[0] % 360, Math.abs(r.windTO[1]) < 0.5, Math.abs(r.windTO[2] - 30) < 0.5, Math.abs(r.windTO[3] - 20) < 1, Math.abs(r.windTO[4]) < 1, Math.abs(r.windTO[5] - 20) < 0.5], [0, true, true, true, true, true]);
@@ -1233,30 +1201,61 @@ function checkCore(r, opt = {}) {
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
-  cur = '48 모드 분석 속도: 중앙값(quickselect) = 정렬 결과 · 같은 조건이면 계산 재사용 · 설정·이벤트가 바뀌면 다시 계산';
+  cur = '51 v0.31 화면: 타임라인 위 · 커서 값 줄 · 시간 그래프 시간 구간·조종방식 구간 · 교차 그래프 Z축(3D) · 탭 갔다 오면 다시 그림 · 모드 분석 탭 없음';
   {
     const base = makeFlight({ extra: true }), csv = base.head + '\n' + base.rows.map(([, r]) => r).join('\n') + '\n';
     const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
     const r = await pg.evaluate(async (csv) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'm.csv')]); S.cfg.runways = []; cfgToUI(); renderMapping(); await runAnalysis();
-      const o = {};
-      // ① 무작위 배열(중복·음수 포함, 길이 1~2001) 300 개: maNth = 정렬했을 때 같은 자리 값
-      let bad = 0, seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let t = 0; t < 300; t++) { const m = 1 + Math.floor(R() * 2001), v = new Float64Array(m + 5); for (let i = 0; i < m; i++) v[i] = Math.round((R() - 0.5) * (t % 3 ? 1000 : 6)); const srt = Array.from(v.subarray(0, m)).sort((p, q) => p - q), k = Math.floor(R() * m); if (maNth(v, m, k) !== srt[k]) bad++; }
-      o.nth = bad;
-      // ② 같은 조건 = 같은 결과 객체(재사용), 안정 시간 바꾸면 새로, 되돌리면 다시 같은 값
-      showTab('mode'); await sleep(300); const c1 = maCompute(MA.kind), c2 = maCompute(MA.kind);
-      const s0 = S.cfg.maSettle; S.cfg.maSettle = (+s0 || 0) + 3; const c3 = maCompute(MA.kind); S.cfg.maSettle = s0;
-      o.cache = [c1 === c2, c3 !== c1, maCompute(MA.kind) === c1];
-      // ③ 이벤트를 다시 계산하면 새로 계산
-      computeEvents(); o.ev = maCompute(MA.kind) !== c1;
-      // ④ 유지 성능(중앙값 기준) 값이 구간 값을 직접 정렬한 중앙값과 같음
-      const k = MA.keys.find(x => !MA_ANGLE.has(x)), sg = c1.segs.find(x => x.st[k] && x.st[k].hold && x.st[k].hold.by === '중앙값');
-      if (sg) { const a2 = sg.a + Math.round((+S.cfg.maSettle || 0) / S.grid.dt), Y = S.grid.v[k], v = []; for (let i = a2; i <= sg.b; i++) if (isFinite(Y[i])) v.push(Y[i]); v.sort((p, q) => p - q); o.med = sg.st[k].hold.ref === v[v.length >> 1]; } else o.med = 'no seg';
+      const o = {}, g = S.grid;
+      // ① 타임라인이 탭 내용(main) 위, 커서 값 줄이 타임라인 바로 아래
+      const tl = $('#timeline'), mn = document.querySelector('main');
+      o.tl = [!!(tl.compareDocumentPosition(mn) & Node.DOCUMENT_POSITION_FOLLOWING), $('#tlNow').parentNode === tl || tl.contains($('#tlNow'))];
+      showTab('ts'); await sleep(500); setCursorTime(g.t[0] + 200); await sleep(200); o.now = [/시각/.test($('#tlNow').textContent) && !/마우스/.test($('#tlNow').textContent), /조종방식/.test($('#tlNow').textContent)];
+      // ② 시간 구간: 경과 초 / +시:분:초 / 시각
+      $('#tsT0').value = '100'; $('#tsT1').value = '+00:02:30'; $('#tsRangeGo').click(); await sleep(500);
+      o.r1 = S.view && S.view.map(t => +(t - S.t0).toFixed(2));
+      $('#tsT0').value = fmtT(S.t0 + 300); $('#tsT1').value = fmtT(S.t0 + 310); $('#tsRangeGo').click(); await sleep(500);
+      o.r2 = S.view && S.view.map(t => +(t - S.t0).toFixed(2));
+      o.xr = $('#tsPlot')._fullLayout.xaxis.range.map(fromTx).map(t => +(t - S.t0).toFixed(1));
+      $('#tsT0').value = 'abc'; $('#tsRangeGo').click(); o.bad = /읽지 못했습니다/.test($('#tsRangeMsg').textContent);
+      // ③ 조종방식 구간: 방식 4 (300~400 s) 전체 · 구간 하나 · 필터
+      $('#tsSeg').value = 'm:4'; $('#tsSeg').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+      o.m4 = [S.view.map(t => Math.round(t - S.t0)), S.tsModeSel.slice(), $$('[data-tsm]').filter(x => x.checked).map(x => +x.dataset.tsm)];
+      const k3 = S.modes.segs.findIndex(sg => sg.val === 3);
+      $('#tsSeg').value = 's:' + k3; $('#tsSeg').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+      o.s3 = [Math.round(S.view[0] - S.t0) <= 80, Math.round(S.view[1] - S.t0) >= 300, S.tsModeSel.join()];
+      $('#tsRangeAll').click(); await sleep(500);
+      o.all = [S.view, S.tsModeSel.length === S.modes.values.length, $('#tsT0').value === fmtT(g.t[0])];
+      // ④ 교차 그래프 Z축: 3D → 탭 떠나면 비움 → 돌아오면 다시 → 없음이면 2D
+      showTab('xy'); await sleep(400);
+      $('#xyZ').value = 'gs'; $('#xyZ').dispatchEvent(new Event('change', { bubbles: true })); await sleep(800);
+      const d = $('#xyPlot'); o.z = [d._is3d, d.data[0].type, d.data.every(t => t.z && t.z.length === t.x.length), d._fullLayout.scene.zaxis.title.text.includes(S.sig.gs.label)];
+      showTab('ts'); await sleep(300); o.zLeave = !!d.data;
+      showTab('xy'); await sleep(800); o.zBack = [d._is3d, !!d.data && d.data.length > 0];
+      $('#xyZ').value = ''; $('#xyZ').dispatchEvent(new Event('change', { bubbles: true })); await sleep(600);
+      o.z2 = [d._is3d, d.data[0].type, !!d.querySelector('.main-svg')];
+      // ⑤ 이착륙 탭: 그림을 지워 놓고 다른 탭 갔다 오면 다시 그림 (checkTab)
+      showTab('evt'); await sleep(600); const w = $('#evtWind'); Plotly.purge(w);
+      showTab('ts'); await sleep(200); showTab('evt'); await sleep(1500);
+      o.evt = [!!w.querySelector('.main-svg'), !!w.data && w.data.length > 0];
+      // ⑥ 모드 분석 탭 없음, 조종방식 이름표는 품질·분석 정보 탭에
+      o.noMode = [!!$('#tab-mode'), !!$('#tabs [data-tab=mode]')];
+      showTab('info'); await sleep(500); o.info = [$$('#modeTable [data-mname]').length, $$('#mtTable tr').length > 1, !!$('#modeGantt').data];
       return o; }, csv);
-    is('quickselect 300 개 배열 모두 정렬 결과와 같음', r.nth, 0);
-    is('같은 조건 재사용 · 안정 시간 바꾸면 새로 · 되돌리면 재사용', r.cache, [true, true, true]);
-    is('이벤트를 다시 계산하면 모드 분석도 새로', r.ev, true);
-    is('유지 성능 기준 중앙값 = 직접 정렬한 중앙값', r.med, true);
+    is('타임라인 = 탭 위, 커서 값 줄은 타임라인 안', r.tl, [true, true]);
+    is('커서 값 줄: 시각·조종방식', r.now, [true, true]);
+    is('시간 구간: 100 s ~ +00:02:30 → 100 ~ 150 s', r.r1, [100, 150]);
+    is('시간 구간: 시각 꼴 300 ~ 310 s, 그래프 가로축도 그 구간', [r.r2, r.xr], [[300, 310], [300, 310]]);
+    is('못 읽는 시간은 알림', r.bad, true);
+    is('조종방식 4 모든 구간 → 300~400 s(±여유) · 필터 = 4 만', [Math.abs(r.m4[0][0] - 298) <= 2, Math.abs(r.m4[0][1] - 402) <= 2, r.m4[1], r.m4[2]], [true, true, [4], [4]]);
+    is('구간 하나(방식 3: 80~300 s) → 그 구간 · 필터 = 3', r.s3, [true, true, '3']);
+    is('전체 → 구간 풀림 · 필터 모두 · 입력 칸 = 처음', r.all, [null, true, true]);
+    is('Z축 고르면 3D (scatter3d, z 값, z 축 이름)', r.z, [true, 'scatter3d', true, true]);
+    is('3D 는 탭 떠나면 비우고 돌아오면 다시 그림', [r.zLeave, r.zBack], [false, [true, true]]);
+    is('Z 없음 → 2D 로 돌아옴', r.z2, [false, 'scatter', true]);
+    is('이착륙 바람 그림을 지워도 탭 갔다 오면 다시 그림', r.evt, [true, true]);
+    is('모드 분석 탭 없음', r.noMode, [false, false]);
+    is('품질·분석 정보 탭: 조종방식 이름표·시각표·시간 그림', [r.info[0] > 0, r.info[1], r.info[2]], [true, true, true]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
@@ -1328,6 +1327,31 @@ function checkCore(r, opt = {}) {
     await pg2.goto(URL); await pg2.click('#lr'); await pg2.waitForSelector('#lock #p2');
     is('암호를 잊었어요 → 두 번 확인 → 저장 정보 모두 지우고 설정 화면', await pg2.evaluate(() => Object.keys(localStorage).filter(k => k !== 'fta.theme')), []);
     is('JS 오류 없음 (초기화)', pe2, []); await ctx2.close();
+  }
+
+  cur = '50 접지 판정 (v0.31): WOW 없을 때 nz 충격으로 접지 시각 보정 · 접지 하중(하드랜딩 의심) · 완전 정지 · 착륙거리 · 강하율 주의/경고 · 예전 sinkWin 2 → 1';
+  {
+    // WOW 없음 + NZ 열: 1 g, 400.10 ~ 400.30 s 에 1.9 g (접지 충격)
+    const f = makeFlight({ noWow: true }), csv = 'NZ,' + f.head + '\n' + f.rows.map(([t, r]) => (t >= 400.1 && t <= 400.3 ? '1.9' : '1.0') + ',' + r).join('\n') + '\n';
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async ([csv, RW]) => { (localStorage.clear(), VAULT._testClear()); await loadFiles([new File([csv], 'nz.csv')]); S.cfg.runways = RW; cfgToUI(); renderMapping(); await runAnalysis();
+      const e = S.ev.LD[0], o = {};
+      o.td = [S.ev.LD.length, +e.pts.D.t.toFixed(2) - S.grid.t[0], /nz 충격/.test(S.ev.wowSrc)];
+      o.nz = [+e.nzPk.toFixed(2), e.stop && +(e.stop.t - S.grid.t[0]).toFixed(2), e.stop && +e.stop.totGS.toFixed(0), e.stop && +e.stop.rollGS.toFixed(0)];
+      o.q = JSON.stringify(S.quality).includes('하드랜딩 의심');
+      showTab('evt'); $('#evtSel').value = 'ld:0'; renderEvt(); await sleep(500);
+      const txt = $('#tab-evt').innerText;
+      o.card = [/하드랜딩 의심/.test(txt), /완전 정지/.test(txt), /14 CFR 25\.125/.test(txt), /강하율[^\n]*주의/.test(txt)];
+      o.tag = [sinkTag(1.0), sinkTag(2.0).includes('주의'), sinkTag(3.2).includes('경고')];
+      o.mig = [migrateCfg({ cfgVer: 5, sinkWin: 2 }).sinkWin, migrateCfg({ cfgVer: 5, sinkWin: 1.5 }).sinkWin, migrateCfg({ cfgVer: 6, sinkWin: 2 }).sinkWin, cleanCfg({}).sinkWin];
+      return o; }, [csv, RUNWAYS]);
+    is('WOW 없이 레이더 고도로 찾은 접지를 nz 충격 첫 샘플(400.10 s)로 보정 · 출처 표시', [r.td[0], Math.abs(r.td[1] - 400.1) <= 0.03, r.td[2]], [1, true, true]);
+    is('접지 하중 1.9 g → 하드랜딩 의심 (품질 점검)', [r.nz[0], r.q], [1.9, true]);
+    is('완전 정지: GS < 5 km/h 1 s → 419.3 s, 착륙거리(기준높이 395 s ~ 정지) ≈ 600 m, 접지~정지 ≈ 400 m', [r.nz[1] != null && Math.abs(r.nz[1] - 419.31) < 0.3, r.nz[2] != null && Math.abs(r.nz[2] - 599.5) < 6, r.nz[3] != null && Math.abs(r.nz[3] - 399.5) < 4], [true, true, true]);
+    is('착륙 카드: 하드랜딩 의심 · 완전 정지 · 착륙거리(14 CFR 25.125) · 강하율 3 m/s 주의', r.card, [true, true, true, true]);
+    is('강하율 꼬리표: 1.0 없음 · 2.0 주의(≥1.83) · 3.2 경고(≥3.05)', r.tag, ['', true, true]);
+    is('예전 설정 sinkWin 2 → 1 (직접 바꾼 1.5 와 새 설정은 그대로), 기본 1', r.mig, [1, 1.5, 2, 1]);
+    is('JS 오류 없음', pe, []); await pg.close();
   }
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
