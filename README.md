@@ -30,7 +30,7 @@
 | `vendor/` | 외부 라이브러리(Plotly, mdb-reader, PowerPoint 틀)와 라이선스 |
 | `docs/` | 판정 기준서, 신뢰성 시험 결과서, 검증·사용성 시험 절차, 변경 이력 |
 | `tests/` | 회귀·정적·퍼징·E2E·성능·커버리지 시험과 시험 자료 |
-| `matlab/` | **MATLAB 연동 패키지** — HTML 이 내보낸 분석 기록·공통 시간축 CSV 를 읽어 재계산·비교·여러 비행 일괄 처리 ([`matlab/README.md`](matlab/README.md)) |
+| `matlab/` | **MATLAB 연동 패키지** — HTML 이 내보낸 분석 기록·공통 시간축 CSV 를 읽어 재계산·비교·여러 비행 일괄 처리, 이착륙 성능 **창 프로그램** `fta_app` ([`matlab/README.md`](matlab/README.md)) |
 
 ## 문서
 
@@ -327,7 +327,7 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | 회귀 997 / 997 (v0.33.1) · E2E 114 / 114 (v0.33.1) |
 | `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (v0.33.1, CI 는 시험용 임시 암호) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (v0.33.0, 12시간 자료 3.4 s · 실제형 4.1 s, 탭 0.13~0.92 s) |
-| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산(GS 적분·공백 잇기·판정·단위), Python 독립 구현과 같은 값, HTML 결과와 허용 범위 안, 예전 기록 읽기, 일괄 처리·그림 | 33 / 33 (GNU Octave 8.4; MATLAB 본체는 사용자 확인 필요) |
+| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산(GS 적분·공백 잇기·판정·단위), Python 독립 구현과 같은 값, HTML 결과와 허용 범위 안, 예전 기록 읽기, 일괄 처리·그림, 창 프로그램(목록·성능 표·판정·비교·여러 비행·저장) | 42 / 42 (GNU Octave 8.4; MATLAB 본체는 사용자 확인 필요) |
 | `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E) | 구문 98.5% · 분기 98.9% · 함수 94.8% (v0.33.0; 함수는 vault.js 의 오류·드문 경로 23개가 안 불려 낮음, modea.js 판정 요약 구문 99.5 %·분기 100 %) |
 | `npm run soak` | 장시간 무작위 조작 1500번(휠·끌기·탭·타임라인·테마·칩·창 크기), **실제형 12시간 비행 자료**: 오류·빠진 선·2D WebGL·멈춤 0, 메모리·DOM 증가 < 50 % (CI 400번) | 씨앗 3개 × 1500번 실패 0, DOM +1 % 이하 (v0.29.1) |
 | `npm run sample -- 파일.csv [시간] [씨앗]` | 실제형 비행시험 가상 자료 만들기 (기본 12시간, 열 64개, 20/10/5/1 Hz) | — |

@@ -78,6 +78,25 @@ vis = iff(exist('OCTAVE_VERSION', 'builtin') > 0, 'on', 'off');   % Octave 는 �
 fta_plot_event(D, 'ld', 1, 'Visible', vis, 'Png', fullfile(tmp, 'ld1.png'));
 fta_plot_event(D, 'to', 1, 'Visible', vis, 'Png', fullfile(tmp, 'to1.png'));
 check('이륙·착륙 그림 파일', double([exist(fullfile(tmp, 'to1.png'), 'file'), exist(fullfile(tmp, 'ld1.png'), 'file')] > 0), [1 1], 0);
+% --- 5) 창 프로그램 (fta_app) ------------------------------------------------
+app = fta_app(fullfile(ex, 'sample_record.json'), 'Visible', vis);
+st = app.state();
+check('창: 이착륙 목록 2개 · 이륙 성능 표 10줄 이상', [numel(st.events), size(st.perf, 1) >= 10], [2 1], 0);
+same('창: 처음 고른 것은 이륙 #1', iff(strncmp(st.title, '이륙 #1', numel('이륙 #1')), '이륙 #1', st.title), '이륙 #1');
+check('창: 판정 요약 표 = 기록의 판정 수', size(st.verdict, 1), numel(D.verdict), 0);
+check('창: HTML ↔ MATLAB 비교 모두 통과', double(~isempty(strfind(st.cmpText, '9 항목 중 9 통과'))), 1, 0);
+app.select(2); st = app.state();
+same('창: 착륙 #1 고르면 성능 표가 착륙으로', iff(strncmp(st.title, '착륙 #1', numel('착륙 #1')), '착륙 #1', st.title), '착륙 #1');
+check('창: 착륙 표에 강하율 판정', double(any(strcmp(st.perf(:, 1), '접지 강하율'))), 1, 0);
+nLines = numel(findall(app.fig, 'Type', 'line', 'LineStyle', '--'));
+app.select(1); app.select(2);
+check('창: 이착륙을 바꿔 골라도 지점 선이 쌓이지 않음', numel(findall(app.fig, 'Type', 'line', 'LineStyle', '--')), nLines, 0);
+app.batch(tmp); st = app.state();
+check('창: 여러 비행 표 4줄', size(st.batch, 1), 4, 0);
+app.snap(fullfile(tmp, 'app.png')); app.saveCompare(fullfile(tmp, 'cmp.csv'));
+check('창: 화면 그림 · 비교표 파일', double([exist(fullfile(tmp, 'app.png'), 'file'), exist(fullfile(tmp, 'cmp.csv'), 'file')] > 0), [1 1], 0);
+close(app.fig);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;
