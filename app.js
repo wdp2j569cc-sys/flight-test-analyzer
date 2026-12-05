@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.33.0';
+const APP_VERSION = '0.33.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1484,9 +1484,9 @@ async function makeReport() {
 /* ---------- 분석 기록: 무엇으로(파일 지문) 어떻게(버전·설정) 계산했는지 남기고, 다시 열어 같은 결과가 나오는지 확인 ---------- */
 function resultsSummary() {
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
-  const P = p => p ? { t: r(p.t), clock: fmtClock(p.t), lat: r(p.lat), lon: r(p.lon), gs: r(p.gs), eas: r(p.eas), along: r(p.along), cross: r(p.cross) } : null;
+  const P = p => p ? { i: Number.isInteger(p.i) ? p.i : null, t: r(p.t), clock: fmtClock(p.t), lat: r(p.lat), lon: r(p.lon), gs: r(p.gs), eas: r(p.eas), along: r(p.along), cross: r(p.cross) } : null;
   return {
-    grid: { hz: S.grid.hz, points: S.grid.N, start: r(S.grid.t[0]) },
+    grid: { hz: S.grid.hz, dt: S.grid.dt, points: S.grid.N, start: r(S.grid.t[0]), columns: Object.fromEntries(Object.keys(S.grid.v).map(k => [k, gridHead(k)])) },   // i = 공통 시간축 CSV 의 행 번호(0부터)
     signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU) })),
@@ -3452,9 +3452,10 @@ function download(name, text, type = 'text/csv') {
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
 const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !isFinite(+s)) s = "'" + s;     // Excel 수식으로 읽히지 않게
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const gridHead = k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : '');   // 공통 시간축 CSV 열 이름 (분석 기록 grid.columns 와 같음)
 function exportGrid() {
   const g = S.grid, keys = Object.keys(g.v);
-  const parts = ['\uFEFF' + ['time_abs_s', 'time', 'phase', ...keys.map(k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : ''))].map(csvCell).join(',') + '\n'];
+  const parts = ['\uFEFF' + ['time_abs_s', 'time', 'phase', ...keys.map(gridHead)].map(csvCell).join(',') + '\n'];
   let buf = [];
   for (let i = 0; i < g.N; i++) {
     buf.push([g.t[i].toFixed(4), fmtT(g.t[i]), PHASES[S.ev.ph[i]][0], ...keys.map(k => isFinite(g.v[k][i]) ? +g.v[k][i].toFixed(HIGH_PREC.has(k) ? 8 : 4) : '')].join(','));

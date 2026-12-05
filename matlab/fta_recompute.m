@@ -1,0 +1,75 @@
+function C = fta_recompute(D)
+%FTA_RECOMPUTE  공통 시간축 자료로 핵심 결과를 MATLAB 에서 다시 계산.
+%
+%   C = fta_recompute(D)     D = fta_read(기록, 공통시간축CSV)
+%
+%   이착륙 지점(이륙시작·이륙·접지·활주 끝)은 HTML 이 찾은 것을 그대로 쓰고,
+%   그 지점 사이의 값을 HTML 과 같은 정의로 독립 계산합니다.
+%     이륙: rollGS (이륙시작~이륙 GS 적분), totalGS (이륙시작~이륙 완료), rollTime (공통 시간축 기준)
+%     착륙: rollGS (접지~활주 끝), rollTimeGrid (공통 시간축 기준), sink (접지 직전 sinkWin 초 평균 강하율)
+%     판정: 지상활주 거리·강하율 (fta_verdict_upper, HTML 판정 요약과 같은 규칙)
+%
+%   결과를 HTML 값과 맞춰 보려면 fta_compare(D, C).
+if ~isstruct(D.grid) || isempty(D.grid)
+  error('fta:nogrid', '공통 시간축 CSV 가 필요합니다: D = fta_read(기록, ''auto'') 또는 파일 이름을 주세요.');
+end
+G = D.grid; c = D.cfg; dt = G.dt;
+bridge = cfg(c, 'gsBridge', 0);
+rule = cfg(c, 'accRule', 'guard');
+if ~isfield(G.v, 'gs'), error('fta:gs', '공통 시간축에 대지속도(gs)가 없습니다.'); end
+gs = fta_si(G, 'gs');
+
+C = struct('takeoffs', struct([]), 'landings', struct([]));
+for j = 1:numel(D.takeoffs)
+  e = D.takeoffs(j);
+  a = e.rollStart.i; b = e.liftoff.i; z = e.complete.i;
+  r = struct();
+  r.k = e.k;
+  r.rollGS = fta_gs_distance(gs, dt, a, b, bridge);
+  if isfinite(z), r.totalGS = fta_gs_distance(gs, dt, a, z, bridge); else, r.totalGS = NaN; end
+  if isfinite(a) && isfinite(b), r.rollTime = G.t(b) - G.t(a); else, r.rollTime = NaN; end
+  r.verdict = fta_verdict_upper(r.rollGS, e.rollU, cfg(c, 'accToRoll', 0), rule);
+  C.takeoffs = addRow(C.takeoffs, r);
+end
+
+if isfield(G.v, 'radalt')
+  H = fta_si(G, 'radalt'); href = 'radalt';
+elseif isfield(G.v, 'alt_msl')
+  H = fta_si(G, 'alt_msl'); href = 'alt_msl';
+elseif isfield(G.v, 'alt_wgs')
+  H = fta_si(G, 'alt_wgs'); href = 'alt_wgs';
+else
+  H = []; href = '';
+end
+kk = max(1, round(cfg(c, 'sinkWin', 1) / dt));
+for j = 1:numel(D.landings)
+  e = D.landings(j);
+  d = e.touchdown.i; z = e.rollEnd.i;
+  r = struct();
+  r.k = e.k;
+  r.rollGS = fta_gs_distance(gs, dt, d, z, bridge);
+  if isfinite(d) && isfinite(z), r.rollTimeGrid = G.t(z) - G.t(d); else, r.rollTimeGrid = NaN; end
+  r.sink = NaN; r.heightRef = href;
+  if ~isempty(H) && isfinite(d) && d - kk >= 1
+    r.sink = (H(d - kk) - H(d)) / (kk * dt);      % 고도 차이만 쓰므로 해발 고도도 기준점 빼기가 필요 없음
+  end
+  st = fta_verdict_upper(r.sink, e.sinkU, cfg(c, 'sinkWarn', 3.05), rule);
+  cau = cfg(c, 'sinkCaution', 1.83);
+  if strcmp(st, '적합') && isfinite(r.sink) && cau > 0 && r.sink > cau, st = '주의'; end
+  r.sinkVerdict = st;
+  if isequal(e.rollEnded, false) || isequal(e.rollEnded, 0)
+    r.rollVerdict = '주의';                         % 착륙활주가 자료 끝에서 끊김
+  else
+    r.rollVerdict = fta_verdict_upper(r.rollGS, e.rollU, cfg(c, 'accLdRoll', 0), rule);
+  end
+  C.landings = addRow(C.landings, r);
+end
+end
+
+function v = cfg(c, k, d)
+if isstruct(c) && isfield(c, k) && ~isempty(c.(k)), v = c.(k); else, v = d; end
+end
+
+function S = addRow(S, r)
+if isempty(S), S = r; else, S(end + 1) = r; end
+end

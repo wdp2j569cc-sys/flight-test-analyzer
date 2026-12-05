@@ -1430,6 +1430,12 @@ function checkCore(r, opt = {}) {
       return [/FT-053/.test(t), !!document.querySelector('.sign'), /승인/.test(t), /부적합/.test(t), h2.findIndex(q => /판정/.test(q)) < h2.findIndex(q => /비행시간/.test(q))]; });
     is('보고서: 시험 정보 · 서명란 · 판정 요약이 앞에', rh, [true, true, true, true, true]); await rp.close();
     is('발표 자료 항목에 판정 요약', await pg.evaluate(() => DECK_ITEMS.some(([k]) => k === 'verdict')), true);
+    // v0.33.1: MATLAB 연동 — 분석 기록의 공통 시간축 열 이름표 = CSV 머리줄, 지점 행 번호 = 공통 시간축 번호
+    const gx = await pg.evaluate(async () => { const rec = analysisRecord(), G = rec.results.grid; let head = null; const keep = saveBlob;
+      window.saveBlob = async (n, b) => { head = (await b.text()).split('\n')[0].replace(/^\uFEFF/, ''); }; exportGrid(); await sleep(300); window.saveBlob = keep;
+      return [G.dt === S.grid.dt, Object.keys(G.columns).length === Object.keys(S.grid.v).length && Object.values(G.columns).every(h => head.includes(h)),
+        rec.results.takeoffs[0].rollStart.i === S.ev.TO[0].R && rec.results.takeoffs[0].liftoff.i === S.ev.TO[0].L, rec.results.landings[0].touchdown.i === S.ev.LD[0].D && rec.results.landings[0].rollEnd.i === S.ev.LD[0].E]; });
+    is('분석 기록: 공통 시간축 dt · 열 이름표 = CSV 머리줄 · 이륙·착륙 지점 행 번호', gx, [true, true, true, true]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 

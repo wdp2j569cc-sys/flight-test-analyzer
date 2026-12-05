@@ -1,0 +1,21 @@
+{
+ "takeoffs": [
+  {
+   "k": 1,
+   "rollGS": 377.6589722222221,
+   "totalGS": 550.267327777778,
+   "rollTime": 17.68000000000029,
+   "verdict": "적합"
+  }
+ ],
+ "landings": [
+  {
+   "k": 1,
+   "rollGS": 255.0703333333333,
+   "rollTimeGrid": 10.55999999999949,
+   "sink": 0.814,
+   "sinkVerdict": "적합",
+   "rollVerdict": "적합"
+  }
+ ]
+}

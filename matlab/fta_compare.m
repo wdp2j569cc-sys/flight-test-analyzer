@@ -1,0 +1,92 @@
+function [ok, T] = fta_compare(D, C, varargin)
+%FTA_COMPARE  HTML 결과와 MATLAB 재계산(fta_recompute)이 허용 범위 안에서 같은지 확인.
+%
+%   [ok, T] = fta_compare(D, C)
+%   [ok, T] = fta_compare(D, C, 'Quiet', true, 'Csv', 'compare.csv')
+%
+%   허용 범위 (기본)
+%     거리 [m]       |차이| ≤ 0.1 m + 0.1 %      ('TolDist', [0.1 0.001])
+%     시간 [s]       |차이| ≤ 2·dt + 0.01 s      (이륙시작·접지 시각은 원본 샘플로 다듬어 공통 시간축과 조금 다름)
+%     강하율 [m/s]   |차이| ≤ 0.005 m/s          ('TolSink', 0.005)
+%     판정           글자가 같아야 함
+%
+%   ok = 모든 항목이 범위 안이면 true.
+%   T  = 항목별 구조체 배열 (event, item, html, matlab, diff, tol, pass). MATLAB 에서는 표(table).
+p = struct('Quiet', false, 'Csv', '', 'TolDist', [0.1 0.001], 'TolSink', 0.005);
+for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
+dt = D.grid.dt;
+T = struct('event', {}, 'item', {}, 'html', {}, 'matlab', {}, 'diff', {}, 'tol', {}, 'pass', {});
+
+for j = 1:numel(D.takeoffs)
+  e = D.takeoffs(j); r = C.takeoffs(j); ev = sprintf('이륙 #%d', e.k);
+  T = num(T, ev, '지상활주 거리 [m]', e.rollGS, r.rollGS, dtol(e.rollGS, p.TolDist));
+  T = num(T, ev, '이륙 완료까지 거리 [m]', e.totalGS, r.totalGS, dtol(e.totalGS, p.TolDist));
+  T = num(T, ev, '지상활주 시간 [s]', e.rollTime, r.rollTime, 2 * dt + 0.01);
+  T = txt(T, ev, '지상활주 거리 판정', htmlVerdict(D, ev, '지상활주 거리 (GS 적분)'), r.verdict);
+end
+for j = 1:numel(D.landings)
+  e = D.landings(j); r = C.landings(j); ev = sprintf('착륙 #%d', e.k);
+  T = num(T, ev, '착륙 지상활주 거리 [m]', e.rollGS, r.rollGS, dtol(e.rollGS, p.TolDist));
+  T = num(T, ev, '착륙 지상활주 시간 [s]', e.rollTime, r.rollTimeGrid, 2 * dt + 0.01);
+  T = num(T, ev, '접지 강하율 [m/s]', e.sink, r.sink, p.TolSink);
+  T = txt(T, ev, '접지 강하율 판정', htmlVerdict(D, ev, '접지 강하율'), r.sinkVerdict);
+  T = txt(T, ev, '착륙 지상활주 거리 판정', htmlVerdict(D, ev, '착륙 지상활주 거리 (GS 적분)'), r.rollVerdict);
+end
+ok = all([T.pass]);
+
+if ~p.Quiet
+  fprintf('\n HTML 결과 ↔ MATLAB 재계산 비교 (%s, HTML v%s)\n', D.file, D.appVersion);
+  fprintf(' %-8s %-24s %14s %14s %10s %8s  %s\n', '구분', '항목', 'HTML', 'MATLAB', '차이', '허용', '결과');
+  for q = 1:numel(T)
+    t = T(q);
+    if ischar(t.html)
+      fprintf(' %-8s %-24s %14s %14s %10s %8s  %s\n', t.event, t.item, t.html, t.matlab, '', '', okTxt(t.pass));
+    else
+      fprintf(' %-8s %-24s %14.4f %14.4f %10.4f %8.4f  %s\n', t.event, t.item, t.html, t.matlab, t.diff, t.tol, okTxt(t.pass));
+    end
+  end
+  fprintf(' => %d 항목 중 %d 통과%s\n\n', numel(T), sum([T.pass]), ifelse(ok, ' (모두 일치)', ' — 불일치 있음, 위 표 확인'));
+end
+if ~isempty(p.Csv), writeCsv(p.Csv, T); end
+if exist('struct2table') > 0, T = struct2table(T(:), 'AsArray', true); end %#ok<EXIST>
+end
+
+function t = dtol(v, tol), t = tol(1) + tol(2) * abs(v); end
+
+function T = num(T, ev, item, a, b, tol)
+d = b - a;
+pass = (isnan(a) && isnan(b)) || abs(d) <= tol;
+T(end + 1) = struct('event', ev, 'item', item, 'html', a, 'matlab', b, 'diff', d, 'tol', tol, 'pass', pass);
+end
+
+function T = txt(T, ev, item, a, b)
+if isempty(a), a = '(판정 요약 없음)'; pass = true; else, pass = strcmp(a, b); end
+T(end + 1) = struct('event', ev, 'item', item, 'html', a, 'matlab', b, 'diff', NaN, 'tol', NaN, 'pass', pass);
+end
+
+function v = htmlVerdict(D, ev, itemPrefix)
+v = '';
+for q = 1:numel(D.verdict)
+  r = D.verdict(q);
+  if strcmp(r.ev, ev) && strncmp(r.item, itemPrefix, numel(itemPrefix)), v = r.verdict; return; end
+end
+end
+
+function s = okTxt(p), s = ifelse(p, '통과', '** 불일치 **'); end
+function v = ifelse(c, a, b), if c, v = a; else, v = b; end, end
+
+function writeCsv(f, T)
+fid = fopen(f, 'w', 'n', 'UTF-8');
+c = onCleanup(@() fclose(fid));
+% Excel 에서 한글이 깨지지 않게 BOM (Octave 는 글자 = 바이트, MATLAB 은 유니코드 글자)
+if exist('OCTAVE_VERSION', 'builtin'), fprintf(fid, '%s', char([239 187 191])); else, fprintf(fid, '%s', char(65279)); end
+fprintf(fid, 'event,item,html,matlab,diff,tol,pass\n');
+for q = 1:numel(T)
+  t = T(q);
+  if ischar(t.html)
+    fprintf(fid, '%s,%s,%s,%s,,,%d\n', t.event, t.item, t.html, t.matlab, t.pass);
+  else
+    fprintf(fid, '%s,%s,%.6f,%.6f,%.6f,%.6f,%d\n', t.event, t.item, t.html, t.matlab, t.diff, t.tol, t.pass);
+  end
+end
+end

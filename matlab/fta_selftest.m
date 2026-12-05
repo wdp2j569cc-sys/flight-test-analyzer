@@ -1,0 +1,106 @@
+function ok = fta_selftest()
+%FTA_SELFTEST  MATLAB 패키지 자체 시험. 회사 PC 에서 처음 한 번 실행해 보세요.
+%
+%   ok = fta_selftest()
+%
+%   1) 손으로 답을 아는 계산 (GS 적분·공백 잇기·판정 규칙)
+%   2) 예제 기록(examples/sample_*)을 읽어 재계산 → Python 독립 구현 값(sample_expected.json)과 같음
+%   3) HTML 결과와 허용 범위 안 (fta_compare)
+%   4) 일괄 처리·그림이 오류 없이 돎
+here = fileparts(mfilename('fullpath'));
+ex = fullfile(here, 'examples');
+n = 0; bad = 0;
+
+% --- 1) 손 계산 -------------------------------------------------------------
+dt = 0.1; gs = 10 * ones(101, 1);                       % 10 m/s 로 10 s → 100 m
+check('GS 적분: 10 m/s × 10 s = 100 m', fta_gs_distance(gs, dt, 1, 101, 0), 100, 1e-9);
+g2 = gs; g2(40:44) = NaN;                               % 0.5 s 공백, 잇기 1 s → 그대로 100 m
+check('공백 0.5 s 를 잇기 1 s 로 이음 → 100 m', fta_gs_distance(g2, dt, 1, 101, 1), 100, 1e-9);
+[d3, lost] = fta_gs_distance(g2, dt, 1, 101, 0.2);      % 잇기 0.2 s → 공백 0.6 s 구간 빠짐
+check('공백이 잇기보다 길면 그 구간은 0 → 94 m', d3, 94, 1e-9);
+check('이어 주지 못한 시간 0.5 s', lost, 0.5, 1e-9);
+g4 = (0:100)' * 0.1;                                    % 0 → 10 m/s 등가속, 10 s → 50 m
+check('등가속 0→10 m/s, 10 s → 50 m (사다리꼴 정확)', fta_gs_distance(g4, dt, 1, 101, 0), 50, 1e-9);
+check('값 없음 → NaN', fta_gs_distance(NaN(10, 1), dt, 1, 10, 0), NaN, 0);
+same('판정: 380 ± 4 ≤ 400 → 적합', fta_verdict_upper(380, 4, 400, 'guard'), '적합');
+same('판정: 398 ± 4 걸침 → 판정 보류', fta_verdict_upper(398, 4, 400, 'guard'), '판정 보류');
+same('판정: 405 ± 4 > 400 → 부적합', fta_verdict_upper(405, 4, 400, 'guard'), '부적합');
+same('판정: 측정값만 비교 398 ≤ 400 → 적합', fta_verdict_upper(398, 4, 400, 'simple'), '적합');
+same('판정: 기준 0 → 기준 없음', fta_verdict_upper(398, 4, 0, 'guard'), '기준 없음');
+[x, u] = fta_si(struct('v', struct('a', 36), 'unit', struct('a', 'km/h')), 'a');
+check('단위: 36 km/h = 10 m/s', x, 10, 1e-12); same('단위 이름 m/s', u, 'm/s');
+
+% --- 2) 예제 읽기 · 재계산 ---------------------------------------------------
+D = fta_read(fullfile(ex, 'sample_record.json'), 'auto');
+same('예제: 시험 번호 읽음 (한글 포함 UTF-8)', D.testInfo.no, 'FT-SAMPLE-01');
+same('예제: 기체 이름 한글', D.testInfo.ac, '시제 1호기');
+check('예제: 이륙 1 · 착륙 1', [numel(D.takeoffs), numel(D.landings)], [1 1], 0);
+check('예제: 공통 시간축 50 Hz', D.grid.hz, 50, 0);
+check('예제: 공통 시간축 행 수 = 기록', D.grid.N, D.gridInfo.points, 0);
+check('예제: 행 번호(1부터) 의 시각 = 기록 시각', D.grid.t(D.takeoffs(1).rollStart.i), D.takeoffs(1).rollStart.t, 0.011);
+C = fta_recompute(D);
+X = jsondecode(fta_readtext(fullfile(ex, 'sample_expected.json')));
+check('재계산 = Python: 이륙 지상활주', C.takeoffs(1).rollGS, X.takeoffs(1).rollGS, 1e-6);
+check('재계산 = Python: 이륙 완료까지', C.takeoffs(1).totalGS, X.takeoffs(1).totalGS, 1e-6);
+check('재계산 = Python: 이륙 시간', C.takeoffs(1).rollTime, X.takeoffs(1).rollTime, 1e-9);
+check('재계산 = Python: 착륙 지상활주', C.landings(1).rollGS, X.landings(1).rollGS, 1e-6);
+check('재계산 = Python: 접지 강하율', C.landings(1).sink, X.landings(1).sink, 1e-9);
+same('재계산 = Python: 이륙 판정', C.takeoffs(1).verdict, X.takeoffs(1).verdict);
+same('재계산 = Python: 강하율 판정', C.landings(1).sinkVerdict, X.landings(1).sinkVerdict);
+same('재계산 = Python: 착륙 활주 판정', C.landings(1).rollVerdict, X.landings(1).rollVerdict);
+
+% 예전 기록(행 번호·열 이름표 없음)도 시각·열 이름으로 읽음
+old = regexprep(fta_readtext(fullfile(ex, 'sample_record.json')), '"i": \d+,', '');
+old = regexprep(old, '"columns": \{[^}]*\}', '"columns": null');
+tmp0 = tempname; mkdir(tmp0);
+fid = fopen(fullfile(tmp0, 'old_record.json'), 'w', 'n', 'UTF-8'); fprintf(fid, '%s', old); fclose(fid);
+Do = fta_read(fullfile(tmp0, 'old_record.json'), fullfile(ex, 'sample_grid.csv'));
+check('예전 기록: 행 번호를 시각으로 찾음', [Do.takeoffs(1).liftoff.i, Do.landings(1).touchdown.i], [D.takeoffs(1).liftoff.i, D.landings(1).touchdown.i], 1);
+Co = fta_recompute(Do);
+check('예전 기록: 열 이름으로 GS·레이더 고도 찾아 같은 결과', [Co.takeoffs(1).rollGS, Co.landings(1).sink], [C.takeoffs(1).rollGS, C.landings(1).sink], 0.5);
+try, rmdir(tmp0, 's'); catch, end %#ok<NOCOM>
+
+% --- 3) HTML 과 비교 --------------------------------------------------------
+[okc, T] = fta_compare(D, C, 'Quiet', true);
+if istable_(T), np = height(T); else, np = numel(T); end
+check(sprintf('HTML 결과와 허용 범위 안 (%d 항목)', np), double(okc), 1, 0);
+
+% --- 4) 일괄 처리 · 그림 ------------------------------------------------------
+tmp = tempname; mkdir(tmp);
+copyfile(fullfile(ex, 'sample_record.json'), fullfile(tmp, 'a_record.json'));
+txt = fta_readtext(fullfile(ex, 'sample_record.json'));
+fid = fopen(fullfile(tmp, 'b_record.json'), 'w', 'n', 'UTF-8'); fprintf(fid, '%s', strrep(txt, 'FT-SAMPLE-01', 'FT-SAMPLE-02')); fclose(fid);
+S = fta_batch(tmp, 'Plot', true, 'Png', fullfile(tmp, 'trend.png'));
+if istable_(S), nr = height(S); else, nr = numel(S); end
+check('일괄 처리: 기록 2개 → 이착륙 4줄', nr, 4, 0);
+check('일괄 처리: 요약 CSV · 추세 그림 파일', double([exist(fullfile(tmp, 'fta_batch_summary.csv'), 'file') > 0, exist(fullfile(tmp, 'trend.png'), 'file') > 0]), [1 1], 0);
+vis = iff(exist('OCTAVE_VERSION', 'builtin') > 0, 'on', 'off');   % Octave 는 숨긴 그림을 파일로 못 쓰는 경우가 있음
+fta_plot_event(D, 'ld', 1, 'Visible', vis, 'Png', fullfile(tmp, 'ld1.png'));
+fta_plot_event(D, 'to', 1, 'Visible', vis, 'Png', fullfile(tmp, 'to1.png'));
+check('이륙·착륙 그림 파일', double([exist(fullfile(tmp, 'to1.png'), 'file'), exist(fullfile(tmp, 'ld1.png'), 'file')] > 0), [1 1], 0);
+keep = getenv('FTA_KEEP');
+if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
+close all;
+try, rmdir(tmp, 's'); catch, end %#ok<NOCOM>
+
+fprintf('\n자체 시험: %d 항목 중 %d 통과%s\n', n, n - bad, iff(bad == 0, ' — 모두 통과', ''));
+ok = bad == 0;
+
+  function check(name, got, want, tol)
+    n = n + 1;
+    pass = isequal(size(got), size(want)) && all((isnan(got(:)) & isnan(want(:))) | abs(got(:) - want(:)) <= tol);
+    report(name, pass, mat2str(got, 10), mat2str(want, 10));
+  end
+  function same(name, got, want)
+    n = n + 1;
+    report(name, strcmp(got, want), got, want);
+  end
+  function report(name, pass, got, want)
+    if pass, fprintf('  통과  %s\n', name);
+    else, bad = bad + 1; fprintf('  실패  %s: %s (기대 %s)\n', name, got, want);
+    end
+  end
+end
+
+function t = istable_(x), t = isa(x, 'table'); end
+function v = iff(c, a, b), if c, v = a; else, v = b; end, end

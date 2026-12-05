@@ -1,0 +1,33 @@
+# MATLAB 연동 패키지(matlab/): GNU Octave 로 자체 시험(fta_selftest)과 Python 기준값 대조를 돌린다. (1회 약 2~3분)
+# matlab/ 이 바뀐 push·PR 에서만 돈다. 손으로 돌리려면 Actions → matlab → Run workflow.
+name: matlab
+
+on:
+  push:
+    paths:
+      - 'matlab/**'
+      - '.github/workflows/matlab.yml'
+  pull_request:
+    paths:
+      - 'matlab/**'
+      - '.github/workflows/matlab.yml'
+  workflow_dispatch:
+
+jobs:
+  octave:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Octave 설치
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends octave fonts-freefont-otf fonts-nanum ghostscript xvfb
+      - name: Python 기준값이 예제와 맞는지 (reference.py → sample_expected.json)
+        working-directory: matlab
+        run: |
+          python3 tests/reference.py examples/sample_record.json examples/sample_grid.csv /tmp/expected.json > /dev/null
+          python3 -c "import json,sys; a=json.load(open('/tmp/expected.json')); b=json.load(open('examples/sample_expected.json')); sys.exit(0 if a==b else 1)"
+      - name: 자체 시험 (fta_selftest)
+        working-directory: matlab
+        run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"
