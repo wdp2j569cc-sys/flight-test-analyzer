@@ -8,6 +8,7 @@ function ok = fta_selftest()
 %   3) HTML 결과와 허용 범위 안 (fta_compare)
 %   4) 일괄 처리·그림이 오류 없이 돎
 %   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
+%   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭)
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
 n = 0; bad = 0;
@@ -116,6 +117,36 @@ check('잘린 자료 · 다른 글자 → 오류로 알림', double([bad1 bad2])
 app = fta_app(R, 'Visible', vis); st = app.state();
 check('창: 받은 자료 D 로 바로 열기 (목록 2 · 비교 통과)', [numel(st.events), double(~isempty(strfind(st.cmpText, '9 항목 중 9 통과')))], [2 1], 0);
 close(app.fig);
+same('받은 자료: HTML 의 w:ws 같은 이름 → MATLAB 필드 w_ws', strjoin(sort(R.grid.keys(strncmp(R.grid.keys, 'w_', 2))), ','), ...
+  strjoin(sort(D.grid.keys(strncmp(D.grid.keys, 'w_', 2))), ','));
+
+% --- 7) 그래프 ---------------------------------------------------------------
+Ft = fta_frame(D, 'to', 1); Fl = fta_frame(D, 'ld', 1);
+check('활주로 기준 좌표 = HTML 기록의 지점 (시단 거리·편차 차이 1 m 이하)', double([Ft.check, Fl.check] < 1), [1 1], 0);
+same('활주로 기준: 진행 방향 시단', Fl.name, '활주로 03 시단');
+[figs, I] = fta_plot(D, 'all', '', 1, 'Visible', vis, 'Png', fullfile(tmp, 'graphs'));
+np = numel(dir(fullfile(tmp, 'graphs', '*.png')));
+check('그래프 모두 (개요·분산·이착륙마다 성능·측면·바람 = 8장) 파일', [numel(I), np], [8 8], 0);
+close(figs);
+It = I{3}; Il = I{6};
+R1 = It.rotation;
+check('이륙: 회전 시점이 이륙시작과 이륙 사이 · 회전 속도 1~10 °/s', ...
+  double([R1.i > D.takeoffs(1).rollStart.i, R1.i < D.takeoffs(1).liftoff.i, R1.rate > 1 && R1.rate < 10]), [1 1 1], 0);
+check('이륙: 지상활주 거리 = 기록 · 공중 거리 = 기준높이까지 − 지상활주', [It.groundRoll, It.airDist], ...
+  [D.takeoffs(1).rollGS, D.takeoffs(1).totalGS - D.takeoffs(1).rollGS], 1e-9);
+check('이륙: 평균 가속도 = 이륙 GS / 지상활주 시간 (±10 %)', It.accMean / ((D.takeoffs(1).liftoff.gs - D.takeoffs(1).rollStart.gs) / 3.6 / D.takeoffs(1).rollTime), 1, 0.1);
+check('착륙: 접지 강하율 = 기록 · 감속도 평균 > 0', [Il.sinkTd, Il.decMean > 0], [D.landings(1).sink, 1], 1e-9);
+check('착륙: 착륙 거리 = 공중 거리 + 착륙 지상활주', Il.landingDist, Il.airDist + D.landings(1).rollGS, 1e-9);
+check('착륙: 활공각 편차 RMS 구함', double(isfinite(Il.glideDev.rms)), 1, 0);
+check('바람: 지점 3개마다 정풍·측풍 값', [numel(I{5}.wind), all(isfinite([I{8}.wind.head]))], [3 1], 0);
+Id = fta_draw_graph(figure('Visible', vis), {D, R}, 'dispersion'); close(gcf);
+check('접지점 분산: 비행 2개 → 접지 2점', Id.n, 2, 0);
+app = fta_app(D, 'Visible', vis); app.select(2); app.graph('perf'); st = app.state();
+same('창: [그래프] 탭 · 착륙 성능 해석', [st.tab ' ' st.graph.kind], 'graph perf');
+check('창: 그래프 탭 값 = fta_plot 값 (착륙 거리)', st.graph.landingDist, Il.landingDist, 1e-9);
+app.graph('side'); st = app.state();
+check('창: 측면 프로필로 바꿔도 오류 없음 (활주로 길이)', st.graph.len, Fl.len, 1e-9);
+close(app.fig);
 
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
@@ -149,10 +180,11 @@ cols = [{'time_abs_s', 'time_abs_s', 's', 'f8'}; {'phase', 'phase', '', 'f4'}];
 for q = 1:numel(G.keys)
   k = G.keys{q}; cols(end + 1, :) = {k, G.head.(k), G.unit.(k), iff(any(strcmp(k, {'lat', 'lon', 'time2'})), 'f8', 'f4')}; %#ok<AGROW>
 end
+jk = regexprep(cols(:, 1), '^w_', 'w:');      % HTML 의 신호 이름 (공중 추정 바람 'w:ws' 등)
 ph = {'taxi', 'to_roll', 'to_air', 'air', 'appr', 'ld_roll', 'unk'};
 cj = cell(1, size(cols, 1));
 for q = 1:size(cols, 1)
-  cj{q} = sprintf('{"key":"%s","head":%s,"unit":%s,"dtype":"%s"}', cols{q, 1}, jsonencode(cols{q, 2}), jsonencode(cols{q, 3}), cols{q, 4});
+  cj{q} = sprintf('{"key":"%s","head":%s,"unit":%s,"dtype":"%s"}', jk{q}, jsonencode(cols{q, 2}), jsonencode(cols{q, 3}), cols{q, 4});
 end
 hj = sprintf('{"type":"fta-matlab","v":1,"appVersion":"test","created":"","record":%s,"grid":{"N":%d,"dt":%.17g,"hz":%g,"start":%.17g,"phases":["%s"],"columns":[%s]}}', ...
   recText, G.N, G.dt, G.hz, G.t(1), strjoin(ph, '","'), strjoin(cj, ','));
