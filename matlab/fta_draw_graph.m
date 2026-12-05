@@ -1,0 +1,587 @@
+function info = fta_draw_graph(parent, D, kind, type, k)
+%FTA_DRAW_GRAPH  HTML 주요 그래프와 비행시험 이착륙 분석 그래프를 그리기 (fta_plot · fta_app 가 씀).
+%
+%   info = fta_draw_graph(parent, D, kind, type, k)
+%     parent : figure 또는 uipanel (안의 내용을 지우고 축을 새로 만듦)
+%     D      : fta_read · fta_receive · fta_paste 결과 (공통 시간축 필요)
+%     type,k : 'to' / 'ld' 와 번호 (kind 가 이착륙 그래프일 때)
+%
+%   kind
+%     'overview'   개요 (HTML 개요 탭): 비행경로(비행 구간 색) · 고도–시간 · 속도–시간, 이착륙 표시
+%     'side'       측면 프로필 (HTML 이착륙 탭): 평면 경로(활주로 기준, 진행 왼쪽→오른쪽) + 높이–진행 거리
+%                  (기준 높이, 착륙은 활공각·조준점)
+%     'wind'       이착륙 바람 (HTML): 정풍·측풍 성분–시간 (풍속·풍향 열 또는 공중 추정, TAS−GS)
+%     'perf'       이착륙 성능 해석 (비행시험 표준 그림, 6칸)
+%                  이륙: 속도–시간(Vr·Vlof) · 피치각/피치 속도(회전 시점) · 높이–거리(지상·공중 거리)
+%                        · 가속도–속도(잉여 추력) · 거리–시간 · 바람
+%                  착륙: 접근 경로(높이–시단 거리, 활공각) · 강하율–시간(주의·부적합 선) · 속도–시간
+%                        · 피치각(또는 nz)–시간 · 감속도–속도(제동) · 바람
+%     'time'       대지속도·높이–시간, 대지속도–거리 (fta_draw_event)
+%     'dispersion' 접지점 분산 (HTML 분석 도구): 시단 거리 × 중심선 편차, 목표 상자, 평균·2σ 타원
+%                  D 대신 D 의 셀 배열(여러 비행)도 됨
+%
+%   info: 그림에서 구한 값 (회전 시점·Vr·공중 거리·접지 피치 등). 시험·표에 씀.
+if nargin < 4, type = 'to'; end
+if nargin < 5, k = 1; end
+clearParent(parent);
+info = struct('kind', kind);
+if iscell(D), Ds = D; D = Ds{1}; else, Ds = {D}; end
+if ~strcmp(kind, 'dispersion') && (~isfield(D, 'grid') || isempty(D.grid))
+  ax = mkAxes(parent, 1, 1); axis(ax, 'off');
+  text(0.5, 0.5, '공통 시간축 자료가 없어 그래프를 그릴 수 없습니다', 'Parent', ax, 'HorizontalAlignment', 'center', 'Units', 'normalized');
+  return;
+end
+switch kind
+  case 'overview', info = drawOverview(parent, D, info);
+  case 'side', info = drawSide(parent, D, lower(type), k, info);
+  case 'wind', info = drawWind(parent, D, lower(type), k, info);
+  case 'perf'
+    if strcmpi(type, 'to'), info = drawPerfTO(parent, D, k, info); else, info = drawPerfLD(parent, D, k, info); end
+  case 'time'
+    ax = mkAxes(parent, 3, 1);
+    fta_draw_event(ax, D, type, k);
+    title(ax(1), evTitle(D, type, k, '대지속도·높이–시간, 대지속도–거리'));
+  case 'dispersion', info = drawDisp(parent, Ds, info);
+  otherwise, error('fta:kind', '모르는 그래프 종류: %s', kind);
+end
+end
+
+% =============================================================================
+% 개요
+function info = drawOverview(parent, D, info)
+G = D.grid; t = (G.t - G.t(1)) / 60;
+ax = mkAxes(parent, 2, 2, {[1 3], 2, 4});
+% 비행경로: 비행 구간 색
+a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+if isfield(G.v, 'lat') && isfield(G.v, 'lon')
+  [PH, PC, PN] = phases();
+  ph = G.phase; if isempty(ph), ph = repmat({'unk'}, G.N, 1); end
+  for r = runways(D)                                      % 활주로를 먼저 (경로 아래)
+    plot(a, [r.lo1 r.lo2], [r.la1 r.la2], '-', 'Color', [0.72 0.73 0.75], 'LineWidth', 7);
+    text(r.lo1, r.la1, ['  ' r.label], 'Parent', a, 'FontSize', 8, 'Color', [0.3 0.3 0.3]);
+  end
+  hs = []; nm = {};
+  for q = 1:numel(PH)
+    m = strcmp(ph, PH{q}) & isfinite(G.v.lat) & isfinite(G.v.lon);
+    if ~any(m), continue; end
+    lo = G.v.lon; la = G.v.lat; lo(~m) = NaN; la(~m) = NaN;      % 구간 사이는 끊어 그림
+    hs(end + 1) = plot(a, lo, la, '-', 'Color', PC(q, :), 'LineWidth', 2); nm{end + 1} = PN{q}; %#ok<AGROW>
+  end
+  for j = 1:numel(D.takeoffs), p = D.takeoffs(j).liftoff; if isfinite(p.lat), plot(a, p.lon, p.lat, 'd', 'MarkerSize', 8, 'MarkerFaceColor', [0.91 0.44 0.04], 'Color', 'k'); end, end
+  for j = 1:numel(D.landings), p = D.landings(j).touchdown; if isfinite(p.lat), plot(a, p.lon, p.lat, 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.85 0.19 0.15]); end, end
+  la0 = median(G.v.lat(isfinite(G.v.lat)));
+  set(a, 'DataAspectRatio', [1 cosd(la0) 1]);
+  if ~isempty(hs), legend(a, hs, nm, 'Location', 'southoutside', 'Orientation', 'horizontal', 'FontSize', 8); end
+  xlabel(a, '경도 [°]'); ylabel(a, '위도 [°]');
+else
+  axis(a, 'off'); text(0.5, 0.5, '위도·경도 열이 없습니다', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
+end
+title(a, sprintf('비행경로 — %s (◆ 이륙, × 접지)', tiNo(D)));
+% 고도
+a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
+for kk = {'alt_msl', 'alt_wgs', 'radalt'}
+  if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, 'LineWidth', 1.2); nm{end + 1} = sprintf('%s [%s]', sigName(G, kk{1}), u); end %#ok<AGROW>
+end
+evLines(a, D, G);
+if ~isempty(h), legend(a, h, nm, 'Location', bestLoc(), 'FontSize', 8); end
+ylabel(a, '고도 [m]'); title(a, '고도 – 시간');
+% 속도
+a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
+for kk = {'eas', 'cas', 'tas', 'gs'}
+  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, 'LineWidth', 1.2); nm{end + 1} = sigName(G, kk{1}); end %#ok<AGROW>
+end
+evLines(a, D, G);
+if ~isempty(h), legend(a, h, nm, 'Location', bestLoc(), 'FontSize', 8); end
+ylabel(a, '속도 [km/h]'); xlabel(a, sprintf('경과 시간 [분] (0 = %s)', clockOf(G.t(1), D)));
+title(a, '속도 – 시간');
+try, linkaxes(ax(2:3), 'x'); catch, end %#ok<NOCOM>
+info.flights = numel(D.flights);
+end
+
+function evLines(a, D, G)
+yl = ylim(a); t0 = G.t(1);
+for j = 1:numel(D.takeoffs), x = (D.takeoffs(j).liftoff.t - t0) / 60; if isfinite(x), plot(a, [x x], yl, '--', 'Color', [0.91 0.44 0.04]); end, end
+for j = 1:numel(D.landings), x = (D.landings(j).touchdown.t - t0) / 60; if isfinite(x), plot(a, [x x], yl, '--', 'Color', [0.85 0.19 0.15]); end, end
+ylim(a, yl);
+end
+
+% =============================================================================
+% 측면 프로필 (HTML renderSideProfile 과 같은 정의)
+function info = drawSide(parent, D, type, k, info)
+G = D.grid; c = D.cfg; e = ev(D, type, k);
+[i0, i1] = win(G, e, type);
+F = fta_frame(D, type, k);
+[h, hname] = height(D, e, type);
+idx = (i0:i1)';
+x = F.along(idx);
+ax = mkAxes(parent, 2, 1);
+% 평면 경로
+a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+w = getc(c, 'rwyWidth', 45);
+if isfinite(F.len)
+  patch([0 F.len F.len 0], [-w -w w w] / 2, [0.78 0.79 0.8], 'Parent', a, 'EdgeColor', [0.5 0.52 0.55]);
+  plot(a, [0 F.len], [0 0], 'w--');
+end
+if ~F.noPlan
+  plot(a, x, F.cross(idx), 'LineWidth', 2.5, 'Color', [0.1 0.45 0.91]);
+  ptMarks(a, e, type, F, []);
+  cr = abs(F.cross(idx)); cm = max([30, w * 0.8, max(cr(isfinite(cr))) * 1.15]);
+  ylim(a, [-cm cm]);
+end
+ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
+title(a, sprintf('%s — 평면 경로 (0 = %s, 진행 방위 %s)', evTitle(D, type, k, ''), F.name, num2strNaN(F.hdg, '%.0f°')));
+% 높이
+a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+hh = getc(c, iff(strcmp(type, 'to'), 'toHeight', 'ldHeight'), 15);
+L = {}; H = [];
+H(end + 1) = plot(a, x, h(idx), 'LineWidth', 2, 'Color', [0.1 0.45 0.91]); L{end + 1} = hname;
+xr = [min(x(isfinite(x))) max(x(isfinite(x)))];
+H(end + 1) = plot(a, xr, [hh hh], ':', 'Color', [0.37 0.39 0.41]); L{end + 1} = sprintf('기준 높이 %g m', hh);
+if isfinite(F.len)
+  H(end + 1) = plot(a, [0 F.len], [0 0], '-', 'Color', [0.5 0.52 0.55], 'LineWidth', 6); L{end + 1} = sprintf('활주로 (%.0f m)', F.len);
+end
+if strcmp(type, 'ld') && ~F.noPlan && isfinite(F.len)
+  ga = getc(c, 'gsAngle', 3); aim = getc(c, 'gsAim', 300); tg = tand(ga);
+  hmax = max([hh * 3; h(idx(isfinite(h(idx))))]); xa = max(aim - hmax / tg, xr(1));
+  H(end + 1) = plot(a, [xa aim], [(aim - xa) * tg, 0], ':', 'Color', [0.63 0.26 0.96], 'LineWidth', 1.5);
+  L{end + 1} = sprintf('활공각 %g° (조준점 %g m)', ga, aim);
+  info.glideDev = glideDev(F, h, e, ga, aim);
+end
+ptMarks(a, e, type, F, h);
+xlim(ax(1), [min(xr(1), 0) - 0.03 * diff(xr), xr(2) + 0.03 * diff(xr)]); xlim(a, xlim(ax(1)));
+yl = ylim(a); ylim(a, [min(0, yl(1)) yl(2)]);
+legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8);
+xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '높이 [m]');
+title(a, ['높이 변화 (' hname ')']);
+info.frame = F.check; info.len = F.len; info.hdg = F.hdg;
+end
+
+function ptMarks(a, e, type, F, h)
+P = pts(e, type);
+for q = 1:size(P, 1)
+  p = P{q, 1}; if ~isstruct(p) || ~isfinite(p.i), continue; end
+  if isempty(h), y = F.cross(p.i); else, y = h(p.i); end
+  plot(a, F.along(p.i), y, P{q, 3}, 'MarkerSize', 9, 'MarkerFaceColor', P{q, 4}, 'Color', 'k');
+  text(F.along(p.i), y, ['  ' P{q, 2}], 'Parent', a, 'FontSize', 8, 'VerticalAlignment', 'bottom');
+end
+end
+
+function d = glideDev(F, h, e, ga, aim)
+% 접근 기준높이 ~ 접지 사이 활공각 대비 높이 차이 (RMS·최대)
+d = struct('rms', NaN, 'max', NaN);
+a0 = e.gate.i; a1 = e.touchdown.i;
+if ~isfinite(a0) || ~isfinite(a1) || a1 <= a0, return; end
+x = F.along(a0:a1); y = h(a0:a1); r = y - (aim - x) * tand(ga); r = r(isfinite(r));
+if ~isempty(r), d.rms = sqrt(mean(r .^ 2)); [~, j] = max(abs(r)); d.max = r(j); end
+end
+
+% =============================================================================
+% 바람
+function info = drawWind(parent, D, type, k, info)
+G = D.grid; e = ev(D, type, k); [i0, i1] = win(G, e, type);
+W = wind(D, type, k); idx = (i0:i1)'; t0 = G.t(refIdx(e, type)); x = G.t(idx) - t0;
+ax = mkAxes(parent, 2, 1);
+lab = {'정풍 [km/h] (+ 앞에서)', '측풍 [km/h] (+ 오른쪽에서)'};
+for q = 1:2
+  a = ax(q); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+  if ~isempty(W.ws)
+    H(end + 1) = plot(a, x, W.comp{q}(idx), 'LineWidth', 1.6, 'Color', [0.1 0.45 0.91]); L{end + 1} = W.src; %#ok<AGROW>
+  end
+  if q == 1 && any(isfinite(W.tg(idx)))
+    H(end + 1) = plot(a, x, W.tg(idx), ':', 'LineWidth', 1.6, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'TAS − GS (활주)'; %#ok<AGROW>
+  end
+  plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
+  tMarks(a, e, type, t0);
+  ylabel(a, lab{q});
+  if isempty(H)
+    text(0.5, 0.5, '바람을 구할 자료가 없습니다 (풍속·풍향 열, 또는 TAS·GS·기수방위)', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
+  else
+    legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8);
+  end
+end
+xlabel(ax(2), sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙', '접지')));
+title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (기준 방위 %s)', num2strNaN(W.hdg, '%.0f°'))));
+P = pts(e, type); info.wind = struct('point', {}, 'head', {}, 'cross', {});
+for q = 1:size(P, 1)
+  p = P{q, 1}; if ~isstruct(p) || ~isfinite(p.i), continue; end
+  info.wind(end + 1) = struct('point', P{q, 2}, 'head', W.comp{1}(p.i), 'cross', W.comp{2}(p.i));
+end
+end
+
+% =============================================================================
+% 이륙 성능 해석
+function info = drawPerfTO(parent, D, k, info)
+G = D.grid; e = D.takeoffs(k); c = D.cfg;
+R = e.rollStart.i; Lf = e.liftoff.i; C = e.complete.i;
+i0 = max(1, R - sec(G, 5)); i1 = min(G.N, max([Lf, C]) + sec(G, 15)); idx = (i0:i1)';
+t = G.t(idx) - G.t(R);
+gs = fta_si(G, 'gs');
+[h, hname] = height(D, e, 'to');
+ax = mkAxes(parent, 2, 3);
+% (1) 속도
+a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'GS';
+if isfield(G.v, 'eas'), x = fta_si(G, 'eas'); H(end + 1) = plot(a, t, x(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'EAS'; end
+rot = rotation(G, R, Lf);
+info.rotation = rot;
+tMarks(a, e, 'to', G.t(R));
+if isfinite(rot.i), plot(a, G.t(rot.i) - G.t(R), spd(G, rot.i), 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(G.t(rot.i) - G.t(R), spd(G, rot.i), sprintf('  Vr %.0f', spd(G, rot.i)), 'Parent', a, 'FontSize', 8); end
+text(G.t(Lf) - G.t(R), spd(G, Lf), sprintf('  Vlof %.0f', spd(G, Lf)), 'Parent', a, 'FontSize', 8);
+legend(a, H, L, 'Location', 'northwest', 'FontSize', 8); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
+% (2) 피치
+a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+if isfield(G.v, 'pitch')
+  q = pitchRate(G);
+  h1 = plot(a, t, G.v.pitch(idx), 'LineWidth', 1.4); h2 = plot(a, t, q(idx), '--', 'LineWidth', 1);
+  if isfinite(rot.i), plot(a, G.t(rot.i) - G.t(R), G.v.pitch(rot.i), 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); end
+  info.pitchLof = G.v.pitch(Lf);
+  tMarks(a, e, 'to', G.t(R));
+  legend(a, [h1 h2], {'피치각 [°]', '피치 속도 [°/s]'}, 'Location', 'northwest', 'FontSize', 8);   % 범례는 마지막에 (Octave 자동 갱신 오류)
+else
+  text(0.5, 0.5, '피치각 열이 없습니다', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
+end
+title(a, sprintf('피치각 – 시간 (회전 %s, 이륙 피치 %s)', num2strNaN(rot.rate, '%.1f °/s'), num2strNaN(getf(info, 'pitchLof'), '%.1f°')));
+% (3) 높이–거리
+a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+dist = cumGS(gs, G.dt, R, idx);
+plot(a, dist, h(idx), 'LineWidth', 1.6);
+hh = getc(c, 'toHeight', 15); plot(a, [min(dist) max(dist)], [hh hh], ':', 'Color', [0.4 0.4 0.4]);
+dL = dist(Lf - i0 + 1); plot(a, [dL dL], ylim(a), '--', 'Color', [0.91 0.44 0.04]);
+info.groundRoll = e.rollGS; info.airDist = e.totalGS - e.rollGS;
+text(dL / 2, hh, sprintf('지상 %.0f m', e.rollGS), 'Parent', a, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 8);
+if isfinite(info.airDist), text(dL + info.airDist / 2, hh, sprintf('공중 %.0f m', info.airDist), 'Parent', a, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 8); end
+xlim(a, [min(0, min(dist)) max(dist)]);
+xlabel(a, '이륙시작부터 거리 [m]'); ylabel(a, ['높이 [m] (' hname ')']); title(a, sprintf('높이 – 거리 (%g m 까지 %.0f m)', hh, e.totalGS));
+% (4) 가속도–속도
+a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+acc = deriv(smooth(gs, sec(G, 1)), G.dt);
+rr = (R + sec(G, 1):Lf - sec(G, 1))';                     % 출발·이륙 순간의 평활 끝 효과 뺌
+h1 = plot(a, gs(rr) * 3.6, acc(rr), '.', 'MarkerSize', 6);
+ok = isfinite(gs(rr)) & isfinite(acc(rr)) & gs(rr) * 3.6 > 10;
+if sum(ok) > 5
+  pf = polyfit(gs(rr(ok)) * 3.6, acc(rr(ok)), 1); xx = [min(gs(rr(ok))) max(gs(rr(ok)))] * 3.6;
+  h2 = plot(a, xx, polyval(pf, xx), 'r-', 'LineWidth', 1.4);
+  info.accFit = pf; info.accMean = mean(acc(rr(ok)));
+  legend(a, [h1 h2], {'활주 중 (GS > 10 km/h)', sprintf('직선 맞춤: a = %.3f %+.5f·V', pf(2), pf(1))}, 'Location', bestLoc(), 'FontSize', 8);
+end
+xlabel(a, '대지속도 [km/h]'); ylabel(a, '가속도 [m/s^2]');
+title(a, sprintf('가속도 – 속도 (평균 %s)', num2strNaN(getf(info, 'accMean'), '%.2f m/s^2')));
+% (5) 거리–시간
+a = ax(5); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+plot(a, t, dist, 'LineWidth', 1.6); tMarks(a, e, 'to', G.t(R));
+xlabel(a, '이륙시작 기준 시간 [s]'); ylabel(a, '거리 [m]'); title(a, sprintf('거리 – 시간 (지상활주 %.1f s)', e.rollTime));
+% (6) 바람
+windPanel(ax(6), D, 'to', k, idx, G.t(R));
+xlabel(ax(1), '이륙시작 기준 시간 [s]'); xlabel(ax(2), '이륙시작 기준 시간 [s]');
+suptitle_(ax(1), evTitle(D, 'to', k, '이륙 성능 해석'));
+end
+
+% =============================================================================
+% 착륙 성능 해석
+function info = drawPerfLD(parent, D, k, info)
+G = D.grid; e = D.landings(k); c = D.cfg;
+Td = e.touchdown.i; A = e.gate.i; E = e.rollEnd.i;
+i0 = max(1, Td - sec(G, 40)); if isfinite(A), i0 = max(1, min(i0, A - sec(G, 10))); end
+i1 = min(G.N, max([Td + sec(G, 5), E]) + sec(G, 5)); idx = (i0:i1)';
+t = G.t(idx) - G.t(Td);
+gs = fta_si(G, 'gs');
+[h, hname] = height(D, e, 'ld');
+F = fta_frame(D, 'ld', k);
+ax = mkAxes(parent, 2, 3);
+% (1) 접근 경로
+a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+x = F.along(idx); plot(a, x, h(idx), 'LineWidth', 1.6);
+ga = getc(c, 'gsAngle', 3); aim = getc(c, 'gsAim', 300);
+if ~F.noPlan
+  hm = max(h(idx(isfinite(h(idx))))); xa = aim - hm / tand(ga);
+  plot(a, [xa aim], [hm 0], ':', 'Color', [0.63 0.26 0.96], 'LineWidth', 1.5);
+  info.glideDev = glideDev(F, h, e, ga, aim);
+end
+ptMarks(a, e, 'ld', F, h);
+xlabel(a, sprintf('진행 거리 [m] (0 = %s)', F.name)); ylabel(a, ['높이 [m] (' hname ')']);
+title(a, sprintf('접근 경로 (활공각 %g°, 조준점 %g m)', ga, aim));
+% (2) 강하율
+a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+sink = -deriv(smooth(h, sec(G, 0.5)), G.dt);
+plot(a, t, sink(idx), 'LineWidth', 1.4);
+sc = getc(c, 'sinkCaution', 1.83); sw = getc(c, 'sinkWarn', 3.05);
+plot(a, [t(1) t(end)], [sc sc], '--', 'Color', [0.95 0.6 0]); plot(a, [t(1) t(end)], [sw sw], '--', 'Color', [0.85 0.19 0.15]);
+plot(a, 0, e.sink, 'o', 'MarkerFaceColor', 'r', 'Color', 'k');
+text(0, e.sink, sprintf('  접지 %.2f m/s', e.sink), 'Parent', a, 'FontSize', 8);
+xlim(a, [max(t(1), -20) min(t(end), 5)]); ylim(a, [-1 max(sw * 1.3, e.sink * 1.3)]);
+legend(a, {'강하율 (높이 미분, 0.5 s 평활)', sprintf('주의 %.2f', sc), sprintf('부적합 %.2f', sw)}, 'Location', 'northwest', 'FontSize', 8);
+xlabel(a, '접지 기준 시간 [s]'); ylabel(a, '강하율 [m/s]'); title(a, '강하율 – 시간 (플레어)');
+info.sinkTd = e.sink;
+% (3) 속도
+a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'GS';
+if isfield(G.v, 'eas'), xx = fta_si(G, 'eas'); H(end + 1) = plot(a, t, xx(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'EAS'; end
+tMarks(a, e, 'ld', G.t(Td));
+text(0, spd(G, Td), sprintf('  Vtd %.0f', spd(G, Td)), 'Parent', a, 'FontSize', 8);
+legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8); xlabel(a, '접지 기준 시간 [s]'); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
+% (4) 피치 또는 nz
+a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+if isfield(G.v, 'nz')
+  plot(a, t, G.v.nz(idx), 'LineWidth', 1.4); ylabel(a, 'nz [g]');
+  w = max(1, Td - sec(G, 0.5)):min(G.N, Td + sec(G, 1)); info.nzPeak = max(G.v.nz(w));
+  title(a, sprintf('수직 하중 – 시간 (접지 최대 %.2f g, 1.7 g 이상 하드랜딩 의심)', info.nzPeak));
+  plot(a, [t(1) t(end)], [1.7 1.7], '--', 'Color', [0.85 0.19 0.15]);
+elseif isfield(G.v, 'pitch')
+  plot(a, t, G.v.pitch(idx), 'LineWidth', 1.4); ylabel(a, '피치각 [°]');
+  info.pitchTd = G.v.pitch(Td);
+  plot(a, 0, info.pitchTd, 'o', 'MarkerFaceColor', 'r', 'Color', 'k');
+  title(a, sprintf('피치각 – 시간 (접지 %.1f°)', info.pitchTd));
+else
+  text(0.5, 0.5, '피치각·nz 열이 없습니다', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
+end
+tMarks(a, e, 'ld', G.t(Td)); xlabel(a, '접지 기준 시간 [s]');
+% (5) 감속도–속도
+a = ax(5); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+dec = -deriv(smooth(gs, sec(G, 1)), G.dt);
+if isfinite(E) && E > Td
+  rr = (Td + sec(G, 0.5):max(Td + sec(G, 0.5), E - sec(G, 1)))'; plot(a, gs(rr) * 3.6, dec(rr), '.', 'MarkerSize', 6);
+  ok = isfinite(gs(rr)) & isfinite(dec(rr)) & gs(rr) > 2;
+  if any(ok), info.decMean = mean(dec(rr(ok))); info.decMax = max(dec(rr(ok))); end
+  set(a, 'XDir', 'reverse');
+end
+xlabel(a, '대지속도 [km/h] (오른쪽 → 왼쪽 시간 진행)'); ylabel(a, '감속도 [m/s^2]');
+title(a, sprintf('감속도 – 속도 (평균 %s, 최대 %s)', num2strNaN(getf(info, 'decMean'), '%.2f'), num2strNaN(getf(info, 'decMax'), '%.2f m/s^2')));
+% (6) 바람
+windPanel(ax(6), D, 'ld', k, idx, G.t(Td));
+info.airDist = NaN;
+if isfinite(A), info.airDist = fta_gs_distance(gs, G.dt, A, Td, getc(c, 'gsBridge', 1)); end
+info.landingDist = info.airDist + e.rollGS;
+suptitle_(ax(1), evTitle(D, 'ld', k, sprintf('착륙 성능 해석 (기준높이~접지 %s, 착륙활주 %.0f m)', num2strNaN(info.airDist, '%.0f m'), e.rollGS)));
+end
+
+function windPanel(a, D, type, k, idx, t0)
+G = D.grid; W = wind(D, type, k); x = G.t(idx) - t0;
+hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+if ~isempty(W.ws)
+  H(end + 1) = plot(a, x, W.comp{1}(idx), 'LineWidth', 1.4); L{end + 1} = '정풍';
+  H(end + 1) = plot(a, x, W.comp{2}(idx), 'LineWidth', 1.4); L{end + 1} = '측풍 (+ 오른쪽에서)';
+end
+if any(isfinite(W.tg(idx))), H(end + 1) = plot(a, x, W.tg(idx), ':', 'LineWidth', 1.4); L{end + 1} = 'TAS − GS'; end
+plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
+if isempty(H), text(0.5, 0.5, '바람 자료 없음', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
+else, legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8); end
+xlabel(a, sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙시작', '접지'))); ylabel(a, '바람 [km/h]');
+title(a, sprintf('바람 성분 (%s)', W.src));
+end
+
+% =============================================================================
+% 접지점 분산 (HTML tdDispersion 과 같은 정의)
+function info = drawDisp(parent, Ds, info)
+c = Ds{1}.cfg; aim = getc(c, 'gsAim', 300); bl = getc(c, 'tdBoxAlong', 150); bc = getc(c, 'tdBoxCross', 10);
+P = zeros(0, 2); lab = {};
+for d = 1:numel(Ds)
+  D = Ds{d};
+  for j = 1:numel(D.landings)
+    p = D.landings(j).touchdown;
+    if isfinite(p.along) && isfinite(p.cross), P(end + 1, :) = [p.along p.cross]; lab{end + 1} = sprintf('%s #%d', tiNo(D), D.landings(j).k); end %#ok<AGROW>
+  end
+end
+ax = mkAxes(parent, 1, 1); a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.09 0.5 0.22], 'FaceAlpha', 0.08, 'EdgeColor', [0.09 0.5 0.22], 'LineStyle', '--', 'Parent', a);
+plot(a, [min(0, aim - 2 * bl), aim + 2 * bl], [0 0], '-', 'Color', [0.55 0.55 0.55]);
+info.n = size(P, 1); info.inside = NaN; info.mean = [NaN NaN]; info.sd = [NaN NaN];
+if info.n
+  in = abs(P(:, 1) - aim) <= bl & abs(P(:, 2)) <= bc;
+  plot(a, P(in, 1), P(in, 2), 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.09 0.5 0.22]);
+  plot(a, P(~in, 1), P(~in, 2), 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.85 0.19 0.15]);
+  for q = 1:info.n, text(P(q, 1), P(q, 2), ['  ' lab{q}], 'Parent', a, 'FontSize', 8, 'VerticalAlignment', 'bottom'); end
+  info.inside = 100 * mean(in); info.mean = mean(P, 1);
+  if info.n > 1, info.sd = std(P, 0, 1); plot(a, info.mean(1), info.mean(2), 'o', 'MarkerSize', 12, 'LineWidth', 2, 'Color', [0.1 0.45 0.91]); end
+  if info.n > 2
+    th = linspace(0, 2 * pi, 100);
+    plot(a, info.mean(1) + 2 * info.sd(1) * cos(th), info.mean(2) + 2 * info.sd(2) * sin(th), '--', 'Color', [0.1 0.45 0.91]);
+  end
+end
+xlabel(a, '활주로 시단부터 거리 [m]'); ylabel(a, '중심선 편차 [m] (오른쪽 +)');
+title(a, sprintf('접지점 분산 — %d 회, 목표 상자(조준점 %g ± %g m, ± %g m) 안 %s', info.n, aim, bl, bc, num2strNaN(info.inside, '%.0f %%')));
+end
+
+% =============================================================================
+% 계산 도움
+function W = wind(D, type, k)
+% 정풍·측풍 성분 (km/h). HTML evtWind 와 같은 순서: 풍속·풍향 열 → 공중 추정
+G = D.grid; F = fta_frame(D, type, k); hd = F.hdg;
+W = struct('ws', [], 'src', '자료 없음', 'comp', {{NaN(G.N, 1), NaN(G.N, 1)}}, 'tg', NaN(G.N, 1), 'hdg', hd);
+pairs = {'wspd', 'wdir', '풍속·풍향 열'; 'w_ws', 'w_wd', '공중 추정 바람'};
+for q = 1:size(pairs, 1)
+  if isfield(G.v, pairs{q, 1}) && isfield(G.v, pairs{q, 2}) && isfinite(hd)
+    ws = G.v.(pairs{q, 1}); if isfield(G.unit, pairs{q, 1}) && ~isempty(G.unit.(pairs{q, 1})) && ~strcmp(G.unit.(pairs{q, 1}), 'km/h'), ws = fta_si(G, pairs{q, 1}) * 3.6; end
+    wd = G.v.(pairs{q, 2});
+    W.ws = ws; W.src = pairs{q, 3};
+    W.comp = {ws .* cosd(wd - hd), ws .* sind(wd - hd)};
+    break;
+  end
+end
+tk = ''; for kk = {'tas', 'w_tas'}, if isfield(G.v, kk{1}), tk = kk{1}; break; end, end
+ek = ''; for kk = {'eas', 'cas', 'tas', 'w_tas'}, if isfield(G.v, kk{1}), ek = kk{1}; break; end, end
+if ~isempty(tk) && isfield(G.v, 'gs')
+  tas = fta_si(G, tk) * 3.6; gsk = fta_si(G, 'gs') * 3.6; E = fta_si(G, ek) * 3.6;
+  d = tas - gsk; d(~(E > 40 & gsk > 20)) = NaN;
+  W.tg = smooth(d, 2 * sec(G, 0.5) + 1);
+  W.tg(isnan(d)) = NaN;
+end
+end
+
+function [h, name] = height(D, e, type)
+G = D.grid;
+if strcmp(type, 'to'), r = e.liftoff.i; else, r = e.touchdown.i; end
+if isfield(G.v, 'radalt'), h = fta_si(G, 'radalt'); name = '레이더 고도'; return; end
+for kk = {'alt_msl', 'alt_wgs'}
+  if isfield(G.v, kk{1})
+    a = fta_si(G, kk{1}); h = a - a(r); name = [sigName(G, kk{1}) ' − 지면']; return;
+  end
+end
+h = NaN(G.N, 1); name = '높이 없음';
+end
+
+function r = rotation(G, R, Lf)
+% 회전 시작: 이륙 10 s 전 ~ 이륙 사이에서 피치 속도가 처음 2 °/s 를 넘는 점 (그 뒤 0.5 s 동안 1 °/s 이상)
+r = struct('i', NaN, 'rate', NaN, 'v', NaN);
+if ~isfield(G.v, 'pitch'), return; end
+q = pitchRate(G); a = max(R, Lf - sec(G, 10)); n = sec(G, 0.5);
+for i = a:Lf
+  if q(i) >= 2 && all(q(i:min(G.N, i + n)) >= 1), r.i = i; break; end
+end
+if isfinite(r.i)
+  w = r.i:min(G.N, Lf + sec(G, 1)); r.rate = max(q(w)); r.v = spd(G, r.i);
+end
+end
+
+function q = pitchRate(G), q = deriv(smooth(G.v.pitch, sec(G, 0.3)), G.dt); end
+
+function v = spd(G, i)
+if isfield(G.v, 'eas'), x = fta_si(G, 'eas'); else, x = fta_si(G, 'gs'); end
+v = x(i) * 3.6;
+end
+
+function d = cumGS(gs, dt, base, idx)
+s = gs(idx); ok = isfinite(s);
+if sum(ok) >= 2, s = interp1(find(ok), s(ok), (1:numel(s))', 'linear', 'extrap'); end
+d = [0; cumsum((s(1:end - 1) + s(2:end)) / 2 * dt)];
+d = d - d(base - idx(1) + 1);
+end
+
+function y = smooth(x, n)
+% NaN 을 빼고 n 점 이동 평균
+n = max(1, round(n)); if n == 1, y = x; return; end
+ok = isfinite(x); x0 = x; x0(~ok) = 0; kk = ones(n, 1);
+s = conv(x0, kk, 'same'); c = conv(double(ok), kk, 'same');
+y = s ./ c; y(c == 0) = NaN;
+end
+
+function d = deriv(x, dt)
+d = NaN(size(x)); d(2:end - 1) = (x(3:end) - x(1:end - 2)) / (2 * dt);
+end
+
+function n = sec(G, s), n = max(1, round(s / G.dt)); end
+
+function [i0, i1] = win(G, e, type)
+if strcmp(type, 'to')
+  a = e.rollStart.i; b = max([e.liftoff.i, e.complete.i]);
+  i0 = max(1, a - sec(G, 10)); i1 = min(G.N, b + sec(G, 15));
+else
+  a = e.touchdown.i - sec(G, 40); if isfinite(e.gate.i), a = min(a, e.gate.i - sec(G, 10)); end
+  b = e.rollEnd.i; if ~isfinite(b), b = e.touchdown.i + sec(G, 20); end
+  i0 = max(1, a); i1 = min(G.N, b + sec(G, 10));
+end
+end
+
+function e = ev(D, type, k)
+if strcmp(type, 'to'), L = D.takeoffs; else, L = D.landings; end
+if k < 1 || k > numel(L), error('fta:event', '%s #%d 이 없습니다.', iff(strcmp(type, 'to'), '이륙', '착륙'), k); end
+e = L(k);
+end
+
+function i = refIdx(e, type), if strcmp(type, 'to'), i = e.liftoff.i; else, i = e.touchdown.i; end, end
+
+function P = pts(e, type)
+if strcmp(type, 'to')
+  P = {e.rollStart, '이륙시작', '^', [0.09 0.5 0.22]; e.liftoff, '이륙', 'd', [0.91 0.44 0.04]; e.complete, '이륙완료', 'p', [0.98 0.67 0]};
+else
+  P = {e.gate, '접근 기준높이', 'v', [0.63 0.26 0.96]; e.touchdown, '접지', 'o', [0.85 0.19 0.15]; e.rollEnd, '활주 끝', 's', [0.3 0.3 0.3]};
+end
+end
+
+function tMarks(a, e, type, t0)
+P = pts(e, type); yl = ylim(a);
+for q = 1:size(P, 1)
+  p = P{q, 1}; if ~isstruct(p) || ~isfinite(p.t), continue; end
+  plot(a, [p.t p.t] - t0, yl, ':', 'Color', P{q, 4});
+  text(p.t - t0, yl(2), [' ' P{q, 2}], 'Parent', a, 'FontSize', 8, 'VerticalAlignment', 'top', 'Color', P{q, 4});
+end
+ylim(a, yl);
+end
+
+function R = runways(D)
+R = struct('la1', {}, 'lo1', {}, 'la2', {}, 'lo2', {}, 'label', {});
+if ~isfield(D.cfg, 'runways'), return; end
+L = D.cfg.runways; if isstruct(L), L = num2cell(L); end
+for q = 1:numel(L)
+  r = L{q}; v = cellfun(@(f) num(r, f), {'lat1', 'lon1', 'lat2', 'lon2'});
+  if all(isfinite(v)), R(end + 1) = struct('la1', v(1), 'lo1', v(2), 'la2', v(3), 'lo2', v(4), 'label', str(r, 'name')); end %#ok<AGROW>
+end
+end
+
+% --- 그림 틀 ------------------------------------------------------------------
+function ax = mkAxes(parent, nr, nc, cells)
+% parent 안에 축 나눠 만들기 (subplot 대신: uipanel 안에서도 MATLAB·Octave 같게)
+if nargin < 4, cells = num2cell(1:nr * nc); end
+ax = zeros(1, numel(cells));
+mL = 0.07; mR = 0.02; mB = 0.08; mT = 0.06; gx = 0.06; gy = 0.11;
+w = (1 - mL - mR - gx * (nc - 1)) / nc; h = (1 - mB - mT - gy * (nr - 1)) / nr;
+for q = 1:numel(cells)
+  s = cells{q}; r = ceil(s / nc); c = s - (r - 1) * nc;           % 여러 칸이면 묶음
+  c0 = min(c); c1 = max(c); r0 = min(r); r1 = max(r);
+  x = mL + (c0 - 1) * (w + gx); y = 1 - mT - r1 * h - (r1 - 1) * gy;
+  ax(q) = axes('Parent', parent, 'Units', 'normalized', 'Position', [x, y, (c1 - c0 + 1) * w + (c1 - c0) * gx, (r1 - r0 + 1) * h + (r1 - r0) * gy], 'FontSize', 9);
+end
+end
+
+function clearParent(p)
+ch = allchild(p);
+for q = 1:numel(ch)
+  try
+    if ~strcmp(get(ch(q), 'Type'), 'uimenu') && ~strcmp(get(ch(q), 'Type'), 'uitoolbar') && ~strcmp(get(ch(q), 'HandleVisibility'), 'off')
+      delete(ch(q));
+    end
+  catch
+  end
+end
+end
+
+function suptitle_(a, s)
+t = get(a, 'Title'); old = get(t, 'String'); if iscell(old), old = strjoin(old, ' '); end
+title(a, {s, old}, 'FontWeight', 'bold');
+end
+
+% --- 작은 도움 ----------------------------------------------------------------
+function s = evTitle(D, type, k, what)
+s = sprintf('%s #%d', iff(strcmp(type, 'to'), '이륙', '착륙'), k);
+no = tiNo(D); if ~isempty(no), s = [s ' — ' no]; end
+if ~isempty(what), s = [s '  ' what]; end
+end
+function s = tiNo(D), s = ''; if isfield(D, 'testInfo') && isstruct(D.testInfo) && isfield(D.testInfo, 'no'), s = D.testInfo.no; end, end
+function s = sigName(G, k), s = k; if isfield(G, 'head') && isfield(G.head, k), s = regexprep(G.head.(k), '\[[^\]]*\]$', ''); end, end
+function v = getc(c, f, d), v = d; if isstruct(c) && isfield(c, f), x = c.(f); if ischar(x), x = str2double(x); end, if isnumeric(x) && isscalar(x) && isfinite(x), v = x; end, end, end
+function v = getf(s, f), v = NaN; if isfield(s, f), v = s.(f); end, end
+function v = num(r, f), v = NaN; if isfield(r, f), x = r.(f); if ischar(x), x = str2double(x); end, if isnumeric(x) && ~isempty(x), v = double(x(1)); end, end, end
+function v = str(r, f), v = ''; if isfield(r, f) && ischar(r.(f)), v = r.(f); end, end
+function s = num2strNaN(x, f), if isfinite(x), s = sprintf(f, x); else, s = '-'; end, end
+function s = clockOf(t, D)
+off = 0; if isfield(D.cfg, 'tOffset') && isnumeric(D.cfg.tOffset) && ~isempty(D.cfg.tOffset), off = D.cfg.tOffset; end
+s = mod(t + off, 86400); s = sprintf('%02d:%02d:%02.0f', floor(s / 3600), floor(mod(s, 3600) / 60), floor(mod(s, 60)));
+end
+function [k, c, n] = phases()
+k = {'taxi', 'to_roll', 'to_air', 'air', 'appr', 'ld_roll', 'unk'};
+n = {'지상', '이륙 지상활주', '이륙 상승', '비행', '최종 접근', '착륙 지상활주', '미상'};
+c = [0.6 0.63 0.65; 0.91 0.44 0.04; 0.98 0.67 0; 0.26 0.52 0.96; 0.63 0.26 0.96; 0.85 0.19 0.15; 0.75 0.76 0.78];
+end
+function s = bestLoc()     % Octave 는 'best' 가 없음
+if exist('OCTAVE_VERSION', 'builtin') > 0, s = 'northeast'; else, s = 'best'; end
+end
+function v = iff(c, a, b), if c, v = a; else, v = b; end, end

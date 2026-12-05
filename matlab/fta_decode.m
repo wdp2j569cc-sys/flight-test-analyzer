@@ -41,10 +41,11 @@ for q = 1:numel(cols)
       ix = a; ix(~isfinite(ix) | ix < 0 | ix >= numel(phases)) = numel(phases) - 1;
       G.phase = reshape(phases(ix + 1), [], 1);
     otherwise
-      G.keys{end + 1} = c.key;
-      G.v.(c.key) = a;
-      G.unit.(c.key) = c.unit;
-      G.head.(c.key) = c.head;
+      k = validKey(c.key);               % MATLAB 필드 이름으로 (예: 'w:tas' → 'w_tas')
+      G.keys{end + 1} = k;
+      G.v.(k) = a;
+      G.unit.(k) = c.unit;
+      G.head.(k) = c.head;
   end
 end
 D = fta_read(H.record);
@@ -83,6 +84,12 @@ cs(~isfinite(cs)) = 0;
 h = floor(cs / 360000); m = floor(mod(cs, 360000) / 6000); r = mod(cs, 6000) / 100;
 c = cellstr(reshape(sprintf('%02d:%02d:%05.2f', [h m r]'), 11, [])');
 c(~isfinite(t)) = {'-'};
+end
+
+function k = validKey(k)
+k = regexprep(k, '[^A-Za-z0-9_]', '_');
+if isempty(k) || ~isletter(k(1)), k = ['x' k]; end
+k = k(1:min(end, namelengthmax));
 end
 
 function v = iff(c, a, b), if c, v = a; else, v = b; end, end
