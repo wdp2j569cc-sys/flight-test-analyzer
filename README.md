@@ -326,8 +326,8 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm test` | 기능 회귀 (정답을 아는 가상 자료 52개 사례, 앱 잠금·암호화·접지 판정·시간대·시험 판정·MATLAB 보내기 포함) | 1002 / 1002 (v0.34.0) |
 | `npm run fuzz` | 퍼징·차분 (망가진 CSV, 수식 해석기, 좌표·ICD 숫자·CSV·시각 왕복, 안정 구간) | 15 / 15 (v0.34.0) |
 | `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 114 / 114 (v0.34.0) |
-| `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | 회귀 997 / 997 (v0.33.1) · E2E 114 / 114 (v0.33.1) |
-| `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (v0.33.1, CI 는 시험용 임시 암호) |
+| `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | 회귀 1002 / 1002 (v0.34.0) · E2E 114 / 114 (v0.34.0) |
+| `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (v0.34.0, CI 는 시험용 임시 암호) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (v0.33.0, 12시간 자료 3.4 s · 실제형 4.1 s, 탭 0.13~0.92 s) |
 | `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산(GS 적분·공백 잇기·판정·단위), Python 독립 구현과 같은 값, HTML 결과와 허용 범위 안, 예전 기록 읽기, 일괄 처리·그림, 창 프로그램(목록·성능 표·판정·비교·여러 비행·저장), 파일 없이 받은 자료 풀기 | 49 / 49 (GNU Octave 8.4; MATLAB 본체는 사용자 확인 필요) |
 | `node matlab/tests/link_e2e.js` | **HTML → MATLAB 파일 없이 보내기** 종단: Octave 창이 127.0.0.1 에서 기다림 · 브라우저 사전 확인(CORS·사설망) · HTML 메뉴로 보냄 · 내려받기 없음 · 창에 목록·비교 통과 · 파일 안 생김 | 6 / 6 (v0.34.0, 단일 HTML 도) |
