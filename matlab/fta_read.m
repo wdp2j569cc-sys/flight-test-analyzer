@@ -4,6 +4,7 @@ function D = fta_read(recordFile, gridFile)
 %   D = fta_read(recordFile)            분석 기록(JSON)만 읽기
 %   D = fta_read(recordFile, gridFile)  공통 시간축 CSV 도 함께 읽기
 %   D = fta_read(recordFile, 'auto')    같은 폴더의 <이름>_grid_*Hz.csv 를 찾아 읽기
+%   파일 없이 HTML 에서 바로 받기: D = fta_receive (또는 fta_paste) — 같은 모양의 D
 %
 %   HTML 에서 내보내는 방법
 %     - 분석 기록: '분석 기록 저장' 버튼 → <이름>_record.json
@@ -34,8 +35,11 @@ function D = fta_read(recordFile, gridFile)
 %        plot(D.grid.t - D.grid.t(1), D.grid.v.gs)
 
 if nargin < 2, gridFile = ''; end
-txt = fta_readtext(recordFile);
-R = jsondecode(txt);
+if isstruct(recordFile)            % 이미 읽은 기록 (fta_decode: HTML 에서 바로 받은 자료)
+  R = recordFile; recordFile = '(HTML 에서 받음)';
+else
+  R = jsondecode(fta_readtext(recordFile));
+end
 if isfield(R, 'type') && strcmp(R.type, 'flight-test-analyzer-encrypted')
   error('fta:encrypted', ['암호가 걸린 분석 기록입니다: %s\n', ...
     'HTML 프로그램 설정에서 ''파일 암호''를 끄고 다시 저장하세요.'], recordFile);

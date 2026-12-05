@@ -1436,6 +1436,37 @@ function checkCore(r, opt = {}) {
       return [G.dt === S.grid.dt, Object.keys(G.columns).length === Object.keys(S.grid.v).length && Object.values(G.columns).every(h => head.includes(h)),
         rec.results.takeoffs[0].rollStart.i === S.ev.TO[0].R && rec.results.takeoffs[0].liftoff.i === S.ev.TO[0].L, rec.results.landings[0].touchdown.i === S.ev.LD[0].D && rec.results.landings[0].rollEnd.i === S.ev.LD[0].E]; });
     is('분석 기록: 공통 시간축 dt · 열 이름표 = CSV 머리줄 · 이륙·착륙 지점 행 번호', gx, [true, true, true, true]);
+    // v0.34: MATLAB 으로 파일 없이 보내기 — FTA1 자료 꼴, 127.0.0.1 전송(가짜 MATLAB 수신기), 클립보드 글자
+    {
+      const http = require('http'), zlib = require('zlib');
+      const parse = buf => { const hl = buf.readUInt32LE(4), H = JSON.parse(buf.subarray(8, 8 + hl).toString('utf8')), off = Math.ceil((8 + hl) / 8) * 8; return { magic: buf.subarray(0, 4).toString(), H, off, data: buf.subarray(off) }; };
+      let got = null, opt = 0;
+      const srv = http.createServer((q, s) => { const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Headers': 'Content-Type', 'Connection': 'close' };
+        if (q.method === 'OPTIONS') { opt++; s.writeHead(204, cors); return s.end(); }
+        const parts = []; q.on('data', c => parts.push(c)); q.on('end', () => { got = Buffer.concat(parts); s.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); s.end(JSON.stringify({ ok: true, takeoffs: 1, landings: 1 })); }); });
+      await new Promise(res => srv.listen(0, '127.0.0.1', res));
+      const port = srv.address().port;
+      const m = await pg.evaluate(async port => { saveLS('fta.mlPort', port); const pl = mlPayload();
+        let s = ''; for (let i = 0; i < pl.length; i += 32768) s += String.fromCharCode.apply(null, pl.subarray(i, i + 32768));
+        const ok = await mlSend(), msgOk = [$('#msg').className, /파일은 만들지 않았습니다/.test($('#msg').textContent)];
+        const clip = await mlClipText();
+        const cols = Object.keys(S.grid.v), gs = Array.from(S.grid.v.gs.subarray(0, 5)), lat = Array.from(S.grid.v.lat.subarray(0, 3));
+        return { b64: btoa(s), ok, msgOk, clip, N: S.grid.N, cols, gs, lat, t0: S.grid.t[0], ph: Array.from(S.ev.ph.subarray(0, 3)), nTO: S.ev.TO.length, btn: [$('#btnMlSend').disabled, $('#btnMlCopy').disabled] }; }, port);
+      const P = parse(Buffer.from(m.b64, 'base64')), G = P.H.grid;
+      const sz = G.columns.reduce((a, c) => a + G.N * (c.dtype === 'f8' ? 8 : 4), 0);
+      const col = k => { let o = 0; for (const c of G.columns) { const w = c.dtype === 'f8' ? 8 : 4; if (c.key === k) return [...Array(Math.min(G.N, 5)).keys()].map(i => w === 8 ? P.data.readDoubleLE(o + i * 8) : P.data.readFloatLE(o + i * 4)); o += G.N * w; } };
+      is('MATLAB 자료 꼴: FTA1 · 종류 · 행 수 · 열(시각·구간·신호 전부) · 크기 · 8바이트 맞춤 · 기록 포함', [P.magic, P.H.type, G.N === m.N, G.columns.map(c => c.key).join() === ['time_abs_s', 'phase', ...m.cols].join(), P.data.length === sz, P.off % 8, P.H.record.type, P.H.record.results.takeoffs.length === m.nTO],
+        ['FTA1', 'fta-matlab', true, true, true, 0, 'flight-test-analysis-record', true]);
+      is('MATLAB 자료 값: 시각 f8 · 구간 번호 · GS f4 · 위도 f8 그대로', [col('time_abs_s')[0] === m.t0, col('phase').slice(0, 3).join() === m.ph.join(), col('gs').every((v, i) => Math.abs(v - m.gs[i]) <= Math.abs(m.gs[i]) * 1e-6 + 1e-9), col('lat').slice(0, 3).join() === m.lat.join(), G.columns.find(c => c.key === 'lat').dtype],
+        [true, true, true, true, 'f8']);
+      is('MATLAB 으로 바로 보내기: 127.0.0.1 로 같은 자료 도착 · 성공 안내 · 버튼 켜짐', [m.ok, got && got.length === Buffer.from(m.b64, 'base64').length && parse(got).data.equals(P.data), m.msgOk, m.btn], [true, true, ['ok', true], [false, false]]);
+      const zt = m.clip.match(/^FTA1Z:(\d+):/), zb = zlib.inflateSync(Buffer.from(m.clip.slice(zt[0].length), 'base64'));
+      is('MATLAB 용 복사: FTA1Z:크기: + base64(zlib) → 같은 자료', [!!zt, +zt[1] === zb.length, parse(zb).data.equals(P.data)], [true, true, true]);
+      await new Promise(res => srv.close(res));
+      const off = await pg.evaluate(async () => [await mlSend(), $('#msg').className, /받을 준비가 되어 있지 않습니다/.test($('#msg').textContent)]);
+      is('MATLAB 이 기다리지 않을 때: 실패 · 무엇을 먼저 할지 안내', off, [false, 'err', true]);
+      await pg.evaluate(() => LS.removeItem('fta.mlPort'));
+    }
     is('JS 오류 없음', pe, []); await pg.close();
   }
 

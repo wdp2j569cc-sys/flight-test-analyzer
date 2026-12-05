@@ -3,9 +3,14 @@ function app = fta_app(recordFile, varargin)
 %
 %   fta_app                         창을 열고 '기록 열기' 로 분석 기록(*_record.json) 고르기
 %   fta_app('FT-012_record.json')   그 기록을 바로 열기 (같은 폴더의 공통 시간축 CSV 도)
+%   fta_app(D)                      fta_receive · fta_paste · fta_read 로 받은 D 를 바로 보기
+%
+%   파일 없이 HTML 에서 받기 (문서 보안·파일 암호를 거치지 않음)
+%     'HTML 에서 받기' → HTML 내보내기 → 'MATLAB 으로 바로 보내기'   (이 PC 안 127.0.0.1 로만)
+%     또는 HTML 'MATLAB 용 복사' → '붙여넣기'
 %
 %   화면
-%     위   : 기록 열기 · 여러 비행(폴더) · 비교표 저장 · 화면 그림 저장 / 시험 정보
+%     위   : 기록 열기 · HTML 에서 받기 · 붙여넣기 · 여러 비행(폴더) · 비교표 저장 · 화면 그림 저장 / 시험 정보
 %     왼쪽 : 이착륙 목록 (고르면 오른쪽이 바뀜), 종합 판정
 %     오른쪽 탭
 %       [이착륙 성능]   고른 이착륙의 성능 표(측정값 ± 95 % 불확도, 판정)
@@ -18,7 +23,7 @@ function app = fta_app(recordFile, varargin)
 %     mcc -m fta_app.m -a fta_*.m
 %
 %   app = fta_app(...) 는 시험·자동화용 손잡이를 돌려줌:
-%     app.fig, app.open(file), app.select(n), app.tab(name), app.batch(folder), app.snap(png)
+%     app.fig, app.open(file 또는 D), app.receive(초), app.paste(글자), app.select(n), app.tab(name), app.batch(folder), app.snap(png)
 p = struct('Visible', 'on');
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 
@@ -31,12 +36,15 @@ bg = [0.96 0.96 0.97];
 top = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0 0.935 1 0.065], 'BorderType', 'none', 'BackgroundColor', bg);
 btn = @(s, x, w, cb) uicontrol('Parent', top, 'Style', 'pushbutton', 'String', s, 'Units', 'normalized', ...
   'Position', [x 0.18 w 0.64], 'FontSize', 10, 'Callback', cb);
-btn('기록 열기…', 0.005, 0.075, @(~, ~) onOpen(fig, ''));
-btn('여러 비행(폴더)…', 0.083, 0.09, @(~, ~) onBatch(fig, ''));
-btn('비교표 저장…', 0.176, 0.075, @(~, ~) onSaveCompare(fig, ''));
-btn('화면 그림 저장…', 0.254, 0.085, @(~, ~) onSnap(fig, ''));
-U.info = uicontrol('Parent', top, 'Style', 'text', 'Units', 'normalized', 'Position', [0.345 0.04 0.65 0.92], ...
-  'String', '분석 기록(*_record.json)을 여세요. 같은 폴더에 공통 시간축 CSV(*_grid_*Hz.csv)가 있으면 그래프·재계산도 됩니다.', ...
+btn('기록 열기…', 0.005, 0.07, @(~, ~) onOpen(fig, ''));
+U.recvBtn = btn('HTML 에서 받기', 0.078, 0.08, @(~, ~) onReceive(fig, 300));
+btn('붙여넣기', 0.161, 0.06, @(~, ~) onPaste(fig, []));
+btn('여러 비행(폴더)…', 0.224, 0.085, @(~, ~) onBatch(fig, ''));
+btn('비교표 저장…', 0.312, 0.07, @(~, ~) onSaveCompare(fig, ''));
+btn('화면 그림 저장…', 0.385, 0.08, @(~, ~) onSnap(fig, ''));
+U.info = uicontrol('Parent', top, 'Style', 'text', 'Units', 'normalized', 'Position', [0.47 0.04 0.525 0.92], ...
+  'String', sprintf(['분석 기록(*_record.json)을 열거나, ''HTML 에서 받기'' 를 누른 뒤 HTML 내보내기 → ''MATLAB 으로 바로 보내기'' (파일 없음).\n', ...
+  '같은 폴더에 공통 시간축 CSV(*_grid_*Hz.csv)가 있으면 그래프·재계산도 됩니다.']), ...
   'HorizontalAlignment', 'left', 'FontSize', 9, 'BackgroundColor', bg);
 
 % --- 왼쪽: 이착륙 목록 · 종합 판정 -----------------------------------------
@@ -95,7 +103,8 @@ showTab(fig, 'perf');
 
 app = struct('fig', fig, 'open', @(f) onOpen(fig, f), 'select', @(n) selectEvent(fig, n), ...
   'tab', @(t) showTab(fig, t), 'batch', @(d) onBatch(fig, d), 'snap', @(f) onSnap(fig, f), ...
-  'saveCompare', @(f) onSaveCompare(fig, f), 'state', @() getState(fig));
+  'saveCompare', @(f) onSaveCompare(fig, f), 'state', @() getState(fig), ...
+  'receive', @(t) onReceive(fig, t), 'paste', @(x) onPaste(fig, x));
 if nargin >= 1 && ~isempty(recordFile), onOpen(fig, recordFile); end
 if nargout == 0, clear app; end
 end
@@ -112,22 +121,64 @@ end
 setappdata(fig, 'tab', name);
 end
 
+function onReceive(fig, timeout)
+U = getappdata(fig, 'U');
+if isappdata(fig, 'recv') && getappdata(fig, 'recv')      % 기다리는 중에 다시 누름 → 그만
+  setappdata(fig, 'recvCancel', true); return;
+end
+setappdata(fig, 'recv', true); setappdata(fig, 'recvCancel', false);
+set(U.recvBtn, 'String', '받기 그만');
+c = onCleanup(@() endReceive(fig));
+try
+  D = fta_receive('Timeout', timeout, 'Status', @(s) setInfo(fig, s), 'Cancel', @() ishandle(fig) && getappdata(fig, 'recvCancel'));
+catch err
+  if ishandle(fig), set(U.info, 'String', ['받지 못함: ' err.message]); end
+  return;
+end
+if ~isempty(D) && ishandle(fig), onOpen(fig, D); end
+end
+
+function endReceive(fig)
+if ~ishandle(fig), return; end
+U = getappdata(fig, 'U');
+setappdata(fig, 'recv', false);
+set(U.recvBtn, 'String', 'HTML 에서 받기');
+end
+
+function setInfo(fig, s)
+if ishandle(fig), U = getappdata(fig, 'U'); set(U.info, 'String', s); drawnow; end
+end
+
+function onPaste(fig, txt)
+U = getappdata(fig, 'U');
+try
+  if isempty(txt), D = fta_paste; else, D = fta_paste(txt); end
+catch err
+  set(U.info, 'String', ['붙여넣지 못함: ' err.message]);
+  return;
+end
+onOpen(fig, D);
+end
+
 function onOpen(fig, file)
-if isempty(file)
+if isstruct(file), D = file; file = '';
+elseif isempty(file)
   [f, d] = uigetfile({'*_record.json;*.json', '분석 기록 (*_record.json)'}, '분석 기록 열기');
   if isequal(f, 0), return; end
   file = fullfile(d, f);
 end
 U = getappdata(fig, 'U');
-set(U.info, 'String', ['읽는 중… ' file]); drawnow;
-try
-  w = warning('off', 'fta:nogrid');
-  D = fta_read(file, 'auto');
-  warning(w);
-catch err
-  set(U.info, 'String', ['열지 못함: ' err.message]);
-  errordlg(err.message, '분석 기록 열기');
-  return;
+if ~isempty(file)
+  set(U.info, 'String', ['읽는 중… ' file]); drawnow;
+  try
+    w = warning('off', 'fta:nogrid');
+    D = fta_read(file, 'auto');
+    warning(w);
+  catch err
+    set(U.info, 'String', ['열지 못함: ' err.message]);
+    errordlg(err.message, '분석 기록 열기');
+    return;
+  end
 end
 setappdata(fig, 'D', D);
 C = [];

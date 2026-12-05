@@ -7,6 +7,7 @@ function ok = fta_selftest()
 %   2) 예제 기록(examples/sample_*)을 읽어 재계산 → Python 독립 구현 값(sample_expected.json)과 같음
 %   3) HTML 결과와 허용 범위 안 (fta_compare)
 %   4) 일괄 처리·그림이 오류 없이 돎
+%   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
 n = 0; bad = 0;
@@ -97,6 +98,25 @@ app.snap(fullfile(tmp, 'app.png')); app.saveCompare(fullfile(tmp, 'cmp.csv'));
 check('창: 화면 그림 · 비교표 파일', double([exist(fullfile(tmp, 'app.png'), 'file'), exist(fullfile(tmp, 'cmp.csv'), 'file')] > 0), [1 1], 0);
 close(app.fig);
 
+% --- 6) 파일 없이 받기 (HTML 'MATLAB 으로 바로 보내기' · 'MATLAB 용 복사' 와 같은 자료 꼴) -----
+b = encodeFTA1(fta_readtext(fullfile(ex, 'sample_record.json')), D.grid);
+R = fta_decode(b);
+check('받은 자료(FTA1): 이착륙 · 행 수 · 신호 수 = 파일로 읽은 것', [numel(R.takeoffs), numel(R.landings), R.grid.N, numel(R.grid.keys)], ...
+  [numel(D.takeoffs), numel(D.landings), D.grid.N, numel(D.grid.keys)], 0);
+check('받은 자료: 시각(double) 그대로 · GS(single) 차이 1e-5 이하 · 행 번호 같음', ...
+  [max(abs(R.grid.t - D.grid.t)), max(abs(R.grid.v.gs - D.grid.v.gs) ./ max(1, abs(D.grid.v.gs))) <= 1e-5, R.landings(1).touchdown.i - D.landings(1).touchdown.i], [0 1 0], 0);
+same('받은 자료: 구간 이름 · 시각 글자', [R.grid.phase{1} ' ' R.grid.time{1}], [D.grid.phase{1} ' ' D.grid.time{1}]);
+Cr = fta_recompute(R);
+check('받은 자료로 재계산 = 파일로 읽어 재계산 (지상활주·강하율)', [Cr.takeoffs(1).rollGS, Cr.landings(1).sink], [C.takeoffs(1).rollGS, C.landings(1).sink], 1e-3);
+R2 = fta_decode(clipText(b));
+check('클립보드 글자(FTA1Z) → 같은 자료', double(isequal(R2.grid.v.gs(isfinite(R2.grid.v.gs)), R.grid.v.gs(isfinite(R.grid.v.gs)))), 1, 0);
+bad1 = false; try, fta_decode(b(1:200)); catch, bad1 = true; end %#ok<NOCOM>
+bad2 = false; try, fta_decode('아무 글자'); catch, bad2 = true; end %#ok<NOCOM>
+check('잘린 자료 · 다른 글자 → 오류로 알림', double([bad1 bad2]), [1 1], 0);
+app = fta_app(R, 'Visible', vis); st = app.state();
+check('창: 받은 자료 D 로 바로 열기 (목록 2 · 비교 통과)', [numel(st.events), double(~isempty(strfind(st.cmpText, '9 항목 중 9 통과')))], [2 1], 0);
+close(app.fig);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;
@@ -122,4 +142,39 @@ ok = bad == 0;
 end
 
 function t = istable_(x), t = isa(x, 'table'); end
+
+function b = encodeFTA1(recText, G)
+% HTML mlPayload 와 같은 꼴로 만들기 (시험용)
+cols = [{'time_abs_s', 'time_abs_s', 's', 'f8'}; {'phase', 'phase', '', 'f4'}];
+for q = 1:numel(G.keys)
+  k = G.keys{q}; cols(end + 1, :) = {k, G.head.(k), G.unit.(k), iff(any(strcmp(k, {'lat', 'lon', 'time2'})), 'f8', 'f4')}; %#ok<AGROW>
+end
+ph = {'taxi', 'to_roll', 'to_air', 'air', 'appr', 'ld_roll', 'unk'};
+cj = cell(1, size(cols, 1));
+for q = 1:size(cols, 1)
+  cj{q} = sprintf('{"key":"%s","head":%s,"unit":%s,"dtype":"%s"}', cols{q, 1}, jsonencode(cols{q, 2}), jsonencode(cols{q, 3}), cols{q, 4});
+end
+hj = sprintf('{"type":"fta-matlab","v":1,"appVersion":"test","created":"","record":%s,"grid":{"N":%d,"dt":%.17g,"hz":%g,"start":%.17g,"phases":["%s"],"columns":[%s]}}', ...
+  recText, G.N, G.dt, G.hz, G.t(1), strjoin(ph, '","'), strjoin(cj, ','));
+if exist('OCTAVE_VERSION', 'builtin') > 0, hb = uint8(hj); else, hb = unicode2native(hj, 'UTF-8'); end
+pad = zeros(1, ceil((8 + numel(hb)) / 8) * 8 - 8 - numel(hb), 'uint8');
+b = [uint8('FTA1'), typecast(uint32(numel(hb)), 'uint8'), hb(:)', pad];
+for q = 1:size(cols, 1)
+  switch cols{q, 1}
+    case 'time_abs_s', a = G.t;
+    case 'phase', [~, a] = ismember(G.phase, ph); a = a - 1;
+    otherwise, a = G.v.(cols{q, 1});
+  end
+  if strcmp(cols{q, 4}, 'f8'), a = double(a); else, a = single(a); end
+  b = [b, typecast(a(:)', 'uint8')]; %#ok<AGROW>
+end
+end
+
+function s = clipText(b)
+if exist('OCTAVE_VERSION', 'builtin') > 0, java_matrix_autoconversion(true); end
+bo = javaObject('java.io.ByteArrayOutputStream');
+z = javaObject('java.util.zip.DeflaterOutputStream', bo);
+z.write(typecast(b, 'int8')); z.close();
+s = sprintf('FTA1Z:%d:%s', numel(b), char(javaMethod('getEncoder', 'java.util.Base64').encodeToString(bo.toByteArray())));
+end
 function v = iff(c, a, b), if c, v = a; else, v = b; end, end

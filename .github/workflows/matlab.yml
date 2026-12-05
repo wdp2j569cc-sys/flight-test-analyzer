@@ -1,15 +1,18 @@
-# MATLAB 연동 패키지(matlab/): GNU Octave 로 자체 시험(fta_selftest)과 Python 기준값 대조를 돌린다. (1회 약 2~3분)
-# matlab/ 이 바뀐 push·PR 에서만 돈다. 손으로 돌리려면 Actions → matlab → Run workflow.
+# MATLAB 연동 패키지(matlab/): GNU Octave 로 자체 시험(fta_selftest), Python 기준값 대조,
+# HTML → MATLAB 파일 없이 보내기 종단 시험(브라우저 → Octave 창)을 돌린다. (1회 약 4~5분)
+# matlab/ · mlink.js 가 바뀐 push·PR 에서만 돈다. 손으로 돌리려면 Actions → matlab → Run workflow.
 name: matlab
 
 on:
   push:
     paths:
       - 'matlab/**'
+      - 'mlink.js'
       - '.github/workflows/matlab.yml'
   pull_request:
     paths:
       - 'matlab/**'
+      - 'mlink.js'
       - '.github/workflows/matlab.yml'
   workflow_dispatch:
 
@@ -22,7 +25,7 @@ jobs:
       - name: Octave 설치
         run: |
           sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends octave fonts-freefont-otf fonts-nanum ghostscript xvfb
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends octave default-jre-headless fonts-freefont-otf fonts-nanum ghostscript xvfb
       - name: Python 기준값이 예제와 맞는지 (reference.py → sample_expected.json)
         working-directory: matlab
         run: |
@@ -31,3 +34,10 @@ jobs:
       - name: 자체 시험 (fta_selftest)
         working-directory: matlab
         run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
+        run: node matlab/tests/link_e2e.js

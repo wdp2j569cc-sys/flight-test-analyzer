@@ -240,6 +240,8 @@
         <button id="btnExpEv" disabled>이착륙 결과 CSV</button>
         <button id="btnExpMode" disabled>조종방식 요약 · 비행시간 CSV</button>
         <button id="btnExpGrid" disabled>공통 시간축 자료 CSV</button>
+        <hr><button id="btnMlSend" disabled title="파일을 만들지 않고 이 PC 안(127.0.0.1)에서 MATLAB 으로 바로 넘김. MATLAB 에서 먼저 fta_receive 또는 fta_app 의 'HTML 에서 받기'">MATLAB 으로 바로 보내기 (파일 없음)</button>
+        <button id="btnMlCopy" disabled title="같은 자료를 클립보드로. MATLAB 에서 fta_paste">MATLAB 용 복사 (클립보드)</button>
         <hr><button id="btnRecSave" disabled>분석 기록 저장 (재현용 .json)</button>
       </div>
     </div>
@@ -668,5 +670,6 @@
 <script src="valid.js"></script>
 <script src="modea.js"></script>
 <script src="app.js"></script>
+<script src="mlink.js"></script>
 </body>
 </html>
