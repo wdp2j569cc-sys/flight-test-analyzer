@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.31.1';
+const APP_VERSION = '0.32.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1395,9 +1395,9 @@ function renderQuality() {
 
 /* ---------- 보고서: 분석 정보·품질·비행시간·이착륙 결과·조종방식 시간표·그림을 한 페이지로 (인쇄 → PDF) ---------- */
 const sleep = ms => new Promise(r => { setTimeout(r, ms); });
-async function snapPlot(id, w = 1000, h) {
+async function snapPlot(id, w = 1000, h, inch = REPORT_IN) {
   const d = $(id); if (!d || !d.data || d.dataset.note) return null;
-  return presImage(d, w, h || d._fullLayout?.height || 500, { placeIn: REPORT_IN, keepTitle: true, scale: 1.5 });     // 글자 = 설정 pt (A4 본문 폭 기준)
+  return presImage(d, w, h || d._fullLayout?.height || 500, { placeIn: inch, keepTitle: true, scale: 1.5 });     // 글자 = 설정 pt (A4 본문 폭 기준)
 }
 async function makeReport() {
   const w = window.open('', '_blank');
@@ -1415,13 +1415,13 @@ async function makeReport() {
     for (const [v, e] of evs) {
       $('#evtSel').value = v; renderEvt(); await sleep(300);
       img.ev.push({ e, title: $('#evtTitle').textContent, kpi: $('#evtKpi').outerHTML, pts: $('#evtPts').outerHTML, wind: $('#evtWindTbl').innerHTML,
-        side: await snapPlot('#evtProf', 1000, 640), windImg: await snapPlot('#evtWind', 1000, 380), map: await snapPlot('#evtTrk', 700, 500), ts: await snapPlot('#evtTs', 1000, 650) });
+        side: await snapPlot('#evtProf', 1000, 640), windImg: await snapPlot('#evtWind', 1000, 380), map: await snapPlot('#evtTrk', 640, 720, REPORT_IN * 0.62), ts: await snapPlot('#evtTs', 1000, 650) });
     }
     showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(200);
     const flights = $('#mtFlights').innerHTML, mtable = $('#mtBox').innerHTML;
     img.gantt = await snapPlot('#modeGantt', 1000, 650);
     const c = S.cfg, Q = S.quality, rec = analysisRecord(), sysRep = sysModeHtml(1000, false);
-    const fig = (src, cap) => src ? `<figure><img src="${src}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
+    const fig = (src, cap, cls = '') => src ? `<figure${cls ? ` class="${cls}"` : ''}><img src="${src}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
     const cfgRows = [['WOW 접지 값', c.wowGround], ['상태 변화 유지시간', c.debounce + ' s'], ['접지 판정', { mainAny: '주륜 중 먼저', mainBoth: '주륜 둘 다', any: '아무 바퀴' }[c.tdRef]],
       ['바운스 확인 구간', c.bounceWin + ' s'], ['지상활주 시작 기준', { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: 'GS 기준값' }[c.rollRef]], ['브레이크 해제 값', c.brakeRel],
       ['자동이륙 방식', c.atoMode === '' ? '-' : modeName(+c.atoMode)], ['GS 기준값', c.rollGs + ' km/h'], ['이륙완료', `${c.toRef === 'radalt' ? '레이더 고도' : '해발고도 상승량'} ${c.toHeight} m`],
@@ -1430,14 +1430,17 @@ async function makeReport() {
     const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>비행시험 분석 보고서 - ${esc(base())}</title><style>
       body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#202124;max-width:1050px;margin:20px auto;padding:0 16px}
       h1{font-size:20px;border-bottom:2px solid #202124;padding-bottom:6px} h2{font-size:15px;margin-top:26px;border-left:4px solid #1a73e8;padding-left:8px} h3{font-size:13px} h2,h3{page-break-after:avoid;break-after:avoid}
-      table{border-collapse:collapse;margin:6px 0;width:auto} th,td{border:1px solid #c0c4ca;padding:3px 8px;text-align:left;vertical-align:top} th{background:#f1f3f4}
+      table{border-collapse:collapse;margin:6px 0;width:auto} th,td{border:1px solid #c0c4ca;padding:3px 8px;text-align:left;vertical-align:top;word-break:keep-all} th{background:#f1f3f4}
       td.num,th.num{text-align:right} .muted,.hint{color:#5f6368;font-size:11px} .sw{display:inline-block;width:10px;height:10px;margin-right:4px}
-      figure{margin:8px 0;page-break-inside:avoid} img{max-width:100%;border:1px solid #e0e0e0} figcaption{font-size:11px;color:#5f6368}
+      figure{margin:8px 0;page-break-inside:avoid;break-inside:avoid} img{max-width:100%;border:1px solid #e0e0e0} figcaption{font-size:11px;color:#5f6368}
+      figure img{display:block;max-height:125mm;width:auto;height:auto;margin:0 auto} figure.half img{max-height:95mm}
+      .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start} .row2>*{min-width:0} .row2 table{font-size:11px}
+      table{page-break-inside:auto} tr{break-inside:avoid}
       .kpis{display:flex;gap:10px} .kpis div{border:1px solid #c0c4ca;padding:6px 12px} .kpis span{display:block;font-size:11px;color:#5f6368} .kpis b{font-size:17px} .kpis i{display:block;font-size:10px;font-style:normal;color:#5f6368}
-      .ev{page-break-before:always} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
+      .ev{margin-top:10px} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
       .bar button{font-size:13px;padding:6px 14px;margin-right:6px} @media print{.bar{display:none} body{margin:0}} .ok{color:#137333} .bad{color:#c5221f} .cau{color:#b06000}
     </style></head><body>
-    <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';a.click();})()">HTML 파일로 저장</button></div>
+    <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';document.body.appendChild(a);a.click();})()">HTML 파일로 저장</button></div>
     <h1>비행시험 분석 보고서</h1>
     <table><tr><th>자료</th><td>${S.files.filter(F => F.range).map(F => esc(F.name)).join(', ')}</td></tr>
       <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])} ~ ${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
@@ -1455,7 +1458,7 @@ async function makeReport() {
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
     <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작 ~ 종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
-    ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<h3>주요 지점 값</h3>${x.pts}${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분')}${fig(x.map, '구간 위치 (지도)')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
+    ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도)', 'half')}</div>${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분', 'half')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
     <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
       <table><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256</th><th>시간 열 / 보정</th></tr>${rec.files.filter(x => x.used).map(x => `<tr><td>${esc(x.name)}</td><td class="num">${fmtSize(x.size)}</td><td class="num">${(x.rows || 0).toLocaleString()}</td><td style="font-family:monospace;font-size:10px">${x.sha256 || '-'}</td><td>${esc(x.timeColumn)} / ${x.timeOffset} s${x.dayShift ? ` (${x.dayShift > 0 ? '+' : ''}${x.dayShift / 86400}일)` : ''}</td></tr>`).join('')}</table>
       <h3>판정 설정</h3><table>${cfgRows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
@@ -1693,14 +1696,19 @@ async function runAnalysis() {
 }
 /* ---------- 그래프 공통 ---------- */
 /* 시간 표시: elapsed = 경과 초, hms = 경과 시:분:초, clock = 시각 */
-const tx = t => (S.cfg.timeDisp === 'clock' ? (t + S.cfg.tOffset) * 1000 : S.cfg.timeDisp === 'hms' ? (t - S.t0) * 1000 : t - S.t0);
+/* Plotly 날짜 축은 숫자(ms)를 브라우저 지역 시간으로 보여 줌 → 시간대(예: 한국 +9 h) 만큼 미리 빼서 넣어야 화면 시각이 fmtT 와 같음 (v0.32)
+   또 1970-01-01 근처의 작은 수(0~9999 ms)는 Plotly 가 '연도'로 읽으므로 2000-01-01 을 기준 날짜로 둠 (눈금은 시:분:초만 보임) */
+const TX0 = Date.UTC(2000, 0, 1);
+let tzH = NaN, tzOff = 0;     // 시간대 차는 한 시간 단위로 기억 (점마다 Date 를 만들지 않게)
+const tzMs = ms => { const v = TX0 + ms, h = Math.floor(v / 3600000); if (h !== tzH) { tzH = h; tzOff = new Date(v).getTimezoneOffset() * 60000; } return v + tzOff; };
+const tx = t => (S.cfg.timeDisp === 'clock' ? tzMs((t + S.cfg.tOffset) * 1000) : S.cfg.timeDisp === 'hms' ? tzMs((t - S.t0) * 1000) : t - S.t0);
 /* 그림에 지금 보이는 시간 구간 (확대한 상태면 그 구간, 아니면 null) */
 function shownRange(div) { const sp = div && div._sp; if (!sp || !div._fullLayout) return null; const r = div._fullLayout.xaxis.range.map(fromTx).sort((a, b) => a - b);
   return isFinite(r[0]) && isFinite(r[1]) && (r[0] > sp.tAll[0] + 1e-6 || r[1] < sp.tAll[1] - 1e-6) ? r : null; }
 function fromTx(x) {
   if (S.cfg.timeDisp === 'elapsed') return +x + S.t0;
-  let ms = x;
-  if (typeof x !== 'number') { let s = String(x).replace(' ', 'T'); if (s.length <= 10) s += 'T00:00:00'; ms = Date.parse(s + 'Z'); }
+  let ms = typeof x === 'number' ? x - new Date(x).getTimezoneOffset() * 60000 - TX0 : x;
+  if (typeof x !== 'number') { let s = String(x).replace(' ', 'T'); if (s.length <= 10) s += 'T00:00:00'; ms = Date.parse(s + 'Z') - TX0; }
   return S.cfg.timeDisp === 'clock' ? ms / 1000 - S.cfg.tOffset : ms / 1000 + S.t0;
 }
 function hms(x, d = 2) {
@@ -3397,10 +3405,7 @@ function showTab(t, again) {
 /* ---------- 내보내기 ---------- */
 const safeName = n => String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150);
 function download(name, text, type = 'text/csv') {
-  const blob = new Blob([type === 'text/csv' ? '﻿' + text : text], { type: type + ';charset=utf-8' });
-  // 링크를 문서에 붙여야 파일 이름이 지켜짐(붙이지 않으면 'download' 로 저장되는 브라우저가 있음)
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(name); document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  saveBlob(name, new Blob([type === 'text/csv' ? '\uFEFF' + text : text], { type: type + ';charset=utf-8' }));      // 저장 위치 묻기 창이 떠도 실패하지 않게 (pptx.js saveBlob)
   uxEv('exp');
 }
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');

@@ -29,7 +29,15 @@ function zipBlob(files, type = 'application/zip') {
   return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type });
 }
 function dataUrlBytes(u) { const b = atob(u.slice(u.indexOf(',') + 1)); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
-function saveBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(name); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+/* 파일 저장 (v0.31.2): 임시 주소(blob URL)를 1 s 뒤 지우면, 브라우저가 "다운로드 전에 저장 위치 묻기"로 창을 띄운 동안 주소가 사라져
+ * 저장이 실패함(회사 PC 에 흔한 설정). 10분 뒤에 지우고, 저장했다는 메시지를 띄움 */
+function saveBlob(name, blob) {
+  const nm = safeName(name), a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = nm; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a);
+  try { a.click(); } catch (e) { if (typeof msg === 'function') msg(`저장하지 못했습니다: ${e.message}`, 'err'); return; }
+  setTimeout(() => a.remove(), 2000); setTimeout(() => URL.revokeObjectURL(url), 600000);
+  if (typeof msg === 'function') msg(`저장: ${nm} (${blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB'}) — 브라우저 다운로드 목록(Ctrl+J)에서 확인하세요.`, 'ok');
+}
 
 /* ---------- PowerPoint ---------- */
 const EMU = 914400, SW = 12192000, SH = 6858000;
@@ -159,6 +167,7 @@ function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
   if (!keepTitle && lay.title) { lay.title = { text: '' }; if (lay.margin) lay.margin.t = Math.min(lay.margin.t || 30, Math.round(24 * Math.max(1, k))); }
   if (lay.margin) for (const s of ['l', 'b', 'r', 't']) if (lay.margin[s] && (s !== 't' || keepTitle)) lay.margin[s] = Math.round(lay.margin[s] * Math.min(Math.max(k, 1), 1.8));
   lay.width = w; lay.height = h; lay.autosize = false;
+  figTidy(lay, div.data || [], w, h, px);
   // 칸이 낮아 상태값 눈금(조종방식 이름 등)이 겹치면 몇 개씩 건너 표시
   const ph = h - ((lay.margin && lay.margin.t) || 30) - ((lay.margin && lay.margin.b) || 40);
   for (const [k2, ax] of Object.entries(lay)) {
@@ -167,6 +176,85 @@ function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
     if (step > 1) ax.ticktext = ax.ticktext.map((t, i) => i % step ? '' : t);
   }
   return { lay, px };
+}
+/* 글자 폭 어림 (한글·한자 = 글자 크기, 그 밖 = 0.58 배) */
+function textW(s, px) { let n = 0; for (const ch of String(s).replace(/<[^>]*>/g, '')) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7af]/.test(ch) ? 1 : 0.58; return n * px; }
+/* 내보내는 그림 정리 (v0.32): 보고서·발표 그림에서 글자가 겹치지 않게
+   1) 위아래로 쌓은 칸의 세로축 이름이 칸 높이보다 길면 → 칸 사이를 벌리고 이름을 칸 위에 가로로
+   2) 그림 아래 범례 → 가로축 이름 아래로 내리고 그만큼 아래 여백을 늘림 / 그림 안 세로 범례 → 아래 가로 범례
+   3) 가로·세로 비율을 맞춘 지도 → 좁은 칸 대신 폭 전체를 쓰도록 범위를 넓힘 */
+function figTidy(lay, data, w, h, px) {
+  const M = lay.margin = Object.assign({ l: 80, r: 80, t: 100, b: 80 }, lay.margin);
+  const yax = Object.keys(lay).filter(k => /^yaxis\d*$/.test(k) && lay[k]);
+  const tText = ax => ax && ax.title ? (typeof ax.title === 'string' ? ax.title : ax.title.text || '') : '';
+  // 1) 쌓은 칸
+  const bases = yax.filter(k => !lay[k].overlaying), doms = [...new Set(bases.map(k => JSON.stringify(lay[k].domain || [0, 1])))].map(x => JSON.parse(x)).sort((a, b) => a[0] - b[0]);
+  if (doms.length >= 2) {
+    const ph = h - M.t - M.b;
+    const long = yax.some(k => { const d = lay[k].domain || [0, 1], t = tText(lay[k]); return t && textW(t, px) > (d[1] - d[0]) * ph * 0.92; });
+    if (long) {
+      const g = Math.min(0.12, (px * 1.7) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
+      // 맨 위 칸에 세로로 쓴 사건 이름표(이륙시작 등)가 있으면 그 칸을 이름표 길이만큼 높임
+      const vlab = (lay.annotations || []).filter(an => an.yref === 'paper' && Math.abs(an.textangle || 0) === 90 && an.y >= doms[doms.length - 1][0]);
+      if (vlab.length) { const need = Math.max(...vlab.map(an => textW(an.text || '', px))) * 1.1 / (av * ph), H0 = hs.reduce((a, x) => a + x, 0), top = hs.length - 1;
+        if (hs[top] / H0 < need && need < 0.6) { const rest = H0 - hs[top]; hs[top] = need * rest / (1 - need); } }
+      const H = hs.reduce((a, x) => a + x, 0), map = new Map(); let y = 0;
+      doms.forEach((d, i) => { const nd = [y, y + hs[i] * av / H]; map.set(JSON.stringify(d), nd); y = nd[1] + g; });
+      lay.annotations = (lay.annotations || []).slice(); const n0 = lay.annotations.length, od2top = od => JSON.parse(od)[1];
+      for (const k of yax) {
+        const ax = lay[k], base = ax.overlaying ? lay['yaxis' + ax.overlaying.slice(1)] || ax : ax;
+        const od = JSON.stringify(base.domain || [0, 1]), nd = map.get(od) || base.domain || [0, 1];
+        ax.domain = nd.slice();
+        const ppx = (nd[1] - nd[0]) * ph; if (!Array.isArray(ax.tickvals)) { delete ax.dtick; delete ax.tick0; ax.tickmode = 'auto'; } ax.nticks = Math.max(4, Math.min(8, Math.floor(ppx / (px * 2.2))));
+        const t = tText(ax); if (!t) continue;
+        // 칸 위에 이미 칸 제목(종이 기준 주석)이 있으면 축 이름은 오른쪽 끝에
+        const hasT = lay.annotations.slice(0, n0).some(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - od2top(od)) < 1e-6 && (an.x || 0) < 0.5);
+        const right = ax.side === 'right' || hasT;
+        lay.annotations.push({ xref: 'paper', yref: 'paper', x: right ? 1 : 0, xanchor: right ? 'right' : 'left', y: nd[1], yanchor: 'bottom', yshift: 1,
+          text: t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#202124' } });
+        ax.title = { text: '' };
+      }
+      // 칸 위·아래 끝에 붙은 종이 기준 주석(사건 이름표·칸 제목)은 옮긴 칸을 따라감
+      for (const an of lay.annotations.slice(0, n0)) {
+        if (an.yref !== 'paper' || typeof an.y !== 'number') continue;
+        // 옛 칸 안의 위치 → 새 칸 안의 같은 비율 위치 (칸 사이면 가까운 칸 끝)
+        let best = null, bd = Infinity;
+        for (const [od, nd] of map) { const d = JSON.parse(od), dist = an.y < d[0] ? d[0] - an.y : an.y > d[1] ? an.y - d[1] : 0;
+          if (dist < bd) { bd = dist; best = [d, nd]; } }
+        if (best) { const [d, nd] = best, r = d[1] > d[0] ? Math.min(1, Math.max(0, (an.y - d[0]) / (d[1] - d[0]))) : 1; an.y = nd[0] + r * (nd[1] - nd[0]); }
+      }
+      for (const k of Object.keys(lay)) if (/^xaxis\d*$/.test(k) && lay[k] && lay[k].side === 'top') Object.assign(lay[k], { anchor: 'free', position: 1 });
+      // 왼쪽 여백: 세로 이름을 뺐으므로 눈금 글자만큼
+      M.l = Math.max(Math.round(px * 4.2), Math.min(M.l, Math.round(px * 5.5)));
+      if (yax.some(k => lay[k].side === 'right')) M.r = Math.max(Math.round(px * 4.2), Math.min(M.r, Math.round(px * 5.5)));
+    }
+  }
+  // 1b) 칸 하나의 세로축 이름이 칸보다 길면 두 줄로
+  { const ph = h - M.t - M.b;
+    for (const k of yax) { const ax = lay[k], t = tText(ax), d = ax.domain || [0, 1]; if (!t || /<br>/i.test(t) || textW(t, px) <= (d[1] - d[0]) * ph * 0.95) continue;
+      const cut = [' · ', ', ', ' ('].map(sep => [sep, t.indexOf(sep, Math.floor(t.length * 0.3))]).filter(([, i]) => i > 0 && i < t.length * 0.8)[0];
+      const i = cut ? cut[1] + (cut[0] === ' (' ? 0 : cut[0].length) : t.lastIndexOf(' ', Math.ceil(t.length / 2)); if (i <= 0) continue;
+      ax.title = Object.assign(typeof ax.title === 'object' ? ax.title : {}, { text: t.slice(0, i).trim() + '<br>' + t.slice(i).trim() });
+      if (ax.side === 'right') M.r += Math.round(px * 1.3); else M.l += Math.round(px * 1.3); } }
+  // 3) 비율 고정 지도
+  for (const k of yax) { const ax = lay[k]; if (ax.scaleanchor) { ax.constrain = 'range'; const xa = lay['xaxis' + ax.scaleanchor.slice(1)]; if (xa) { xa.constrain = 'range'; xa.domain = [0, 1]; xa.nticks = Math.max(3, Math.min(8, Math.floor((w - M.l - M.r) / (px * 7)))); } ax.domain = ax.domain || [0, 1]; } }
+  // 2) 범례
+  const items = data.filter(t => t.name && t.showlegend !== false && t.visible !== false && t.visible !== 'legendonly' && (t.showlegend || data.length > 1));
+  if (lay.showlegend === false || !items.length) return;
+  const L = lay.legend = Object.assign({}, lay.legend);
+  const inside = (L.orientation || 'v') === 'v' && (L.x === undefined || L.x <= 1.0001);
+  const below = L.orientation === 'h' && (L.y === undefined || L.y < 0);
+  if (!inside && !below) return;
+  const xa = lay.xaxis || {}, xt = tText(xa), pw = w - M.l - M.r;
+  let rows = 1, cur = 0;
+  for (const t of items) { const iw = textW(t.name, px) + px * 4; if (cur && cur + iw > pw) { rows++; cur = 0; } cur += iw; }
+  if (L.title && L.title.text) cur += 0;
+  const tickH = px * 1.6 * (xa.tickangle ? 1.8 : 1), titleH = xt ? px * 1.7 : 0, gap = px * 0.5, legH = rows * px * 1.65 + 6;
+  M.b = Math.round(tickH + titleH + gap + legH + 6);
+  const ph2 = h - M.t - M.b;
+  Object.assign(L, { orientation: 'h', x: 0, xanchor: 'left', y: -(tickH + titleH + gap) / ph2, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)', borderwidth: 0 });
+  if (L.title && L.title.text) L.title = Object.assign({}, L.title, { side: 'left' });
+  if (xa.title && typeof xa.title === 'object') xa.title.standoff = undefined;
 }
 /* 그래프 div → 그림 (지금 화면과 같은 내용, 글자는 한 크기). 기본: 발표용 PNG dataURL, 제목은 슬라이드 제목으로 뺌 */
 async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2 } = {}) {
