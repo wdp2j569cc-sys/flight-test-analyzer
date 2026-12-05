@@ -15,6 +15,9 @@ function app = fta_app(recordFile, varargin)
 %     오른쪽 탭
 %       [이착륙 성능]   고른 이착륙의 성능 표(측정값 ± 95 % 불확도, 판정)
 %                       + 대지속도·높이–시간, 대지속도–거리 그래프
+%       [그래프]        HTML 주요 그래프와 비행시험 이착륙 분석 그래프 (fta_draw_graph)
+%                       이착륙 성능 해석 · 측면 프로필 · 바람 성분 · 시간 이력 · 개요 · 접지점 분산
+%                       '새 창으로' 는 큰 창 (fta_plot), '그림 저장…' 은 PNG 로
 %       [판정 요약]     HTML 개요 탭과 같은 판정 표
 %       [HTML↔MATLAB]  핵심 값을 MATLAB 으로 다시 계산해 HTML 과 비교
 %       [여러 비행]     폴더의 기록을 모은 요약표와 추세 그래프
@@ -57,10 +60,10 @@ U.counts = uicontrol('Parent', left, 'Style', 'text', 'Units', 'normalized', 'Po
   'String', '', 'FontSize', 10, 'HorizontalAlignment', 'left', 'BackgroundColor', 'w');
 
 % --- 오른쪽 탭 (단추로 판 바꾸기: 모든 MATLAB 버전·Octave 에서 같게 동작) --
-TABS = {'perf', '이착륙 성능'; 'verdict', '판정 요약'; 'cmp', 'HTML ↔ MATLAB'; 'batch', '여러 비행'};
+TABS = {'perf', '이착륙 성능'; 'graph', '그래프'; 'verdict', '판정 요약'; 'cmp', 'HTML ↔ MATLAB'; 'batch', '여러 비행'};
 for q = 1:size(TABS, 1)
   U.tabBtn(q) = uicontrol('Parent', fig, 'Style', 'togglebutton', 'String', TABS{q, 2}, 'Units', 'normalized', ...
-    'Position', [0.185 + (q - 1) * 0.1, 0.895, 0.098, 0.035], 'FontSize', 10, 'Callback', @(~, ~) showTab(fig, TABS{q, 1}));
+    'Position', [0.185 + (q - 1) * 0.095, 0.895, 0.093, 0.035], 'FontSize', 10, 'Callback', @(~, ~) showTab(fig, TABS{q, 1}));
   U.panel.(TABS{q, 1}) = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0.185 0.01 0.81 0.88], 'BackgroundColor', 'w', 'Visible', 'off');
 end
 
@@ -73,6 +76,21 @@ U.perfTable = uitable('Parent', P, 'Units', 'normalized', 'Position', [0.01 0.01
 U.ax(1) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.73 0.5 0.24]);
 U.ax(2) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.43 0.5 0.22]);
 U.ax(3) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.07 0.5 0.24]);
+
+% [그래프]: 종류 고르기 + 그림 영역 (고른 이착륙 기준)
+GK = {'perf', '이착륙 성능 해석 (Vr·회전·공중 거리·가속도 / 접근·강하율·감속도)'; 'side', '측면 프로필 (평면 경로 · 높이–진행 거리)'; ...
+  'wind', '바람 성분 (정풍·측풍)'; 'time', '대지속도·높이–시간, 대지속도–거리'; 'overview', '개요 (비행경로 · 고도 · 속도)'; ...
+  'dispersion', '접지점 분산'};
+uicontrol('Parent', U.panel.graph, 'Style', 'text', 'Units', 'normalized', 'Position', [0.01 0.955 0.06 0.035], ...
+  'String', '그래프:', 'FontSize', 10, 'HorizontalAlignment', 'left', 'BackgroundColor', 'w');
+U.gKind = uicontrol('Parent', U.panel.graph, 'Style', 'popupmenu', 'Units', 'normalized', 'Position', [0.07 0.955 0.45 0.04], ...
+  'String', GK(:, 2), 'Value', 1, 'FontSize', 10, 'Callback', @(~, ~) drawGraph(fig));
+uicontrol('Parent', U.panel.graph, 'Style', 'pushbutton', 'Units', 'normalized', 'Position', [0.54 0.955 0.1 0.04], ...
+  'String', '새 창으로', 'FontSize', 10, 'Callback', @(~, ~) graphWindow(fig, ''));
+uicontrol('Parent', U.panel.graph, 'Style', 'pushbutton', 'Units', 'normalized', 'Position', [0.65 0.955 0.1 0.04], ...
+  'String', '그림 저장…', 'FontSize', 10, 'Callback', @(~, ~) graphWindow(fig, '?'));
+U.gArea = uipanel('Parent', U.panel.graph, 'Units', 'normalized', 'Position', [0 0 1 0.95], 'BackgroundColor', 'w', 'BorderType', 'none');
+U.gKeys = GK(:, 1);
 
 % [판정 요약]
 U.vdTable = uitable('Parent', U.panel.verdict, 'Units', 'normalized', 'Position', [0.01 0.01 0.98 0.98], ...
@@ -104,7 +122,7 @@ showTab(fig, 'perf');
 app = struct('fig', fig, 'open', @(f) onOpen(fig, f), 'select', @(n) selectEvent(fig, n), ...
   'tab', @(t) showTab(fig, t), 'batch', @(d) onBatch(fig, d), 'snap', @(f) onSnap(fig, f), ...
   'saveCompare', @(f) onSaveCompare(fig, f), 'state', @() getState(fig), ...
-  'receive', @(t) onReceive(fig, t), 'paste', @(x) onPaste(fig, x));
+  'receive', @(t) onReceive(fig, t), 'paste', @(x) onPaste(fig, x), 'graph', @(g) setGraph(fig, g));
 if nargin >= 1 && ~isempty(recordFile), onOpen(fig, recordFile); end
 if nargout == 0, clear app; end
 end
@@ -119,6 +137,49 @@ for q = 1:numel(names)
   set(U.tabBtn(q), 'Value', on, 'FontWeight', iff(on, 'bold', 'normal'));
 end
 setappdata(fig, 'tab', name);
+if strcmp(name, 'graph'), drawGraph(fig); end
+end
+
+% --- [그래프] 탭 ---------------------------------------------------------------
+function setGraph(fig, kind)
+U = getappdata(fig, 'U');
+v = find(strcmp(U.gKeys, kind), 1);
+if isempty(v), error('fta:graph', '모르는 그래프 종류: %s', kind); end
+set(U.gKind, 'Value', v);
+showTab(fig, 'graph');
+end
+
+function [kind, ty, j] = graphSel(fig)
+U = getappdata(fig, 'U'); EV = getappdata(fig, 'EV'); n = getappdata(fig, 'sel');
+kind = U.gKeys{get(U.gKind, 'Value')}; ty = 'to'; j = 1;
+if ~isempty(EV) && ~isempty(n) && n >= 1 && n <= size(EV, 1), ty = EV{n, 1}; j = EV{n, 2}; end
+end
+
+function drawGraph(fig)
+D = getappdata(fig, 'D'); U = getappdata(fig, 'U');
+if isempty(D) || ~strcmp(getappdata(fig, 'tab'), 'graph'), return; end
+[kind, ty, j] = graphSel(fig);
+try
+  info = fta_draw_graph(U.gArea, D, kind, ty, j);
+  setappdata(fig, 'ginfo', info);
+catch err
+  delete(allchild(U.gArea));
+  ax = axes('Parent', U.gArea, 'Position', [0 0 1 1], 'Visible', 'off');
+  text(0.5, 0.5, ['그래프를 그리지 못했습니다: ' err.message], 'Parent', ax, 'Units', 'normalized', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
+  setappdata(fig, 'ginfo', struct('kind', kind, 'error', err.message));
+end
+end
+
+function graphWindow(fig, file)
+D = getappdata(fig, 'D');
+if isempty(D), return; end
+[kind, ty, j] = graphSel(fig);
+if strcmp(file, '?')
+  [f, d] = uiputfile('*.png', '그림 저장', sprintf('%s_%s%d.png', kind, ty, j));
+  if isequal(f, 0), return; end
+  file = fullfile(d, f);
+end
+fta_plot(D, kind, ty, j, 'Png', file);
 end
 
 function onReceive(fig, timeout)
@@ -279,6 +340,7 @@ fta_draw_event(U.ax, D, ty, j);
 title(U.ax(1), sprintf('%s — 대지속도·높이 (기준 지점부터 초)', nm));
 title(U.ax(3), '대지속도 – 거리');
 setappdata(fig, 'sel', n);
+drawGraph(fig);
 end
 
 function onBatch(fig, folder)
@@ -348,7 +410,8 @@ function s = getState(fig)
 U = getappdata(fig, 'U');
 s = struct('tab', getappdata(fig, 'tab'), 'events', {get(U.list, 'String')}, 'overall', get(U.overall, 'String'), ...
   'perf', {get(U.perfTable, 'Data')}, 'verdict', {get(U.vdTable, 'Data')}, 'cmp', {get(U.cmpTable, 'Data')}, ...
-  'cmpText', get(U.cmpText, 'String'), 'batch', {get(U.batchTable, 'Data')}, 'info', get(U.info, 'String'), 'title', get(U.perfTitle, 'String'));
+  'cmpText', get(U.cmpText, 'String'), 'batch', {get(U.batchTable, 'Data')}, 'info', get(U.info, 'String'), 'title', get(U.perfTitle, 'String'), ...
+  'graph', {getappdata(fig, 'ginfo')});
 end
 
 % --- 도움 함수 ---------------------------------------------------------------
