@@ -93,3 +93,108 @@ function maDrawLinkPlot(G, gaps) {
     title: { text: rssi ? `${S.sig.rssi.label} 대 지상국 거리 (× = 자료 끊김)` : '지상국 거리와 자료 끊김 (×)', font: { size: 13 } },
     xaxis: rssi ? { title: { text: '지상국 거리 (km)' } } : timeAxis([g.t[0], g.t[g.N - 1]]), yaxis: { title: { text: rssi ? S.sig.rssi.label + (maUnit('rssi') ? ` [${maUnit('rssi')}]` : '') : '지상국 거리 (km)' } } });
 }
+
+/* ==================== 시험 판정 요약 (v0.33, 감독관용) ====================
+ * 이착륙마다 측정값(± 95 % 불확도)을 합격 기준과 비교해 적합 / 주의 / 부적합 / 판정 보류 / 기준 없음.
+ * 판정 규칙(설정 accRule): guard = 불확도 고려(ISO 14253-1 방식 — 값+U ≤ 기준이면 적합, 값−U > 기준이면 부적합, 그 사이는 판정 보류),
+ *                          simple = 측정값만 비교. 기준값 0 = 그 항목 기준 없음(값만 보임). */
+const VD_ST = { ok: ['적합', 'var(--good,#188038)'], warn: ['주의', 'var(--warn,#e37400)'], bad: ['부적합', 'var(--bad,#d93025)'], hold: ['판정 보류', '#8e24aa'], na: ['기준 없음', 'var(--mu,#80868b)'] };
+function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하나
+  if (!isFinite(v)) return 'na';
+  if (!(lim > 0)) return 'na';
+  const u = rule === 'simple' || !isFinite(U) ? 0 : U;
+  return v + u <= lim ? 'ok' : v - u > lim ? 'bad' : 'hold';
+}
+function vdXwind(e) {            // 지상활주 동안 측풍 최대 |값| (풍속·풍향 열 → 공중 추정 순)
+  if (typeof evtWind !== 'function' || !S.grid) return NaN;
+  const a = e.type === 'to' ? e.R : e.D, b = e.type === 'to' ? e.L : e.E;
+  if (!(a >= 0) || !(b > a)) return NaN;
+  try { const W = evtWind(e, a, b), A = (W.meas && W.meas[1]) || (W.est && W.est[1]); if (!A) return NaN;
+    const v = A.filter(isFinite).map(Math.abs); return v.length ? Math.max(...v) : NaN; } catch (x) { return NaN; }
+}
+function verdictRows() {
+  if (!S.ev) return [];
+  const c = S.cfg, R = [], u = e => (typeof eventUnc === 'function' ? eventUnc(e) : {});
+  const row = (ev, e, item, val, U, unit, lim, st, basis, d = 1) => R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e) : -1, item,
+    val: isFinite(val) ? +(+val).toFixed(d) : null, U: isFinite(U) && U > 0 ? +(+U).toFixed(d) : null, unit, lim, st, basis });
+  const evs = [...S.ev.TO, ...S.ev.LD].sort((x, y) => (x.pts.L || x.pts.D).t - (y.pts.L || y.pts.D).t);
+  for (const e of evs) {
+    const nm = `${e.type === 'to' ? '이륙' : '착륙'} #${e.k}`, U = u(e), cr = isFinite(e.maxCross) ? Math.abs(e.maxCross) : NaN;
+    if (e.type === 'to') {
+      row(nm, e, '지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accToRoll > 0 ? `≤ ${c.accToRoll} m` : '-', vdUpper(e.rollGS, U.rollU, +c.accToRoll), '합격 기준 (설정)');
+      const rr = rollRefTxt(e);
+      row(nm, e, '이륙시작 기준', NaN, NaN, '', '브레이크 해제', rr.ok ? 'ok' : 'warn', rr.txt);
+    } else {
+      const s = e.sink, su = U.sinkU, warn = +c.sinkWarn, cau = +c.sinkCaution;
+      let st = vdUpper(s, su, warn);
+      if (st === 'ok' && isFinite(s) && cau > 0 && s > cau) st = 'warn';
+      row(nm, e, `접지 강하율 (직전 ${c.sinkWin} s)`, s, su, 'm/s', `주의 > ${cau} · 부적합 > ${warn}`, st, 'AC 25-7 (6 ft/s) · 14 CFR 25.473 (10 ft/s)', 2);
+      if (S.sig.nz) row(nm, e, '접지 하중 nz', e.nzPk, NaN, 'g', `< ${c.nzHard}`, isFinite(e.nzPk) ? (e.nzPk >= c.nzHard ? 'bad' : 'ok') : 'na', '하드랜딩 의심 기준 (설정)', 2);
+      const nb = e.bounce ? e.bounce.n : 0;
+      row(nm, e, '바운스', nb, NaN, '회', `≤ ${+c.accBounce || 0}회`, nb > (+c.accBounce || 0) ? 'warn' : 'ok', '합격 기준 (설정)', 0);
+      if (e.pts.D && isFinite(e.pts.D.along) && isFinite(e.pts.D.cross)) {
+        const aim = +c.gsAim || 0, bl = +c.tdBoxAlong || 0, bc = +c.tdBoxCross || 0, inside = Math.abs(e.pts.D.along - aim) <= bl && Math.abs(e.pts.D.cross) <= bc;
+        R.push({ ev: nm, type: e.type, idx: S.ev.LD.indexOf(e), item: '접지점 (시단 거리 / 중심선 편차)', val: `${f(e.pts.D.along, 1)} / ${f(e.pts.D.cross, 1)}`, U: null, unit: 'm',
+          lim: bl > 0 && bc > 0 ? `${aim} ± ${bl} / ± ${bc}` : '-', st: bl > 0 && bc > 0 ? (inside ? 'ok' : 'warn') : 'na', basis: '목표 상자 (이착륙 탭 접지점 분산)' });
+      }
+      row(nm, e, '착륙 지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', e.rollTrunc ? 'warn' : vdUpper(e.rollGS, U.rollU, +c.accLdRoll), e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)');
+    }
+    row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', vdUpper(cr, NaN, +c.accCross), '합격 기준 (설정)');
+    const xw = vdXwind(e);
+    if (isFinite(xw)) row(nm, e, '지상활주 중 최대 측풍', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');
+  }
+  const Q = S.quality;
+  if (Q) R.push({ ev: '자료', type: '', idx: -1, item: '데이터 품질', val: `경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, U: null, unit: '', lim: '경고 0',
+    st: Q.summary.warn ? 'warn' : 'ok', basis: '품질 · 분석 정보 탭 (경고가 있으면 결과 신뢰성 확인)' });
+  return R;
+}
+function verdictCount(R = verdictRows()) { const n = { ok: 0, warn: 0, bad: 0, hold: 0, na: 0 }; for (const r of R) n[r.st]++; return n; }
+function verdictOverall(n) { return n.bad ? 'bad' : n.hold ? 'hold' : n.warn ? 'warn' : n.ok ? 'ok' : 'na'; }
+function vdValTxt(r) { return r.val === null ? '-' : `${typeof r.val === 'number' ? r.val : esc(r.val)}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ' ' + esc(r.unit) : ''}`; }
+function verdictHtml(R = verdictRows(), { report = false } = {}) {
+  if (!R.length) return '<div class="hint">판정할 이륙·착륙이 없습니다.</div>';
+  const n = verdictCount(R), o = verdictOverall(n), [ot, oc] = VD_ST[o];
+  const chip = k => `<span class="vdchip" style="border-color:${VD_ST[k][1]};color:${VD_ST[k][1]}">${VD_ST[k][0]} <b>${n[k]}</b></span>`;
+  const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
+    <span class="hint">판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 — 기준과 겹치면 판정 보류'}</span></div>`;
+  let last = '';
+  const rows = R.map(r => { const [t, col] = VD_ST[r.st], first = r.ev !== last; last = r.ev;
+    return `<tr class="${first ? 'vdfirst' : ''}"${!report && r.idx >= 0 ? ` data-vdgo="${r.type}:${r.idx}" title="눌러서 이착륙 상세 보기"` : ''}><td>${first ? `<b>${esc(r.ev)}</b>` : ''}</td><td>${esc(r.item)}</td><td class="num">${vdValTxt(r)}</td><td>${esc(r.lim)}</td>
+      <td style="color:${col};font-weight:700;white-space:nowrap">${r.st === 'ok' ? '✔ ' : r.st === 'na' ? '' : '● '}${t}</td><td class="hint">${esc(r.basis)}</td></tr>`; }).join('');
+  return head + `<table class="vdtab" id="${report ? 'vdTableRep' : 'vdTable'}"><tr><th>구분</th><th>항목</th><th class="num">측정값 (± 95 %)</th><th>기준</th><th>판정</th><th>근거</th></tr>${rows}</table>`;
+}
+function verdictTsv(R = verdictRows()) {
+  return [['구분', '항목', '측정값', '불확도(95%)', '단위', '기준', '판정', '근거'], ...R.map(r => [r.ev, r.item, r.val ?? '', r.U ?? '', r.unit, r.lim, VD_ST[r.st][0], r.basis])].map(x => x.join('\t')).join('\n');
+}
+/* 시험 정보 (시험 번호·일자·기체·장소·운용자·목적, 작성·검토·승인자) — 이 PC 에 암호화 보관, 보고서·분석 기록에 들어감 */
+const TI_FIELDS = [['no', '시험 번호'], ['date', '시험 일자'], ['ac', '기체 (호기)'], ['site', '시험 장소'], ['op', '조종·운용자'], ['purpose', '시험 목적'], ['author', '작성자'], ['reviewer', '검토자'], ['approver', '승인자']];
+function testInfo() { if (!S.testInfo) { const t = loadLS('fta.testInfo', {}); S.testInfo = Object.fromEntries(TI_FIELDS.map(([k]) => [k, String((t && t[k]) ?? '').replace(/[<>&"]/g, '').slice(0, 80)])); } return S.testInfo; }
+function renderTestInfo() {
+  const box = $('#testInfo'); if (!box) return; const T = testInfo();
+  box.innerHTML = TI_FIELDS.map(([k, nm]) => `<label>${nm} <input type="text" data-ti="${k}" value="${esc(T[k] || '')}" maxlength="80"${k === 'date' ? ' placeholder="예: 2026-12-05"' : ''}></label>`).join('');
+}
+function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; renderTestInfo(); b.innerHTML = S.ev ? verdictHtml() : '<div class="hint">분석하면 합격 기준 대비 판정이 여기에 나옵니다.</div>'; }
+document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.ti; if (!k) return;
+  testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); });
+document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
+  if (/^acc/.test(k)) {   // 합격 기준: 분석을 다시 돌리지 않고 바로 반영
+    const v = e.target.value; S.cfg[k] = typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : v);
+    if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
+    saveLS('fta.cfg', S.cfg);
+  }
+  if (/^(acc|sink|nzHard|tdBox|gsAim)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); }, 60); });
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest) return;
+  const go = t.closest('[data-vdgo]');
+  if (go) { const [ty, i] = go.dataset.vdgo.split(':'); showTab('evt'); $('#evtSel').value = `${ty === 'to' ? 'to' : 'ld'}:${i}`; renderEvt(); return; }
+  if (t.id === 'vdCopy') { navigator.clipboard.writeText(verdictTsv()).then(() => msg('판정 요약 표를 복사했습니다. Excel·한글에 붙여넣기 하세요.', 'ok'), () => msg('복사하지 못했습니다.', 'err')); return; }
+  if (t.id === 'vdCrit') { showTab('map'); const d = $('#accBox'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 50); } }
+});
+/* 보고서 첫 쪽: 시험 정보 · 판정 요약 · 서명란 */
+function verdictReportHtml() {
+  const T = testInfo(), info = TI_FIELDS.filter(([k]) => !['author', 'reviewer', 'approver'].includes(k));
+  return `<h2>시험 판정 요약</h2><table class="ti">${[0, 2, 4].map(i => `<tr>${info.slice(i, i + 2).map(([k, nm]) => `<th>${nm}</th><td>${esc(T[k] || '')}</td>`).join('')}</tr>`).join('')}</table>
+    ${verdictHtml(verdictRows(), { report: true })}
+    <table class="sign"><tr><th></th><th>작성</th><th>검토</th><th>승인</th></tr><tr><th>이름</th><td>${esc(T.author || '')}</td><td>${esc(T.reviewer || '')}</td><td>${esc(T.approver || '')}</td></tr>
+    <tr><th>서명</th><td></td><td></td><td></td></tr><tr><th>일자</th><td></td><td></td><td></td></tr></table>`;
+}

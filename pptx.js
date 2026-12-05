@@ -297,7 +297,7 @@ async function savePresPlot(div, size) {
 
 /* ---------- 발표 자료 한 번에 ---------- */
 const DECK_ITEMS = [
-  ['cover', '표지', 1], ['summary', '결과 요약 표', 1], ['flights', '비행시간 표', 1], ['track', '비행경로 (지도·공역)', 1], ['altspd', '고도·속도 (시간)', 1],
+  ['cover', '표지', 1], ['verdict', '시험 판정 요약 (합격 기준 대비)', 1], ['summary', '결과 요약 표', 1], ['flights', '비행시간 표', 1], ['track', '비행경로 (지도·공역)', 1], ['altspd', '고도·속도 (시간)', 1],
   ['d3', '3D 경로', 0], ['prof', '고도 프로필', 1], ['ts', '시간 그래프 (지금 배치)', 0], ['modes', '비행조종방식 사용 (그림 + 표)', 1],
   ['events', '이륙·착륙별 결과 (표·위치도·측면 프로필·시간 그래프)', 1], ['corr', '바람·표준 조건 보정 거리', 1], ['steadyT', '안정 구간 (찾은 경우)', 1], ['trackT', '명령 추종 성능 (계산한 경우)', 1],
   ['cmpT', '비행 비교·추세 (이력이 있으면)', 0], ['airspace', '공역 이탈 점검', 1], ['marks', '시험점·메모', 1], ['quality', '데이터 품질 요약', 1],
@@ -329,6 +329,13 @@ async function makeDeck(kind = 'pptx') {
     if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
       `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
       `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${new Date().toLocaleDateString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
+    if (sel.verdict) {
+      const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];
+      const rows = V.map(r => [r.ev, r.item, r.val === null ? '-' : `${r.val}${r.U !== null ? ' ± ' + r.U : ''}${r.unit ? ' ' + r.unit : ''}`, r.lim, VD_ST[r.st][0]]);
+      if (rows.length) add({ title: '시험 판정 요약',
+        sub: `종합 ${o} — 부적합 ${n.bad} · 판정 보류 ${n.hold} · 주의 ${n.warn} · 적합 ${n.ok} (${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도 95 % 고려'})`,
+        table: { head: ['구분', '항목', '측정값 (± 95 %)', '기준', '판정'], rows, num: [0, 0, 1, 0, 0], widths: [0.12, 0.3, 0.22, 0.24, 0.12] } }, 'verdict');
+    }
     if (sel.summary) {
       const rows = [];
       for (const [, e] of evs) {

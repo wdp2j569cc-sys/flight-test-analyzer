@@ -66,7 +66,12 @@
   .fill { flex:1; min-width:0; }
   .grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
   .col { display:flex; flex-direction:column; gap:14px; min-width:0; } .col > .card { margin-bottom:0; } .stack2 { align-items:start; margin-bottom:14px; }
-  #ovKpis > div { flex:1 1 150px; } #evtWindTbl td, #evtWindTbl th { white-space:nowrap; } #tsModes { display:grid; grid-template-columns:1fr 1fr; column-gap:6px; }
+  #ovKpis > div { flex:1 1 150px; }
+  .vdhead { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:4px 0 8px; } .vdall { color:#fff; font-weight:700; padding:5px 12px; border-radius:8px; font-size:15px; }
+  .vdchip { border:1.5px solid; border-radius:14px; padding:2px 10px; font-size:12.5px; } .vdtab { width:100%; } .vdtab td, .vdtab th { padding:4px 8px; } .vdtab tr.vdfirst td { border-top:2px solid var(--line); }
+  .vdtab tr[data-vdgo] { cursor:pointer; } .vdtab tr[data-vdgo]:hover { background:var(--sel); } .vdtab small { color:var(--mu); }
+  .tinfo { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px 12px; margin-bottom:8px; } .tinfo label { display:flex; gap:6px; align-items:center; font-size:12.5px; color:var(--mu); white-space:nowrap; }
+  .tinfo input { flex:1; min-width:0; } #evtWindTbl td, #evtWindTbl th { white-space:nowrap; } #tsModes { display:grid; grid-template-columns:1fr 1fr; column-gap:6px; }
   .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
   @media (max-width:1250px) { .grid2, .grid3 { grid-template-columns:minmax(0,1fr); } }
   /* 표 */
@@ -310,6 +315,11 @@
 </section>
 <section class="tab" id="tab-ov">
   <div class="kpis" id="ovKpis"></div>
+  <!-- v0.33: 감독관용 — 시험 정보 · 합격 기준 대비 판정을 맨 위에 -->
+  <div class="card" id="ovVerdictCard"><h2>시험 판정 요약 <span class="hint">(항목을 누르면 그 이착륙 상세)</span>
+    <span style="float:right;display:flex;gap:6px"><button class="btn sub" id="vdCopy">표 복사</button><button class="btn sub" id="vdCrit">합격 기준 바꾸기</button></span></h2>
+    <div id="testInfo" class="tinfo"></div>
+    <div id="ovVerdict"></div></div>
   <div class="grid2">
     <div class="card"><h2>비행경로 <span class="hint">— 오른쪽 그래프나 위 타임라인에 마우스를 올리면 그 시각의 위치가 ● 로 표시됩니다</span></h2><div id="ovMap" class="plot" style="height:460px"></div></div>
     <div class="card"><h2>고도 · 속도 <span class="hint">(시간 = 가로축)</span></h2><div id="ovAxEd" class="axeds"></div><div id="ovAlt" class="plot" style="height:460px"></div></div>
@@ -431,6 +441,16 @@
           <div class="hint">강하율 주의 1.83 m/s(6 ft/s, AC 25-7 시험 평균 상한) · 경고 3.05 m/s(10 ft/s, 14 CFR 25.473 구조 설계값) · nz 1.7 g 이상이면 하드랜딩 의심. 착륙거리는 기준높이부터 완전 정지까지(14 CFR 25.125 방식).</div>
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
+        </details>
+        <details class="fs" data-fs="합격 기준 (판정 요약)" id="accBox"><summary>합격 기준 (판정 요약)</summary>
+          <div class="hint">개요 탭 맨 위 "시험 판정 요약"과 보고서 첫 쪽에 쓰입니다. 0 = 그 항목 기준 없음(값만 보임). 강하율·하드랜딩은 위 "착륙 판정" 값을 씁니다.</div>
+          <label>이륙 지상활주 상한(m) <input type="number" data-cfg="accToRoll" min="0" step="10"></label>
+          <label>착륙 지상활주 상한(m) <input type="number" data-cfg="accLdRoll" min="0" step="10"></label>
+          <label>지상활주 중 중심선 편차 상한(m) <input type="number" data-cfg="accCross" min="0" step="0.5"></label>
+          <label>허용 바운스(회) <input type="number" data-cfg="accBounce" min="0" step="1"></label>
+          <label>지상활주 중 측풍 상한(km/h) <input type="number" data-cfg="accXwind" min="0" step="1"></label>
+          <label>판정 규칙 <select data-cfg="accRule"><option value="guard">불확도 고려 (권장)</option><option value="simple">측정값만 비교</option></select></label>
+          <div class="hint">불확도 고려: 측정값 + 불확도(95 %)가 기준 안이면 적합, 측정값 − 불확도가 기준 밖이면 부적합, 그 사이는 <b>판정 보류</b>(측정으로 가를 수 없음 — ISO 14253-1 방식). 접지점 목표 상자는 이착륙 탭 "접지점 분산"에서 바꿉니다.</div>
         </details>
         <details class="fs" data-fs="결과 불확도 (센서 정확도, 1σ)"><summary>결과 불확도 (센서 정확도, 1σ)</summary>
           <label>GS (km/h) <input type="number" data-cfg="uGs" min="0" step="0.01"></label>

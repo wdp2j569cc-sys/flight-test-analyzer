@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.33.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -35,6 +35,7 @@ const DEF_CFG = {
   runways: [], cfgVer: 6, icdScale: false,
   maSettle: 10, holdAlt: 15, holdSpd: 5, holdAng: 5, tdBoxAlong: 150, tdBoxCross: 10, linkGap: 1, gcsLat: '', gcsLon: '',
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, rwyAuto: true, legendPos: 'tr', yZero: true, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
+  accToRoll: 0, accLdRoll: 0, accCross: 0, accBounce: 0, accXwind: 0, accRule: 'guard',   // 합격 기준 (0 = 기준 없음, v0.33)
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,
   // 이름표 (줄마다 "값 이름") · 내보내는 그림 글자 크기(pt)
@@ -44,7 +45,7 @@ const DEF_CFG = {
 const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
-const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'],
+const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'], accRule: ['guard', 'simple'],
   enc: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'] };
 function cleanCfg(c0) {
   const c = Object.assign({}, DEF_CFG, c0 && typeof c0 === 'object' ? c0 : {});
@@ -1439,6 +1440,8 @@ async function makeReport() {
       .kpis{display:flex;gap:10px} .kpis div{border:1px solid #c0c4ca;padding:6px 12px} .kpis span{display:block;font-size:11px;color:#5f6368} .kpis b{font-size:17px} .kpis i{display:block;font-size:10px;font-style:normal;color:#5f6368}
       .ev{margin-top:10px} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
       .bar button{font-size:13px;padding:6px 14px;margin-right:6px} @media print{.bar{display:none} body{margin:0}} .ok{color:#137333} .bad{color:#c5221f} .cau{color:#b06000}
+      .vdhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .vdall{color:#fff;font-weight:700;padding:3px 10px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact} .vdchip{border:1.5px solid;border-radius:12px;padding:1px 8px}
+      .vdtab tr.vdfirst td{border-top:2px solid #80868b} .vdtab small{color:#5f6368} .sign{margin-top:10px} .sign td{width:120px;height:26px} .ti th{width:90px} .ti td{min-width:160px}
     </style></head><body>
     <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';document.body.appendChild(a);a.click();})()">HTML 파일로 저장</button></div>
     <h1>비행시험 분석 보고서</h1>
@@ -1448,6 +1451,7 @@ async function makeReport() {
       <tr><th>보고서 작성</th><td>${new Date().toLocaleString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
       <tr><th>기본값과 다른 판정 설정</th><td>${cfgDiff().map(x => esc(`${x.name} ${x.cur}`)).join(', ') || '없음 (모두 기본값)'}</td></tr>
       <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, 7장)` : '-'}</td></tr></table>
+    ${verdictReportHtml()}
     <h2>1. 비행시간</h2>${flights}
     <h2>2. 이륙·착륙 결과 요약</h2>
     <table><tr><th>구분</th><th>시각</th><th>활주로</th><th class="num">지상활주 거리 (m, ± 95 %)</th><th class="num">지상활주 시간 (s)</th><th>시단 거리 / 중심선 편차</th><th>비고</th></tr>
@@ -1500,7 +1504,7 @@ function analysisRecord() {
     type: 'flight-test-analysis-record', appVersion: APP_VERSION, created: new Date().toISOString(),
     files: S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
       sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, timeAlign: F.tshift && Object.keys(F.tshift).length ? Object.fromEntries(Object.entries(F.tshift).map(([ci, x]) => [F.headers[ci], x])) : undefined, group: groupName(F), used: !!F.range, source: F.src || undefined })),
-    profile: prof, results: resultsSummary(), marks: S.marks,
+    profile: prof, results: resultsSummary(), marks: S.marks, testInfo: testInfo(), verdict: verdictRows().map(r => ({ ev: r.ev, item: r.item, value: r.val, u95: r.U, unit: r.unit, limit: r.lim, verdict: VD_ST[r.st][0] })),
     traces: eventTraces(), validation: valRecord(),
     corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt })),
     steady: TOOL.steady ? TOOL.steady.rows.map(r => ({ t0: r.t0, t1: r.t1, mode: r.mode, mean: Object.fromEntries(TOOL.steady.out.map((k, j) => [k, r.st[j].mean])) })) : null,
@@ -1508,7 +1512,7 @@ function analysisRecord() {
   };
 }
 const CMP_SKIP = ['enc', 'cfgVer', 'modeTable', 'sysTable', 'figPt', 'legendPos', 'yZero', 'rwyAuto', 'timeDisp', 'mapBg', 'mapOpacity', 'rwyWidth', 'tileUrl', 'tileAttr', 'airspaces', 'theme',
-  'maKeys', 'maSettle', 'holdAlt', 'holdSpd', 'holdAng', 'tdBoxAlong', 'tdBoxCross', 'linkGap', 'gcsLat', 'gcsLon'];     // 모드 분석·분산·끊김 화면 설정 (기록 결과에 안 들어감)
+  'maKeys', 'maSettle', 'holdAlt', 'holdSpd', 'holdAng', 'tdBoxAlong', 'tdBoxCross', 'linkGap', 'gcsLat', 'gcsLon', 'accToRoll', 'accLdRoll', 'accCross', 'accBounce', 'accXwind', 'accRule'];     // 모드 분석·분산·끊김 화면 설정 (기록 결과에 안 들어감)
 /* 기록과 지금 결과 비교 (같은 버전·같은 파일·같은 설정이면 모두 같아야 함) */
 function compareRecord(rec) {
   const rows = [], cur = analysisRecord();
@@ -1933,10 +1937,46 @@ function addLabel(div, pt) {
     const col = (pt.data.line && typeof pt.data.line.color === 'string' && pt.data.line.color) || (pt.data.marker && typeof pt.data.marker.color === 'string' && pt.data.marker.color) || '#202124';
     const a = { x: pt.x, y: pt.y, text: labelText(div, pt), showarrow: true, arrowhead: 2, arrowsize: 0.8, arrowcolor: col, ax: 45, ay: -35, align: 'left',
       bgcolor: isDark() ? 'rgba(44,44,46,0.95)' : 'rgba(255,255,255,0.94)', bordercolor: col, borderwidth: 1, borderpad: 3, font: { size: 11, color: isDark() ? '#f2f2f7' : '#1d1d1f' }, _lbl: true };
-    if (div._is3d) a.z = pt.z; else { a.xref = pt.data.xaxis || 'x'; a.yref = pt.data.yaxis || 'y'; }
+    if (div._is3d) a.z = pt.z; else { a.xref = pt.data.xaxis || 'x'; a.yref = pt.data.yaxis || 'y'; Object.assign(a, placeLabel(div, a, L)); }
     L.push(a);
   }
   applyLabels(div);
+}
+/* 값 표시 글 상자의 자리 고르기 (v0.33): 점 둘레 16곳 중 ① 그 칸(그림판) 밖으로 나가는 만큼(가장 무겁게) ② 다른 표시 글과 겹치는 만큼
+   ③ 상자 안에 들어오는 선의 점 수가 가장 적은 곳 — 화살표는 그 자리에서 점을 가리킴 */
+function axOf(div, rf, xy) { const fl = div._fullLayout; return fl && fl[xy + 'axis' + (rf && rf.length > 1 ? rf.slice(1) : '')]; }
+function toPx(ax, v) { try { const p = ax.d2p ? ax.d2p(v) : ax.l2p(ax.d2l(v)); return isFinite(p) ? p : NaN; } catch (e) { return NaN; } }
+function lblSize(a) { const L = String(a.text).split(/<br\s*\/?>/i); return { w: Math.max(...L.map(x => textW(x, 11))) + 12, h: L.length * 14 + 8 }; }
+function lblBox(div, a) {
+  const xa = axOf(div, a.xref, 'x'), ya = axOf(div, a.yref, 'y'); if (!xa || !ya) return null;
+  const px = toPx(xa, a.x), py = toPx(ya, a.y); if (!isFinite(px) || !isFinite(py)) return null;
+  const { w, h } = lblSize(a), cx = px + (a.ax || 0), cy = py + (a.ay || 0);
+  return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+}
+function placeLabel(div, a, others = []) {
+  const xa = axOf(div, a.xref, 'x'), ya = axOf(div, a.yref, 'y'), def = { ax: 45, ay: -35 };
+  if (!xa || !ya || !isFinite(xa._length)) return def;
+  const px = toPx(xa, a.x), py = toPx(ya, a.y); if (!isFinite(px) || !isFinite(py)) return def;
+  const P = [0, 0, xa._length, ya._length], { w, h } = lblSize(a);
+  const boxes = others.filter(o => o !== a && o.xref === a.xref && o.yref === a.yref).map(o => lblBox(div, o)).filter(Boolean);
+  // 같은 칸의 선 점(칸 하나에 최대 1500점 고르게)
+  const pts = [];
+  for (const tr of div.data || []) {
+    if ((tr.xaxis || 'x') !== a.xref || (tr.yaxis || 'y') !== a.yref || !tr.x || !tr.y || tr.visible === false || tr.visible === 'legendonly') continue;
+    const n = tr.x.length, st = Math.max(1, Math.ceil(n / 1500));
+    for (let i = 0; i < n; i += st) { const qx = toPx(xa, tr.x[i]), qy = toPx(ya, tr.y[i]); if (isFinite(qx) && isFinite(qy)) pts.push(qx, qy); }
+  }
+  const ov = (b, c) => Math.max(0, Math.min(b[2], c[2]) - Math.max(b[0], c[0])) * Math.max(0, Math.min(b[3], c[3]) - Math.max(b[1], c[1]));
+  let best = null;
+  for (const gap of [16, 44]) for (const [sx, sy] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]]) {
+    const dx = sx * (w / 2 + gap) * (sy ? 0.85 : 1), dy = sy * (h / 2 + gap) * (sx ? 0.85 : 1), b = [px + dx - w / 2, py + dy - h / 2, px + dx + w / 2, py + dy + h / 2];
+    const out = Math.max(0, P[0] - b[0]) + Math.max(0, b[2] - P[2]) + Math.max(0, P[1] - b[1]) + Math.max(0, b[3] - P[3]);
+    let hit = 0; for (let i = 0; i < pts.length; i += 2) if (pts[i] >= b[0] && pts[i] <= b[2] && pts[i + 1] >= b[1] && pts[i + 1] <= b[3]) hit++;
+    const lap = boxes.reduce((s2, c) => s2 + ov(b, c), 0);
+    const sc = out * 400 + lap * 0.5 + hit * 30 + gap * 0.5 + (sx === 1 && sy === -1 ? 0 : 3);
+    if (!best || sc < best.sc) best = { sc, ax: Math.round(dx), ay: Math.round(dy) };
+  }
+  return { ax: best.ax, ay: best.ay };
 }
 function applyLabels(div) {
   if (!div.data) return;
@@ -3259,8 +3299,9 @@ function renderOverview() {
   if (Q) {
     const bad = Q.rows.filter(r => r.status !== '정상').slice(0, 6);
     $('#ovQuality').innerHTML = (bad.length ? '<table>' + bad.map(r => `<tr><td style="color:${r.status === '경고' ? 'var(--bad)' : 'var(--warn)'};font-weight:600">${r.status}</td><td>${esc(r.sig)}</td><td class="hint">${esc(r.note)}</td></tr>`).join('') + '</table>'
-      : '<div style="color:var(--ok);font-weight:600">✔ 점검 항목 모두 정상</div>') + `<div class="hint" style="margin-top:6px">자세한 내용: 품질 · 분석 정보 (8)</div>` + cfgDiffHtml();
+      : '<div style="color:var(--ok);font-weight:600">✔ 점검 항목 모두 정상</div>') + `<div class="hint" style="margin-top:6px">자세한 내용: 품질 · 분석 정보 (7)</div>` + cfgDiffHtml();
   }
+  renderVerdict();
   if (isFinite(S.curT)) updateOvCursor(S.curT);
 }
 
