@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.40.0';
+const APP_VERSION = '0.41.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -36,7 +36,9 @@ const DEF_CFG = {
   maSettle: 10, holdAlt: 15, holdSpd: 5, holdAng: 5, tdBoxAlong: 150, tdBoxCross: 10, linkGap: 1, gcsLat: '', gcsLon: '',
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, rwyAuto: true, legendPos: 'tr', yZero: true, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
   accToRoll: 0, accLdRoll: 0, accCross: 0, accBounce: 0, accXwind: 0, accRule: 'guard',   // 합격 기준 (0 = 기준 없음, v0.33)
-  critSet: 'usar', acEng: 'single', acMtow: 0, acMlw: 0, acWingS: 0, acVs0: 0, acVs1: 0, acVmc: 0, acVref: 0, acDh: 0, acBaseW: 0, redRule: '',   // 기준 세트 · 기체 제원 (v0.38, 0 = 입력 안 함, 속도 kt CAS)
+  critSet: 'usar', acEng: 'single', acMtow: 0, acMlw: 0, acWingS: 0, acVs0: 0, acVs1: 0, acVmc: 0, acVref: 0, acDh: 0, acBaseW: 0, redRule: '',
+  valAct: 'drop', valOk: '', frzSec: 5, frzAct: 'mark',   // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41)
+    // 기준 세트 · 기체 제원 (v0.38, 0 = 입력 안 함, 속도 kt CAS)
   sinkUsar: 2.13, vrPitch: 1, apprWin: 5,          // USAR 473(d) 설계 제한 강하속도(m/s, 7 ft/s) · 기수 들기 = 활주 피치 + °· 접근 속도 최소를 보는 시간(s)
   windH: 10, windAdsH: 2, gustSec: 3,               // 바람 (AC 25-7D 9.5.2.3, v0.35): 풍속계 높이(m) · 기체 대기자료 센서의 지상 높이(m) · 돌풍 가운데 이동평균(s)
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
@@ -51,7 +53,7 @@ function clampWind(c) { for (const [k, [lo, hi]] of Object.entries(WIND_LIM)) c[
 const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
-const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'], accRule: ['guard', 'simple'], posFill: ['auto', 'off'], critSet: ['usar', 'faa'], acEng: ['single', 'multi'],
+const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'], accRule: ['guard', 'simple'], posFill: ['auto', 'off'], critSet: ['usar', 'faa'], acEng: ['single', 'multi'], valAct: ['drop', 'mark'], frzAct: ['mark', 'drop'],
   enc: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'] };
 function cleanCfg(c0) {
   const c = Object.assign({}, DEF_CFG, c0 && typeof c0 === 'object' ? c0 : {});
@@ -60,7 +62,7 @@ function cleanCfg(c0) {
   for (const [k, d] of Object.entries(DEF_CFG)) {
     if (typeof d === 'number') c[k] = num(c[k], d);
     else if (typeof d === 'boolean') c[k] = !!c[k];
-    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, k === 'redRule' ? 2000 : 500);
+    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, k === 'redRule' || k === 'valOk' ? 2000 : 500);
   }
   for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
   { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
@@ -1180,6 +1182,7 @@ function guessMapping(fresh = false) {
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
   S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
   S.red2 = {}; for (const [k, h] of Object.entries(saved.map2 || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.red2[k] = r; }
+  S.val2 = {}; for (const [k, h] of Object.entries(saved.mapv || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.val2[k] = r; }
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
 }
 function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
@@ -1239,6 +1242,7 @@ function renderMapping() {
   renderExtraList();
   renderPreview();
   if (typeof renderRed === 'function') renderRed();
+  if (typeof renderVb === 'function') renderVb();
 }
 /* 열 지정 보기: 못 찾은 추가 항목 숨김 · 항목별 시간 열 숨김 (체크하면 보임) */
 function mapView() {
@@ -1293,6 +1297,7 @@ function readMapping() {
     units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
     extras: S.extras.map(name),
     map2: Object.fromEntries(Object.entries(S.red2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
+    mapv: Object.fromEntries(Object.entries(S.val2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
     ftime: [...new Set([...S.files.map(F => F.tcol).filter(Boolean), ...(prev.ftime || [])])].slice(0, 20),
     foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
   });
@@ -1474,6 +1479,7 @@ function computeQuality() {
     if (e.rollTrunc) add('교차', `착륙 #${e.k} 활주 끝`, '판정 못 함', '주의', `자료가 끝났거나 GS 가 없어 ${S.cfg.stopGs} km/h 아래로 내려간 때를 찾지 못했습니다. 착륙 지상활주 거리·시간은 실제보다 짧을 수 있습니다.`);
   }
   if (typeof redQuality === 'function') redQuality(add);
+  if (typeof vbQuality === 'function') vbQuality(add);
   const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
   S.quality = { rows, summary: { warn, caution, items: rows.length } };
 }
@@ -1589,6 +1595,7 @@ function resultsSummary() {
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
     redundancy: typeof redRecord === 'function' ? redRecord() : null,
+    ...(typeof vbRecord === 'function' && vbRecord() ? { dataValidity: vbRecord() } : {}),
   };
 }
 function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
@@ -1689,6 +1696,7 @@ async function runAnalysis() {
         conv: sc ? { k: sc, from: `ICD×${+sc[0].toPrecision(6)}` } : null });
     }
     if (typeof redPlan === 'function') redPlan(plan, timeIdx);      // 이중 계통: 짝 열 · 선택 신호 (redund.js)
+    if (typeof vbPlan === 'function') vbPlan(plan, timeIdx);        // 유효 비트 열 (validity.js)
     // 한 파일(묶음) 안에서 시간 열을 여러 개 쓰면, 기본 시간 열(없으면 가장 많이 쓴 열)과의 관계도 읽음
     const ttPlan = [];
     for (const F of S.files.filter(isRep)) {
@@ -1740,7 +1748,9 @@ async function runAnalysis() {
     S.sig = {};
     for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
     S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
+    if (typeof applyValidity === 'function') applyValidity();       // 무효·값 고정 샘플 빼기 → 이중 계통 자동 모드는 그동안 #2
     if (typeof applyRedundancy === 'function') applyRedundancy();
+    for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}) — 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
     if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
       const N = S.sig.gs_n, E = S.sig.gs_e;
       const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
