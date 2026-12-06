@@ -86,6 +86,14 @@ same('중량: 착륙 1260 > 설계착륙중량 1255 → 주의', Tw{il, 6}, '주
 if istable_(T), np = height(T); else, np = numel(T); end
 check(sprintf('HTML 결과와 허용 범위 안 (%d 항목)', np), double(okc), 1, 0);
 
+% --- 3b) 강하율 기준 = 기준 세트 (v0.38~) · 이중 계통 기록 (v0.40) -----------------
+check('강하율 기준: 기준 세트 없음(≤v0.37) 3.05 · faa 3.05 · usar 2.13', [fta_sink_limit(struct('sinkWarn', 3.05)) fta_sink_limit(struct('critSet', 'faa', 'sinkWarn', 3.05, 'sinkUsar', 2.13)) fta_sink_limit(struct('critSet', 'usar', 'sinkWarn', 3.05, 'sinkUsar', 2.13))], [3.05 3.05 2.13], 1e-9);
+Dr = fta_read(fullfile(ex, 'red_record.json'), 'auto'); Cr2 = fta_recompute(Dr);
+okr = fta_compare(Dr, Cr2, 'Quiet', true);
+check('이중 계통 기록(v0.40, Part 2): HTML 결과와 허용 범위 안 (강하율 판정 포함)', double(okr), 1, 0);
+G2 = Dr.grid; tr = G2.t - G2.t(1);
+check('이중 계통: 합친 EAS 150 s = #1 144 · 250 s = #2 147, 원본 #1·#2 열 따로', [interp1(tr, G2.v.eas, 150) interp1(tr, G2.v.eas, 250) isfield(G2.v, 'c1_eas') isfield(G2.v, 'c2_eas')], [144 147 1 1], 0.05);
+
 % --- 4) 일괄 처리 · 그림 ------------------------------------------------------
 tmp = tempname; mkdir(tmp);
 copyfile(fullfile(ex, 'sample_record.json'), fullfile(tmp, 'a_record.json'));

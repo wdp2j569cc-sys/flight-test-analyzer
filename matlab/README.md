@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 84 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 87 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -82,6 +82,7 @@ fta_demo              % 예제 자료로 한 바퀴
 4. 예전 기록(행 번호 없음)을 읽을 수 있는지, 일괄 처리·그림이 오류 없이 도는지.
 5. 창 프로그램: 목록, 성능 표, 판정 표, 비교 결과, 이착륙 바꿔 고르기, 여러 비행, 그림·비교표 저장.
 6. 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기'·'MATLAB 용 복사' 꼴)를 풀어 파일로 읽은 것과 같은지, 잘린 자료는 오류로 알리는지.
+7. 강하율 판정 기준이 기록의 기준 세트를 따르는지(Part 2 = 2.13 m/s · FAA = 3.05 m/s), 이중 계통 기록(v0.40, `examples/red_record.json`)을 읽어 HTML 과 같은 결과인지.
 
 ## 2. HTML 에서 파일로 내보내기 (파일을 쓸 수 있을 때)
 
@@ -131,6 +132,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `F = fta_frame(D, 'ld', 1)` | 활주로 기준 좌표: 진행 거리 `F.along` · 중심선 편차 `F.cross` (행마다), 활주로 길이·진행 방위 |
 | `fta_plot_event(D, 'ld', 1)` | 이륙·착륙 하나의 그래프 창: 대지속도·높이–시간, 대지속도–거리 |
 | `fta_gs_distance(gs, dt, a, b, bridge)` | GS 적분 거리 (HTML 과 같은 정의) |
+| `[lim, basis] = fta_sink_limit(cfg)` | 강하율 부적합 기준 (m/s): 기준 세트 Part 2(USAR) → `sinkUsar`(2.13 = 7 ft/s), FAA 또는 기준 세트가 없는 예전 기록(≤ v0.37) → `sinkWarn`(3.05). `fta_recompute`·그래프·일괄 처리 추이 그림이 이 값을 씀 |
 | `fta_verdict_upper(값, U95, 기준, 규칙)` | 상한 기준 판정 (적합·판정 보류·부적합) |
 | `L = fta_usar_limits(ac)` | **Part 2 (USAR = STANAG 4671) 기준 속도** (kt): `ac.engines` 'single'/'multi', `ac.VS0`·`VS1`·`VMC` → `L.vr`(51(a)) · `L.v15`(51(b)) · `L.vref`(73) · `L.xw`(233(a) 0.2 VS0) |
 | `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d), v0.39 중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액)을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |

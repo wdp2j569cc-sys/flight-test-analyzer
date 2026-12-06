@@ -333,7 +333,7 @@ title(a, sprintf('접근 경로 (활공각 %g°, 조준점 %g m)', ga, aim));
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 sink = -deriv(smooth(h, sec(G, 0.5)), G.dt);
 plot(a, t, sink(idx), 'LineWidth', 1.4);
-sc = getc(c, 'sinkCaution', 1.83); sw = getc(c, 'sinkWarn', 3.05);
+sc = getc(c, 'sinkCaution', 1.83); sw = fta_sink_limit(c);
 plot(a, [t(1) t(end)], [sc sc], '--', 'Color', [0.95 0.6 0]); plot(a, [t(1) t(end)], [sw sw], '--', 'Color', [0.85 0.19 0.15]);
 plot(a, 0, e.sink, 'o', 'MarkerFaceColor', 'r', 'Color', 'k');
 text(0, e.sink, sprintf('  접지 %.2f m/s', e.sink), 'Parent', a, 'FontSize', 8);

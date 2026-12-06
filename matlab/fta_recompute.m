@@ -53,7 +53,7 @@ for j = 1:numel(D.landings)
   if ~isempty(H) && isfinite(d) && d - kk >= 1
     r.sink = (H(d - kk) - H(d)) / (kk * dt);      % 고도 차이만 쓰므로 해발 고도도 기준점 빼기가 필요 없음
   end
-  st = fta_verdict_upper(r.sink, e.sinkU, cfg(c, 'sinkWarn', 3.05), rule);
+  st = fta_verdict_upper(r.sink, e.sinkU, fta_sink_limit(c), rule);   % Part 2 7 ft/s · FAA 10 ft/s (v0.38)
   cau = cfg(c, 'sinkCaution', 1.83);
   if strcmp(st, '적합') && isfinite(r.sink) && cau > 0 && r.sink > cau, st = '주의'; end
   r.sinkVerdict = st;

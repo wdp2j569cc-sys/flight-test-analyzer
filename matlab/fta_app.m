@@ -379,9 +379,9 @@ if any(ld)
   sU = [S(ld).sinkU]; sU(~isfinite(sU)) = 0;
   errorbar(U.bax(2), x(ld), [S(ld).sink], sU, 's-');
   plot(U.bax(2), [0.5, numel(uf) + 0.5], [1.83 1.83], '--', 'Color', [0.85 0.5 0]);
-  plot(U.bax(2), [0.5, numel(uf) + 0.5], [3.05 3.05], '--', 'Color', [0.8 0 0]);
+  sl = [S(ld).sinkLim]; plot(U.bax(2), x(ld), sl, 'r_', 'MarkerSize', 18, 'LineWidth', 2);    % 기록마다 기준 세트의 부적합 기준
 end
-ylabel(U.bax(2), '강하율 [m/s] (± U95)'); title(U.bax(2), '접지 강하율 (주의 1.83 · 부적합 3.05)');
+ylabel(U.bax(2), '강하율 [m/s] (± U95)'); title(U.bax(2), '접지 강하율 (주의 1.83 · 빨간 막대 = 기록의 부적합 기준: Part 2 2.13 · FAA 3.05)');
 for a = U.bax, set(a, 'XTick', 1:numel(uf), 'XTickLabel', lab); xlim(a, [0.5, numel(uf) + 0.5]); end
 end
 

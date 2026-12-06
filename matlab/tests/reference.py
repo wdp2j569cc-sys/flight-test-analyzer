@@ -173,7 +173,9 @@ def main(rec_path, grid_path):
             h = [x - cols[col[k_alt]][D] for x in cols[col[k_alt]]]
         kk = max(1, round(cfg['sinkWin'] / dt))
         sink = (h[D - kk] - h[D]) / (kk * dt) if D - kk >= 0 else math.nan
-        st = vd_upper(sink, num(e['sinkU']), cfg['sinkWarn'], cfg.get('accRule', 'guard'))
+        # 부적합 기준: 기준 세트 Part 2(v0.38 기본) = sinkUsar 2.13 m/s(7 ft/s), FAA = sinkWarn, critSet 없는 예전 기록 = sinkWarn
+        lim = cfg['sinkWarn'] if cfg.get('critSet') in (None, '', 'faa') else cfg.get('sinkUsar', 2.13)
+        st = vd_upper(sink, num(e['sinkU']), lim, cfg.get('accRule', 'guard'))
         if st == '적합' and cfg['sinkCaution'] > 0 and sink > cfg['sinkCaution']:
             st = '주의'
         lst = '주의' if not e['rollEnded'] else vd_upper(roll, num(e['rollU']), cfg.get('accLdRoll', 0), cfg.get('accRule', 'guard'))

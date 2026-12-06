@@ -16,7 +16,7 @@ p = struct('Csv', fullfile(folder, 'fta_batch_summary.csv'), 'Png', '', 'Plot', 
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 L = dir(fullfile(folder, '*_record.json'));
 files = {};
-S = struct('file', {}, 'testNo', {}, 'date', {}, 'aircraft', {}, 'site', {}, 'event', {}, 'type', {}, 'k', {}, 'runway', {}, ...
+S = struct('file', {}, 'testNo', {}, 'date', {}, 'aircraft', {}, 'site', {}, 'sinkLim', {}, 'event', {}, 'type', {}, 'k', {}, 'runway', {}, ...
   'rollGS', {}, 'rollU', {}, 'rollTime', {}, 'sink', {}, 'sinkU', {}, 'bounces', {}, 'tdAlong', {}, 'tdCross', {}, 'overall', {});
 for f = 1:numel(L)
   fn = fullfile(folder, L(f).name);
@@ -28,7 +28,7 @@ for f = 1:numel(L)
   end
   files{end + 1} = fn; %#ok<AGROW>
   ti = D.testInfo; ov = overall(D.verdict);
-  base = struct('file', L(f).name, 'testNo', g(ti, 'no'), 'date', g(ti, 'date'), 'aircraft', g(ti, 'ac'), 'site', g(ti, 'site'));
+  base = struct('file', L(f).name, 'testNo', g(ti, 'no'), 'date', g(ti, 'date'), 'aircraft', g(ti, 'ac'), 'site', g(ti, 'site'), 'sinkLim', fta_sink_limit(D.cfg));
   for j = 1:numel(D.takeoffs)
     e = D.takeoffs(j);
     S(end + 1) = row(base, sprintf('이륙 #%d', e.k), 'to', e.k, e.runway, e.rollGS, e.rollU, e.rollTime, NaN, NaN, NaN, NaN, NaN, ov); %#ok<AGROW>
@@ -89,8 +89,8 @@ if any(ld)
   sU = [S(ld).sinkU]; sU(~isfinite(sU)) = 0;
   h = errorbar(x(ld), [S(ld).sink], sU, 's-');
   h(2) = plot([0.5, numel(uf) + 0.5], [1.83 1.83], '--', 'Color', [0.85 0.5 0]);
-  h(3) = plot([0.5, numel(uf) + 0.5], [3.05 3.05], '--', 'Color', [0.8 0 0]);
-  legend(h, {'접지 강하율', '주의 1.83', '부적합 3.05'}, 'Location', 'best');
+  sl = [S(ld).sinkLim]; h(3) = plot(x(ld), sl, 'r_', 'MarkerSize', 18, 'LineWidth', 2);   % 기록마다 기준 세트의 부적합 기준 (Part 2 2.13 · FAA 3.05)
+  legend(h, {'접지 강하율', '주의 1.83', sprintf('부적합 기준 (%s m/s)', strjoin(arrayfun(@(v) sprintf('%.2f', v), unique(sl), 'UniformOutput', false), ' · '))}, 'Location', 'best');
 end
 ylabel('강하율 [m/s] (± U95)'); title('접지 강하율');
 set(gca, 'XTick', xt, 'XTickLabel', lab); xlim([0.5, numel(uf) + 0.5]);
