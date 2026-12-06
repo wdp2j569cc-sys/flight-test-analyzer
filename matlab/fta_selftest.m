@@ -75,6 +75,11 @@ same('USAR 예제: 다발 VR 71.92 < 73.5 → 부적합', Tu{strcmp(Tu(:, 2), 'U
 same('USAR 예제: 강하율 3 m/s > 7 ft/s → 부적합', Tu{strcmp(Tu(:, 2), 'USAR 473(d) 강하율'), 6}, '부적합');
 Rb = jsondecode(fta_readtext(fullfile(ex, 'usar_record.json'))); Rb.criteria.aircraft.VMC = 60;   % 기체 제원을 바꾸면 기록 판정과 달라짐을 잡아냄
 check('USAR: 기체 제원이 기록과 다르면 다름을 찾음', fta_usar(Rb, true), 0, 0);
+[sw, Tw] = fta_usar(fullfile(ex, 'weight_record.json'), true);
+iw = find(strcmp(Tw(:, 2), 'USAR 25 이륙 중량')); il = find(strcmp(Tw(:, 2), 'USAR 473(b) 착륙 중량'));
+check('중량: 1000 + 연료 99.4×2 + 50 + 제빙액 19.7 = 1268.5 · 접지 1260, HTML 판정과 같음', [sw Tw{iw, 3} Tw{il, 3}], [1 1268.5 1260], 1e-6);
+same('중량: 이륙 1268.5 > 최대이륙중량 1250 → 부적합', Tw{iw, 6}, '부적합');
+same('중량: 착륙 1260 > 설계착륙중량 1255 → 주의', Tw{il, 6}, '주의');
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);

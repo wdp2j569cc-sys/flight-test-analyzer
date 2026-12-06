@@ -181,7 +181,7 @@ function xwKt(e) {               // 233(a) 측풍 실증: AC 25-7D 구간 평균
 /* 분석 기록: 기준 세트 · 기체 제원 · 기준 속도 (MATLAB fta_usar · Python usar_check 가 같은 규칙으로 다시 판정) */
 function critRec() {
   const c = S.cfg, L = usarLims();
-  return { set: usarOn() ? 'USAR' : 'FAA', rule: c.accRule, aircraft: { engines: c.acEng, mtow: +c.acMtow, mlw: +c.acMlw, wingArea: +c.acWingS, VS0: +c.acVs0, VS1: +c.acVs1, VMC: +c.acVmc, VREF: +c.acVref, DH: +c.acDh },
+  return { set: usarOn() ? 'USAR' : 'FAA', rule: c.accRule, aircraft: { engines: c.acEng, baseWeight: +c.acBaseW, mtow: +c.acMtow, mlw: +c.acMlw, wingArea: +c.acWingS, VS0: +c.acVs0, VS1: +c.acVs1, VMC: +c.acVmc, VREF: +c.acVref, DH: +c.acDh },
     sinkLimit: sinkLim(), sinkCaution: +c.sinkCaution, vrPitch: +c.vrPitch, apprWin: +c.apprWin,
     limits: Object.fromEntries(Object.entries(L).map(([k, x]) => [k, isFinite(x.v) ? x.v : null])) };
 }
@@ -190,7 +190,28 @@ function spRec(e) {
   for (const k of ['vr', 'tR', 'vlof', 'v15', 'vgate', 'vapp', 'vtd']) if (k in o) out[k] = r(o[k]);
   if (e.type === 'ld') { const d = dirCtl(e); out.dirCtl = d ? { maxCross: r(d.max), gs50: r(d.gs50), reached: d.reached } : null; }
   out.xwind = r(xwKt(e));
+  { const W = evWeight(e); out.weight = { w: r(W.w), base: r(W.base), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r((e.type === 'to' ? e.pts.R : e.pts.D) && (e.type === 'to' ? e.pts.R : e.pts.D).t) }; }
   return out;
+}
+/* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
+ * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
+const WT_PARTS = [['fuel_l', '연료 좌'], ['fuel_c', '연료 중앙'], ['fuel_r', '연료 우'], ['deice', '제빙액']];
+function wtParts() { const p = WT_PARTS.filter(([k]) => S.sig[k]); if (!p.some(([k]) => k !== 'deice') && S.sig.fuel) p.unshift(['fuel', '연료 전체']); return p; }
+function acWeightAt(t) {
+  const base = +S.cfg.acBaseW, P = wtParts(), parts = P.map(([k, n]) => ({ k, n, v: sigAt(k, t) }));
+  const fl = parts.reduce((a, x) => a + x.v, 0);
+  return { base, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + fl : NaN,
+    why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? '그 시각 연료·제빙액 값 없음' : '' };
+}
+function evWeight(e) { const P = e.type === 'to' ? e.pts.R : e.pts.D; return acWeightAt(P ? P.t : NaN); }   // 이륙 = 이륙 시작(브레이크 해제), 착륙 = 접지
+function wtTxt(W) { return W.parts.map(x => `${x.n} ${f(x.v, 1)}`).join(' + '); }
+function wtRow(R, nm, e) {
+  const W = evWeight(e), to = e.type === 'to', lim = +(to ? S.cfg.acMtow : S.cfg.acMlw), idx = (to ? S.ev.TO : S.ev.LD).indexOf(e);
+  if (!W.parts.length && !(W.base > 0)) return;
+  const st = !isFinite(W.w) || !(lim > 0) ? 'na' : W.w <= lim ? 'ok' : to ? 'bad' : 'warn';
+  R.push({ ev: nm, type: e.type, idx, item: `${to ? '이륙 중량 (이륙 시작)' : '착륙 중량 (접지)'}`, val: isFinite(W.w) ? +W.w.toFixed(1) : null, U: null, unit: 'kg',
+    lim: lim > 0 ? `≤ ${lim} (${to ? '최대이륙중량' : '설계착륙중량'})` : `${to ? '최대이륙중량' : '설계착륙중량'} 입력 필요`, st,
+    basis: (W.why ? W.why + ' · ' : `기준중량 ${f(W.base, 1)} + ${wtTxt(W)} · `) + (to ? 'USAR 25 최대중량' : st === 'warn' ? 'USAR 473(b) 설계착륙중량 초과 — 과중량 착륙(구조 점검 대상)' : 'USAR 473(b) 설계착륙중량') });
 }
 function usarRows(row, R) {        // 기체 제원 점검 (한 번): USAR 73
   const c = S.cfg, L = usarLims(), vref = +c.acVref;
@@ -242,6 +263,7 @@ function verdictRows() {
       }
       row(nm, e, '착륙 지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', e.rollTrunc ? 'warn' : vdUpper(e.rollGS, U.rollU, +c.accLdRoll), e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)');
     }
+    wtRow(R, nm, e);
     row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', vdUpper(cr, NaN, +c.accCross), '합격 기준 (설정)');
     const xw = vdXwind(e);
     if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');

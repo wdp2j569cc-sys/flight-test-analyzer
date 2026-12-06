@@ -6,7 +6,8 @@ function [same, T, L] = fta_usar(rec, quiet)
 %     same  모두 같으면 true (USAR 기준 세트가 아니면 true, T 는 비어 있음)
 %     T     줄마다 {구분, 항목, 측정값, 기준, HTML 판정, 다시 계산, 같음}
 %     L     기준 속도 (fta_usar_limits)
-%   다시 계산하는 것: USAR 51(a) VR, 51(b) V15m, 73 VREF, 75(a) 접근 속도, 233(a) 측풍 실증, 473(d) 접지 강하율.
+%   다시 계산하는 것: USAR 51(a) VR, 51(b) V15m, 73 VREF, 75(a) 접근 속도, 233(a) 측풍 실증, 473(d) 접지 강하율,
+%   중량(v0.39: 기준중량 + 연료 좌·중앙·우 + 제빙액 ≤ 최대이륙중량 · 설계착륙중량, 착륙 초과는 '주의').
 %   하한 판정은 측정값만 비교(대기속도 불확도 없음), 강하율은 fta_verdict_upper 와 같은 규칙(불확도 고려 · 주의 기준).
 if nargin < 2, quiet = false; end
 if ischar(rec), rec = jsondecode(fta_readtext(rec)); end
@@ -47,6 +48,16 @@ for i = 1:numel(LD)
     add(ev, 'USAR 473(d) 강하율', s, num(C.sinkLimit), r.verdict, x);
   end
   xw_(ev, e);
+end
+ac = C.aircraft; bw = num(getf(ac, 'baseWeight'));
+AL = [TO LD];
+for i = 1:numel(AL)
+  e = AL{i}; to = isfield(e, 'liftoff'); ev = sprintf('%s #%d', iff(to, '이륙', '착륙'), e.k);
+  W = getf(e.speeds, 'weight'); p = getf(W, 'parts'); w = NaN;
+  if isstruct(p), pv = cellfun(@num, struct2cell(p)); if bw > 0 && ~isempty(pv) && all(isfinite(pv)), w = bw + sum(pv); end, end
+  lim = num(getf(ac, iff(to, 'mtow', 'mlw')));
+  if ~isfinite(w) || ~(lim > 0), x = '기준 없음'; elseif w <= lim, x = '적합'; else, x = iff(to, '부적합', '주의'); end
+  for r = find_(V, ev, iff(to, '이륙 중량', '착륙 중량')), add(ev, iff(to, 'USAR 25 이륙 중량', 'USAR 473(b) 착륙 중량'), w, lim, r.verdict, x); end
 end
 same = all(strcmp(T(:, 5), T(:, 6)));
 if ~quiet

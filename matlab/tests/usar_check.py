@@ -11,6 +11,7 @@
   USAR 75(a): 접근 속도 ≥ VREF
   USAR 233(a): 90° 측풍 ≥ 0.2 VS0 이면 실증
   USAR 473(d): 접지 강하율 ≤ 설계 제한 강하속도 (불확도 고려 규칙은 상한 판정과 같음)
+  중량: 기준중량 + 연료 좌·중앙·우 + 제빙액 ≤ 최대이륙중량(USAR 25) · 설계착륙중량(USAR 473(b), 넘으면 주의)
 """
 import json, math, sys
 
@@ -83,6 +84,20 @@ def main(path):
         for r in find(ev, '측풍 실증'):
             n += 1; xk = e['speeds'].get('xwind'); got = '적합' if xk is not None and L['xw'] is not None and xk >= L['xw'] else '기준 없음'
             if r['verdict'] != got: bad.append(f'{ev} 측풍 실증: 기록 {r["verdict"]} / 다시 계산 {got}')
+    # 중량 (v0.39): 기준중량 + 탱크별 연료 + 제빙액, 이륙 ≤ 최대이륙중량(넘으면 부적합) · 착륙 ≤ 설계착륙중량(넘으면 주의)
+    ac, nw = C['aircraft'], 0
+    for e in res['takeoffs'] + res['landings']:
+        to = 'liftoff' in e; ev = ('이륙' if to else '착륙') + f' #{e["k"]}'; W = e['speeds'].get('weight') or {}
+        parts = [v for v in (W.get('parts') or {}).values()]
+        base = ac.get('baseWeight') or 0
+        w = base + sum(parts) if base > 0 and parts and all(v is not None for v in parts) else None
+        lim = ac.get('mtow' if to else 'mlw') or 0
+        exp = '기준 없음' if w is None or not lim > 0 else '적합' if w <= lim else ('부적합' if to else '주의')
+        for r in find(ev, '이륙 중량' if to else '착륙 중량'):
+            n += 1; nw += 1
+            if r['verdict'] != exp or (w is not None and abs((r['value'] or 0) - round(w, 1)) > 0.051):
+                bad.append(f'{ev} 중량: 기록 {r["value"]} {r["verdict"]} / 다시 계산 {w} {exp}')
+    if nw: print(f'중량 판정 {nw}개 포함')
     for b in bad: print('다름:', b)
     print(f'USAR 판정 {n}개 다시 계산 — {"모두 같음" if not bad else f"{len(bad)}개 다름"}')
     return 1 if bad else 0

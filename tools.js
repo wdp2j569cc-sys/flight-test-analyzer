@@ -279,9 +279,9 @@ function correctEvent(e) {
   let hs = 0, os = 0, n = 0, no = 0; for (let i = ia; i <= ib; i++) { if (H && isFinite(H[i])) { hs += H[i]; n++; } if (V.oat && isFinite(V.oat[i])) { os += V.oat[i]; no++; } }
   const hT = n ? hs / n : 0, oT = no ? os / no : NaN, sigT = isaSigma(hT, oT), sigS = isaSigma(+c.paS || 0, c.tS === '' ? NaN : +c.tS);
   const kRho = Math.pow(sigT / sigS, to ? +c.nRhoTO : +c.nRhoLD);
-  const wT = +c.wT, wS = +c.wS, kWt = wT > 0 && wS > 0 ? Math.pow(wS / wT, to ? +c.nWtTO : +c.nWtLD) : 1;
+  const W = typeof evWeight === 'function' ? evWeight(e) : { w: NaN }, wT = +c.wT > 0 ? +c.wT : W.w, wS = +c.wS, kWt = wT > 0 && wS > 0 ? Math.pow(wS / wT, to ? +c.nWtTO : +c.nWtLD) : 1;
   return { e, S0, Vg: P.gs, wind: w, Vw: Vw * 3.6, windSrc: isFinite(man) ? '직접 입력' : w && isFinite(w.head) ? `AC 25-7D 구간 평균 10 m (${w.win}, ${fmtT(w.t0)}~${fmtT(w.t1)})` : '없음(0)',
-    kWind, kSlope, kRho, kWt, hT, oT, sigT, sigS, Sc: S0 * kWind * kSlope * kRho * kWt };
+    kWind, kSlope, kRho, kWt, wT, wTsrc: +c.wT > 0 ? '직접 입력' : isFinite(W.w) ? '자료 (기준중량 + 연료 + 제빙액)' : '없음', hT, oT, sigT, sigS, Sc: S0 * kWind * kSlope * kRho * kWt };
 }
 
 /* ==================== ⑤ 이력 · 비교 ==================== */
@@ -451,17 +451,17 @@ function renderCorr() {
   $('#tool-corr').innerHTML = `<div class="row"><div class="card cfg" style="width:330px;flex:none"><h2>보정 조건</h2>
     <fieldset><legend>바람</legend><div class="hint">기본: <b>AC 25-7D 9.5.2.3 구간 평균</b>(이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 10 m 높이 보정. 정풍·옆바람 = 풍속·풍향 열 → 기체 계산 바람 → TAS − GS(정풍만) 순서로 쓸 수 있는 것${tas ? ` (TAS: ${esc(tas)})` : ' — 대기속도 열이 없어 기체 계산 불가'}. 이착륙 탭 바람 그래프와 같은 값.</div>
       ${inp('windMan', '정풍 직접 입력 (+정풍)', 'km/h, 비우면 추정값')}</fieldset>
-    <fieldset><legend>중량</legend>${inp('wT', '시험 중량', 'kg')}${inp('wS', '기준 중량', 'kg')}</fieldset>
+    <fieldset><legend>중량</legend>${inp('wT', '시험 중량 (비우면 자료: 기준중량 + 연료 + 제빙액)', 'kg')}${inp('wS', '환산(표준) 중량', 'kg')}</fieldset>
     <fieldset><legend>기준 대기</legend>${inp('paS', '기준 기압고도', 'm')}${inp('tS', '기준 기온', '°C, 비우면 표준대기')}<div class="hint">시험 밀도: 활주 중 평균 고도${V.oat ? '·외기온도' : '(표준 기온)'}로 계산</div></fieldset>
     <fieldset><legend>활주로 경사 (진행 방향 오르막 +)</legend>${inp('slopeTO', '이륙', '%')}${inp('slopeLD', '착륙', '%')}</fieldset>
     <fieldset><legend>보정 지수 (기체 자료로 정하세요)</legend>${inp('nWindTO', '바람 (이륙)', '')}${inp('nWindLD', '바람 (착륙)', '')}${inp('nWtTO', '중량 (이륙)', '')}${inp('nWtLD', '중량 (착륙)', '')}${inp('nRhoTO', '밀도 (이륙)', '')}${inp('nRhoLD', '밀도 (착륙)', '')}</fieldset>
     <p class="hint">S표준 = S시험 × ((Vg+Vw)/Vg)^n바람 × a/(a ± g·경사) × (σ시험/σ표준)^n밀도 × (W표준/W시험)^n중량. Vg = 이륙/접지 대지속도, Vw = 정풍, a = Vg²/(2S).</p></div>
     <div class="fill"><div class="card"><h2>표준 조건 보정 지상활주 거리 <button class="btn sub" id="corrCopy" style="float:right">표 복사</button></h2>
       <div style="overflow:auto"><table id="corrTable"><tr><th>구분</th><th class="num">측정 (m)</th><th class="num">대지속도 Vg (km/h)</th><th class="num">정풍 (km/h)</th><th>바람 근거</th><th class="num">옆바람 (km/h)</th>
-        <th class="num">×바람</th><th class="num">×경사</th><th class="num">밀도비 σ시험/σ표준</th><th class="num">×밀도</th><th class="num">×중량</th><th class="num"><b>보정 (m)</b></th><th class="num">변화</th></tr>
+        <th class="num">×바람</th><th class="num">×경사</th><th class="num">밀도비 σ시험/σ표준</th><th class="num">×밀도</th><th class="num" title="직접 입력이 없으면 기준중량 + 연료 + 제빙액 (이륙 시작 · 접지 시각)">시험 중량 (kg)</th><th class="num">×중량</th><th class="num"><b>보정 (m)</b></th><th class="num">변화</th></tr>
       ${TOOL.corr.map(r => `<tr><td>${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}</td><td class="num">${f(r.S0, 1)}</td><td class="num">${f(r.Vg, 1)}</td><td class="num">${f(r.Vw, 1)}</td><td class="hint">${esc(r.windSrc)}</td>
         <td class="num">${r.wind && isFinite(r.wind.cross) ? f(r.wind.cross, 1) + (r.wind.cross > 0 ? ' (오른쪽에서)' : ' (왼쪽에서)') : '-'}</td><td class="num">${f(r.kWind, 4)}</td><td class="num">${f(r.kSlope, 4)}</td>
-        <td class="num">${f(r.sigT, 4)} / ${f(r.sigS, 4)}</td><td class="num">${f(r.kRho, 4)}</td><td class="num">${f(r.kWt, 4)}</td><td class="num"><b>${f(r.Sc, 1)}</b></td><td class="num">${f((r.Sc / r.S0 - 1) * 100, 1)} %</td></tr>`).join('')}</table></div>
+        <td class="num">${f(r.sigT, 4)} / ${f(r.sigS, 4)}</td><td class="num">${f(r.kRho, 4)}</td><td class="num" title="${esc(r.wTsrc)}">${f(r.wT, 1)}</td><td class="num">${f(r.kWt, 4)}</td><td class="num"><b>${f(r.Sc, 1)}</b></td><td class="num">${f((r.Sc / r.S0 - 1) * 100, 1)} %</td></tr>`).join('')}</table></div>
       <p class="hint">${V['w:ws'] ? '풍속·풍향(추정) 채널이 시간 그래프 신호 목록에 있습니다.' : '기수방위 열이 있으면 풍속·풍향 채널도 만듭니다.'} 보정 모델은 단순 모델입니다 — 판정 기준서 10d 참고.</p></div>
       <div class="card"><div id="corrPlot" class="plot" style="height:360px"></div></div></div></div>`;
   drawCorrPlot();

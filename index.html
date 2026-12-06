@@ -455,6 +455,7 @@
         <details class="fs" data-fs="기준 세트 · 기체 제원" id="acBox"><summary>기준 세트 · 기체 제원 (Part 2)</summary>
           <label>판정 기준 세트 <select data-cfg="critSet"><option value="usar">군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)</option><option value="faa">FAA 14 CFR Part 25 · AC 25-7D</option></select></label>
           <label>엔진 <select data-cfg="acEng"><option value="single">단발</option><option value="multi">다발</option></select></label>
+          <label>기준중량(kg, 연료·제빙액 뺀 기체 고유 중량) <input type="number" data-cfg="acBaseW" min="0" step="0.1"></label>
           <label>최대이륙중량(kg) <input type="number" data-cfg="acMtow" min="0" step="1"></label>
           <label>설계착륙중량(kg) <input type="number" data-cfg="acMlw" min="0" step="1"></label>
           <label>날개면적(m²) <input type="number" data-cfg="acWingS" min="0" step="0.01"></label>
@@ -469,7 +470,9 @@
           <div class="hint">0 = 입력 안 함(그 판정은 "기준 없음"). 값은 이 PC 와 기체 프로파일에만 저장됩니다. Part 2 판정:
             USAR 51(a) VR ≥ VS1(단발) · max(1.05 VMC, 1.10 VS1)(다발), 51(b) 15 m 속도 ≥ 1.20 VS1 · max(1.10 VMC, 1.20 VS1),
             73 VREF ≥ max(VMC, 1.3 VS0), 75(a) 15 m 까지 접근 속도 ≥ VREF, 233(a) 90° 측풍 ≥ 0.2 VS0 실증, 233(b) 접지부터 접지 속도 50 % 까지 방향 유지,
-            473(d) 접지 강하율 ≤ 설계 제한 강하속도 (기본 2.13 m/s = 7 ft/s). 속도는 대기속도 CAS/IAS 열(없으면 EAS)을 kt 로 바꿔 씀 — 속도계 교정 전.</div>
+            473(d) 접지 강하율 ≤ 설계 제한 강하속도 (기본 2.13 m/s = 7 ft/s).
+            중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액 (자료 열, kg; 탱크별 열이 없으면 연료량 전체 열) — 이륙 시작 중량 ≤ 최대이륙중량(USAR 25), 접지 중량 ≤ 설계착륙중량(USAR 473(b), 넘으면 주의: 과중량 착륙).
+            기준중량이 USAR 29 기본 중량처럼 사용불가 연료를 포함하면, 연료 측정값이 사용불가 연료를 빼고 나오는지 확인하세요. 속도는 대기속도 CAS/IAS 열(없으면 EAS)을 kt 로 바꿔 씀 — 속도계 교정 전.</div>
         </details>
         <details class="fs" data-fs="합격 기준 (판정 요약)" id="accBox"><summary>합격 기준 (판정 요약)</summary>
           <div class="hint">개요 탭 맨 위 "시험 판정 요약"과 보고서 첫 쪽에 쓰입니다. 0 = 그 항목 기준 없음(값만 보임). 강하율·하드랜딩은 위 "착륙 판정" 값을 씁니다.</div>

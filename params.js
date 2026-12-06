@@ -127,7 +127,18 @@ const PARAMS = [
   // 모드 분석: 소모율·체공시간, 데이터링크
   { key: 'fuel', label: '연료량', kind: 'cont', group: 'extra',
     strong: ['fuel', 'fuelqty', 'fqty', ['fuel', 'qty'], ['fuel', 'quantity'], ['fuel', 'level'], ['fuel', 'remain'], ['fuel', 'rem'], '연료', '연료량', '잔여연료', '연료잔량'], weak: [],
-    neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', '유량', '압력', '온도'] },
+    neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', '유량', '압력', '온도',
+      'l', 'r', 'c', 'left', 'right', 'center', 'centre', 'ctr', 'lh', 'rh', 'lt', 'rt', '좌', '우', '중앙', '센터'] },   // 탱크별 열은 아래 fuel_l·fuel_c·fuel_r (v0.39)
+  // 중량 (v0.39): 연료 탱크별 · 제빙액 (kg). 전체 중량 = 기준중량(기체 제원) + 이 값들
+  { key: 'fuel_l', label: '연료량 좌측', kind: 'cont', group: 'extra', range: [-1, 1e6],
+    strong: [['fuel', 'l'], ['fuel', 'left'], ['fuel', 'lh'], ['fuel', 'lt'], ['left', 'fuel'], ['lh', 'fuel'], 'fuell', 'lfuel', '좌측연료', '좌연료', '연료좌', '연료좌측', '좌측연료량', '연료량좌측'], weak: [], neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', 'sw', 'switch', 'fail', 'warn', 'low', '유량', '압력', '온도', '경고'] },
+  { key: 'fuel_c', label: '연료량 중앙', kind: 'cont', group: 'extra', range: [-1, 1e6],
+    strong: [['fuel', 'c'], ['fuel', 'center'], ['fuel', 'centre'], ['fuel', 'ctr'], ['center', 'fuel'], ['ctr', 'fuel'], 'fuelc', 'cfuel', '중앙연료', '센터연료', '연료중앙', '중앙연료량', '연료량중앙'], weak: [], neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', 'sw', 'switch', 'fail', 'warn', 'low', '유량', '압력', '온도', '경고'] },
+  { key: 'fuel_r', label: '연료량 우측', kind: 'cont', group: 'extra', range: [-1, 1e6],
+    strong: [['fuel', 'r'], ['fuel', 'right'], ['fuel', 'rh'], ['fuel', 'rt'], ['right', 'fuel'], ['rh', 'fuel'], 'fuelr', 'rfuel', '우측연료', '우연료', '연료우', '연료우측', '우측연료량', '연료량우측'], weak: [], neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', 'sw', 'switch', 'fail', 'warn', 'low', '유량', '압력', '온도', '경고'] },
+  { key: 'deice', label: '제빙액 량', kind: 'cont', group: 'extra', range: [-1, 1e6],
+    strong: ['deice', 'deicing', 'antiice', 'deicer', ['de', 'ice'], ['anti', 'ice'], ['ice', 'fluid'], ['deice', 'qty'], ['deice', 'fluid'], 'fpd', 'tks', '제빙', '제빙액', '제빙액량', '방빙액', '방빙액량', '방제빙액'],
+    weak: [], neg: ['flow', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'sw', 'switch', 'fail', 'warn', 'on', 'off', 'heat', 'det', 'detect', 'detector', '유량', '압력', '온도', '스위치', '경고', '감지'] },
   { key: 'batt', label: '배터리 잔량', kind: 'cont', group: 'extra',
     strong: ['batt', 'battery', 'soc', 'bat', ['batt', 'pct'], ['batt', 'level'], ['battery', 'level'], ['battery', 'remain'], ['state', 'charge'], '배터리', '배터리잔량', '전지잔량'], weak: [],
     neg: ['temp', 'curr', 'current', 'amp', 'cmd', 'cell', 'fail', 'warn', '온도', '전류'] },
