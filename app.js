@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.36.0';
+const APP_VERSION = '0.37.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1646,7 +1646,7 @@ async function runAnalysis() {
   if (S.busy) return;
   if (!S._uFixing) uxRun();
   S.posFill = null;                       // 속도 단위 확인 등은 원본 위치로
-  for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = {}; }      // 이전 자료의 값 표시·커서·고정 범위
+  for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = { pts: [] }; }      // 이전 자료의 값 표시·커서·고정 범위
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
   try {
@@ -1983,7 +1983,7 @@ function ensureToolbar(div, cursor = false) {
     (isMap ? `<button class="btn sub" data-getmap title="지금 보이는 범위의 위성지도를 받아 바탕에 깝니다 (인터넷 또는 내부 지도 서버)">이 범위 지도 받기</button>` : '') +
     `<button class="btn sub" data-lbclear>값 표시 지우기</button>` +
     `<button class="btn sub" data-redraw title="이 탭의 그림을 모두 비우고 처음부터 다시 그립니다 (선이 빠졌거나 그림이 이상할 때)">↻ 다시 그리기</button>` +
-    (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B (두 점 비교)</label></span>` : '') +
+    (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B·C… (여러 점 비교)</label></span>` : '') +
     `<span class="hint" title="점을 누르면 그 값이 옆에 표시됩니다. 같은 점이나 글상자를 다시 누르면 지워지고, 글상자는 끌어서 옮길 수 있습니다.">ⓘ 점을 누르면 값 표시</span>`;
   div.parentNode.insertBefore(tb, div); div._tb = tb;
   tb.addEventListener('click', e => {
@@ -2000,7 +2000,7 @@ function ensureToolbar(div, cursor = false) {
     S.clickMode = e.target.value;
     for (const r of $$(`.ptool input[value="${S.clickMode}"]`)) r.checked = true;
     for (const d of ['#tsPlot', '#evtTs'].map(x => $(x))) if (d && d._sp && d.data) plotOp(d, 'hm', () => Plotly.relayout(d, { hovermode: S.clickMode === 'cursor' ? 'x unified' : 'closest' }));
-    msg(S.clickMode === 'cursor' ? '그래프를 누르면 커서 A, 한 번 더 누르면 B 를 찍어 두 시각의 값과 차이를 봅니다.' : '그래프의 점을 누르면 그 값이 옆에 표시됩니다.', 'ok');
+    msg(S.clickMode === 'cursor' ? '그래프를 누를 때마다 커서 A, B, C … 가 더해져 모든 커서 시각의 값과 차이를 표로 봅니다.' : '그래프의 점을 누르면 그 값이 옆에 표시됩니다.', 'ok');
   });
 }
 /* 기본 표시 글: 시간 그래프(세로 시간축)는 '신호 값 단위 / 시각', 나머지는 마우스를 올렸을 때 글의 앞부분 */
@@ -2075,7 +2075,7 @@ function applyLabels(div) {
   if (!div.data) return;
   const L = div._labels || [];
   if (div._is3d) return plotOp(div, 'lab', () => Plotly.relayout(div, { 'scene.annotations': L }));
-  const baseA = div._sp ? div._sp.ann.concat(cursorDeco(div._cur).ann) : (div._baseAnn || []);
+  const CB = curBase(div), baseA = CB ? CB.ann.concat(cursorDeco(div._cur).ann) : (div._baseAnn || []);
   const upd = { annotations: baseA.concat(L) };
   // 표시 글상자 때문에 축 범위가 넓어지지 않게: 그 축의 지금 범위를 고정 (모두 지우면 되돌림)
   div._frozen = div._frozen || new Set();
@@ -2091,8 +2091,9 @@ function bindLabelClick(div) {
   if (div._lbBound) return;
   div._lbBound = true;
   div.on('plotly_click', ev => {
-    if (div._sp && div._sp.opt.cursorEl && S.clickMode === 'cursor') return;     // 커서 모드는 stackPlot 이 처리
-    const pt = ev.points && ev.points[0]; if (!pt || pt.x === undefined || pt.x === null) return;
+    const pt = ev.points && ev.points[0];
+    if (curBase(div) && S.clickMode === 'cursor') { if (!div._sp && pt) addCursor(div, fromTx(pt.x)); return; }     // 커서 모드 (stackPlot 은 자기 처리)
+    if (!pt || pt.x === undefined || pt.x === null) return;
     addLabel(div, pt);
   });
   div.on('plotly_clickannotation', ev => {
@@ -2182,20 +2183,35 @@ function drawPlot(div, data, layout) {
   themeLayout(layout);
   return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => bindLabelClick(div));
 }
-/* 데이터 커서: 그래프를 클릭하면 A, 한 번 더 클릭하면 B. 두 시각의 모든 신호 값과 차이 */
+/* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
+ * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
 const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', '╍', '─·'];
-function cursorDeco(cur = {}) {
+const CUR_COLS = ['#e37400', '#1967d2', '#188038', '#d93025', '#a142f4', '#00838f', '#c2185b', '#795548'], CUR_MAX = 52;
+S.curDelta = 'prev';                  // Δ 기준: 'prev' = 바로 앞 커서, 'first' = 커서 A
+function curName(k) { let n = k + 1, s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }   // A … Z, AA, AB …
+const curCol = k => CUR_COLS[k % CUR_COLS.length];
+function curList(cur) { return !cur ? [] : Array.isArray(cur.pts) ? cur.pts : ['A', 'B'].map(k => cur[k]).filter(t => t != null); }
+function cursorDeco(cur) {
   const shapes = [], ann = [];
-  for (const [k, col] of [['A', '#e37400'], ['B', '#1967d2']]) if (cur[k] != null) {
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(cur[k]), x1: tx(cur[k]), y0: 0, y1: 1, line: { color: col, width: 1.5 } });
-    ann.push({ text: `<b>${k}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(cur[k]), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: col, size: 12 } });
-  }
+  curList(cur).forEach((t, k) => {
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(t), x1: tx(t), y0: 0, y1: 1, line: { color: curCol(k), width: 1.5 } });
+    ann.push({ text: `<b>${curName(k)}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(t), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: curCol(k), size: 12 } });
+  });
   return { shapes, ann };
 }
+/* 커서를 쓰는 그림의 바탕(커서 빼고 원래 선·글) · 표 자리 · 신호 */
+function curBase(div) { return div._sp ? (div._sp.opt.cursorEl ? { shapes: div._sp.shapes, ann: div._sp.ann, el: div._sp.opt.cursorEl, series: div._sp.series } : null) : div._cx || null; }
+function addCursor(div, t) {
+  if (!isFinite(t)) return;
+  const pts = curList(div._cur).slice();
+  if (pts.length >= CUR_MAX) { msg(`커서는 ${CUR_MAX}개까지 찍을 수 있습니다. 표에서 ✕ 로 빼거나 '커서 지우기' 하세요.`, 'err'); return; }
+  pts.push(t); div._cur = { pts }; drawCursor(div);
+}
+function delCursor(div, k) { const pts = curList(div._cur).filter((_, i) => i !== k); div._cur = { pts }; drawCursor(div); }
 function drawCursor(div) {
-  const sp = div._sp; if (!sp) return;
+  const B = curBase(div); if (!B) return;
   const cd = cursorDeco(div._cur);
-  plotOp(div, 'deco', () => Plotly.relayout(div, { shapes: sp.shapes.concat(cd.shapes), annotations: sp.ann.concat(cd.ann, div._labels || []) }));
+  if (div.data) plotOp(div, 'deco', () => Plotly.relayout(div, { shapes: B.shapes.concat(cd.shapes), annotations: B.ann.concat(cd.ann, div._labels || []) }));
   renderCursor(div);
 }
 function seriesAt(s, t) {
@@ -2208,22 +2224,26 @@ function seriesAt(s, t) {
   return s.Y[j - 1] + (s.Y[j] - s.Y[j - 1]) * (t - t0) / (t1 - t0);
 }
 function renderCursor(div) {
-  const sp = div._sp, el = sp && sp.opt.cursorEl; if (!el) return;
-  const cur = div._cur || {};
-  if (cur.A == null) { el.innerHTML = S.clickMode === 'cursor' ? '<span class="hint">📍 그래프를 클릭하면 커서 A, 한 번 더 클릭하면 커서 B — 두 시각의 모든 신호 값과 차이(Δ)를 여기 보여 줍니다. 세 번째 클릭은 A부터 다시.</span>' : ''; return; }
-  const ts = [cur.A, cur.B];
+  const B = curBase(div), el = B && B.el; if (!el) return;
+  const ts = curList(div._cur), n = ts.length;
+  if (!n) { el.innerHTML = S.clickMode === 'cursor' ? '<span class="hint">📍 그래프를 누를 때마다 커서 A, B, C, D … 가 더해집니다. 모든 커서 시각의 신호 값과 차이(Δ)를 여기 표로 보여 줍니다 (커서마다 ✕ 로 빼기).</span>' : ''; return; }
+  const first = S.curDelta === 'first', refK = k => first ? 0 : k - 1, dn = k => `${curName(k)} − ${curName(refK(k))}`;
   const fv = (s, v) => discLabel(s.key, v) !== null ? esc(discLabel(s.key, v)) : s.disc ? f(v, 0) : f(v, Math.abs(v) >= 1000 ? 1 : 3);
-  const row = (nm, vals, d) => `<tr><td>${nm}</td>${vals.map(v => `<td class="num">${v}</td>`).join('')}<td class="num">${d}</td></tr>`;
-  let h = `<table class="cur"><tr><th>신호</th><th class="num" style="color:#e37400">A</th><th class="num" style="color:#1967d2">B</th><th class="num">Δ (B − A)</th></tr>`;
-  h += row('<b>시각</b>', ts.map(t => t == null ? '-' : fmtT(t)), cur.B != null ? f(cur.B - cur.A, 3) + ' s' : '-');
-  if (S.sig.mode) h += row('조종방식', ts.map(t => t == null ? '-' : esc(modeName(sigAt('mode', t)))), '');
-  if (S.sig.sysmode) h += row('체계모드', ts.map(t => t == null ? '-' : esc(sysModeName(sigAt('sysmode', t)))), '');
-  for (const s of sp.series) {
-    const va = seriesAt(s, cur.A), vb = cur.B != null ? seriesAt(s, cur.B) : NaN;
-    h += row(`<span style="color:${s.color}">${esc(s.name)}</span>${s.unit ? ` <span class="muted">[${esc(s.unit)}]</span>` : ''}`,
-      [fv(s, va), cur.B != null ? fv(s, vb) : '-'], s.key === 'mode' || s.disc ? '' : (cur.B != null ? f(vb - va, 3) : '-'));
+  const ks = ts.map((_, k) => k), dk = ks.slice(1);
+  const row = (nm, vals, ds) => `<tr><td>${nm}</td>${vals.map(v => `<td class="num">${v}</td>`).join('')}${ds.map(v => `<td class="num cd">${v}</td>`).join('')}</tr>`;
+  let h = `<table class="cur" id="${div.id}CurTbl"><tr><th>신호</th>` +
+    ks.map(k => `<th class="num" style="color:${curCol(k)}">${curName(k)} <button class="btn sub curx" data-curdel="${div.id}:${k}" title="커서 ${curName(k)} 빼기">✕</button></th>`).join('') +
+    dk.map(k => `<th class="num cd">Δ (${dn(k)})</th>`).join('') + '</tr>';
+  h += row('<b>시각</b>', ts.map(fmtT), dk.map(k => f(ts[k] - ts[refK(k)], 3) + ' s'));
+  const st = (key, name) => { if (S.sig[key]) h += row(name, ts.map(t => esc((key === 'mode' ? modeName : sysModeName)(sigAt(key, t)))), dk.map(() => '')); };
+  st('mode', '조종방식'); st('sysmode', '체계모드');
+  for (const s of B.series) {
+    const v = ts.map(t => seriesAt(s, t)), nod = s.key === 'mode' || s.disc;
+    h += row(`<span style="color:${s.color}">${esc(s.name)}</span>${s.unit ? ` <span class="muted">[${esc(s.unit)}]</span>` : ''}`, v.map(x => fv(s, x)), dk.map(k => nod ? '' : f(v[k] - v[refK(k)], 3)));
   }
-  el.innerHTML = h + `</table><button class="btn sub" data-curclear="${div.id}" style="margin-top:4px">커서 지우기</button>`;
+  el.innerHTML = h + `</table><div style="margin-top:4px"><button class="btn sub" data-curclear="${div.id}">커서 지우기</button> ` +
+    `<label class="hint">Δ 기준 <select data-curdelta><option value="prev"${first ? '' : ' selected'}>바로 앞 커서</option><option value="first"${first ? ' selected' : ''}>커서 A</option></select></label> ` +
+    `<button class="btn sub" data-curcopy="${div.id}">표 복사</button> <span class="hint">커서 ${n}개 · 그래프를 누르면 ${curName(n)} 추가</span></div>`;
 }
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
@@ -2323,9 +2343,7 @@ function stackPlot(div, series, opt = {}) {
     div._spBound = true;
     div.on('plotly_click', ev => {
       const sp = div._sp; if (!sp || !sp.opt.cursorEl || S.clickMode !== 'cursor' || !ev.points || !ev.points.length) return;
-      const t = fromTx(ev.points[0].x), c = div._cur || (div._cur = {});
-      if (c.A == null || c.B != null) { c.A = t; c.B = null; } else c.B = t;
-      drawCursor(div);
+      addCursor(div, fromTx(ev.points[0].x));
     });
     div.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p && div._sp) setCursorTime(fromTx(p.x)); });
     // 확대·축소·이동: 보이는 구간의 자료만 다시 그림. 그리는 중에 들어온 휠·드래그는 버리지 않고, 끝난 뒤 마지막 범위로 한 번 더 그림
@@ -2952,12 +2970,23 @@ function renderEvtWind(e, i0, i1) {
     ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
   }
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#80868b', width: 1 } });
+  windCursorSetup(div, e, WD, data, shapes, ann);
   const all = data.flatMap(d => d.y).filter(isFinite), mx = Math.max(10, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
-  drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes, annotations: ann, legend: { orientation: 'h', y: -0.16, _keep: 1 },
+  const cd = cursorDeco(div._cur);
+  drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.16, _keep: 1 },
     xaxis: Object.assign(timeAxis([WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),
     yaxis: yax([0.54, 1], '정풍 km/h (10 m)'), yaxis2: yax([0, 0.46], '측풍 km/h (10 m, +우)') });
+  div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
+  renderCursor(div);
   tb.innerHTML = windTableHtml(e, AW, WD, j0);
+}
+/* 바람 그래프 커서: 이벤트가 바뀌면 비움. 표의 신호 = 그린 선(정풍·측풍·돌풍) */
+function windCursorSetup(div, e, WD, data, shapes, ann) {
+  const key = `${e.type}:${e.k}`;
+  if (div._curKey !== key) { div._cur = { pts: [] }; div._curKey = key; }
+  div._cx = { el: $('#evtWindCursor'), shapes, ann, series: data.map(d => ({ name: d.name, unit: 'km/h', color: d.line.color, key: '', T: WD.T, Y: d.y })) };
+  ensureToolbar(div, true);
 }
 function windTableHtml(e, AW, WD, j0) {
   // 표: 순간 값 + AC 25-7D 구간 평균 · 돌풍
@@ -3105,7 +3134,7 @@ function renderEvt() {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
-  $('#evtTs')._cur = {};
+  $('#evtTs')._cur = { pts: [] };
   stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
     layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(16, p), ax]; }, del: k => { delete edit()[k]; } },
@@ -3923,7 +3952,17 @@ function init() {
   $('#tab-trk').addEventListener('change', renderTrack);
   $('#tab-xy').addEventListener('change', e => { if (!e.target.closest('#xyAxEd')) renderXY(); });
   $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; S.xyAxes = { L: [y], R: [] }; saveLS('fta.xyAxes', S.xyAxes); renderXY(); });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-curclear]'); if (!b) return; const d = document.getElementById(b.dataset.curclear); d._cur = {}; drawCursor(d); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-curclear],[data-curdel],[data-curcopy]'); if (!b) return;
+    if (b.dataset.curclear) { const d = document.getElementById(b.dataset.curclear); d._cur = { pts: [] }; drawCursor(d); }
+    if (b.dataset.curdel) { const [id, k] = b.dataset.curdel.split(':'); delCursor(document.getElementById(id), +k); }
+    if (b.dataset.curcopy) copyTables(['#' + b.dataset.curcopy + 'CurTbl']);
+  });
+  document.addEventListener('change', e => {
+    if (e.target.dataset.curdelta === undefined) return;
+    S.curDelta = e.target.value === 'first' ? 'first' : 'prev';
+    for (const d of $$('.plot')) if (curList(d._cur).length) renderCursor(d);
+  });
   $('#evtSel').addEventListener('change', renderEvt);
   $('#modeTable').addEventListener('change', e => {
     if (e.target.dataset.ato !== undefined) {

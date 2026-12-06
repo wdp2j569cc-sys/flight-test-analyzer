@@ -138,7 +138,7 @@
   .ptool { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 6px; }
   .ptool .btn { padding:3px 9px; font-size:12px; }
   .ptool .cm { font-size:12px; border-left:1px solid var(--line2); padding-left:8px; }
-  table.cur { width:auto; } table.cur td, table.cur th { padding:2px 8px; font-size:12px; position:static; }
+  table.cur { width:auto; } table.cur td, table.cur th { padding:2px 8px; font-size:12px; position:static; } table.cur .cd { background:var(--bg2, rgba(127,127,127,0.06)); } table.cur .curx { padding:0 4px; font-size:10px; line-height:1.2; margin-left:2px; }
   table.mt { width:auto; min-width:60%; }
   /* KPI 카드 */
   .kpis { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
@@ -613,7 +613,7 @@
     <div class="fill col">
       <div class="card"><div id="evtProf" class="plot" style="height:600px"></div></div>
       <div class="card"><h2>이착륙 바람 — 정풍 · 측풍 성분 <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
-        <div id="evtWind" class="plot" style="height:360px"></div><div id="evtWindTbl" style="overflow:auto;margin-top:6px"></div></div>
+        <div id="evtWind" class="plot" style="height:360px"></div><div id="evtWindCursor" style="margin-top:6px;overflow:auto"></div><div id="evtWindTbl" style="overflow:auto;margin-top:6px"></div></div>
       <div class="card"><div id="evtTrk" class="plot" style="height:440px"></div></div>
     </div>
   </div>
