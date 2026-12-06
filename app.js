@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.35.0';
+const APP_VERSION = '0.36.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -28,7 +28,7 @@ const PH = Object.fromEntries(PHASES.map((p, i) => [p[0], i]));
 const MODE_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22', '#7f7f7f', '#393b79', '#637939'];
 const DEF_CFG = {
   enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'clock', tOffset: 0, dayAlign: true, concatSame: true,
-  tReverse: true, gridHz: 0, maxGap: 0, dedupe: false,
+  tReverse: true, gridHz: 0, maxGap: 0, dedupe: false, posFill: 'auto',
   wowGround: 1, debounce: 1.0, rollGs: 30, toRef: 'radalt', toHeight: 15, ldHeight: 15,
   stopGs: 30, sinkWin: 1, sinkCaution: 1.83, sinkWarn: 3.05, nzHard: 1.7, fullStopGs: 5, winBefore: 15, winAfter: 15,
   rollRef: 'brake', brakeRel: 1, gsAngle: 3, gsAim: 300, atoMode: '', tdRef: 'mainAny', bounceWin: 3, wowGlitch: 0.1, bounceMinAir: 0.1, gsBridge: 10,
@@ -49,7 +49,7 @@ function clampWind(c) { for (const [k, [lo, hi]] of Object.entries(WIND_LIM)) c[
 const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
-const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'], accRule: ['guard', 'simple'],
+const CFG_ENUM = { timeDisp: ['clock', 'hms', 'elapsed'], toRef: ['radalt', 'alt'], rollRef: ['brake', 'mode', 'gs'], tdRef: ['mainAny', 'mainBoth', 'any'], mapBg: ['on', 'off'], legendPos: ['tr', 'tl', 'out'], accRule: ['guard', 'simple'], posFill: ['auto', 'off'],
   enc: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'] };
 function cleanCfg(c0) {
   const c = Object.assign({}, DEF_CFG, c0 && typeof c0 === 'object' ? c0 : {});
@@ -527,6 +527,86 @@ function buildGrid() {
   for (const [k, s] of Object.entries(S.sig)) v[k] = resample(s, G, 1 / hz, HIGH_PREC.has(k) || s.v instanceof Float64Array ? Float64Array : Float32Array);
   S.grid = { t: G, dt: 1 / hz, hz: +hz.toFixed(3), v, N };
   S.t0 = ts;
+  fillTrack();
+}
+/* ---------- 성긴 위치 채우기 (v0.36) ----------
+ * 위경도가 공통 시간축보다 성기면(0.5 s 이상 간격) 두 위치 사이를 직선 대신
+ *   ① 속도 적분: 북·동 속도(gs_n·gs_e) 또는 GS × 방위(hdg) 를 적분한 모양에, 다음 위치에서 생긴 차이를 시간 비례로 나눠 맞춤
+ *      → 위치 점은 그대로 지나고 그 사이는 실제 움직임(선회·가감속)을 따름
+ *   ② 속도가 없거나 적분이 위치와 크게 다르면: 3차 에르미트 곡선(앞뒤 위치로 기울기)
+ * 원본 위치 점·공백(보간 안 하는 긴 끊김)은 바꾸지 않음. 설정 posFill = 'off' 면 예전처럼 직선 */
+const POS_FILL_MIN = 0.5;
+function trackVel(V, N) {          // 공통 시간축 북·동 속도 [m/s] 와 출처
+  if (V.gs_n && V.gs_e) return { vn: Float64Array.from(V.gs_n, x => x / 3.6), ve: Float64Array.from(V.gs_e, x => x / 3.6), src: 'ne' };
+  const H = S.sig.hdg;
+  if (V.gs && H && H.n) {             // 방위는 sin·cos 를 따로 보간 (359° → 1° 를 180° 로 잇지 않게)
+    const r = Math.PI / 180, rs = fn => resample(Object.assign({}, H, { v: Float64Array.from(H.v, x => fn(x * r)) }), S.grid.t, S.grid.dt);
+    const cs = rs(Math.cos), sn = rs(Math.sin), vn = new Float64Array(N), ve = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const g = V.gs[i] / 3.6, m = Math.hypot(cs[i], sn[i]); vn[i] = g * cs[i] / m; ve[i] = g * sn[i] / m; }
+    return { vn, ve, src: 'hdg' };
+  }
+  return null;
+}
+function trackCum(vel, N, dt) {     // 적분 변위 [m] 와 끊김 번호 (속도가 빠진 곳마다 번호가 바뀜)
+  const Dn = new Float64Array(N), De = new Float64Array(N), run = new Int32Array(N); let r = 0;
+  for (let i = 1; i < N; i++) {
+    const ok = isFinite(vel.vn[i]) && isFinite(vel.ve[i]) && isFinite(vel.vn[i - 1]) && isFinite(vel.ve[i - 1]);
+    if (!ok) { r++; Dn[i] = Dn[i - 1]; De[i] = De[i - 1]; run[i] = r; continue; }
+    Dn[i] = Dn[i - 1] + (vel.vn[i] + vel.vn[i - 1]) / 2 * dt; De[i] = De[i - 1] + (vel.ve[i] + vel.ve[i - 1]) / 2 * dt; run[i] = r;
+  }
+  return { Dn, De, run };
+}
+function trackSegDR(c, G, dt, T0, T1, P0, P1) {   // ① 속도 적분 + 끝점 맞춤. 쓸 수 없으면 null
+  const N = G.length, x0 = (T0 - G[0]) / dt, x1 = (T1 - G[0]) / dt, a = Math.floor(x0), b = Math.ceil(x1);
+  if (a < 0 || b >= N || c.run[a] !== c.run[b]) return null;
+  const at = (A, x) => { const k = Math.min(N - 2, Math.floor(x)), u = x - k; return A[k] + (A[k + 1] - A[k]) * u; };
+  const n0 = at(c.Dn, x0), e0 = at(c.De, x0), pn = at(c.Dn, x1) - n0, pe = at(c.De, x1) - e0;
+  const mLat = 111194.93, mLon = mLat * Math.cos(P0[0] * Math.PI / 180);
+  const an = (P1[0] - P0[0]) * mLat, ae = (P1[1] - P0[1]) * mLon, en = an - pn, ee = ae - pe;
+  if (Math.hypot(en, ee) > 10 + 0.5 * Math.max(Math.hypot(an, ae), Math.hypot(pn, pe))) return null;   // 속도 단위·방위가 위치와 안 맞음
+  return (g, i) => { const u = (g - T0) / (T1 - T0);
+    return [P0[0] + (c.Dn[i] - n0 + en * u) / mLat, P0[1] + (c.De[i] - e0 + ee * u) / mLon]; };
+}
+function trackSegHermite(La, Lo, j, gap) {        // ② 3차 에르미트 (앞뒤 위치가 이어져 있으면 그 기울기)
+  const T = La.t, n = La.n, P = k => [La.v[k], Lo.v[k]];
+  const ok = k => k >= 0 && k < n - 1 && T[k + 1] - T[k] <= gap && isFinite(La.v[k]) && isFinite(La.v[k + 1]);   // k ~ k+1 이어짐
+  const slope = k => {               // 이어진 세 점의 2차 곡선 기울기 (가운데 우선, 끝에서는 한쪽 세 점), 두 점뿐이면 직선 기울기
+    const ix = ok(k - 1) && ok(k) ? [k - 1, k, k + 1] : ok(k) && ok(k + 1) ? [k, k + 1, k + 2] : ok(k - 2) && ok(k - 1) ? [k - 2, k - 1, k] : null;
+    if (!ix) { const lo = ok(k - 1) ? k - 1 : k, hi = ok(k) ? k + 1 : k; return hi > lo ? [0, 1].map(q => (P(hi)[q] - P(lo)[q]) / (T[hi] - T[lo])) : [0, 0]; }
+    const x = ix.map(q => T[q]), x0 = T[k];
+    const L = ix.map((_, a) => { const [b, c] = [0, 1, 2].filter(q => q !== a); return ((x0 - x[b]) + (x0 - x[c])) / ((x[a] - x[b]) * (x[a] - x[c])); });
+    return [0, 1].map(q => ix.reduce((sum, p, a) => sum + L[a] * P(p)[q], 0));
+  };
+  const T0 = T[j], T1 = T[j + 1], h = T1 - T0, P0 = P(j), P1 = P(j + 1), m0 = slope(j), m1 = slope(j + 1);
+  return g => { const u = (g - T0) / h, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    return [0, 1].map(q => h00 * P0[q] + h10 * h * m0[q] + h01 * P1[q] + h11 * h * m1[q]); };
+}
+function fillTrack() {
+  const g = S.grid, V = g.v, La = S.sig.lat, Lo = S.sig.lon;
+  S.posFill = null;
+  if (S.cfg.posFill === 'off' || !La || !Lo || !V.lat || !V.lon || La.n < 2 || La.n !== Lo.n) return;
+  if (!(La.mdt >= POS_FILL_MIN && La.mdt > 2 * g.dt) || La.t.some((t, k) => t !== Lo.t[k])) return;
+  const vel = trackVel(V, g.N), c = vel && trackCum(vel, g.N, g.dt), G = g.t, dt = g.dt;
+  const gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * La.mdt, 2 * dt);
+  const st = { src: vel ? vel.src : '', dr: 0, hermite: 0, grid: g };
+  let i = 0;
+  for (let j = 0; j < La.n - 1; j++) {
+    const T0 = La.t[j], T1 = La.t[j + 1];
+    while (i < g.N && G[i] <= T0) i++;
+    if (T1 - T0 > gap || !(i < g.N && G[i] < T1)) continue;
+    const P0 = [La.v[j], Lo.v[j]], P1 = [La.v[j + 1], Lo.v[j + 1]];
+    if (![...P0, ...P1].every(isFinite)) continue;
+    let fn = c && trackSegDR(c, G, dt, T0, T1, P0, P1);
+    if (fn) st.dr++; else { fn = trackSegHermite(La, Lo, j, gap); st.hermite++; }
+    for (; i < g.N && G[i] < T1; i++) { const p = fn(G[i], i); V.lat[i] = p[0]; V.lon[i] = p[1]; }
+  }
+  if (st.dr + st.hermite) S.posFill = st;
+}
+/* 위경도 지점 값: 위치를 채웠으면 공통 시간축 값(그린 궤적 위), 아니면 원본 */
+function posAt(key, t) {
+  const g = S.grid, x = g ? (t - g.t[0]) / g.dt : NaN, k = Math.floor(x);
+  if (!(k >= 0 && k < g.N - 1)) return NaN;
+  const A = g.v[key]; return A[k] + (A[k + 1] - A[k]) * (x - k);
 }
 /* ---------- 거리 ---------- */
 function hav(la1, lo1, la2, lo2) {
@@ -671,6 +751,7 @@ function rwyDir(G, i0, i1) {
 /* 원본 샘플 값(연속값=선형보간, 상태값=직전값) */
 function sigAt(key, t) {
   const s = S.sig[key]; if (!s || !s.n || !isFinite(t)) return NaN;
+  if (S.posFill && S.posFill.grid === S.grid && (key === 'lat' || key === 'lon')) { const p = posAt(key, t); if (isFinite(p)) return p; }
   const j = lowerBound(s.t, t);
   if (j < s.n && s.t[j] === t) return s.v[j];
   if (s.kind === 'disc') return j > 0 ? s.v[j - 1] : NaN;
@@ -1493,6 +1574,7 @@ function resultsSummary() {
   return {
     grid: { hz: S.grid.hz, dt: S.grid.dt, points: S.grid.N, start: r(S.grid.t[0]), columns: Object.fromEntries(Object.keys(S.grid.v).map(k => [k, gridHead(k)])) },   // i = 공통 시간축 CSV 의 행 번호(0부터)
     signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
+    positionFill: S.posFill ? { method: S.posFill.src ? (S.posFill.src === 'ne' ? '북·동 속도 적분' : 'GS × 방위 적분') + ' + 위치 맞춤' : '3차 에르미트', integrated: S.posFill.dr, hermite: S.posFill.hermite } : null,
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: acWindRec(e) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
@@ -1563,6 +1645,7 @@ function compareRecord(rec) {
 async function runAnalysis() {
   if (S.busy) return;
   if (!S._uFixing) uxRun();
+  S.posFill = null;                       // 속도 단위 확인 등은 원본 위치로
   for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = {}; }      // 이전 자료의 값 표시·커서·고정 범위
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
@@ -1688,7 +1771,7 @@ async function runAnalysis() {
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
     msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
-      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '')
+      + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '') + (S.posFill ? ` · 성긴 위경도 ${S.posFill.dr + S.posFill.hermite}구간을 ${S.posFill.dr ? '속도 적분으로' : '곡선으로'} 채움` : '')
       + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
     if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));

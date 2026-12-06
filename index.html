@@ -411,6 +411,8 @@
           <label>공통 시간축 주기(Hz, 0=자동) <input type="number" data-cfg="gridHz" min="0" step="1"></label>
           <label>보간 허용 최대 공백(초, 0=자동) <input type="number" data-cfg="maxGap" min="0" step="0.1"></label>
           <label>같은 값 반복은 갱신 안 됨으로 보고 제외 <input type="checkbox" data-cfg="dedupe"></label>
+          <label>성긴 위경도 사이 채우기 <select data-cfg="posFill"><option value="auto">속도로 채움 (매끄러운 궤적)</option><option value="off">직선</option></select></label>
+          <div class="hint">위경도가 0.5초 이상 간격으로 오면, 두 위치 사이를 북·동 속도(또는 GS × 방위)를 적분한 모양으로 채우고 다음 위치에 맞춥니다. 속도가 없으면 매끄러운 곡선(3차 에르미트)으로 잇습니다. 위치 점 자체는 바꾸지 않습니다.</div>
           <div class="hint">그래프는 각 신호의 원래 샘플로 그리고, 이착륙·조종방식 계산은 공통 시간축(자동 = 가장 빠른 신호 주기, 최대 50 Hz. 연속값=선형보간, WOW·조종방식=직전값 유지)으로 합니다. 신호 주기의 5배(자동)보다 긴 공백은 보간하지 않고 비워 둡니다.</div>
         </details>
         <details class="fs" data-fs="WOW (전륜·좌우 주륜)"><summary>WOW (전륜·좌우 주륜)</summary>
