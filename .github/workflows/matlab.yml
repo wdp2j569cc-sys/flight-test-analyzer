@@ -31,6 +31,9 @@ jobs:
         run: |
           python3 tests/reference.py examples/sample_record.json examples/sample_grid.csv /tmp/expected.json > /dev/null
           python3 -c "import json,sys; a=json.load(open('/tmp/expected.json')); b=json.load(open('examples/sample_expected.json')); sys.exit(0 if a==b else 1)"
+      - name: Python 으로 Part 2 (USAR) 판정 다시 계산 (usar_check.py → 예제 기록과 같음)
+        working-directory: matlab
+        run: python3 tests/usar_check.py examples/usar_record.json
       - name: 자체 시험 (fta_selftest)
         working-directory: matlab
         run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"

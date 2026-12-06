@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 74 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 81 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -132,6 +132,8 @@ fta_demo              % 예제 자료로 한 바퀴
 | `fta_plot_event(D, 'ld', 1)` | 이륙·착륙 하나의 그래프 창: 대지속도·높이–시간, 대지속도–거리 |
 | `fta_gs_distance(gs, dt, a, b, bridge)` | GS 적분 거리 (HTML 과 같은 정의) |
 | `fta_verdict_upper(값, U95, 기준, 규칙)` | 상한 기준 판정 (적합·판정 보류·부적합) |
+| `L = fta_usar_limits(ac)` | **Part 2 (USAR = STANAG 4671) 기준 속도** (kt): `ac.engines` 'single'/'multi', `ac.VS0`·`VS1`·`VMC` → `L.vr`(51(a)) · `L.v15`(51(b)) · `L.vref`(73) · `L.xw`(233(a) 0.2 VS0) |
+| `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d))을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
 
 **행 번호**: `D.takeoffs(1).liftoff.i` 같은 지점의 `i` 는 `D.grid` 의 행 번호이며 MATLAB 방식(1부터)입니다.

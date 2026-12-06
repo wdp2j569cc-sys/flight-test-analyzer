@@ -442,7 +442,7 @@
           <label>강하율 경고(m/s) <input type="number" data-cfg="sinkWarn" min="0" step="0.01"></label>
           <label>하드랜딩 의심 nz(g) <input type="number" data-cfg="nzHard" min="1" step="0.05"></label>
           <label>완전 정지: GS 미만(km/h) <input type="number" data-cfg="fullStopGs" min="0" step="0.5"></label>
-          <div class="hint">강하율 주의 1.83 m/s(6 ft/s, AC 25-7 시험 평균 상한) · 경고 3.05 m/s(10 ft/s, 14 CFR 25.473 구조 설계값) · nz 1.7 g 이상이면 하드랜딩 의심. 착륙거리는 기준높이부터 완전 정지까지(14 CFR 25.125 방식).</div>
+          <div class="hint">강하율 주의 1.83 m/s(6 ft/s, AC 25-7 시험 평균 상한) · 경고 3.05 m/s(10 ft/s, 14 CFR 25.473 구조 설계값 — 기준 세트가 FAA 일 때. Part 2 이면 "기준 세트 · 기체 제원"의 설계 제한 강하속도) · nz 1.7 g 이상이면 하드랜딩 의심. 착륙거리는 기준높이부터 완전 정지까지(14 CFR 25.125 방식).</div>
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
         </details>
@@ -451,6 +451,25 @@
           <label>기체 대기자료 센서 지상 높이(m) <input type="number" data-cfg="windAdsH" min="0" step="0.1"></label>
           <label>돌풍: 가운데 이동평균(초) <input type="number" data-cfg="gustSec" min="1" max="30" step="0.5"></label>
           <div class="hint">FAA AC 25-7D Chg 1 9.5.2.3: 평균 구간은 이륙 = 브레이크 해제 → 50 ft, 착륙 = 50 ft → 시험 끝(완전 정지 · 터치앤고 · 복행). 평균 = ∫V dt ÷ 유효 자료 시간. 돌풍 = 3 s 이상 가운데 이동평균의 최대(1 s 미만 안 됨). 모든 바람은 10 m 높이로 보정: V × (10/H)<sup>1/7</sup> (3.1.5, 5 ft 미만 안 씀). 기체 계산 바람의 높이 = 기체 높이 + 센서 지상 높이.</div>
+        </details>
+        <details class="fs" data-fs="기준 세트 · 기체 제원" id="acBox"><summary>기준 세트 · 기체 제원 (Part 2)</summary>
+          <label>판정 기준 세트 <select data-cfg="critSet"><option value="usar">군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)</option><option value="faa">FAA 14 CFR Part 25 · AC 25-7D</option></select></label>
+          <label>엔진 <select data-cfg="acEng"><option value="single">단발</option><option value="multi">다발</option></select></label>
+          <label>최대이륙중량(kg) <input type="number" data-cfg="acMtow" min="0" step="1"></label>
+          <label>설계착륙중량(kg) <input type="number" data-cfg="acMlw" min="0" step="1"></label>
+          <label>날개면적(m²) <input type="number" data-cfg="acWingS" min="0" step="0.01"></label>
+          <label>VS0 착륙형상 실속(kt CAS) <input type="number" data-cfg="acVs0" min="0" step="0.1"></label>
+          <label>VS1 이륙형상 실속(kt CAS) <input type="number" data-cfg="acVs1" min="0" step="0.1"></label>
+          <label>VMC 최소 조종속도(kt CAS, 다발) <input type="number" data-cfg="acVmc" min="0" step="0.1"></label>
+          <label>VREF 기준 착륙접근속도(kt CAS) <input type="number" data-cfg="acVref" min="0" step="0.1"></label>
+          <label>결심 고도(m, 복행 판정용) <input type="number" data-cfg="acDh" min="0" step="0.5"></label>
+          <label>설계 제한 강하속도(m/s, USAR 473(d)) <input type="number" data-cfg="sinkUsar" min="0" step="0.01"></label>
+          <label>기수 들기 = 활주 피치 + (°) <input type="number" data-cfg="vrPitch" min="0.1" step="0.1"></label>
+          <label>접근 속도 최소를 보는 시간(초, 15 m 통과 전) <input type="number" data-cfg="apprWin" min="0" step="1"></label>
+          <div class="hint">0 = 입력 안 함(그 판정은 "기준 없음"). 값은 이 PC 와 기체 프로파일에만 저장됩니다. Part 2 판정:
+            USAR 51(a) VR ≥ VS1(단발) · max(1.05 VMC, 1.10 VS1)(다발), 51(b) 15 m 속도 ≥ 1.20 VS1 · max(1.10 VMC, 1.20 VS1),
+            73 VREF ≥ max(VMC, 1.3 VS0), 75(a) 15 m 까지 접근 속도 ≥ VREF, 233(a) 90° 측풍 ≥ 0.2 VS0 실증, 233(b) 접지부터 접지 속도 50 % 까지 방향 유지,
+            473(d) 접지 강하율 ≤ 설계 제한 강하속도 (기본 2.13 m/s = 7 ft/s). 속도는 대기속도 CAS/IAS 열(없으면 EAS)을 kt 로 바꿔 씀 — 속도계 교정 전.</div>
         </details>
         <details class="fs" data-fs="합격 기준 (판정 요약)" id="accBox"><summary>합격 기준 (판정 요약)</summary>
           <div class="hint">개요 탭 맨 위 "시험 판정 요약"과 보고서 첫 쪽에 쓰입니다. 0 = 그 항목 기준 없음(값만 보임). 강하율·하드랜딩은 위 "착륙 판정" 값을 씁니다.</div>

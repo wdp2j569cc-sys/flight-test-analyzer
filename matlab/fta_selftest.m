@@ -9,6 +9,7 @@ function ok = fta_selftest()
 %   4) 일괄 처리·그림이 오류 없이 돎
 %   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
 %   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭), 바람 AC 25-7D 구간 평균 · 돌풍 (fta_acwind)
+%   2b) Part 2 (USAR) 기준 속도 · 판정 다시 계산 (fta_usar_limits · fta_usar, 예제 usar_record.json)
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
 n = 0; bad = 0;
@@ -61,6 +62,19 @@ check('예전 기록: 행 번호를 시각으로 찾음', [Do.takeoffs(1).liftof
 Co = fta_recompute(Do);
 check('예전 기록: 열 이름으로 GS·레이더 고도 찾아 같은 결과', [Co.takeoffs(1).rollGS, Co.landings(1).sink], [C.takeoffs(1).rollGS, C.landings(1).sink], 0.5);
 try, rmdir(tmp0, 's'); catch, end %#ok<NOCOM>
+
+% --- 2b) Part 2 (USAR) 기준 속도 · 판정 (v0.38) ----------------------------------
+Ls = fta_usar_limits(struct('engines', 'single', 'VS0', 55, 'VS1', 60, 'VMC', 0));
+check('USAR 단발 VS1 60: VR ≥ 60 · V15m ≥ 72 · VREF ≥ 1.3×55 = 71.5 · 측풍 0.2×55 = 11', [Ls.vr Ls.v15 Ls.vref Ls.xw], [60 72 71.5 11], 1e-9);
+Lm = fta_usar_limits(struct('engines', 'multi', 'VS0', 55, 'VS1', 60, 'VMC', 70));
+check('USAR 다발 VMC 70: VR ≥ max(73.5, 66) · V15m ≥ max(77, 72) · VREF ≥ max(70, 71.5)', [Lm.vr Lm.v15 Lm.vref], [73.5 77 71.5], 1e-9);
+check('USAR 다발 VMC 없음 → VR·V15m 기준 없음(NaN)', isnan([fta_usar_limits(struct('engines', 'multi', 'VS1', 60)).vr fta_usar_limits(struct('engines', 'multi', 'VS1', 60)).v15]), [1 1], 0);
+[su, Tu] = fta_usar(fullfile(ex, 'usar_record.json'), true);
+check('USAR 예제 기록: HTML 판정 11개를 MATLAB 으로 다시 계산해 모두 같음', [su size(Tu, 1)], [1 11], 0);
+same('USAR 예제: 다발 VR 71.92 < 73.5 → 부적합', Tu{strcmp(Tu(:, 2), 'USAR 51(a) VR'), 6}, '부적합');
+same('USAR 예제: 강하율 3 m/s > 7 ft/s → 부적합', Tu{strcmp(Tu(:, 2), 'USAR 473(d) 강하율'), 6}, '부적합');
+Rb = jsondecode(fta_readtext(fullfile(ex, 'usar_record.json'))); Rb.criteria.aircraft.VMC = 60;   % 기체 제원을 바꾸면 기록 판정과 달라짐을 잡아냄
+check('USAR: 기체 제원이 기록과 다르면 다름을 찾음', fta_usar(Rb, true), 0, 0);
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);
