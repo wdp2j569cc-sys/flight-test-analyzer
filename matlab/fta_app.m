@@ -317,7 +317,7 @@ if strcmp(ty, 'to')
   R(end + 1, :) = {'평균 가속도 (이륙 GS / 시간)', unitTxt((gsL - e.rollStart.gs) / 3.6 / e.rollTime, 'm/s²', 2), ''};
   R(end + 1, :) = {'이륙 지점 (시단 거리 / 편차)', sprintf('%s / %s m', numTxt(e.liftoff.along, 1), numTxt(e.liftoff.cross, 1)), ''};
   R = vdRow(R, D, nm, '최대 중심선 편차', '지상활주 중 최대 중심선 편차');
-  R = vdRow(R, D, nm, '최대 측풍', '지상활주 중 최대 측풍');
+  R = vdRow(R, D, nm, '최대 측풍 (AC 25-7D 구간, 돌풍 포함)', {'최대 측풍', '지상활주 중 최대 측풍'});
   if ~isempty(C), R(end + 1, :) = {'MATLAB 재계산 지상활주', unitTxt(C.takeoffs(j).rollGS, 'm', 2), C.takeoffs(j).verdict}; end
 else
   R(end + 1, :) = {'접지 시각', clk(e.touchdown), ''};
@@ -331,7 +331,7 @@ else
   R(end + 1, :) = {'평균 감속도', unitTxt((e.touchdown.gs - e.rollEnd.gs) / 3.6 / e.rollTime, 'm/s²', 2), ''};
   R(end + 1, :) = {'활주 끝까지 기록됨', iff(isequal(e.rollEnded, true) || isequal(e.rollEnded, 1), '예', '아니오 (자료 끝에서 끊김)'), ''};
   R = vdRow(R, D, nm, '최대 중심선 편차', '지상활주 중 최대 중심선 편차');
-  R = vdRow(R, D, nm, '최대 측풍', '지상활주 중 최대 측풍');
+  R = vdRow(R, D, nm, '최대 측풍 (AC 25-7D 구간, 돌풍 포함)', {'최대 측풍', '지상활주 중 최대 측풍'});
   if ~isempty(C), R(end + 1, :) = {'MATLAB 재계산 강하율', unitTxt(C.landings(j).sink, 'm/s', 3), C.landings(j).sinkVerdict}; end
 end
 for q = 1:size(R, 1), R{q, 3} = mark(R{q, 3}); end
@@ -423,10 +423,11 @@ R(end + 1, :) = {label, val, v};
 end
 
 function [v, val] = findVerdict(D, ev, prefix)
-v = ''; val = '';
+% prefix: 글자 또는 글자 셀 (버전마다 항목 이름이 다름: v0.35 '최대 측풍 (AC 25-7D …)', 예전 '지상활주 중 최대 측풍')
+v = ''; val = ''; if ischar(prefix), prefix = {prefix}; end
 for q = 1:numel(D.verdict)
   r = D.verdict(q);
-  if strcmp(r.ev, ev) && strncmp(r.item, prefix, numel(prefix))
+  if strcmp(r.ev, ev) && any(cellfun(@(p) strncmp(r.item, p, numel(p)), prefix))
     v = r.verdict;
     if ischar(r.value), val = [r.value ' ' r.unit]; elseif ~isempty(r.value) && isfinite(r.value), val = strtrim(sprintf('%g %s  (기준 %s)', r.value, r.unit, r.limit)); end
     return;

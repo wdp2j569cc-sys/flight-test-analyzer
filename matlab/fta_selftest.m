@@ -8,7 +8,7 @@ function ok = fta_selftest()
 %   3) HTML 결과와 허용 범위 안 (fta_compare)
 %   4) 일괄 처리·그림이 오류 없이 돎
 %   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
-%   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭)
+%   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭), 바람 AC 25-7D 구간 평균 · 돌풍 (fta_acwind)
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
 n = 0; bad = 0;
@@ -139,6 +139,25 @@ check('착륙: 접지 강하율 = 기록 · 감속도 평균 > 0', [Il.sinkTd, I
 check('착륙: 착륙 거리 = 공중 거리 + 착륙 지상활주', Il.landingDist, Il.airDist + D.landings(1).rollGS, 1e-9);
 check('착륙: 활공각 편차 RMS 구함', double(isfinite(Il.glideDev.rms)), 1, 0);
 check('바람: 지점 3개마다 정풍·측풍 값', [numel(I{5}.wind), all(isfinite([I{8}.wind.head]))], [3 1], 0);
+% --- 바람 (FAA AC 25-7D 9.5.2.3): 구간 · 10 m 보정 · 평균 · 돌풍 = HTML 기록 = Python 독립 구현
+for ty = {'to', 'ld'}
+  Wm = fta_acwind(D, ty{1}, 1);
+  if strcmp(ty{1}, 'to'), Wh = D.record.results.takeoffs(1).wind; Wp = X.takeoffs(1).wind; nm = '이륙'; else, Wh = D.record.results.landings(1).wind; Wp = X.landings(1).wind; nm = '착륙'; end
+  check(sprintf('AC 25-7D %s 바람 구간(행) = HTML = Python', nm), [Wm.i0, Wm.i1, Wm.i0, Wm.i1], [Wh.i0 + 1, Wh.i1 + 1, Wp.i0 + 1, Wp.i1 + 1], 0);
+  check(sprintf('AC 25-7D %s 정풍·측풍 평균·돌풍 = HTML 기록 (±0.001 km/h)', nm), [Wm.headMean, Wm.crossMean, Wm.gust], [Wh.head, Wh.cross, Wh.gust], 1e-3);
+  check(sprintf('AC 25-7D %s 정풍·측풍 평균·돌풍 = Python 독립 구현 (±1e-6)', nm), [Wm.headMean, Wm.crossMean, Wm.gust], [Wp.head, Wp.cross, Wp.gust], 1e-6);
+end
+same('AC 25-7D 구간 이름: 이륙 브레이크 해제 → 50 ft', [fta_acwind(D, 'to', 1).from ' → ' fta_acwind(D, 'to', 1).to], '브레이크 해제 (이륙시작) → 50 ft');
+Dg = D; Wt = fta_acwind(D, 'to', 1); N = D.grid.N;               % 돌풍: 측정 열(풍속계 5 m) 측풍 20 km/h + 구간 가운데 4 s 동안 35 km/h
+wsp = 20 * ones(N, 1); tm = (Wt.t0 + Wt.t1) / 2; pulse = abs(D.grid.t - tm) < 2 - 1e-9; wsp(pulse) = 35;
+Dg.grid.v.wspd = wsp; Dg.grid.v.wdir = mod(Wt.hdg + 90, 360) * ones(N, 1); Dg.grid.unit.wspd = 'km/h'; Dg.grid.unit.wdir = '°';
+Dg.grid.keys = [Dg.grid.keys, {'wspd', 'wdir'}]; Dg.cfg.windH = 5; kk = 2 ^ (1 / 7);
+Wg = fta_acwind(Dg, 'to', 1); np = sum(pulse(Wg.i0:Wg.i1));
+check('돌풍 시험: 측정 열 우선 · 평균 = (20 + 15·n·dt/T)·(10/5)^(1/7) · 돌풍 = 35·(10/5)^(1/7)', [double(strcmp(Wg.crossSrc, 'meas')), Wg.crossMean, Wg.gust], ...
+  [1, (20 + 15 * np * D.grid.dt / (Wg.t1 - Wg.t0)) * kk, 35 * kk], 1e-6);
+Dg.cfg.gustSec = 5; Wg5 = fta_acwind(Dg, 'to', 1);
+check('돌풍 시험: 5 s 이동평균이면 (35·4 + 20)/5 × k', Wg5.gust, (35 * 4 + 20) / 5 * kk, 0.2);
+same('창: 측풍 판정 항목을 새 이름(AC 25-7D)으로도 찾음', iff(any(strncmp({D.verdict.item}, '최대 측풍', numel('최대 측풍'))), 'ok', 'none'), 'ok');
 Id = fta_draw_graph(figure('Visible', vis), {D, R}, 'dispersion'); close(gcf);
 check('접지점 분산: 비행 2개 → 접지 2점', Id.n, 2, 0);
 app = fta_app(D, 'Visible', vis); app.select(2); app.graph('perf'); st = app.state();

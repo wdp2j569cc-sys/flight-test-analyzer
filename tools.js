@@ -153,7 +153,7 @@ function windChannels(add) {
   if (!V.hdg || !V.gs || !V.lat || !V.lon) return;
   const trk = trackArray(), ws = new Float64Array(N), wd = new Float64Array(N), wn = new Float64Array(N), we = new Float64Array(N);
   for (let i = 0; i < N; i++) {
-    const T = tas.v[i], G = V.gs[i], hd = V.hdg[i], tk = trk[i];
+    const T = tas.v[i], G = V.gs[i], tk = trk[i], hd = V.hdg[i] + (V.aos && isFinite(V.aos[i]) ? V.aos[i] : 0);   // 옆미끄럼각이 있으면 대기 속도 방향 = 기수방위 + β (AC 25-7D 9.5.2.3.4)
     if (!(T > 60) || !isFinite(G) || !isFinite(hd) || !isFinite(tk)) { wn[i] = we[i] = NaN; continue; }
     wn[i] = (G * Math.cos(tk * D2R) - T * Math.cos(hd * D2R)); we[i] = (G * Math.sin(tk * D2R) - T * Math.sin(hd * D2R));
   }
@@ -161,7 +161,7 @@ function windChannels(add) {
   const n2 = sm(wn), e2 = sm(we);
   for (let i = 0; i < N; i++) { ws[i] = Math.hypot(n2[i], e2[i]); wd[i] = isFinite(ws[i]) ? (Math.atan2(-e2[i], -n2[i]) * R2D + 360) % 360 : NaN; }
   add('w:trk', trk, '대지 항적', '°', '위경도 변화로 계산');
-  add('w:ws', ws, '풍속 (추정)', 'km/h', 'GS·항적 − TAS·기수방위 (5초 평균, 옆미끄럼 무시)');
+  add('w:ws', ws, '풍속 (추정)', 'km/h', V.aos ? 'GS·항적 − TAS·(기수방위 + 옆미끄럼각) (5초 평균)' : 'GS·항적 − TAS·기수방위 (5초 평균, 옆미끄럼각 열 없음)');
   add('w:wd', wd, '풍향 (추정, 불어오는 쪽)', '°', 'GS·항적 − TAS·기수방위');
 }
 
@@ -260,24 +260,11 @@ function trackingAnalysis(P) {
 /* ==================== ④-2 표준 조건 보정 ==================== */
 const CORR_DEF = { wT: '', wS: '', paS: 0, tS: '', slopeTO: 0, slopeLD: 0, nWindTO: 1.85, nWindLD: 2.0, nWtTO: 2.0, nWtLD: 1.0, nRhoTO: 1.0, nRhoLD: 1.0, windMan: '' };
 function corrCfg() { return Object.assign({}, CORR_DEF, S.cfg.corr || {}); }
-function eventWind(e) {
-  const g = S.grid, V = g.v, tas = V.tas || (V['w:tas']) ; if (!tas || !V.gs) return null;
-  const E = V.eas || V.cas || tas;
-  let a, b;
-  if (e.type === 'to') { const vlo = E[e.L]; a = e.L; while (a > e.R && E[a] > Math.max(40, 0.5 * vlo)) a--; b = e.L; }
-  else { const vtd = E[e.D]; a = e.D; b = e.D; while (b < (e.E || g.N - 1) && E[b] > Math.max(40, 0.5 * vtd)) b++; }
-  let s = 0, n = 0; for (let i = a; i <= b; i++) { const d = tas[i] - V.gs[i]; if (isFinite(d)) { s += d; n++; } }
-  const out = { head: n ? s / n : NaN, n, t0: g.t[a], t1: g.t[b] };
-  if (V['w:ws'] && V['w:wd']) {        // 옆바람: 공중 바람 추정(이륙 뒤 20초 / 접지 앞 20초) 을 활주 방향에 투영
-    const k = Math.round(20 / g.dt), i0 = e.type === 'to' ? e.L : Math.max(0, e.D - k), i1 = e.type === 'to' ? Math.min(g.N - 1, e.L + k) : e.D;
-    const trk = V['w:trk']; let cs = 0, hs = 0, m = 0, rs = 0, rc = 0;
-    const ra = e.type === 'to' ? [e.R, e.L] : [e.D, e.E || e.D];
-    for (let i = ra[0]; i <= ra[1]; i++) if (isFinite(trk[i])) { rs += Math.sin(trk[i] * D2R); rc += Math.cos(trk[i] * D2R); }
-    const rwy = Math.atan2(rs, rc);
-    for (let i = i0; i <= i1; i++) { const ws = V['w:ws'][i], wd = V['w:wd'][i]; if (!isFinite(ws) || !isFinite(wd)) continue; const rel = wd * D2R - rwy; hs += ws * Math.cos(rel); cs += ws * Math.sin(rel); m++; }
-    if (m) { out.headAir = hs / m; out.cross = cs / m; out.rwyHdg = (rwy * R2D + 360) % 360; }
-  }
-  return out;
+function eventWind(e) {           // v0.35: AC 25-7D 구간(이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝) 평균, 10 m 보정 (app.js acWind)
+  if (typeof acWind !== 'function' || !S.grid) return null;
+  const A = acWind(e); if (!A.head && !A.cross) return null;
+  return { head: A.head ? A.head.mean : NaN, cross: A.cross ? A.cross.mean : NaN, gust: A.cross ? A.cross.gust : NaN, t0: A.ta, t1: A.tb, rwyHdg: A.hd,
+    headSrc: A.headSrc, crossSrc: A.crossSrc, win: `${A.W.aName} → ${A.W.bName}` };
 }
 function correctEvent(e) {
   const c = corrCfg(), g = S.grid, V = g.v, P = e.type === 'to' ? e.pts.L : e.pts.D;
@@ -293,7 +280,7 @@ function correctEvent(e) {
   const hT = n ? hs / n : 0, oT = no ? os / no : NaN, sigT = isaSigma(hT, oT), sigS = isaSigma(+c.paS || 0, c.tS === '' ? NaN : +c.tS);
   const kRho = Math.pow(sigT / sigS, to ? +c.nRhoTO : +c.nRhoLD);
   const wT = +c.wT, wS = +c.wS, kWt = wT > 0 && wS > 0 ? Math.pow(wS / wT, to ? +c.nWtTO : +c.nWtLD) : 1;
-  return { e, S0, Vg: P.gs, wind: w, Vw: Vw * 3.6, windSrc: isFinite(man) ? '직접 입력' : w && isFinite(w.head) ? `TAS−GS 평균 (${fmtT(w.t0)}~${fmtT(w.t1)})` : '없음(0)',
+  return { e, S0, Vg: P.gs, wind: w, Vw: Vw * 3.6, windSrc: isFinite(man) ? '직접 입력' : w && isFinite(w.head) ? `AC 25-7D 구간 평균 10 m (${w.win}, ${fmtT(w.t0)}~${fmtT(w.t1)})` : '없음(0)',
     kWind, kSlope, kRho, kWt, hT, oT, sigT, sigS, Sc: S0 * kWind * kSlope * kRho * kWt };
 }
 
@@ -462,7 +449,7 @@ function renderCorr() {
   TOOL.corr = evs.map(correctEvent);
   const inp = (k, lab, unit, step = 'any', w = 70) => `<label class="chk">${lab} <input type="number" data-corr="${k}" value="${esc(c[k])}" step="${step}" style="width:${w}px"> <span class="hint">${unit}</span></label>`;
   $('#tool-corr').innerHTML = `<div class="row"><div class="card cfg" style="width:330px;flex:none"><h2>보정 조건</h2>
-    <fieldset><legend>바람</legend><div class="hint">기본: 활주 중 (TAS − GS) 평균 = 정풍 성분${tas ? ` (TAS: ${esc(tas)})` : ' — 대기속도 열이 없어 추정 불가'}. 기수방위가 있으면 공중 바람 벡터로 옆바람도 추정.</div>
+    <fieldset><legend>바람</legend><div class="hint">기본: <b>AC 25-7D 9.5.2.3 구간 평균</b>(이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 10 m 높이 보정. 정풍·옆바람 = 풍속·풍향 열 → 기체 계산 바람 → TAS − GS(정풍만) 순서로 쓸 수 있는 것${tas ? ` (TAS: ${esc(tas)})` : ' — 대기속도 열이 없어 기체 계산 불가'}. 이착륙 탭 바람 그래프와 같은 값.</div>
       ${inp('windMan', '정풍 직접 입력 (+정풍)', 'km/h, 비우면 추정값')}</fieldset>
     <fieldset><legend>중량</legend>${inp('wT', '시험 중량', 'kg')}${inp('wS', '기준 중량', 'kg')}</fieldset>
     <fieldset><legend>기준 대기</legend>${inp('paS', '기준 기압고도', 'm')}${inp('tS', '기준 기온', '°C, 비우면 표준대기')}<div class="hint">시험 밀도: 활주 중 평균 고도${V.oat ? '·외기온도' : '(표준 기온)'}로 계산</div></fieldset>

@@ -444,13 +444,19 @@
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
         </details>
+        <details class="fs" data-fs="바람 (AC 25-7D)"><summary>바람 (AC 25-7D)</summary>
+          <label>풍속계 높이(m) <input type="number" data-cfg="windH" min="1.524" step="0.5"></label>
+          <label>기체 대기자료 센서 지상 높이(m) <input type="number" data-cfg="windAdsH" min="0" step="0.1"></label>
+          <label>돌풍: 가운데 이동평균(초) <input type="number" data-cfg="gustSec" min="1" max="30" step="0.5"></label>
+          <div class="hint">FAA AC 25-7D Chg 1 9.5.2.3: 평균 구간은 이륙 = 브레이크 해제 → 50 ft, 착륙 = 50 ft → 시험 끝(완전 정지 · 터치앤고 · 복행). 평균 = ∫V dt ÷ 유효 자료 시간. 돌풍 = 3 s 이상 가운데 이동평균의 최대(1 s 미만 안 됨). 모든 바람은 10 m 높이로 보정: V × (10/H)<sup>1/7</sup> (3.1.5, 5 ft 미만 안 씀). 기체 계산 바람의 높이 = 기체 높이 + 센서 지상 높이.</div>
+        </details>
         <details class="fs" data-fs="합격 기준 (판정 요약)" id="accBox"><summary>합격 기준 (판정 요약)</summary>
           <div class="hint">개요 탭 맨 위 "시험 판정 요약"과 보고서 첫 쪽에 쓰입니다. 0 = 그 항목 기준 없음(값만 보임). 강하율·하드랜딩은 위 "착륙 판정" 값을 씁니다.</div>
           <label>이륙 지상활주 상한(m) <input type="number" data-cfg="accToRoll" min="0" step="10"></label>
           <label>착륙 지상활주 상한(m) <input type="number" data-cfg="accLdRoll" min="0" step="10"></label>
           <label>지상활주 중 중심선 편차 상한(m) <input type="number" data-cfg="accCross" min="0" step="0.5"></label>
           <label>허용 바운스(회) <input type="number" data-cfg="accBounce" min="0" step="1"></label>
-          <label>지상활주 중 측풍 상한(km/h) <input type="number" data-cfg="accXwind" min="0" step="1"></label>
+          <label>측풍 상한(km/h, AC 25-7D 구간 · 돌풍 포함) <input type="number" data-cfg="accXwind" min="0" step="1"></label>
           <label>판정 규칙 <select data-cfg="accRule"><option value="guard">불확도 고려 (권장)</option><option value="simple">측정값만 비교</option></select></label>
           <div class="hint">불확도 고려: 측정값 + 불확도(95 %)가 기준 안이면 적합, 측정값 − 불확도가 기준 밖이면 부적합, 그 사이는 <b>판정 보류</b>(측정으로 가를 수 없음 — ISO 14253-1 방식). 접지점 목표 상자는 이착륙 탭 "접지점 분산"에서 바꿉니다.</div>
         </details>

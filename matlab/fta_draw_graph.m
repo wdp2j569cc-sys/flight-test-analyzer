@@ -10,7 +10,7 @@ function info = fta_draw_graph(parent, D, kind, type, k)
 %     'overview'   개요 (HTML 개요 탭): 비행경로(비행 구간 색) · 고도–시간 · 속도–시간, 이착륙 표시
 %     'side'       측면 프로필 (HTML 이착륙 탭): 평면 경로(활주로 기준, 진행 왼쪽→오른쪽) + 높이–진행 거리
 %                  (기준 높이, 착륙은 활공각·조준점)
-%     'wind'       이착륙 바람 (HTML): 정풍·측풍 성분–시간 (풍속·풍향 열 또는 공중 추정, TAS−GS)
+%     'wind'       이착륙 바람 (HTML): 정풍·측풍 성분–시간, 10 m 보정, FAA AC 25-7D 평균 구간(띠)·평균 선·돌풍(가운데 이동평균) — fta_acwind
 %     'perf'       이착륙 성능 해석 (비행시험 표준 그림, 6칸)
 %                  이륙: 속도–시간(Vr·Vlof) · 피치각/피치 속도(회전 시점) · 높이–거리(지상·공중 거리)
 %                        · 가속도–속도(잉여 추력) · 거리–시간 · 바람
@@ -176,21 +176,27 @@ if ~isempty(r), d.rms = sqrt(mean(r .^ 2)); [~, j] = max(abs(r)); d.max = r(j); 
 end
 
 % =============================================================================
-% 바람
+% 바람 (AC 25-7D 9.5.2.3: 구간 평균 · 돌풍, 10 m 보정 — fta_acwind)
 function info = drawWind(parent, D, type, k, info)
 G = D.grid; e = ev(D, type, k); [i0, i1] = win(G, e, type);
-W = wind(D, type, k); idx = (i0:i1)'; t0 = G.t(refIdx(e, type)); x = G.t(idx) - t0;
+W = fta_acwind(D, type, k); i0 = min(i0, W.i0); i1 = max(i1, W.i1);
+idx = (i0:i1)'; t0 = G.t(refIdx(e, type)); x = G.t(idx) - t0;
 ax = mkAxes(parent, 2, 1);
-lab = {'정풍 [km/h] (+ 앞에서)', '측풍 [km/h] (+ 오른쪽에서)'};
+lab = {'정풍 [km/h, 10 m] (+ 앞에서)', '측풍 [km/h, 10 m] (+ 오른쪽에서)'};
+Y = {W.head, W.cross}; M = [W.headMean, W.crossMean];
 for q = 1:2
   a = ax(q); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
-  if ~isempty(W.ws)
-    H(end + 1) = plot(a, x, W.comp{q}(idx), 'LineWidth', 1.6, 'Color', [0.1 0.45 0.91]); L{end + 1} = W.src; %#ok<AGROW>
+  if any(isfinite(Y{q}(idx)))
+    H(end + 1) = plot(a, x, Y{q}(idx), 'LineWidth', 1.6, 'Color', [0.1 0.45 0.91]); L{end + 1} = srcName(iff(q == 1, W.headSrc, W.crossSrc)); %#ok<AGROW>
   end
-  if q == 1 && any(isfinite(W.tg(idx)))
+  if q == 1 && ~strcmp(W.headSrc, 'tg') && any(isfinite(W.tg(idx)))
     H(end + 1) = plot(a, x, W.tg(idx), ':', 'LineWidth', 1.6, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'TAS − GS (활주)'; %#ok<AGROW>
   end
+  if q == 2 && any(isfinite(W.gustSeries))
+    H(end + 1) = plot(a, x, W.gustSeries(idx), '--', 'LineWidth', 1.3, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('%g s 가운데 이동평균 (돌풍)', W.gustSec); %#ok<AGROW>
+  end
   plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
+  acBand(a, W, G, t0, M(q));
   tMarks(a, e, type, t0);
   ylabel(a, lab{q});
   if isempty(H)
@@ -200,11 +206,34 @@ for q = 1:2
   end
 end
 xlabel(ax(2), sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙', '접지')));
-title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (기준 방위 %s)', num2strNaN(W.hdg, '%.0f°'))));
+title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (10 m 보정, 기준 방위 %s) — AC 25-7D 평균 %s, 돌풍 %s', num2strNaN(W.hdg, '%.0f°'), ...
+  num2strNaN(W.crossMean, '측풍 %.1f km/h'), num2strNaN(abs(W.gust) / 1.852, '%.1f kt (Gust included)'))));
+title(ax(2), sprintf('평균 구간 %s → %s (%.1f s)', W.from, W.to, W.t1 - W.t0));
 P = pts(e, type); info.wind = struct('point', {}, 'head', {}, 'cross', {});
 for q = 1:size(P, 1)
   p = P{q, 1}; if ~isstruct(p) || ~isfinite(p.i), continue; end
-  info.wind(end + 1) = struct('point', P{q, 2}, 'head', W.comp{1}(p.i), 'cross', W.comp{2}(p.i));
+  info.wind(end + 1) = struct('point', P{q, 2}, 'head', W.head(p.i), 'cross', W.cross(p.i));
+end
+info.ac = rmfield(W, {'head', 'cross', 'tg', 'gustSeries'});
+end
+
+function acBand(a, W, G, t0, m)
+% AC 25-7D 평균 구간 띠 · 평균 선
+yl = ylim(a); xa = G.t(W.i0) - t0; xb = G.t(W.i1) - t0;
+patch([xa xb xb xa], [yl(1) yl(1) yl(2) yl(2)], [0.63 0.26 0.96], 'FaceAlpha', 0.07, 'EdgeColor', 'none', 'Parent', a, 'HandleVisibility', 'off');
+if isfinite(m)
+  plot(a, [xa xb], [m m], '-', 'Color', [0.48 0.12 0.64], 'LineWidth', 2, 'HandleVisibility', 'off');
+  text(xb, m, sprintf('평균 %.1f km/h (%.1f kt) ', m, m / 1.852), 'Parent', a, 'Color', [0.48 0.12 0.64], 'FontSize', 8, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom');
+end
+ylim(a, yl);
+end
+
+function s = srcName(src)
+switch src
+  case 'meas', s = '풍속·풍향 열 (측정)';
+  case 'est', s = '기체 계산 바람';
+  case 'tg', s = 'TAS − GS';
+  otherwise, s = '';
 end
 end
 
@@ -355,18 +384,19 @@ suptitle_(ax(1), evTitle(D, 'ld', k, sprintf('착륙 성능 해석 (기준높이
 end
 
 function windPanel(a, D, type, k, idx, t0)
-G = D.grid; W = wind(D, type, k); x = G.t(idx) - t0;
+G = D.grid; W = fta_acwind(D, type, k); x = G.t(idx) - t0;
 hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
-if ~isempty(W.ws)
-  H(end + 1) = plot(a, x, W.comp{1}(idx), 'LineWidth', 1.4); L{end + 1} = '정풍';
-  H(end + 1) = plot(a, x, W.comp{2}(idx), 'LineWidth', 1.4); L{end + 1} = '측풍 (+ 오른쪽에서)';
-end
-if any(isfinite(W.tg(idx))), H(end + 1) = plot(a, x, W.tg(idx), ':', 'LineWidth', 1.4); L{end + 1} = 'TAS − GS'; end
+if any(isfinite(W.head(idx))), H(end + 1) = plot(a, x, W.head(idx), 'LineWidth', 1.4); L{end + 1} = '정풍'; end
+if any(isfinite(W.cross(idx))), H(end + 1) = plot(a, x, W.cross(idx), 'LineWidth', 1.4); L{end + 1} = '측풍 (+ 오른쪽에서)'; end
+if any(isfinite(W.gustSeries(idx))), H(end + 1) = plot(a, x, W.gustSeries(idx), '--', 'LineWidth', 1.1, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('측풍 %g s 이동평균', W.gustSec); end
 plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
 if isempty(H), text(0.5, 0.5, '바람 자료 없음', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
-else, legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8); end
-xlabel(a, sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙시작', '접지'))); ylabel(a, '바람 [km/h]');
-title(a, sprintf('바람 성분 (%s)', W.src));
+else
+  acBand(a, W, G, t0, W.crossMean);
+  legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8);
+end
+xlabel(a, sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙시작', '접지'))); ylabel(a, '바람 [km/h, 10 m]');
+title(a, sprintf('바람 (AC 25-7D 구간: 정풍 %s · 측풍 %s · 돌풍 %s km/h)', num2strNaN(W.headMean, '%.1f'), num2strNaN(W.crossMean, '%.1f'), num2strNaN(W.gust, '%.1f')));
 end
 
 % =============================================================================
@@ -403,30 +433,6 @@ end
 
 % =============================================================================
 % 계산 도움
-function W = wind(D, type, k)
-% 정풍·측풍 성분 (km/h). HTML evtWind 와 같은 순서: 풍속·풍향 열 → 공중 추정
-G = D.grid; F = fta_frame(D, type, k); hd = F.hdg;
-W = struct('ws', [], 'src', '자료 없음', 'comp', {{NaN(G.N, 1), NaN(G.N, 1)}}, 'tg', NaN(G.N, 1), 'hdg', hd);
-pairs = {'wspd', 'wdir', '풍속·풍향 열'; 'w_ws', 'w_wd', '공중 추정 바람'};
-for q = 1:size(pairs, 1)
-  if isfield(G.v, pairs{q, 1}) && isfield(G.v, pairs{q, 2}) && isfinite(hd)
-    ws = G.v.(pairs{q, 1}); if isfield(G.unit, pairs{q, 1}) && ~isempty(G.unit.(pairs{q, 1})) && ~strcmp(G.unit.(pairs{q, 1}), 'km/h'), ws = fta_si(G, pairs{q, 1}) * 3.6; end
-    wd = G.v.(pairs{q, 2});
-    W.ws = ws; W.src = pairs{q, 3};
-    W.comp = {ws .* cosd(wd - hd), ws .* sind(wd - hd)};
-    break;
-  end
-end
-tk = ''; for kk = {'tas', 'w_tas'}, if isfield(G.v, kk{1}), tk = kk{1}; break; end, end
-ek = ''; for kk = {'eas', 'cas', 'tas', 'w_tas'}, if isfield(G.v, kk{1}), ek = kk{1}; break; end, end
-if ~isempty(tk) && isfield(G.v, 'gs')
-  tas = fta_si(G, tk) * 3.6; gsk = fta_si(G, 'gs') * 3.6; E = fta_si(G, ek) * 3.6;
-  d = tas - gsk; d(~(E > 40 & gsk > 20)) = NaN;
-  W.tg = smooth(d, 2 * sec(G, 0.5) + 1);
-  W.tg(isnan(d)) = NaN;
-end
-end
-
 function [h, name] = height(D, e, type)
 G = D.grid;
 if strcmp(type, 'to'), r = e.liftoff.i; else, r = e.touchdown.i; end

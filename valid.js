@@ -76,7 +76,7 @@ const CFG_LABEL = {
   wowGround: 'WOW 접지 값', debounce: '상태 변화 유지시간(초)', rollGs: 'GS 기준값(km/h)', toRef: '이륙완료 높이 기준', toHeight: '이륙완료 높이(m)', ldHeight: '착륙 접근 기준 높이(m)',
   stopGs: '착륙활주 끝 GS(km/h)', sinkWin: '접지 강하율 구간(초)', sinkCaution: '강하율 주의(m/s)', sinkWarn: '강하율 경고(m/s)', nzHard: '하드랜딩 의심 nz(g)', fullStopGs: '완전 정지 GS(km/h)', rollRef: '지상활주 시작 기준', brakeRel: '브레이크 해제 값', atoMode: '자동이륙 방식 값', tdRef: '접지 판정',
   bounceWin: '바운스 확인 구간(초)', wowGlitch: 'WOW 떨림 무시(초)', bounceMinAir: '바운스 최소 공중시간(초)', gsBridge: 'GS 공백 보간 최대(초)', icdScale: 'ICD LSB·오프셋 적용',
-  accToRoll: '합격 기준: 이륙 지상활주 상한(m)', accLdRoll: '합격 기준: 착륙 지상활주 상한(m)', accCross: '합격 기준: 중심선 편차 상한(m)', accBounce: '합격 기준: 허용 바운스(회)', accXwind: '합격 기준: 측풍 상한(km/h)', accRule: '판정 규칙',
+  accToRoll: '합격 기준: 이륙 지상활주 상한(m)', accLdRoll: '합격 기준: 착륙 지상활주 상한(m)', accCross: '합격 기준: 중심선 편차 상한(m)', accBounce: '합격 기준: 허용 바운스(회)', accXwind: '합격 기준: 측풍 상한(km/h)', accRule: '판정 규칙', windH: '바람: 풍속계 높이(m)', windAdsH: '바람: 기체 대기자료 센서 지상 높이(m)', gustSec: '바람: 돌풍 가운데 이동평균(s)',
   uGs: 'GS 센서 정확도(km/h, 1σ)', uHt: '높이 센서 정확도(m, 1σ)', uPos: '위치 정확도(m, 1σ)',
 };
 function cfgDiff(c = S.cfg) {

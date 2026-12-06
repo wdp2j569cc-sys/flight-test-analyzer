@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.34.0';
+const APP_VERSION = '0.35.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -36,12 +36,16 @@ const DEF_CFG = {
   maSettle: 10, holdAlt: 15, holdSpd: 5, holdAng: 5, tdBoxAlong: 150, tdBoxCross: 10, linkGap: 1, gcsLat: '', gcsLon: '',
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, rwyAuto: true, legendPos: 'tr', yZero: true, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
   accToRoll: 0, accLdRoll: 0, accCross: 0, accBounce: 0, accXwind: 0, accRule: 'guard',   // 합격 기준 (0 = 기준 없음, v0.33)
+  windH: 10, windAdsH: 2, gustSec: 3,               // 바람 (AC 25-7D 9.5.2.3, v0.35): 풍속계 높이(m) · 기체 대기자료 센서의 지상 높이(m) · 돌풍 가운데 이동평균(s)
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,
   // 이름표 (줄마다 "값 이름") · 내보내는 그림 글자 크기(pt)
   modeTable: '0x10 점검\n0x20 노브\n0x30 점항법\n0x40 카메라 유도\n0x50 활주이동\n0x51 고속활주\n0x52 자동이륙\n0x53 자동착륙\n0x54 복행\n0x55 자동임무\n0x56 자동귀환\n0x57 활주중지\n0x58 이륙중지\n0x59 비행종료\n0x60 지상대기',
   sysTable: '000 대기\n001 지상\n010 이륙\n011 임무\n100 착륙', figPt: 9,   // 검증: 기존 방법 값의 불확도(95 %) 기본
 };
+const WIND_HMIN = 1.524;     // 5 ft (AC 25-7D 3.1.5.2: 이보다 낮은 높이는 1/7 제곱 보정에 쓰지 않음)
+const WIND_LIM = { windH: [WIND_HMIN, 300], windAdsH: [0, 50], gustSec: [1, 30] };
+function clampWind(c) { for (const [k, [lo, hi]] of Object.entries(WIND_LIM)) c[k] = Math.min(hi, Math.max(lo, c[k])); }   // AC: 5 ft 미만 높이 안 씀, 돌풍 평균 1 s 이상
 const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
@@ -60,6 +64,7 @@ function cleanCfg(c0) {
   { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
+  clampWind(c);
   for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
   c.tileAttr = name(c.tileAttr).slice(0, 200);
@@ -1489,13 +1494,18 @@ function resultsSummary() {
     grid: { hz: S.grid.hz, dt: S.grid.dt, points: S.grid.N, start: r(S.grid.t[0]), columns: Object.fromEntries(Object.keys(S.grid.v).map(k => [k, gridHead(k)])) },   // i = 공통 시간축 CSV 의 행 번호(0부터)
     signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
-      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU) })),
+      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: acWindRec(e) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU) })),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e) })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
   };
+}
+function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
+  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
+  try { const A = acWind(e); return { from: A.W.aName, to: A.W.bName, i0: A.W.a, i1: A.W.b, t0: r(A.ta), t1: r(A.tb), found50ft: A.W.ok, heading: r(A.hd), headSrc: A.headSrc, crossSrc: A.crossSrc,
+    head: r(A.head && A.head.mean), cross: r(A.cross && A.cross.mean), gust: r(A.cross && A.cross.gust), maxTail: r(A.head && A.head.min < 0 ? A.head.min : NaN), gustSec: S.cfg.gustSec }; } catch (x) { return null; }
 }
 function fmtClock(t) { return isFinite(t) ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
 function analysisRecord() {
@@ -2753,29 +2763,77 @@ function renderSideProfile(e, i0, i1) {
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? '레이더 고도' : '', hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')})`, font: { size: 12 } }] };
   drawPlot(div, data, lay);
 }
-/* 이착륙 바람 (v0.26): 정풍(+ = 앞에서) · 측풍(+ = 오른쪽에서) 성분. 쓸 수 있는 것부터:
+/* 이착륙 바람 (v0.26, v0.35 AC 25-7D 기준): 정풍(+ = 앞에서) · 측풍(+ = 오른쪽에서) 성분. 쓸 수 있는 것부터:
  *  ① 풍속·풍향 열 (측정, 지상 기상대 등)  ② 공중 바람 추정 (GS·항적 − TAS·기수방위, TAS > 60 km/h)  ③ 정풍만: TAS − GS (활주 중, 대기속도 > 40 km/h)
- * 기준 방위 = 쓴 활주로 방위 (없으면 활주 방향) */
+ * 기준 방위 = 쓴 활주로 방위 (없으면 활주 방향)
+ * 모든 값은 10 m 높이로 보정 (AC 25-7D 3.1.5 · 9.5.2.3.5, 14 CFR 25.21(f)): V10 = V × (10 / H)^(1/7)
+ *   ① H = 풍속계 높이(설정 windH)  ②③ H = 기체 높이 + 대기자료 센서의 지상 높이(windAdsH). H 는 5 ft 이상만 씀 */
+const windK10 = H => Math.pow(10 / Math.max(WIND_HMIN, H), 1 / 7);
+function evtHeight(e) {            // 지면 위 높이 (이착륙 탐지와 같은 정의)
+  const V = S.grid.v, alt = V.alt_msl || V.alt_wgs;
+  if (e.type === 'to') return S.cfg.toRef === 'radalt' && V.radalt ? (i => V.radalt[i]) : alt ? (i => alt[i] - alt[e.L]) : null;
+  return V.radalt ? (i => V.radalt[i]) : alt ? (i => alt[i] - alt[e.D]) : null;
+}
 function evtWind(e, i0, i1) {
-  const g = S.grid, V = g.v, F = evtFrame(e, i0, i1), hd = F && isFinite(F.hdg) ? F.hdg : NaN;
+  const g = S.grid, V = g.v, c = S.cfg, F = evtFrame(e, i0, i1), hd = F && isFinite(F.hdg) ? F.hdg : NaN;
   const T = [], src = { meas: [[], []], est: [[], []], tg: [] };
   const tas = V.tas || V['w:tas'], E = V.eas || V.cas || tas, k1 = Math.max(1, Math.round(0.5 / g.dt));
-  const comp = (ws, wd) => isFinite(hd) && isFinite(ws) && isFinite(wd) ? [ws * Math.cos((wd - hd) * D2R), ws * Math.sin((wd - hd) * D2R)] : [NaN, NaN];
+  const h = evtHeight(e), kM = windK10(+c.windH), kA = i => { const x = h ? h(i) : NaN; return windK10((isFinite(x) ? Math.max(0, x) : 0) + (+c.windAdsH)); };
+  const comp = (ws, wd, k) => isFinite(hd) && isFinite(ws) && isFinite(wd) ? [k * ws * Math.cos((wd - hd) * D2R), k * ws * Math.sin((wd - hd) * D2R)] : [NaN, NaN];
   for (let i = i0; i <= i1; i++) {
     T.push(g.t[i]);
-    const m = V.wspd && V.wdir ? comp(V.wspd[i], V.wdir[i]) : [NaN, NaN];
-    const s = V['w:ws'] && V['w:wd'] ? comp(V['w:ws'][i], V['w:wd'][i]) : [NaN, NaN];
+    const ka = kA(i);
+    const m = V.wspd && V.wdir ? comp(V.wspd[i], V.wdir[i], kM) : [NaN, NaN];
+    const s = V['w:ws'] && V['w:wd'] ? comp(V['w:ws'][i], V['w:wd'][i], ka) : [NaN, NaN];
     src.meas[0].push(m[0]); src.meas[1].push(m[1]); src.est[0].push(s[0]); src.est[1].push(s[1]);
     let d = NaN;
     if (tas && V.gs && E[i] > 40 && V.gs[i] > 20) {      // ±0.5 s 평균
       let sm = 0, n = 0; for (let j = Math.max(i0, i - k1); j <= Math.min(i1, i + k1); j++) { const x = tas[j] - V.gs[j]; if (isFinite(x) && E[j] > 40) { sm += x; n++; } }
-      if (n) d = sm / n;
+      if (n) d = ka * sm / n;
     }
     src.tg.push(d);
   }
   const has = a => a.some(isFinite);
-  return { T, hd, F, meas: has(src.meas[0]) ? src.meas : null, est: has(src.est[0]) ? src.est : null, tg: has(src.tg) ? src.tg : null };
+  return { T, i0, hd, F, meas: has(src.meas[0]) ? src.meas : null, est: has(src.est[0]) ? src.est : null, tg: has(src.tg) ? src.tg : null };
 }
+/* AC 25-7D Chg 1 9.5.2.3.5 · 9.5.2.3.7 바람 평균 구간 (v0.35)
+ *   이륙: 브레이크 해제(이륙시작) ~ 50 ft,  착륙: 50 ft ~ 시험 끝(완전 정지, 없으면 착륙활주 끝 · 터치앤고면 자료가 있는 끝)
+ *   자료가 늦게 시작하거나 일찍 끝나면 유효 자료의 처음 · 끝까지 (AC 허용: "any low speed above which all data … are available")
+ *   평균 = ∫V dt / (유효 자료 시간),  돌풍 = 가운데 이동평균(gustSec, ≥ 1 s · 기본 3 s)의 최대 |값| — 같은 구간 */
+const FT50 = 15.24;
+function acWin(e) {
+  const g = S.grid, N = g.N, h = evtHeight(e), lim = Math.round(120 / g.dt);
+  if (e.type === 'to') {
+    let b = -1; if (h) for (let i = e.L; i < Math.min(N, e.L + lim); i++) { const x = h(i); if (isFinite(x) && x >= FT50) { b = i; break; } }
+    return { a: e.R, b: b >= 0 ? b : (e.C > 0 ? e.C : e.L), aName: '브레이크 해제 (이륙시작)', bName: b >= 0 ? '50 ft' : e.C > 0 ? '이륙완료 (50 ft 없음)' : '이륙 (50 ft 없음)', ok: b >= 0 };
+  }
+  let a = -1; if (h) for (let i = e.D - 1; i > Math.max(0, e.D - lim); i--) { const x = h(i); if (isFinite(x) && x >= FT50) { a = i; break; } }
+  const b = e.stop ? e.stop.i : e.E > e.D ? e.E : e.D;
+  return { a: a >= 0 ? a : (e.A > 0 ? e.A : e.D), b, aName: a >= 0 ? '50 ft' : e.A > 0 ? '접근 기준높이 (50 ft 없음)' : '접지 (50 ft 없음)', bName: e.stop ? '완전 정지' : e.rollTrunc ? '자료 끝 (정지 전)' : '착륙활주 끝', ok: a >= 0 };
+}
+function cma(A, k) {                // 가운데 이동평균 (±k 표본, 빈 값 빼고 · 절반 이상 있을 때만)
+  const n = A.length, out = new Array(n).fill(NaN), w = 2 * k + 1;
+  for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) if (isFinite(A[j])) { s += A[j]; m++; } if (m * 2 >= w) out[i] = s / m; }
+  return out;
+}
+function acWind(e) {
+  const g = S.grid, AWin = acWin(e), gs = Math.min(30, Math.max(1, +S.cfg.gustSec || 3)), k = Math.max(1, Math.round(gs / g.dt / 2));
+  const i0 = Math.max(0, AWin.a - k), i1 = Math.min(g.N - 1, AWin.b + k), WD = evtWind(e, i0, i1);
+  const stat = A => {
+    if (!A) return null;
+    const G = cma(A, k); let s = 0, d = 0, v0 = NaN, v1 = NaN, gu = NaN, mx = NaN, mn = NaN;
+    for (let i = AWin.a; i <= AWin.b; i++) {
+      const j = i - i0, x = A[j];
+      if (isFinite(x)) { if (!isFinite(v0)) v0 = g.t[i]; v1 = g.t[i]; if (i < AWin.b && isFinite(A[j + 1])) { s += (x + A[j + 1]) / 2 * g.dt; d += g.dt; } }
+      const y = G[j]; if (isFinite(y)) { if (!(Math.abs(y) <= Math.abs(gu))) gu = y; if (!(y <= mx)) mx = y; if (!(y >= mn)) mn = y; }
+    }
+    return { mean: d > 0 ? s / d : NaN, gust: gu, max: mx, min: mn, t0: v0, t1: v1, cover: d / Math.max(g.dt, g.t[AWin.b] - g.t[AWin.a]), cma: G };
+  };
+  const cs = WD.meas ? 'meas' : WD.est ? 'est' : null, hs = WD.meas ? 'meas' : WD.est ? 'est' : WD.tg ? 'tg' : null;
+  return { W: AWin, ta: g.t[AWin.a], tb: g.t[AWin.b], k, i0, i1, WD, hd: WD.hd, crossSrc: cs, headSrc: hs,
+    cross: cs ? stat(WD[cs][1]) : null, head: hs ? stat(hs === 'tg' ? WD.tg : WD[hs][0]) : null };
+}
+const WIND_SRC = { meas: '풍속·풍향 열 (측정)', est: '기체 계산 바람 (GS·항적 − TAS·기수방위)', tg: 'TAS − GS (정풍만)' };
 function windAt(WD, t, which, comp) {        // t 에서 가장 가까운 유효 값 (±5 s)
   const A = WD[which] && (which === 'tg' ? WD.tg : WD[which][comp]); if (!A) return NaN;
   const k = lowerBound(WD.T, t); let best = NaN, bd = 5;
@@ -2784,17 +2842,28 @@ function windAt(WD, t, which, comp) {        // t 에서 가장 가까운 유효
 }
 function renderEvtWind(e, i0, i1) {
   const div = $('#evtWind'), tb = $('#evtWindTbl'); if (!div) return;
-  const WD = evtWind(e, i0, i1);
+  const AW = acWind(e), j0 = Math.min(i0, AW.W.a), j1 = Math.max(i1, AW.W.b);
+  const WD = evtWind(e, j0, j1);
   if (!WD.meas && !WD.est && !WD.tg) {
     note(div, '바람 성분을 구할 자료가 없습니다: 풍속·풍향 열, 또는 대기속도(EAS·TAS)·GS(+ 측풍은 기수방위·위치)가 필요합니다.'); tb.innerHTML = ''; return;
   }
   clearNote(div);
   const X = WD.T.map(tx), data = [];
-  const add = (Y, name, ax, color, dash) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: Y, yaxis: ax, connectgaps: false, line: { color, width: 2, dash }, hovertemplate: '%{y:.1f} km/h<extra>' + name + '</extra>' }); };
+  const add = (Y, name, ax, color, dash, w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: Y, yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} km/h<extra>' + name + '</extra>' }); };
   if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', '#1a73e8'); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', '#1a73e8'); }
-  if (WD.est) { add(WD.est[0], '정풍 (공중 추정)', 'y', '#e8710a'); add(WD.est[1], '측풍 (공중 추정)', 'y2', '#e8710a'); }
+  if (WD.est) { add(WD.est[0], '정풍 (기체 계산)', 'y', '#e8710a'); add(WD.est[1], '측풍 (기체 계산)', 'y2', '#e8710a'); }
   if (WD.tg) add(WD.tg, '정풍 (TAS − GS, 활주)', 'y', '#188038', 'dot');
-  const shapes = [], ann = [];
+  if (AW.cross) {             // 돌풍: 구간 안 가운데 이동평균
+    const G = WD.T.map((t, j) => { const i = j0 + j; return i >= AW.W.a && i <= AW.W.b ? AW.cross.cma[i - AW.i0] : NaN; });
+    add(G, `측풍 ${f(S.cfg.gustSec, 1)} s 가운데 이동평균 (돌풍)`, 'y2', '#a142f4', 'dash', 1.6);
+  }
+  const shapes = [], ann = [], xa = tx(AW.ta), xb = tx(AW.tb);
+  shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
+  ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}`, showarrow: false, font: { size: 10, color: '#7b1fa2' }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
+  for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (st && isFinite(st.mean)) {
+    shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean, y1: st.mean, line: { color: '#7b1fa2', width: 2 } });
+    ann.push({ text: `평균 ${f(st.mean, 1)} km/h (${f(st.mean / 1.852, 1)} kt)`, showarrow: false, font: { size: 10, color: '#7b1fa2' }, xref: 'x', yref: ax, x: xb, y: st.mean, xanchor: 'right', yanchor: 'bottom' });
+  }
   for (const m of eventMarks(e)) {
     shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, line: { color: m.color, width: 1.2, dash: 'dot' } });
     ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
@@ -2804,21 +2873,32 @@ function renderEvtWind(e, i0, i1) {
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes, annotations: ann, legend: { orientation: 'h', y: -0.16, _keep: 1 },
     xaxis: Object.assign(timeAxis([WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),
-    yaxis: yax([0.54, 1], '정풍 (km/h, + 앞에서)'), yaxis2: yax([0, 0.46], '측풍 (km/h, + 오른쪽에서)') });
-  // 표: 순간 값 + 활주 중 평균
-  const P = e.type === 'to' ? [['R', '이륙 시작'], ['L', '이륙 (모든 바퀴 공중)'], ['C', '이륙완료']] : [['A', '접근 기준높이'], ['D', '접지'], ['E', '착륙활주 끝']];
+    yaxis: yax([0.54, 1], '정풍 km/h (10 m)'), yaxis2: yax([0, 0.46], '측풍 km/h (10 m, +우)') });
+  tb.innerHTML = windTableHtml(e, AW, WD, j0);
+}
+function windTableHtml(e, AW, WD, j0) {
+  // 표: 순간 값 + AC 25-7D 구간 평균 · 돌풍
+  const P = e.type === 'to' ? [['R', '이륙 시작 (브레이크 해제)'], ['L', '이륙 (모든 바퀴 공중)'], ['C', '이륙완료'], ['W', '50 ft']] : [['W', '50 ft'], ['A', '접근 기준높이'], ['D', '접지'], ['E', '착륙활주 끝']];
+  const pt = k => k === 'W' ? (AW.W.ok ? { t: e.type === 'to' ? AW.tb : AW.ta } : null) : e.pts[k];
   const kt = v => { if (!isFinite(v)) return "-"; if (Math.abs(v) < 0.05) v = 0; return `${f(v, 1)} <small class="muted">(${f(v / 1.852, 1)} kt)</small>`; };
-  const which = WD.meas ? 'meas' : 'est';
-  const ra = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
-  const avg = A => { let s = 0, n = 0; if (A) for (let i = ra[0]; i <= ra[1]; i++) { const v = A[i - i0]; if (isFinite(v)) { s += v; n++; } } return n ? s / n : NaN; };
-  const mxc = A => { let m = NaN; if (A) for (const v of A) if (isFinite(v) && !(Math.abs(v) <= Math.abs(m))) m = v; return m; };
-  const cw = WD[which] ? WD[which][1] : null;
-  tb.innerHTML = `<table class="mt" id="evtWindTable"><tr><th>지점</th><th>시각</th><th class="num">정풍 km/h</th><th class="num">측풍 km/h (+ 오른쪽에서)</th><th class="num">정풍 TAS−GS km/h</th></tr>` +
-    P.filter(([k]) => e.pts[k]).map(([k, nm]) => { const t = e.pts[k].t; return `<tr><td>${nm}</td><td>${fmtT(t)}</td><td class="num">${kt(windAt(WD, t, which, 0))}</td><td class="num">${kt(windAt(WD, t, which, 1))}</td><td class="num">${kt(windAt(WD, t, 'tg'))}</td></tr>`; }).join('') +
-    `<tr><td>${e.type === 'to' ? '활주 중 평균' : '착륙활주 중 평균'}</td><td>${fmtT(g0t(ra[0]))} ~ ${fmtT(g0t(ra[1]))}</td><td class="num">${kt(avg(WD[which] && WD[which][0]))}</td><td class="num">${kt(avg(cw))}</td><td class="num">${kt(avg(WD.tg))}</td></tr>` +
-    `<tr><td>창 안 최대 측풍</td><td></td><td></td><td class="num">${kt(mxc(cw))}</td><td></td></tr></table>` +
-    `<div class="hint" style="margin-top:4px">기준 방위 ${isFinite(WD.hd) ? f(WD.hd, 0) + '°' : '없음 (측풍 계산 안 됨)'} (${WD.F && WD.F.name ? esc(WD.F.name) + ' 방향' : ''}) · ` +
-    `${WD.meas ? '풍속·풍향 열(측정) 사용' : WD.est ? '공중 추정 바람(GS·항적 − TAS·기수방위, TAS > 60 km/h, 옆미끄럼 무시) 사용 — 지상에서는 값이 없음' : '측풍 자료 없음 (풍속·풍향 열 또는 기수방위 필요)'} · TAS−GS 는 활주 중 정풍만 (대기속도 > 40 km/h)</div>`;
+  const which = WD.meas ? 'meas' : 'est', AT = (t, w, c) => windAt(WD, t, w, c);
+  const gx = AW.cross ? AW.cross.gust : NaN;
+  return `<table class="mt" id="evtWindTable"><tr><th>지점</th><th>시각</th><th class="num">정풍 km/h</th><th class="num">측풍 km/h (+ 오른쪽에서)</th><th class="num">정풍 TAS−GS km/h</th></tr>` +
+    P.filter(([k]) => pt(k)).map(([k, nm]) => { const t = pt(k).t; return `<tr><td>${nm}</td><td>${fmtT(t)}</td><td class="num">${kt(AT(t, which, 0))}</td><td class="num">${kt(AT(t, which, 1))}</td><td class="num">${kt(AT(t, 'tg'))}</td></tr>`; }).join('') +
+    `<tr><td><b>AC 25-7D 구간 평균</b><br><small class="muted">${esc(AW.W.aName)} → ${esc(AW.W.bName)}</small></td><td>${fmtT(AW.ta)} ~ ${fmtT(AW.tb)}</td>` +
+    `<td class="num">${kt(AW.head && AW.head.mean)}</td><td class="num">${kt(AW.cross && AW.cross.mean)}</td><td class="num">${kt(acStatOf(AW, WD, j0))}</td></tr>` +
+    `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>` +
+    `<tr><td><b>AFM 표기</b> (돌풍 포함)</td><td></td><td></td><td class="num">${isFinite(gx) ? `<b>${f(Math.abs(gx) / 1.852, 1)} kt (Gust included)</b>` : '-'}</td><td></td></tr></table>` +
+    `<div class="hint" style="margin-top:4px">모든 값은 <b>10 m 높이로 보정</b> (V × (10/H)<sup>1/7</sup>, AC 25-7D 3.1.5: 풍속계 ${f(S.cfg.windH, 1)} m · 기체 값은 높이 + ${f(S.cfg.windAdsH, 1)} m, 5 ft 미만은 5 ft). ` +
+    `평균 구간 = AC 25-7D Chg 1 9.5.2.3.5 (이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 평균 = ∫V dt / 유효 자료 시간 (9.5.2.3.7)` +
+    `${AW.cross && AW.cross.cover < 0.95 ? `, 유효 자료 ${f(AW.cross.cover * 100, 0)} % (${fmtT(AW.cross.t0)} ~ ${fmtT(AW.cross.t1)})` : ''}${AW.W.ok ? '' : ' · <b>50 ft 지점을 찾지 못해 다른 지점으로 대신함</b>'}. ` +
+    `기준 방위 ${isFinite(WD.hd) ? f(WD.hd, 0) + '°' : '없음 (측풍 계산 안 됨)'} (${WD.F && WD.F.name ? esc(WD.F.name) + ' 방향' : ''}) · 측풍: ${AW.crossSrc ? WIND_SRC[AW.crossSrc] : '없음'} · 정풍: ${AW.headSrc ? WIND_SRC[AW.headSrc] : '없음'}` +
+    `${AW.crossSrc === 'est' ? ' — AC 9.5.2.3.3·4: 상용 관성·GPS 장비의 바람 출력은 부적합, TAS−GS 를 기수방위·항적·옆미끄럼으로 나눈 계산은 허용 (옆미끄럼각 열이 있으면 반영), TAS > 60 km/h 에서만' : ''}</div>`;
+}
+function acStatOf(AW, WD, j0) {      // TAS−GS 정풍의 AC 구간 평균 (표 맨 오른쪽 칸)
+  if (!WD.tg) return NaN; let s = 0, d = 0; const g = S.grid;
+  for (let i = AW.W.a; i < AW.W.b; i++) { const x = WD.tg[i - j0], y = WD.tg[i + 1 - j0]; if (isFinite(x) && isFinite(y)) { s += (x + y) / 2 * g.dt; d += g.dt; } }
+  return d > 0 ? s / d : NaN;
 }
 function g0t(i) { return S.grid.t[Math.max(0, Math.min(S.grid.N - 1, i))]; }
 /* ---------- 4. 이착륙 상세 ---------- */

@@ -105,12 +105,9 @@ function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하
   const u = rule === 'simple' || !isFinite(U) ? 0 : U;
   return v + u <= lim ? 'ok' : v - u > lim ? 'bad' : 'hold';
 }
-function vdXwind(e) {            // 지상활주 동안 측풍 최대 |값| (풍속·풍향 열 → 공중 추정 순)
-  if (typeof evtWind !== 'function' || !S.grid) return NaN;
-  const a = e.type === 'to' ? e.R : e.D, b = e.type === 'to' ? e.L : e.E;
-  if (!(a >= 0) || !(b > a)) return NaN;
-  try { const W = evtWind(e, a, b), A = (W.meas && W.meas[1]) || (W.est && W.est[1]); if (!A) return NaN;
-    const v = A.filter(isFinite).map(Math.abs); return v.length ? Math.max(...v) : NaN; } catch (x) { return NaN; }
+function vdXwind(e) {            // 측풍 (AC 25-7D 9.5.2.3, v0.35): 이륙 브레이크 해제 → 50 ft · 착륙 50 ft → 시험 끝, 10 m 보정, 돌풍 포함(가운데 이동평균 최대 |값|)
+  if (typeof acWind !== 'function' || !S.grid) return NaN;
+  try { const A = acWind(e); return A.cross && isFinite(A.cross.gust) ? Math.abs(A.cross.gust) : NaN; } catch (x) { return NaN; }
 }
 function verdictRows() {
   if (!S.ev) return [];
@@ -141,7 +138,7 @@ function verdictRows() {
     }
     row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', vdUpper(cr, NaN, +c.accCross), '합격 기준 (설정)');
     const xw = vdXwind(e);
-    if (isFinite(xw)) row(nm, e, '지상활주 중 최대 측풍', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');
+    if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');
   }
   const Q = S.quality;
   if (Q) R.push({ ev: '자료', type: '', idx: -1, item: '데이터 품질', val: `경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, U: null, unit: '', lim: '경고 0',
@@ -182,7 +179,13 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
     saveLS('fta.cfg', S.cfg);
   }
-  if (/^(acc|sink|nzHard|tdBox|gsAim)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); }, 60); });
+  if (k === 'windH' || k === 'windAdsH' || k === 'gustSec') {   // 바람 (AC 25-7D): 분석을 다시 돌리지 않고 바로 반영 (탐지와 무관)
+    const x = parseFloat(e.target.value), d = DEF_CFG[k], lim = WIND_LIM[k];
+    S.cfg[k] = isFinite(x) ? Math.min(lim[1], Math.max(lim[0], x)) : d; e.target.value = S.cfg[k];
+    saveLS('fta.cfg', S.cfg);
+    if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
+  }
+  if (/^(acc|sink|nzHard|tdBox|gsAim|wind|gust)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const go = t.closest('[data-vdgo]');
