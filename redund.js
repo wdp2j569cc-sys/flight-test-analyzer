@@ -140,7 +140,8 @@ function redPlan(plan, timeIdx) {
   for (const [key, P] of Object.entries(S.redPairs)) {
     const mine = plan.find(p => p.key === key); if (!mine) continue;
     const other = S.map[key] === P.r1 ? P.r2 : P.r1, u = unref(other), ch = other === P.r1 ? 1 : 2;
-    plan.push(Object.assign({}, mine, { key: `c${ch}:${key}`, F: u.F, ci: u.ci, tci: timeIdx(u, ''), label: `${mine.label} #${ch}` }));
+    const fd = FIELD[key];       // #2 열은 그 열의 분해능으로 (v0.44.2)
+    plan.push(Object.assign({}, mine, { key: `c${ch}:${key}`, F: u.F, ci: u.ci, tci: timeIdx(u, ''), label: `${mine.label} #${ch}`, conv: fd && typeof fieldConv === 'function' ? fieldConv(fd, other) : mine.conv }));
     fams.add(P.fam);
   }
   for (const fam of fams) {

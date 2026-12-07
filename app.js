@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.44.1';
+const APP_VERSION = '0.44.2';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1615,6 +1615,13 @@ function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/
     head: r(A.head && A.head.mean), cross: r(A.cross && A.cross.mean), gust: r(A.cross && A.cross.gust), maxTail: r(A.head && A.head.min < 0 ? A.head.min : NaN), gustSec: S.cfg.gustSec }; } catch (x) { return null; }
 }
 function fmtClock(t) { return isFinite(t) ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
+/* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */
+function fieldConv(fd, r) {
+  let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
+  const sc = typeof colScale === 'function' ? colScale(r) : null;
+  if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(r, sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
+  return cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null;
+}
 function analysisRecord() {
   const prof = currentProfile(loadLS('fta.profileCur', '') || '(저장 안 한 설정)');
   return {
@@ -1695,10 +1702,7 @@ async function runAnalysis() {
     const plan = [];
     for (const fd of FIELDS) {
       const u = unref(S.map[fd.key]); if (!u) continue;
-      let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
-      const sc = typeof colScale === 'function' ? colScale(S.map[fd.key]) : null;     // 열 분해능 · ICD LSB·오프셋 → 공학값 → 기준 단위
-      if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(S.map[fd.key], sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
-      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null });
+      plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: fieldConv(fd, S.map[fd.key]) });
     }
     for (const r of S.extras) {
       const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
@@ -3972,7 +3976,9 @@ function init() {
     const R = resFromIcd();
     if (R.noDict) { msg('ICD 사전이 없습니다. 왼쪽 "ICD 사전" 에서 먼저 가져오세요.', 'err'); return; }
     saveRes(); renderMapping();
-    msg(R.n ? `ICD 사전에서 분해능 ${R.n}개 열에 넣음: ${R.list.slice(0, 8).join(', ')}${R.n > 8 ? ' …' : ''}. "열 지정 적용 & 분석" 으로 다시 계산하세요.` : '쓰는 열 중에 ICD 사전에 이름이 같고 LSB·분해능이 1 이 아닌 항목이 없습니다.', R.n ? 'ok' : 'warn');
+    const P = (ICD.dict.tables || []).filter(t => t.use === 'param' && t.roles), nmCol = [...new Set(P.map(t => t.roles.name || t.roles.id).filter(Boolean))].join('·') || '없음', kCol = [...new Set(P.map(t => t.roles.k).filter(Boolean))].join('·') || '없음';
+    const why = `CSV 열 ${R.cols}개 중 ICD 이름과 같은 열 ${R.cols - R.miss.length}개 (ICD 이름 열: ${nmCol}, 분해능 열: ${kCol})${R.one.length ? ` · 분해능이 없거나 1 인 열 ${R.one.length}개` : ''}${R.miss.length ? ` · ICD 에 없는 열 ${R.miss.length}개 (예: ${R.miss.slice(0, 4).join(', ')})` : ''}`;
+    msg(R.n ? `ICD 사전에서 분해능 ${R.n}개 열에 넣음: ${R.list.slice(0, 6).join(', ')}${R.n > 6 ? ' …' : ''}. ${why}. "열 지정 적용 & 분석" 으로 다시 계산하세요.` : `분해능을 넣은 열이 없습니다. ${why}. ICD 이름 열·분해능 열이 틀리면 왼쪽 'ICD 사전 → 표 구성 → 열 바꾸기' 에서 고치세요.`, R.n ? 'ok' : 'warn');
   });
   $('#resList').addEventListener('click', e => {
     if (e.target.id !== 'btnResClr') return;

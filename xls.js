@@ -297,7 +297,7 @@ async function excelTables(file) {
     if (rows.length < 1) continue;
     const head = rows[0].map((h, i) => (h === null || h === undefined || h === '' ? `col${i + 1}` : String(h).trim()));
     const data = rows.slice(1).map(x => Object.fromEntries(head.map((h, i) => [h, x[i] === undefined || x[i] === null ? '' : x[i]])));
-    out.push({ name: sh.name, file: file.name, cols: head, rows: data.length, get: () => data, sample: data.slice(0, 20) });
+    out.push({ name: sh.name, file: file.name, cols: head, rows: data.length, get: () => data, sample: data.slice(0, 20), raw: rows });
   }
   return out;
 }

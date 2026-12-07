@@ -13,8 +13,8 @@ const colKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '
 
 /* 역할: [정확히 같은 열 이름, 포함하는 낱말] */
 const ICD_ROLES = {
-  name: ['약어 (Mnemonic)', ['mnemonic', 'mnem', 'paramname', 'parametername', 'signalname', 'signame', 'varname', 'variablename', 'tagname', 'tag', 'name', 'label', 'labelname', 'shortname', 'symbol',
-    '약어', '니모닉', '신호명', '파라미터명', '변수명', '신호이름', '파라미터이름', '약칭', '심볼'], ['mnemonic', '니모닉', '약어', '신호명', '파라미터명', '변수명', 'signame', 'paramname', 'varname', 'shortname']],
+  name: ['약어 (Mnemonic)', ['fieldname', 'fieldmnemonic', 'fieldlabel', 'field', 'mnemonic', 'mnem', 'paramname', 'parametername', 'signalname', 'signame', 'varname', 'variablename', 'tagname', 'tag', 'name', 'label', 'labelname', 'shortname', 'symbol',
+    '약어', '니모닉', '신호명', '파라미터명', '변수명', '신호이름', '파라미터이름', '약칭', '심볼', '필드명', '필드이름'], ['fieldname', '필드명', 'mnemonic', '니모닉', '약어', '신호명', '파라미터명', '변수명', 'signame', 'paramname', 'varname', 'shortname']],
   id: ['ID', ['paramid', 'parameterid', 'id', 'signalid', 'sigid', 'pid', 'paramno', 'parameterno', 'paramkey', 'key', 'number', 'no', '번호', '파라미터번호', '신호번호', '식별번호', '식별자', 'id번호'],
     ['paramid', 'parameterid', 'sigid', 'signalid', '식별']],
   desc: ['설명', ['description', 'desc', 'descr', '설명', '명칭', 'fullname', 'longname', '한글명', '국문명', 'korname', 'namekr', 'krname', 'koreanname', '파라미터설명', '신호설명', '내용', '이름'],
@@ -22,7 +22,7 @@ const ICD_ROLES = {
   unit: ['단위', ['unit', 'units', '단위', 'engunit', 'engunits', 'engineeringunit', 'unitname', 'uom'], ['unit', '단위']],
   lo: ['최소', ['min', 'minimum', 'minval', 'minvalue', '최소', '최소값', 'lower', 'lowerlimit', 'rangemin', 'engmin', 'minrange', '하한', '하한값'], ['min', '최소', 'lower', '하한']],
   hi: ['최대', ['max', 'maximum', 'maxval', 'maxvalue', '최대', '최대값', 'upper', 'upperlimit', 'rangemax', 'engmax', 'maxrange', '상한', '상한값'], ['max', '최대', 'upper', '상한']],
-  k: ['LSB·배율', ['lsb', 'scale', 'scalefactor', 'resolution', 'factor', 'weight', 'lsbvalue', 'slope', 'gain', '분해능', '배율', '계수', '환산계수'], ['lsb', 'scale', 'resolution', '분해능', '배율', '환산']],
+  k: ['LSB·배율', ['resolution', 'lsb', 'res', 'resol', 'lsbweight', 'scale', 'scalefactor', 'factor', 'weight', 'lsbvalue', 'slope', 'gain', '분해능', '배율', '계수', '환산계수'], ['resolution', 'lsb', 'scale', '분해능', '배율', '환산']],
   o: ['오프셋', ['offset', 'bias', 'intercept', '오프셋', '편차', '보정값'], ['offset', 'bias', '오프셋']],
   enm: ['열거 그룹', ['enumgrp', 'enumgroup', 'enumid', 'enum', 'enumname', 'enumtype', 'discrete', 'discreteid', 'lookup', 'lookupid', 'codegroup', 'stategroup', 'states', 'enumeration', '열거', '열거그룹', '열거값', '코드그룹', '상태값'],
     ['enum', '열거', 'discrete', 'lookup', 'states']],
@@ -59,6 +59,23 @@ function icdClassify(t) {
   const eScore = E.ref && E.val && E.txt ? 3 + (enumName ? 3 : 0) + (t.cols.length <= 5 ? 1 : 0) : 0;
   t.pScore = pScore; t.eScore = eScore;
   t.use = eScore >= 6 ? 'enum' : pScore >= 5 && t.rows >= 3 ? 'param' : eScore >= 4 && pScore < 5 ? 'enum' : 'none';
+}
+
+/* 표 머리줄 찾기 (v0.44.2): 시트·CSV 위에 제목 줄이 있으면 첫 줄이 머리줄이 아님 → 앞 30줄 중 역할(이름·단위·분해능 …)이 가장 많이 맞는 줄 */
+function icdHeaderRow(rows2d) {
+  let best = 0, bs = -1;
+  for (let i = 0; i < Math.min(30, rows2d.length - 1); i++) {
+    const cols = (rows2d[i] || []).map(v => v === null || v === undefined ? '' : String(v).trim()), R = icdAssign(cols.filter(Boolean), ICD_ROLES);
+    const sc = Object.keys(R).length + (R.name || R.id ? 2 : 0);
+    if (sc > bs) { bs = sc; best = i; }
+  }
+  return best;
+}
+function icdTableFrom2d(name, file, rows2d) {
+  const h = icdHeaderRow(rows2d), seen = {};
+  const cols = (rows2d[h] || []).map((v, i) => { let c = v === null || v === undefined || v === '' ? `col${i + 1}` : String(v).trim(); if (seen[c]) c += ` (${++seen[c]})`; else seen[c] = 1; return c; });
+  const data = rows2d.slice(h + 1).map(x => Object.fromEntries(cols.map((c, i) => [c, x[i] === undefined || x[i] === null ? '' : x[i]])));
+  return { name, file, cols, rows: data.length, get: () => data, sample: data.slice(0, 20), headRow: h + 1 };
 }
 
 /* ---------- 열기 ---------- */
@@ -113,17 +130,15 @@ async function icdOpen(fileList) {
         }
         ICD.files.push({ name: file.name, size: file.size, sha, kind: 'access', linked, ms: Math.round(performance.now() - t0) });
       } else if (XL.isExcelName(file.name) && (ex = await excelTables(file))) {   // Excel: 시트 하나 = 표 하나
-        for (const t of ex) { icdClassify(t); ICD.tables.push(t); }
+        for (const t0x of ex) { const t = t0x.raw ? icdTableFrom2d(t0x.name, t0x.file, t0x.raw) : t0x; icdClassify(t); ICD.tables.push(t); }
         ICD.files.push({ name: file.name, size: file.size, sha, kind: 'excel', ms: Math.round(performance.now() - t0) });
       } else {                                      // 내보낸 CSV/TSV/TXT 표: 파일 하나 = 표 하나
         let text = new TextDecoder(S.cfg.enc || 'utf-8').decode(buf);
         if (text.includes('�') && (S.cfg.enc || 'utf-8') === 'utf-8') text = new TextDecoder('euc-kr').decode(buf);   // 한글 Access 내보내기는 흔히 EUC-KR
         const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
         if (!lines.length) continue;
-        const d = delimOf(lines[0]);
-        const cols = splitQuoted(lines[0], d).map(s => s.trim());
-        const data = lines.slice(1).map(l => { const v = splitQuoted(l, d); return Object.fromEntries(cols.map((c, i) => [c, (v[i] ?? '').trim()])); });
-        const t = { name: file.name.replace(/\.[^.]+$/, ''), file: file.name, cols, rows: data.length, get: () => data, sample: data.slice(0, 20) };
+        const d = delimOf(lines.slice(0, 30).join('\n'));                 // 위에 제목 줄이 있어도 구분자는 여러 줄로 판단
+        const t = icdTableFrom2d(file.name.replace(/\.[^.]+$/, ''), file.name, lines.map(l => splitQuoted(l, d).map(s => s.trim())));
         icdClassify(t); ICD.tables.push(t);
         ICD.files.push({ name: file.name, size: file.size, sha, kind: 'csv', ms: Math.round(performance.now() - t0) });
       }
@@ -172,7 +187,7 @@ async function icdBuild() {
     link = ['g', 'id', 'n'].map(f => [f, cnt(f)]).sort((a, b) => b[1] - a[1])[0][0];
     for (const e of list) if (!e.e && e[link] && groups[e[link]]) e.e = groups[e[link]];
   }
-  ICD.dict = { ver: 1, made: new Date().toISOString(), files: ICD.files.map(({ name, size, sha, kind }) => ({ name, size, sha, kind })),
+  ICD.dict = { ver: 2, made: new Date().toISOString(), files: ICD.files.map(({ name, size, sha, kind }) => ({ name, size, sha, kind })),
     tables: ICD.tables.map(t => ({ name: t.name, file: t.file, rows: t.rows, use: t.use, roles: t.use === 'enum' ? t.eroles : t.use === 'param' ? t.roles : null })),
     link, nEnumGroups: gk.length, list };
   icdIndex();
@@ -182,13 +197,14 @@ async function icdBuild() {
   icdMsg(`ICD 사전: 파라미터 ${list.length.toLocaleString()}개, 열거값 묶음 ${gk.length}개${dup ? ` · 이름이 겹치는 파라미터 ${dup}개(먼저 나온 것을 씀)` : ''}${badK ? ` · 읽지 못한 LSB·배율 ${badK}칸(그 파라미터는 배율 1로 봄)` : ''}`, badK ? 'warn' : 'ok');
 }
 function icdIndex() {
-  const idx = new Map(); let dup = 0;
+  const idx = new Map(), all = new Map(); let dup = 0;
   for (const e of ICD.dict.list) for (const k of new Set([icdKey(e.n), icdKey(e.id)])) {
     if (!k) continue;
+    (all.get(k) || all.set(k, []).get(k)).push(e);
     if (idx.has(k)) { if (k === icdKey(e.n)) dup++; continue; }
     idx.set(k, e);
   }
-  ICD.idx = idx; ICD.dict.dup = dup;
+  ICD.idx = idx; ICD.all = all; ICD.dict.dup = dup;
 }
 /* CSV 열 이름 → 사전 항목 (없으면 null). "FCC.ALT", "M01:ALT", "ALT (ft)", "P-0201 ALT" 같은 모양도 찾음 */
 const ICD_QUAL = /^(rate|rt|dot|cmd|command|ref|sel|set|tgt|target|des|demand|dmd|trim|err|error|delta|dlt|max|min|avg|mean|filt|flt|raw|lim|limit|bias|offset|gain|accel|acc|var|std|valid|vld|flag|stat|status|fail|cnt|count|명령|지령|설정|목표|변화율|오차)$/i;
@@ -235,8 +251,9 @@ function cleanRes(o) {
 function resOf(r) { const u = unref(r); if (!u) return NaN; const v = resTab()[u.h]; return isFinite(v) && v !== 0 ? +v : NaN; }
 /* ICD 사전에서 열 이름과 같은 항목(괄호 단위·기호만 다른 것까지)의 LSB·분해능. 없거나 1 이면 NaN */
 function icdResOf(h) {
-  const r = icdFindEx(h); if (!r || !r.exact) return NaN;
-  const k = +r.e.k; return isFinite(k) && k !== 0 && k !== 1 ? k : NaN;
+  const L = ICD.all && ICD.all.get(icdKey(h)); if (!L) return NaN;           // 열 이름 = ICD Field Name (대소문자·괄호 단위·기호만 다른 것까지)
+  const e = L.find(x => isFinite(x.k) && x.k !== 0); if (!e) return NaN;   // 같은 이름이 여러 메시지에 있으면 분해능이 있는 첫 항목
+  return e.k !== 1 ? +e.k : NaN;
 }
 /* 열의 [배율, 오프셋]: 열 분해능 → 없으면 ICD 전체 적용 */
 function colScale(r) {
@@ -262,12 +279,14 @@ function resCell(key) {
 /* 쓰는 열(지정 · 추가)에서 ICD 분해능 모두 불러오기 */
 function resFromIcd() {
   if (!ICD.idx) return { n: 0, list: [], noDict: true };
-  const T = resTab(), list = [], seen = new Set();
-  for (const r of [...Object.values(S.map), ...S.extras]) {
-    const u = unref(r); if (!u || seen.has(u.h)) continue; seen.add(u.h);
-    const k = icdResOf(u.h); if (isFinite(k)) { T[u.h] = k; list.push(`${u.h} ×${+k.toPrecision(6)}`); }
+  const T = resTab(), list = [], seen = new Set(), miss = [], one = [];
+  for (const F of S.files) for (const h of F.headers) {                    // 파일의 모든 열 (열 지정·추가 여부와 상관없이)
+    if (seen.has(h) || h === F.tcol) continue; seen.add(h);
+    const L = ICD.all && ICD.all.get(icdKey(h));
+    if (!L) { miss.push(h); continue; }
+    const k = icdResOf(h); if (isFinite(k)) { T[h] = k; list.push(`${h} ×${+k.toPrecision(6)}`); } else one.push(h);
   }
-  return { n: list.length, list };
+  return { n: list.length, list, miss, one, cols: seen.size };
 }
 function saveRes() { const m = loadLS('fta.mapping', {}); m.res = cleanRes(resTab()); saveLS('fta.mapping', m); }
 function renderResList() {
@@ -297,6 +316,7 @@ async function icdRestore() {
   const d = await idbGet('icd');
   if (d && d.list) { ICD.dict = d; icdIndex(); icdApplyToApp(true); }
   renderIcd();
+  if (d && d.list && !(d.ver >= 2)) icdMsg('저장된 ICD 사전은 예전 방식으로 만든 것입니다. "Field Name" 열을 이름으로 쓰려면 ICD 파일(Access·Excel·CSV)을 다시 가져오세요 (v0.44.2).', 'warn');
 }
 async function icdClear() {
   ICD.dict = null; ICD.idx = null; ICD.tables = []; ICD.files = [];
