@@ -402,8 +402,22 @@ if isempty(file)
   if isequal(f, 0), return; end
   file = fullfile(d, f);
 end
+% 창에는 단추·표(UI 구성요소)가 있음. 새 MATLAB(R2025a~)은 이런 창의 print 를 거부함
+% ("UI components are not supported ... use the 'exportapp' function") → exportapp → 화면 캡처 순서로 시도
 set(fig, 'PaperPositionMode', 'auto');
-print(fig, file, '-dpng', '-r120');
+try
+  print(fig, file, '-dpng', '-r120');
+catch e1
+  try
+    exportapp(fig, file);
+  catch
+    try
+      drawnow; F = getframe(fig); imwrite(F.cdata, file);
+    catch e3
+      error('fta:snap', '화면 그림을 저장하지 못했습니다: %s / %s', e1.message, e3.message);
+    end
+  end
+end
 end
 
 function s = getState(fig)
