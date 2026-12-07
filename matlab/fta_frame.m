@@ -25,7 +25,8 @@ if hasLL && ~isempty(R)
   d = [(R.lo2 - R.lo1) * kx, (R.la2 - R.la1) * ky]; len = hypot(d(1), d(2)); u = d / len;
   a = E * u(1) + N * u(2); x = E * u(2) - N * u(1);
   hdg = mod(atan2(u(1), u(2)) * 180 / pi, 360);
-  if ~(isfinite(a(p)) && isfinite(a(q))) || a(q) >= a(p)         % 진행 방향 = 1 → 2
+  [i0, i1] = dirIdx(G, type, e, p, q);                          % HTML rwyDir: 착륙은 접근 기준점(없으면 접지 3 s 전) → 활주 끝, 위경도 빈칸이면 ±10 s 안에서 찾음
+  if ~(isfinite(i0) && isfinite(i1)) || a(i1) >= a(i0)          % 진행 방향 = 1 → 2
     F.along = a; F.cross = x; F.hdg = hdg; F.name = sprintf('활주로 %s 시단', R.n1);
   else
     F.along = len - a; F.cross = -x; F.hdg = mod(hdg + 180, 360); F.name = sprintf('활주로 %s 시단', R.n2);
@@ -58,9 +59,33 @@ end
 if ~isempty(dd), F.check = max(dd); end
 end
 
+function [i0, i1] = dirIdx(G, type, e, p, q)
+w = round(10 / G.dt); i0 = NaN; i1 = NaN;
+if strcmpi(type, 'ld')
+  A = NaN; if isfield(e, 'gate') && isstruct(e.gate), A = e.gate.i; end
+  D0 = e.touchdown.i; E0 = e.rollEnd.i;
+  if isfinite(A) && A > 0, p = A; else, p = max(1, D0 - round(3 / G.dt)); end
+  if isfinite(E0) && E0 > D0, q = E0; else, q = D0; end
+end
+if ~(isfinite(p) && isfinite(q)), return; end
+if q <= p, q = min(G.N, p + round(3 / G.dt)); end
+i0 = nearLL(G, p, -1, w); if ~isfinite(i0), i0 = nearLL(G, p, 1, w); end
+i1 = nearLL(G, q, 1, w); if ~isfinite(i1), i1 = nearLL(G, q, -1, w); end
+if i0 == i1, i0 = NaN; end
+end
+function j = nearLL(G, i, d, w)
+j = NaN;
+for k = 0:w
+  c = i + d * k;
+  if c >= 1 && c <= G.N && isfinite(G.v.lat(c)) && isfinite(G.v.lon(c)), j = c; return; end
+end
+end
+
 function R = pickRunway(D, e, hasLL)
 R = [];
 if ~hasLL || ~isfield(D.cfg, 'runways') || isempty(D.cfg.runways), return; end
+% 기록에 활주로 칸이 있는데 비었으면 HTML 도 활주로 없이(활주 방향 기준) 계산한 것 → 같게
+if isfield(e, 'runway') && (isempty(e.runway) || ~ischar(e.runway)), return; end
 L = D.cfg.runways; if isstruct(L), L = num2cell(L); end
 best = Inf; lab = ''; if isfield(e, 'runway') && ischar(e.runway), lab = e.runway; end
 for q = 1:numel(L)
@@ -77,10 +102,11 @@ for q = 1:numel(L)
   % 이름이 안 맞으면: 기록 지점에서 활주로 선분까지 거리
   pt = pointOf(e);
   if isfinite(pt(1))
-    pe = [(pt(2) - v(2)) * kx, (pt(1) - v(1)) * ky]; u = d / len; a = min(max(pe * u', 0), len);
-    dist = hypot(pe(1) - a * u(1), pe(2) - a * u(2));
+    pe = [(pt(2) - v(2)) * kx, (pt(1) - v(1)) * ky]; u = d / len; a = pe * u';
+    dist = abs(pe(1) * u(2) - pe(2) * u(1));                      % HTML pickRunwayAt: 중심선 300 m 안, 길이 방향 −1000 ~ 길이 + 1000 m
+    if a < -1000 || a > len + 1000 || dist >= 300, dist = Inf; end
   else
-    dist = q;
+    dist = Inf;
   end
   if dist < best, best = dist; R = c; end
 end

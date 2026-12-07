@@ -196,7 +196,7 @@ for q = 1:2
     H(end + 1) = plot(a, x, W.gustSeries(idx), '--', 'LineWidth', 1.3, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('%g s 가운데 이동평균 (돌풍)', W.gustSec); %#ok<AGROW>
   end
   plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
-  acBand(a, W, G, t0, M(q));
+  acBand(a, W, G, t0, M(q), D);
   tMarks(a, e, type, t0);
   ylabel(a, lab{q});
   if isempty(H)
@@ -207,7 +207,7 @@ for q = 1:2
 end
 xlabel(ax(2), sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙', '접지')));
 title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (10 m 보정, 기준 방위 %s) — AC 25-7D 평균 %s, 돌풍 %s', num2strNaN(W.hdg, '%.0f°'), ...
-  num2strNaN(W.crossMean, '측풍 %.1f km/h'), num2strNaN(abs(W.gust) / 1.852, '%.1f kt (Gust included)'))));
+  wTxt(D, W.crossMean, '측풍 '), wTxt(D, abs(W.gust), '돌풍 포함 '))));
 title(ax(2), sprintf('평균 구간 %s → %s (%.1f s)', W.from, W.to, W.t1 - W.t0));
 P = pts(e, type); info.wind = struct('point', {}, 'head', {}, 'cross', {});
 for q = 1:size(P, 1)
@@ -217,13 +217,13 @@ end
 info.ac = rmfield(W, {'head', 'cross', 'tg', 'gustSeries'});
 end
 
-function acBand(a, W, G, t0, m)
+function acBand(a, W, G, t0, m, D)
 % AC 25-7D 평균 구간 띠 · 평균 선
 yl = ylim(a); xa = G.t(W.i0) - t0; xb = G.t(W.i1) - t0;
 patch([xa xb xb xa], [yl(1) yl(1) yl(2) yl(2)], [0.63 0.26 0.96], 'FaceAlpha', 0.07, 'EdgeColor', 'none', 'Parent', a, 'HandleVisibility', 'off');
 if isfinite(m)
   plot(a, [xa xb], [m m], '-', 'Color', [0.48 0.12 0.64], 'LineWidth', 2, 'HandleVisibility', 'off');
-  text(xb, m, sprintf('평균 %.1f km/h (%.1f kt) ', m, m / 1.852), 'Parent', a, 'Color', [0.48 0.12 0.64], 'FontSize', 8, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom');
+  text(xb, m, [wTxt(D, m, '평균 ') ' '], 'Parent', a, 'Color', [0.48 0.12 0.64], 'FontSize', 8, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom');
 end
 ylim(a, yl);
 end
@@ -250,12 +250,12 @@ ax = mkAxes(parent, 2, 3);
 % (1) 속도
 a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'GS';
-if isfield(G.v, 'eas'), x = fta_si(G, 'eas'); H(end + 1) = plot(a, t, x(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'EAS'; end
-rot = rotation(G, R, Lf);
+for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); H(end + 1) = plot(a, t, x(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = upper(kk{1}); end, end
+rot = rotation(G, R, Lf, getc(D.cfg, 'vrPitch', 1));
 info.rotation = rot;
 tMarks(a, e, 'to', G.t(R));
-if isfinite(rot.i), plot(a, G.t(rot.i) - G.t(R), spd(G, rot.i), 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(G.t(rot.i) - G.t(R), spd(G, rot.i), sprintf('  Vr %.0f', spd(G, rot.i)), 'Parent', a, 'FontSize', 8); end
-text(G.t(Lf) - G.t(R), spd(G, Lf), sprintf('  Vlof %.0f', spd(G, Lf)), 'Parent', a, 'FontSize', 8);
+if isfinite(rot.i), plot(a, G.t(rot.i) - G.t(R), spd(G, rot.i), 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(G.t(rot.i) - G.t(R), spd(G, rot.i), vLab(G, 'Vr', rot.i), 'Parent', a, 'FontSize', 8); end
+text(G.t(Lf) - G.t(R), spd(G, Lf), vLab(G, 'Vlof', Lf), 'Parent', a, 'FontSize', 8);
 legend(a, H, L, 'Location', 'northwest', 'FontSize', 8); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
 % (2) 피치
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
@@ -344,17 +344,18 @@ info.sinkTd = e.sink;
 % (3) 속도
 a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'GS';
-if isfield(G.v, 'eas'), xx = fta_si(G, 'eas'); H(end + 1) = plot(a, t, xx(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = 'EAS'; end
+for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), xx = fta_si(G, kk{1}); H(end + 1) = plot(a, t, xx(idx) * 3.6, 'LineWidth', 1.4); L{end + 1} = upper(kk{1}); end, end
 tMarks(a, e, 'ld', G.t(Td));
-text(0, spd(G, Td), sprintf('  Vtd %.0f', spd(G, Td)), 'Parent', a, 'FontSize', 8);
+text(0, spd(G, Td), vLab(G, 'Vtd', Td), 'Parent', a, 'FontSize', 8);
 legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8); xlabel(a, '접지 기준 시간 [s]'); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
 % (4) 피치 또는 nz
 a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 if isfield(G.v, 'nz')
   plot(a, t, G.v.nz(idx), 'LineWidth', 1.4); ylabel(a, 'nz [g]');
   w = max(1, Td - sec(G, 0.5)):min(G.N, Td + sec(G, 1)); info.nzPeak = max(G.v.nz(w));
-  title(a, sprintf('수직 하중 – 시간 (접지 최대 %.2f g, 1.7 g 이상 하드랜딩 의심)', info.nzPeak));
-  plot(a, [t(1) t(end)], [1.7 1.7], '--', 'Color', [0.85 0.19 0.15]);
+  nzH = getc(c, 'nzHard', 1.7);                                % 설정의 하드랜딩 의심 기준 (기본 1.7 g)
+  title(a, sprintf('수직 하중 – 시간 (접지 최대 %.2f g, %.2g g 이상 하드랜딩 의심)', info.nzPeak, nzH));
+  plot(a, [t(1) t(end)], [nzH nzH], '--', 'Color', [0.85 0.19 0.15]);
 elseif isfield(G.v, 'pitch')
   plot(a, t, G.v.pitch(idx), 'LineWidth', 1.4); ylabel(a, '피치각 [°]');
   info.pitchTd = G.v.pitch(Td);
@@ -392,7 +393,7 @@ if any(isfinite(W.gustSeries(idx))), H(end + 1) = plot(a, x, W.gustSeries(idx), 
 plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
 if isempty(H), text(0.5, 0.5, '바람 자료 없음', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
 else
-  acBand(a, W, G, t0, W.crossMean);
+  acBand(a, W, G, t0, W.crossMean, D);
   legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8);
 end
 xlabel(a, sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙시작', '접지'))); ylabel(a, '바람 [km/h, 10 m]');
@@ -434,9 +435,10 @@ end
 % =============================================================================
 % 계산 도움
 function [h, name] = height(D, e, type)
-G = D.grid;
+% HTML evtHeight 와 같음: 레이더 고도 (이륙은 설정 toRef 가 radalt 일 때만), 아니면 고도 − 이륙·접지 순간 고도
+G = D.grid; ref = 'radalt'; if isfield(D, 'cfg') && isstruct(D.cfg) && isfield(D.cfg, 'toRef') && ischar(D.cfg.toRef), ref = D.cfg.toRef; end
 if strcmp(type, 'to'), r = e.liftoff.i; else, r = e.touchdown.i; end
-if isfield(G.v, 'radalt'), h = fta_si(G, 'radalt'); name = '레이더 고도'; return; end
+if isfield(G.v, 'radalt') && (~strcmp(type, 'to') || strcmp(ref, 'radalt')), h = fta_si(G, 'radalt'); name = '레이더 고도'; return; end
 for kk = {'alt_msl', 'alt_wgs'}
   if isfield(G.v, kk{1})
     a = fta_si(G, kk{1}); h = a - a(r); name = [sigName(G, kk{1}) ' − 지면']; return;
@@ -445,13 +447,15 @@ end
 h = NaN(G.N, 1); name = '높이 없음';
 end
 
-function r = rotation(G, R, Lf)
-% 회전 시작: 이륙 10 s 전 ~ 이륙 사이에서 피치 속도가 처음 2 °/s 를 넘는 점 (그 뒤 0.5 s 동안 1 °/s 이상)
+function r = rotation(G, R, Lf, vrPitch)
+% 기수 들기 (HTML evSpeeds 와 같은 규칙): 이륙 순간에서 거꾸로, 피치가 활주 앞쪽 절반 중앙값 + vrPitch(기본 1°) 를 처음 넘은 점
 r = struct('i', NaN, 'rate', NaN, 'v', NaN);
-if ~isfield(G.v, 'pitch'), return; end
-q = pitchRate(G); a = max(R, Lf - sec(G, 10)); n = sec(G, 0.5);
-for i = a:Lf
-  if q(i) >= 2 && all(q(i:min(G.N, i + n)) >= 1), r.i = i; break; end
+if ~isfield(G.v, 'pitch') || ~(isfinite(R) && isfinite(Lf)) || Lf <= R, return; end
+p = G.v.pitch; q = pitchRate(G);
+h1 = p(R:max(R, R + floor((Lf - R) / 2))); h1 = h1(isfinite(h1)); if isempty(h1), return; end
+thr = median(h1) + vrPitch;
+for i = Lf:-1:R + 1
+  if isfinite(p(i - 1)) && p(i - 1) <= thr && isfinite(p(i)) && p(i) > thr, r.i = i; break; end
 end
 if isfinite(r.i)
   w = r.i:min(G.N, Lf + sec(G, 1)); r.rate = max(q(w)); r.v = spd(G, r.i);
@@ -460,9 +464,14 @@ end
 
 function q = pitchRate(G), q = deriv(smooth(G.v.pitch, sec(G, 0.3)), G.dt); end
 
-function v = spd(G, i)
-if isfield(G.v, 'eas'), x = fta_si(G, 'eas'); else, x = fta_si(G, 'gs'); end
-v = x(i) * 3.6;
+function [v, nm] = spd(G, i)
+% HTML asSrc 와 같은 순서: CAS → EAS → (대기속도가 없으면) GS
+nm = 'GS';
+for k = {'cas', 'eas'}, if isfield(G.v, k{1}), nm = upper(k{1}); break; end, end
+x = fta_si(G, lower(nm)); v = x(i) * 3.6;
+end
+function s = vLab(G, nm, i)
+[v, src] = spd(G, i); s = sprintf('  %s %.0f%s', nm, v, iff(strcmp(src, 'GS'), ' (GS)', ''));
 end
 
 function d = cumGS(gs, dt, base, idx)
@@ -591,3 +600,9 @@ function s = bestLoc()     % Octave 는 'best' 가 없음
 if exist('OCTAVE_VERSION', 'builtin') > 0, s = 'northeast'; else, s = 'best'; end
 end
 function v = iff(c, a, b), if c, v = a; else, v = b; end, end
+function s = wTxt(D, v, pre)
+% 풍속 글: km/h (분석 기록의 풍속 단위가 m/s 면 m/s 도) — v0.43 부터 kt 는 쓰지 않음
+if ~isfinite(v), s = '-'; return; end
+u = ''; if isfield(D, 'record') && isstruct(D.record) && isfield(D.record, 'criteria') && isstruct(D.record.criteria) && isfield(D.record.criteria, 'windUnit'), u = D.record.criteria.windUnit; end
+if strcmp(u, 'm/s'), s = sprintf('%s%.1f m/s (%.1f km/h)', pre, v / 3.6, v); else, s = sprintf('%s%.1f km/h', pre, v); end
+end

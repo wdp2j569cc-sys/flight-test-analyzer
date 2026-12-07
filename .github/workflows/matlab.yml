@@ -37,6 +37,7 @@ jobs:
           python3 tests/usar_check.py examples/usar_record.json
           python3 tests/usar_check.py examples/weight_record.json
           python3 tests/usar_check.py examples/red_record.json
+          python3 tests/usar_check.py examples/v44_record.json
       - name: 자체 시험 (fta_selftest)
         working-directory: matlab
         run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"

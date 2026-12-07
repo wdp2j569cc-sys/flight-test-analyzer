@@ -94,6 +94,26 @@ check('이중 계통 기록(v0.40, Part 2): HTML 결과와 허용 범위 안 (�
 G2 = Dr.grid; tr = G2.t - G2.t(1);
 check('이중 계통: 합친 EAS 150 s = #1 144 · 250 s = #2 147, 원본 #1·#2 열 따로', [interp1(tr, G2.v.eas, 150) interp1(tr, G2.v.eas, 250) isfield(G2.v, 'c1_eas') isfield(G2.v, 'c2_eas')], [144 147 1 1], 0.05);
 
+% --- 3c) v0.44 기록: 속도 km/h · 풍속 단위 m/s · 레이더 고도 원시 카운트 × 분해능 0.25 (공통 시간축 CSV 는 이미 곱한 값) ----
+D4 = fta_read(fullfile(ex, 'v44_record.json'), 'auto'); C4 = fta_recompute(D4);
+check('v0.44 기록: HTML 결과와 허용 범위 안', double(fta_compare(D4, C4, 'Quiet', true)), 1, 0);
+check('v0.44 기록: USAR 판정 다시 계산이 같음 (km/h 제원)', double(fta_usar(fullfile(ex, 'v44_record.json'), true)), 1, 0);
+same('v0.44 기록: 속도 단위 · 풍속 단위', [D4.record.criteria.speedUnit ' ' D4.record.criteria.windUnit], 'km/h m/s');
+G4 = D4.grid; t4 = G4.t - G4.t(1);
+check('v0.44 기록: 레이더 고도 = 원시 카운트 × 0.25 (130 s 250 m, 다시 곱하지 않음)', interp1(t4, G4.v.radalt, 130), 250, 0.5);
+ok4 = 0; try, fta_read_grid(fullfile(ex, 'v44_grid.csv'), struct('dt', 1)); catch e4, ok4 = double(strcmp(e4.identifier, 'fta:griddt')); end
+check('공통 시간축 CSV 간격이 기록과 다르면 오류 (다른 실행의 파일)', ok4, 1, 0);
+
+vis4 = iff(exist('OCTAVE_VERSION', 'builtin') > 0, 'on', 'off'); n4 = 0; m4 = '';
+for g4 = {'perf', 'wind', 'side'}
+  for ty4 = {'to', 'ld'}
+    try, f4 = figure('Visible', vis4); I4 = fta_draw_graph(f4, D4, g4{1}, ty4{1}, 1); close(f4); n4 = n4 + 1; if strcmp(g4{1}, 'perf') && strcmp(ty4{1}, 'to'), r4 = I4.rotation; end
+    catch e5, m4 = [m4 g4{1} '/' ty4{1} ': ' e5.message ' ']; end %#ok<AGROW>
+  end
+end
+if ~isempty(m4), fprintf('  %s\n', m4); end
+check('v0.44 기록 그림: 성능·바람·측면 × 이륙·착륙 6개 오류 없음 · 기수 들기 = HTML VR 133.2 km/h (CAS 없으면 EAS)', [n4, r4.v], [6, 133.2], 1.5);
+
 % --- 4) 일괄 처리 · 그림 ------------------------------------------------------
 tmp = tempname; mkdir(tmp);
 copyfile(fullfile(ex, 'sample_record.json'), fullfile(tmp, 'a_record.json'));

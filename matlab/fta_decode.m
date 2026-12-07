@@ -42,6 +42,7 @@ for q = 1:numel(cols)
       G.phase = reshape(phases(ix + 1), [], 1);
     otherwise
       k = validKey(c.key);               % MATLAB 필드 이름으로 (예: 'w:tas' → 'w_tas')
+      if isfield(G.v, k), k = sprintf('%s_%d', k, numel(G.keys) + 1); end   % 한글·기호만 다른 열 이름이 같은 필드가 되면 번호를 붙여 따로 둠
       G.keys{end + 1} = k;
       G.v.(k) = a;
       G.unit.(k) = c.unit;

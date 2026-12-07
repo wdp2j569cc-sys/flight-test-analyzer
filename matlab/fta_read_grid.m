@@ -32,7 +32,12 @@ G.time = A{2};
 G.phase = A{3};
 G.N = numel(G.t);
 G.dt = median(diff(G.t(1:min(end, 1000))));
-if isstruct(gridInfo) && isfield(gridInfo, 'dt') && ~isempty(gridInfo.dt), G.dt = gridInfo.dt; end
+if isstruct(gridInfo) && isfield(gridInfo, 'dt') && ~isempty(gridInfo.dt)
+  if isfinite(G.dt) && abs(G.dt - gridInfo.dt) > 0.01 * gridInfo.dt    % 기록과 주기가 다른 CSV (다른 실행의 파일)
+    error('fta:griddt', '공통 시간축 CSV 의 간격 %.4g s 가 분석 기록의 %.4g s 와 다릅니다. 같은 분석에서 내보낸 CSV 를 고르세요: %s', G.dt, gridInfo.dt, gridFile);
+  end
+  G.dt = gridInfo.dt;
+end
 G.hz = round(1 / G.dt);
 
 % 열 이름 → 신호 이름: 분석 기록의 grid.columns 가 있으면 그대로, 없으면 열 이름으로 짐작

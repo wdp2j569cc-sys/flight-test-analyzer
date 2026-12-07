@@ -68,8 +68,13 @@ D.grid = [];
 if strcmpi(gridFile, 'auto')
   [p, n] = fileparts(recordFile);
   base = regexprep(n, '_record$', '');
-  L = dir(fullfile(p, [base '_grid_*Hz.csv']));
+  L = [];
+  if isstruct(D.gridInfo) && isfield(D.gridInfo, 'hz') && isnumeric(D.gridInfo.hz) && ~isempty(D.gridInfo.hz)   % 기록의 주기와 같은 파일 먼저
+    L = dir(fullfile(p, sprintf('%s_grid_%gHz.csv', base, D.gridInfo.hz)));
+  end
+  if isempty(L), L = dir(fullfile(p, [base '_grid_*Hz.csv'])); end
   if isempty(L), L = dir(fullfile(p, [base '_grid*.csv'])); end
+  if numel(L) > 1, warning('fta:manygrid', '공통 시간축 CSV 가 여러 개입니다. %s 를 씁니다 (기록과 주기가 맞는지 확인하세요).', L(1).name); end
   if isempty(L)
     warning('fta:nogrid', '공통 시간축 CSV 를 찾지 못했습니다 (%s_grid_*Hz.csv). 결과만 읽습니다.', base);
     gridFile = '';
