@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.43.0';
+const APP_VERSION = '0.44.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1233,7 +1233,7 @@ function renderMapping() {
     const cls = S.map[fd.key] || gsSum ? '' : need ? 'miss' : fd.group === 'core' && !spare ? 'muted' : 'opt';
     return `<tr class="${cls}"><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
       <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
-      <td>${units}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
+      <td>${units}</td><td class="rescol">${typeof resCell === 'function' ? resCell(fd.key) : ''}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
   $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
@@ -1241,9 +1241,9 @@ function renderMapping() {
     const m = icdMatchStats();
     $('#stanagNote').innerHTML += `<div><b>ICD 사전 사용</b> (${esc(ICD.dict.files.map(x => x.name).join(', ') || '가져온 사전')}): CSV 열 ${m.tot}개 중 ${m.hit}개를 ICD에서 찾아 설명·단위로 판단했습니다. 단위는 ICD 단위를 따릅니다(열 이름에 괄호 단위가 있으면 그것이 먼저). 자세한 것은 왼쪽 <b>ICD 사전</b>.</div>`;
   }
-  $('#mapTable').innerHTML = `<tr><th>항목</th><th>열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>단위</th><th>판단</th><th class="tcol">시간 열</th><th>샘플 · 주기</th></tr>` +
+  $('#mapTable').innerHTML = `<tr><th>항목</th><th>열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>단위</th><th title="값 × 분해능 (원시 카운트일 때, 비우면 그대로)">분해능</th><th>판단</th><th class="tcol">시간 열</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
-    `<tr><th colspan="6">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
+    `<tr><th colspan="7">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
     FIELDS.filter(fd => fd.group === 'extra').map(row).join('');
   mapView();
   renderReady();
@@ -1251,6 +1251,7 @@ function renderMapping() {
   renderPreview();
   if (typeof renderRed === 'function') renderRed();
   if (typeof renderVb === 'function') renderVb();
+  if (typeof renderResList === 'function') renderResList();
 }
 /* 열 지정 보기: 못 찾은 추가 항목 숨김 · 항목별 시간 열 숨김 (체크하면 보임) */
 function mapView() {
@@ -1625,6 +1626,7 @@ function analysisRecord() {
     corr: [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt, wT: isFinite(r.wT) ? +(+r.wT).toFixed(1) : null })),
     steady: TOOL.steady ? TOOL.steady.rows.map(r => ({ t0: r.t0, t1: r.t1, mode: r.mode, mean: Object.fromEntries(TOOL.steady.out.map((k, j) => [k, r.st[j].mean])) })) : null,
     icd: typeof ICD !== 'undefined' && ICD.dict ? { files: ICD.dict.files, params: ICD.dict.list.length, made: ICD.dict.made, scale: !!S.cfg.icdScale } : null,
+    columnRes: typeof resTab === 'function' ? (() => { const used = new Set(Object.keys(S.sig).map(k => S.sig[k] && S.sig[k].col)); const o = {}; for (const [h, k] of Object.entries(resTab())) if ([...used].some(c => c && c.includes(`: ${h} (분해능×`))) o[h] = k; return o; })() : {},
   };
 }
 const CMP_SKIP = ['enc', 'cfgVer', 'modeTable', 'sysTable', 'figPt', 'legendPos', 'yZero', 'rwyAuto', 'timeDisp', 'mapBg', 'mapOpacity', 'rwyWidth', 'tileUrl', 'tileAttr', 'airspaces', 'theme',
@@ -1694,16 +1696,16 @@ async function runAnalysis() {
     for (const fd of FIELDS) {
       const u = unref(S.map[fd.key]); if (!u) continue;
       let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
-      const sc = typeof icdScaleOf === 'function' ? icdScaleOf(S.map[fd.key]) : null;     // ICD LSB·오프셋 → 공학값 → 기준 단위
-      if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `ICD×${+sc[0].toPrecision(6)}${sc[1] ? `+${sc[1]}` : ''}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
+      const sc = typeof colScale === 'function' ? colScale(S.map[fd.key]) : null;     // 열 분해능 · ICD LSB·오프셋 → 공학값 → 기준 단위
+      if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(S.map[fd.key], sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
       plan.push({ key: fd.key, F: u.F, ci: u.ci, tci: timeIdx(u, S.tmap[fd.key]), kind: fd.kind, label: fd.label, unit: fd.unit, conv: cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null });
     }
     for (const r of S.extras) {
       const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
-      const ie = typeof icdFind === 'function' ? icdFind(u.h) : null, sc = typeof icdScaleOf === 'function' ? icdScaleOf(r) : null;
+      const ie = typeof icdFind === 'function' ? icdFind(u.h) : null, sc = typeof colScale === 'function' ? colScale(r) : null;
       const lab = u.h + (ie && ie.d ? ` · ${ie.d.length > 24 ? ie.d.slice(0, 23) + '…' : ie.d}` : '');
       plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: timeIdx(u, ''), kind: ie && ie.e ? 'disc' : 'cont', label: S.files.length > 1 ? `${lab} (${u.F.name})` : lab, unit: ie && ie.u ? ie.u : '',
-        conv: sc ? { k: sc, from: `ICD×${+sc[0].toPrecision(6)}` } : null });
+        conv: sc ? { k: sc, from: scaleTxt(r, sc) } : null });
     }
     if (typeof redPlan === 'function') redPlan(plan, timeIdx);      // 이중 계통: 짝 열 · 선택 신호 (redund.js)
     if (typeof vbPlan === 'function') vbPlan(plan, timeIdx);        // 유효 비트 열 (validity.js)
@@ -3942,6 +3944,12 @@ function init() {
     for (const d of $$('details.fs')) { if (op[d.dataset.fs] !== undefined) d.open = !!op[d.dataset.fs];
       d.addEventListener('toggle', () => { op[d.dataset.fs] = d.open; saveLS('fta.fsOpen', op); }); } }
   $('#mapTable').addEventListener('change', e => {
+    if (e.target.dataset.res !== undefined) {             // 열 분해능 (icd.js)
+      const u = unref(S.map[e.target.dataset.res]); if (!u) return;
+      const v = parseFloat(e.target.value), T = resTab();
+      if (isFinite(v) && v !== 0 && v !== 1) T[u.h] = v; else delete T[u.h];
+      saveRes(); renderMapping(); return;
+    }
     const k = e.target.dataset.map; if (k === undefined) return;
     readMapping();
     setAutoTmap(k);
@@ -3954,6 +3962,23 @@ function init() {
       for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
     } else delete S.guess[k];
     renderMapping();
+  });
+  $('#mapTable').addEventListener('click', e => {
+    const b = e.target.closest('[data-resicd]'); if (!b) return;
+    const u = unref(S.map[b.dataset.resicd]), k = u ? icdResOf(u.h) : NaN; if (!isFinite(k)) return;
+    resTab()[u.h] = k; saveRes(); renderMapping(); msg(`${u.h}: ICD 분해능 ×${+k.toPrecision(6)} 을 넣었습니다. "열 지정 적용 & 분석" 으로 다시 계산하세요.`, 'ok');
+  });
+  $('#btnResIcd').addEventListener('click', () => {
+    const R = resFromIcd();
+    if (R.noDict) { msg('ICD 사전이 없습니다. 왼쪽 "ICD 사전" 에서 먼저 가져오세요.', 'err'); return; }
+    saveRes(); renderMapping();
+    msg(R.n ? `ICD 사전에서 분해능 ${R.n}개 열에 넣음: ${R.list.slice(0, 8).join(', ')}${R.n > 8 ? ' …' : ''}. "열 지정 적용 & 분석" 으로 다시 계산하세요.` : '쓰는 열 중에 ICD 사전에 이름이 같고 LSB·분해능이 1 이 아닌 항목이 없습니다.', R.n ? 'ok' : 'warn');
+  });
+  $('#resList').addEventListener('click', e => {
+    if (e.target.id !== 'btnResClr') return;
+    const used = new Set([...Object.values(S.map), ...S.extras].map(r => unref(r)).filter(Boolean).map(u => u.h)), T = resTab();
+    for (const h of Object.keys(T)) if (used.has(h)) delete T[h];
+    saveRes(); renderMapping(); msg('쓰는 열의 분해능을 모두 지웠습니다.', 'ok');
   });
   $('#btnReguess').addEventListener('click', () => {
     resetMapping(); guessMapping(true); renderMapping();

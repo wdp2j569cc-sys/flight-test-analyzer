@@ -68,6 +68,7 @@
   "app.js|r.item",
   "app.js|r.status",
   "app.js|r[0]",
+  "app.js|resCell(fd.key)",
   "app.js|rows",
   "app.js|rowsK",
   "app.js|rowsK.push(`<tr><td>${k}</td><td class=\"num\">${val}${u ? ' ' + u : ''}</td></tr>`)",

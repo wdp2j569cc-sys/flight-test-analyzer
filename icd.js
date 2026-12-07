@@ -224,6 +224,58 @@ function icdScaleOf(r) {
   const k = isFinite(e.k) && e.k !== 0 ? e.k : 1, o = isFinite(e.o) ? e.o : 0;
   return k === 1 && o === 0 ? null : [k, o];
 }
+/* 열 분해능 (v0.44): 열 이름별 '값 × 분해능' (원시 카운트 → 공학값, 예: 레이더 고도계 0.25).
+ * 사용자가 열 지정 표에 넣거나, ICD 사전에서 열 이름과 같은 항목의 LSB·분해능을 불러옴. 넣은 값이 'ICD LSB·오프셋 적용'(전체)보다 먼저 */
+function resTab() { if (!S.res) { const v = loadLS('fta.mapping', {}).res; S.res = v && typeof v === 'object' ? cleanRes(v) : {}; } return S.res; }
+function cleanRes(o) {
+  const out = {}; let n = 0;
+  for (const [h, v] of Object.entries(o || {})) { const x = +v; if (typeof h === 'string' && h.length <= 200 && isFinite(x) && x !== 0 && Math.abs(x) < 1e9 && n < 500) { out[h] = x; n++; } }
+  return out;
+}
+function resOf(r) { const u = unref(r); if (!u) return NaN; const v = resTab()[u.h]; return isFinite(v) && v !== 0 ? +v : NaN; }
+/* ICD 사전에서 열 이름과 같은 항목(괄호 단위·기호만 다른 것까지)의 LSB·분해능. 없거나 1 이면 NaN */
+function icdResOf(h) {
+  const r = icdFindEx(h); if (!r || !r.exact) return NaN;
+  const k = +r.e.k; return isFinite(k) && k !== 0 && k !== 1 ? k : NaN;
+}
+/* 열의 [배율, 오프셋]: 열 분해능 → 없으면 ICD 전체 적용 */
+function colScale(r) {
+  const k = resOf(r);
+  if (isFinite(k)) { const e = S.cfg.icdScale ? icdOfRef(r) : null; return [k, e && isFinite(e.o) ? e.o : 0]; }
+  return icdScaleOf(r);
+}
+const scaleTxt = (r, sc) => `${isFinite(resOf(r)) ? '분해능' : 'ICD'}×${+sc[0].toPrecision(6)}${sc[1] ? `+${sc[1]}` : ''}`;
+/* 표본(파일 앞부분) 값 범위 · 소수 있는지 — 이미 공학값인 열에 분해능을 넣는 실수 알림 */
+function resSample(r) {
+  const u = unref(r); if (!u) return null;
+  let lo = Infinity, hi = -Infinity, frac = false, n = 0;
+  for (const row of u.F.sample || []) { const x = parseFloat(row[u.ci]); if (!isFinite(x)) continue; n++; if (x < lo) lo = x; if (x > hi) hi = x; if (!frac && Math.abs(x - Math.round(x)) > 1e-9) frac = true; }
+  return n ? { lo, hi, frac, n } : null;
+}
+function resCell(key) {
+  const r = S.map[key], u = unref(r); if (!u) return '<span class="muted">-</span>';
+  const k = resOf(r), ik = ICD.idx ? icdResOf(u.h) : NaN, sm = isFinite(k) ? resSample(r) : null;
+  const btn = isFinite(ik) && ik !== k ? ` <button class="btn sub mini" data-resicd="${key}" title="ICD 사전의 같은 이름 항목 LSB·분해능">ICD ${+ik.toPrecision(6)}</button>` : '';
+  const note = sm ? `<div class="hint"${sm.frac ? ' style="color:var(--warn)"' : ''}>${sm.frac ? '값에 소수가 있음 — 이미 공학값이면 비우세요 · ' : ''}표본 ${+sm.lo.toPrecision(6)}~${+sm.hi.toPrecision(6)} → ${+(sm.lo * k).toPrecision(6)}~${+(sm.hi * k).toPrecision(6)}</div>` : '';
+  return `<input type="number" step="any" class="res" data-res="${key}" value="${isFinite(k) ? k : ''}" placeholder="1" title="값 × 분해능 (원시 카운트일 때). 비우면 그대로">${btn}${note}`;
+}
+/* 쓰는 열(지정 · 추가)에서 ICD 분해능 모두 불러오기 */
+function resFromIcd() {
+  if (!ICD.idx) return { n: 0, list: [], noDict: true };
+  const T = resTab(), list = [], seen = new Set();
+  for (const r of [...Object.values(S.map), ...S.extras]) {
+    const u = unref(r); if (!u || seen.has(u.h)) continue; seen.add(u.h);
+    const k = icdResOf(u.h); if (isFinite(k)) { T[u.h] = k; list.push(`${u.h} ×${+k.toPrecision(6)}`); }
+  }
+  return { n: list.length, list };
+}
+function saveRes() { const m = loadLS('fta.mapping', {}); m.res = cleanRes(resTab()); saveLS('fta.mapping', m); }
+function renderResList() {
+  const el = $('#resList'); if (!el) return;
+  const used = new Set([...Object.values(S.map), ...S.extras].map(r => unref(r)).filter(Boolean).map(u => u.h));
+  const E = Object.entries(resTab()).filter(([h]) => used.has(h));
+  el.innerHTML = E.length ? `분해능 적용 열: ${E.map(([h, k]) => `<b>${esc(h)}</b> ×${esc(String(+k.toPrecision(6)))}`).join(' · ')} <button class="btn sub mini" id="btnResClr">모두 지우기</button>` : '';
+}
 function icdDescLabel(h) { const e = icdFind(h); return e && e.d ? e.d : ''; }
 
 /* ---------- 저장 (IndexedDB: 크기 제한이 넉넉함) ---------- */
