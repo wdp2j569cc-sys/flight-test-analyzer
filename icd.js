@@ -62,13 +62,23 @@ function icdClassify(t) {
 }
 
 /* 표 머리줄 찾기 (v0.44.2): 시트·CSV 위에 제목 줄이 있으면 첫 줄이 머리줄이 아님 → 앞 30줄 중 역할(이름·단위·분해능 …)이 가장 많이 맞는 줄 */
+function icdHeadScore(row) {
+  const cols = (row || []).map(v => v === null || v === undefined ? '' : String(v).trim()).filter(Boolean);
+  if (cols.length < 2 || cols.some(c => NUM_RE.test(c))) return 0;                     // 숫자가 든 줄은 머리줄이 아님
+  const R = icdAssign(cols, ICD_ROLES), E = icdAssign(cols, ICD_EROLES);
+  return Math.max(Object.keys(R).length + (R.name || R.id ? 2 : 0), E.ref && E.val && E.txt ? 5 : 0);
+}
+/* 첫 줄이 기본. 다른 줄이 분명히(2점 넘게) 더 맞을 때만 그 줄 (열거값 표의 자료 줄 'No'·'Name' 같은 값에 속지 않게) */
 function icdHeaderRow(rows2d) {
-  let best = 0, bs = -1;
-  for (let i = 0; i < Math.min(30, rows2d.length - 1); i++) {
-    const cols = (rows2d[i] || []).map(v => v === null || v === undefined ? '' : String(v).trim()), R = icdAssign(cols.filter(Boolean), ICD_ROLES);
-    const sc = Object.keys(R).length + (R.name || R.id ? 2 : 0);
-    if (sc > bs) { bs = sc; best = i; }
-  }
+  const s0 = icdHeadScore(rows2d[0]); let best = 0, bs = s0;
+  for (let i = 1; i < Math.min(30, rows2d.length - 1); i++) { const sc = icdHeadScore(rows2d[i]); if (sc > bs) { bs = sc; best = i; } }
+  return bs >= s0 + 2 ? best : 0;
+}
+/* CSV 구분자: 머리줄 점수가 가장 높은 구분자 (같으면 첫 줄로 판단한 것) — 소수점 쉼표 · 설명 안 쉼표에 속지 않게 */
+function icdDelim(lines) {
+  const top = lines.slice(0, 30), d0 = delimOf(lines[0]);
+  let best = d0, bs = -1;
+  for (const d of [d0, ',', ';', '\t', '|']) { const rows = top.map(l => splitQuoted(l, d)); const sc = icdHeadScore(rows[icdHeaderRow(rows)]); if (sc > bs) { bs = sc; best = d; } }
   return best;
 }
 function icdTableFrom2d(name, file, rows2d) {
@@ -137,7 +147,7 @@ async function icdOpen(fileList) {
         if (text.includes('�') && (S.cfg.enc || 'utf-8') === 'utf-8') text = new TextDecoder('euc-kr').decode(buf);   // 한글 Access 내보내기는 흔히 EUC-KR
         const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
         if (!lines.length) continue;
-        const d = delimOf(lines.slice(0, 30).join('\n'));                 // 위에 제목 줄이 있어도 구분자는 여러 줄로 판단
+        const d = icdDelim(lines);
         const t = icdTableFrom2d(file.name.replace(/\.[^.]+$/, ''), file.name, lines.map(l => splitQuoted(l, d).map(s => s.trim())));
         icdClassify(t); ICD.tables.push(t);
         ICD.files.push({ name: file.name, size: file.size, sha, kind: 'csv', ms: Math.round(performance.now() - t0) });
@@ -245,20 +255,24 @@ function icdScaleOf(r) {
 function resTab() { if (!S.res) { const v = loadLS('fta.mapping', {}).res; S.res = v && typeof v === 'object' ? cleanRes(v) : {}; } return S.res; }
 function cleanRes(o) {
   const out = {}; let n = 0;
-  for (const [h, v] of Object.entries(o || {})) { const x = +v; if (typeof h === 'string' && h.length <= 200 && isFinite(x) && x !== 0 && Math.abs(x) < 1e9 && n < 500) { out[h] = x; n++; } }
+  for (const [h, v] of Object.entries(o || {})) { const x = +v; if (typeof h === 'string' && h.length <= 200 && isFinite(x) && x !== 0 && Math.abs(x) < 1e9 && n < 5000) { out[h] = x; n++; } }
   return out;
 }
 function resOf(r) { const u = unref(r); if (!u) return NaN; const v = resTab()[u.h]; return isFinite(v) && v !== 0 ? +v : NaN; }
 /* ICD 사전에서 열 이름과 같은 항목(괄호 단위·기호만 다른 것까지)의 LSB·분해능. 없거나 1 이면 NaN */
-function icdResOf(h) {
-  const L = ICD.all && ICD.all.get(icdKey(h)); if (!L) return NaN;           // 열 이름 = ICD Field Name (대소문자·괄호 단위·기호만 다른 것까지)
-  const e = L.find(x => isFinite(x.k) && x.k !== 0); if (!e) return NaN;   // 같은 이름이 여러 메시지에 있으면 분해능이 있는 첫 항목
-  return e.k !== 1 ? +e.k : NaN;
+function icdResAll(h) {                                                    // 같은 이름 항목들의 서로 다른 분해능 [{k, m}] (여러 메시지)
+  const L = ICD.all && ICD.all.get(icdKey(h)); if (!L) return null;        // 열 이름 = ICD Field Name (대소문자·괄호 단위·기호만 다른 것까지)
+  const out = [];
+  for (const x of L) if (isFinite(x.k) && x.k !== 0 && !out.some(y => y.k === +x.k)) out.push({ k: +x.k, m: x.m || x.src || '' });
+  return out;
+}
+function icdResOf(h) {                                                      // 하나로 정해질 때만 (메시지마다 다르면 NaN — 직접 고름)
+  const A = icdResAll(h); return A && A.length === 1 && A[0].k !== 1 ? A[0].k : NaN;
 }
 /* 열의 [배율, 오프셋]: 열 분해능 → 없으면 ICD 전체 적용 */
 function colScale(r) {
   const k = resOf(r);
-  if (isFinite(k)) { const e = S.cfg.icdScale ? icdOfRef(r) : null; return [k, e && isFinite(e.o) ? e.o : 0]; }
+  if (isFinite(k)) { const u = unref(r), L = S.cfg.icdScale && ICD.all ? ICD.all.get(icdKey(u.h)) : null, e = L && L.find(x => isFinite(x.o)); return [k, e ? e.o : 0]; }
   return icdScaleOf(r);
 }
 const scaleTxt = (r, sc) => `${isFinite(resOf(r)) ? '분해능' : 'ICD'}×${+sc[0].toPrecision(6)}${sc[1] ? `+${sc[1]}` : ''}`;
@@ -271,22 +285,24 @@ function resSample(r) {
 }
 function resCell(key) {
   const r = S.map[key], u = unref(r); if (!u) return '<span class="muted">-</span>';
-  const k = resOf(r), ik = ICD.idx ? icdResOf(u.h) : NaN, sm = isFinite(k) ? resSample(r) : null;
-  const btn = isFinite(ik) && ik !== k ? ` <button class="btn sub mini" data-resicd="${key}" title="ICD 사전의 같은 이름 항목 LSB·분해능">ICD ${+ik.toPrecision(6)}</button>` : '';
+  const k = resOf(r), A = ICD.idx ? icdResAll(u.h) || [] : [], sm = isFinite(k) ? resSample(r) : null, many = A.length > 1;
+  const btn = A.filter(x => x.k !== 1 && x.k !== k).map(x => ` <button class="btn sub mini" data-resicd="${key}" data-k="${x.k}" title="ICD 사전의 같은 이름 항목 LSB·분해능${many ? ' (메시지마다 다름 — 이 열에 맞는 것을 고르세요)' : ''}">ICD ${+x.k.toPrecision(6)}${many && x.m ? ` (${esc(String(x.m).slice(0, 12))})` : ''}</button>`).join('') + (many ? '<div class="hint" style="color:var(--warn)">ICD 분해능이 메시지마다 다름</div>' : '');
   const note = sm ? `<div class="hint"${sm.frac ? ' style="color:var(--warn)"' : ''}>${sm.frac ? '값에 소수가 있음 — 이미 공학값이면 비우세요 · ' : ''}표본 ${+sm.lo.toPrecision(6)}~${+sm.hi.toPrecision(6)} → ${+(sm.lo * k).toPrecision(6)}~${+(sm.hi * k).toPrecision(6)}</div>` : '';
   return `<input type="number" step="any" class="res" data-res="${key}" value="${isFinite(k) ? k : ''}" placeholder="1" title="값 × 분해능 (원시 카운트일 때). 비우면 그대로">${btn}${note}`;
 }
 /* 쓰는 열(지정 · 추가)에서 ICD 분해능 모두 불러오기 */
 function resFromIcd() {
   if (!ICD.idx) return { n: 0, list: [], noDict: true };
-  const T = resTab(), list = [], seen = new Set(), miss = [], one = [];
+  const T = resTab(), list = [], seen = new Set(), miss = [], one = [], conf = [];
   for (const F of S.files) for (const h of F.headers) {                    // 파일의 모든 열 (열 지정·추가 여부와 상관없이)
     if (seen.has(h) || h === F.tcol) continue; seen.add(h);
     const L = ICD.all && ICD.all.get(icdKey(h));
     if (!L) { miss.push(h); continue; }
+    const A = icdResAll(h);
+    if (A.length > 1) { conf.push(`${h} (${A.map(x => +x.k.toPrecision(6)).join('/')})`); continue; }   // 메시지마다 다르면 넣지 않음
     const k = icdResOf(h); if (isFinite(k)) { T[h] = k; list.push(`${h} ×${+k.toPrecision(6)}`); } else one.push(h);
   }
-  return { n: list.length, list, miss, one, cols: seen.size };
+  return { n: list.length, list, miss, one, conf, cols: seen.size };
 }
 function saveRes() { const m = loadLS('fta.mapping', {}); m.res = cleanRes(resTab()); saveLS('fta.mapping', m); }
 function renderResList() {
@@ -319,7 +335,7 @@ async function icdRestore() {
   if (d && d.list && !(d.ver >= 2)) icdMsg('저장된 ICD 사전은 예전 방식으로 만든 것입니다. "Field Name" 열을 이름으로 쓰려면 ICD 파일(Access·Excel·CSV)을 다시 가져오세요 (v0.44.2).', 'warn');
 }
 async function icdClear() {
-  ICD.dict = null; ICD.idx = null; ICD.tables = []; ICD.files = [];
+  ICD.dict = null; ICD.idx = null; ICD.all = null; ICD.tables = []; ICD.files = [];
   await idbPut('icd', null);
   icdApplyToApp(); icdMsg('ICD 사전을 지웠습니다.');
 }

@@ -314,7 +314,7 @@ document.addEventListener('input', e => { const k = e.target && e.target.dataset
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
   if (k === 'windUnit') {           // 풍속 단위: 측풍 상한 값도 같이 바꿈 (같은 바람 세기로)
     const old = S.cfg.windUnit, v = e.target.value === 'ms' ? 'ms' : 'kmh';
-    if (old !== v && +S.cfg.accXwind > 0) { S.cfg.accXwind = +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(2); const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
+    if (old !== v && +S.cfg.accXwind > 0) { S.cfg.accXwind = +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(v === 'ms' ? 4 : 2);   /* m/s 는 4자리 → 되돌려도 같은 km/h */ const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
     S.cfg.windUnit = v; saveLS('fta.cfg', S.cfg); windUnitLabels();
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }

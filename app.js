@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.44.2';
+const APP_VERSION = '0.44.3';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -72,7 +72,7 @@ function cleanCfg(c0) {
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
   for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);
-  c.hdgVar = Math.max(-180, Math.min(180, c.hdgVar));
+  c.hdgVar = 0;                                   // 기수 방위는 진북 기준 (v0.44.1 칸 숨김, v0.44.3 예전 값도 0)
   if (c0 && typeof c0 === 'object' && c0.acSpdKmh === undefined)        // v0.42 이전 설정: 기체 제원 속도가 kt → km/h
     for (const k of ['acVs0', 'acVs1', 'acVmc', 'acVref']) if (c[k] > 0) c[k] = +(c[k] * 1.852).toFixed(1);
   c.acSpdKmh = true;
@@ -126,6 +126,7 @@ function loadLS(k, d) { try { return JSON.parse(LS.getItem(k)) || d; } catch (e)
 function saveLS(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} }   // LS: vault.js (민감 항목은 암호화 보관)
 /* 잠금을 푼 뒤 저장된 설정을 다시 읽음 (처음 읽을 때는 잠겨 있어 기본값) */
 function loadState() {
+  S.res = null;                                   // 열 분해능: 잠금 풀린 뒤 저장값에서 다시 읽음
   Object.assign(S, { cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))), modeNames: loadLS('fta.modeNames', {}),
     panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null) });
 }
@@ -1304,6 +1305,7 @@ function readMapping() {
     map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
     tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
     units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
+    res: typeof resTab === 'function' ? cleanRes(resTab()) : prev.res,          // 열 분해능 (icd.js) — 빠뜨리면 다시 열 때 사라짐
     extras: S.extras.map(name),
     map2: Object.fromEntries(Object.entries(S.red2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
     mapv: Object.fromEntries(Object.entries(S.val2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
@@ -1366,7 +1368,7 @@ async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
   if (p.cfg) S.cfg = cleanCfg(Object.assign(migrateCfg(p.cfg), { enc: S.cfg.enc }));
   saveLS('fta.cfg', S.cfg);
-  if (p.mapping) saveLS('fta.mapping', p.mapping);
+  if (p.mapping) { saveLS('fta.mapping', p.mapping); S.res = null; }      // 열 분해능은 프로필 값으로 다시 읽음
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
   const strObj = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).map(([k, v]) => [String(k), typeof v === 'number' ? v : String(v ?? '').replace(/[<>&"]/g, '').slice(0, 60)]));
   const lr = o => ({ L: (Array.isArray(o && o.L) ? o.L : []).map(String), R: (Array.isArray(o && o.R) ? o.R : []).map(String), ra: o && o.ra ? 1 : 0 });   // 축 칩 {L:[], R:[]}
@@ -3861,7 +3863,7 @@ function leaveSample() {
   const sn = S.sampleSnap; if (!sn) return false;
   for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) LS.removeItem(k); else LS.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
   try { LS.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
-  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null;
+  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null; S.res = null;
   const had = S.files.some(F => F.isSample);
   S.files = S.files.filter(F => !F.isSample); if (had) resetMapping();
   cfgToUI(); return true;
@@ -3969,7 +3971,7 @@ function init() {
   });
   $('#mapTable').addEventListener('click', e => {
     const b = e.target.closest('[data-resicd]'); if (!b) return;
-    const u = unref(S.map[b.dataset.resicd]), k = u ? icdResOf(u.h) : NaN; if (!isFinite(k)) return;
+    const u = unref(S.map[b.dataset.resicd]), k = parseFloat(b.dataset.k); if (!u || !ICD.idx || !isFinite(k) || !(icdResAll(u.h) || []).some(x => x.k === k)) { renderMapping(); return; }
     resTab()[u.h] = k; saveRes(); renderMapping(); msg(`${u.h}: ICD 분해능 ×${+k.toPrecision(6)} 을 넣었습니다. "열 지정 적용 & 분석" 으로 다시 계산하세요.`, 'ok');
   });
   $('#btnResIcd').addEventListener('click', () => {
@@ -3977,7 +3979,7 @@ function init() {
     if (R.noDict) { msg('ICD 사전이 없습니다. 왼쪽 "ICD 사전" 에서 먼저 가져오세요.', 'err'); return; }
     saveRes(); renderMapping();
     const P = (ICD.dict.tables || []).filter(t => t.use === 'param' && t.roles), nmCol = [...new Set(P.map(t => t.roles.name || t.roles.id).filter(Boolean))].join('·') || '없음', kCol = [...new Set(P.map(t => t.roles.k).filter(Boolean))].join('·') || '없음';
-    const why = `CSV 열 ${R.cols}개 중 ICD 이름과 같은 열 ${R.cols - R.miss.length}개 (ICD 이름 열: ${nmCol}, 분해능 열: ${kCol})${R.one.length ? ` · 분해능이 없거나 1 인 열 ${R.one.length}개` : ''}${R.miss.length ? ` · ICD 에 없는 열 ${R.miss.length}개 (예: ${R.miss.slice(0, 4).join(', ')})` : ''}`;
+    const why = `CSV 열 ${R.cols}개 중 ICD 이름과 같은 열 ${R.cols - R.miss.length}개 (ICD 이름 열: ${nmCol}, 분해능 열: ${kCol})${R.one.length ? ` · 분해능이 없거나 1 인 열 ${R.one.length}개` : ''}${R.conf.length ? ` · 메시지마다 분해능이 달라 넣지 않은 열 ${R.conf.length}개 (${R.conf.slice(0, 3).join(', ')} — 줄의 ICD 단추로 고르세요)` : ''}${R.miss.length ? ` · ICD 에 없는 열 ${R.miss.length}개 (예: ${R.miss.slice(0, 4).join(', ')})` : ''}`;
     msg(R.n ? `ICD 사전에서 분해능 ${R.n}개 열에 넣음: ${R.list.slice(0, 6).join(', ')}${R.n > 6 ? ' …' : ''}. ${why}. "열 지정 적용 & 분석" 으로 다시 계산하세요.` : `분해능을 넣은 열이 없습니다. ${why}. ICD 이름 열·분해능 열이 틀리면 왼쪽 'ICD 사전 → 표 구성 → 열 바꾸기' 에서 고치세요.`, R.n ? 'ok' : 'warn');
   });
   $('#resList').addEventListener('click', e => {
