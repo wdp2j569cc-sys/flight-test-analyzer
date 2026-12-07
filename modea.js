@@ -264,6 +264,7 @@ function verdictRows() {
       row(nm, e, '착륙 지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', e.rollTrunc ? 'warn' : vdUpper(e.rollGS, U.rollU, +c.accLdRoll), e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)');
     }
     wtRow(R, nm, e);
+    if (typeof attRows === 'function') attRows(row, nm, e);          // 이착륙 자세 · 크랩각 (limits.js)
     row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', vdUpper(cr, NaN, +c.accCross), '합격 기준 (설정)');
     const xw = vdXwind(e);
     if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');
@@ -272,6 +273,7 @@ function verdictRows() {
         lim: isFinite(ULim.xw.v) ? `≥ ${ULim.xw.v} (${ULim.xw.txt})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',
         basis: isFinite(ULim.xw.v) ? (xk >= ULim.xw.v ? 'USAR 233(a) — 이 시험으로 0.2 VS0 측풍 실증' : 'USAR 233(a) — 측풍이 0.2 VS0 보다 약해 실증 자료로는 못 씀 (부적합 아님)') : 'USAR 233(a)' }); }
   }
+  if (typeof excRows === 'function') excRows(R);                    // 한계 초과 (limits.js)
   const Q = S.quality;
   if (Q) R.push({ ev: '자료', type: '', idx: -1, item: '데이터 품질', val: `경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, U: null, unit: '', lim: '경고 0',
     st: Q.summary.warn ? 'warn' : 'ok', basis: '품질 · 분석 정보 탭 (경고가 있으면 결과 신뢰성 확인)' });
@@ -306,8 +308,8 @@ function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; renderTest
 document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.ti; if (!k) return;
   testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); });
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
-  if (/^(acc|ac[A-Z]|critSet|sinkUsar|vrPitch|apprWin)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원: 분석을 다시 돌리지 않고 바로 반영
-    const v = e.target.value; S.cfg[k] = typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : v);
+  if (/^(acc|ac[A-Z]|critSet|sinkUsar|vrPitch|apprWin|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
+    const v = e.target.value; S.cfg[k] = k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
     saveLS('fta.cfg', S.cfg);
   }
@@ -317,7 +319,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     saveLS('fta.cfg', S.cfg);
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|critSet|vrPitch|apprWin|sink|nzHard|tdBox|gsAim|wind|gust)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); }, 60); });
+  if (/^(acc|ac[A-Z]|critSet|vrPitch|apprWin|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const go = t.closest('[data-vdgo]');

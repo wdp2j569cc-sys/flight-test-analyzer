@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.41.0';
+const APP_VERSION = '0.42.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -37,7 +37,9 @@ const DEF_CFG = {
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, rwyAuto: true, legendPos: 'tr', yZero: true, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
   accToRoll: 0, accLdRoll: 0, accCross: 0, accBounce: 0, accXwind: 0, accRule: 'guard',   // 합격 기준 (0 = 기준 없음, v0.33)
   critSet: 'usar', acEng: 'single', acMtow: 0, acMlw: 0, acWingS: 0, acVs0: 0, acVs1: 0, acVmc: 0, acVref: 0, acDh: 0, acBaseW: 0, redRule: '',
-  valAct: 'drop', valOk: '', frzSec: 5, frzAct: 'mark',   // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41)
+  valAct: 'drop', valOk: '', frzSec: 5, frzAct: 'mark',
+  hdgVar: 0, loPitchMax: '', loRollMax: '', tdPitchMin: '', tdPitchMax: '', tdRollMax: '', tdCrabMax: '', excTable: '',   // 기수 방위 보정(자편각 °, 동 +) · 이착륙 자세 기준(°, 빈칸 = 없음) · 한계 초과 목록 (v0.42)
+    // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41)
     // 기준 세트 · 기체 제원 (v0.38, 0 = 입력 안 함, 속도 kt CAS)
   sinkUsar: 2.13, vrPitch: 1, apprWin: 5,          // USAR 473(d) 설계 제한 강하속도(m/s, 7 ft/s) · 기수 들기 = 활주 피치 + °· 접근 속도 최소를 보는 시간(s)
   windH: 10, windAdsH: 2, gustSec: 3,               // 바람 (AC 25-7D 9.5.2.3, v0.35): 풍속계 높이(m) · 기체 대기자료 센서의 지상 높이(m) · 돌풍 가운데 이동평균(s)
@@ -62,12 +64,14 @@ function cleanCfg(c0) {
   for (const [k, d] of Object.entries(DEF_CFG)) {
     if (typeof d === 'number') c[k] = num(c[k], d);
     else if (typeof d === 'boolean') c[k] = !!c[k];
-    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, k === 'redRule' || k === 'valOk' ? 2000 : 500);
+    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, k === 'redRule' || k === 'valOk' ? 2000 : k === 'excTable' ? 4000 : 500);
   }
   for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
   { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
+  for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);
+  c.hdgVar = Math.max(-180, Math.min(180, c.hdgVar));
   clampWind(c);
   for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
@@ -1588,14 +1592,15 @@ function resultsSummary() {
     signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
     positionFill: S.posFill ? { method: S.posFill.src ? (S.posFill.src === 'ne' ? '북·동 속도 적분' : 'GS × 방위 적분') + ' + 위치 맞춤' : '3차 에르미트', integrated: S.posFill.dr, hermite: S.posFill.hermite } : null,
     takeoffs: S.ev.TO.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
-      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: acWindRec(e), speeds: spRec(e) })),
+      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e), speeds: spRec(e) })),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
     redundancy: typeof redRecord === 'function' ? redRecord() : null,
     ...(typeof vbRecord === 'function' && vbRecord() ? { dataValidity: vbRecord() } : {}),
+    ...(typeof excRecord === 'function' && excRecord() ? { exceedances: excRecord() } : {}),
   };
 }
 function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
@@ -3072,6 +3077,7 @@ function renderEvt() {
       kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
       for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
+    if (typeof attSec === 'function') attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), L = usarLims();
       sec(`속도 (kt, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · 교정 전)`);
       kv(`기수 들기 VR (USAR 51(a)${isFinite(L.vr.v) ? ' ≥ ' + L.vr.v : ''})`, S.sig.pitch ? (isFinite(sp.vr) ? `${f(sp.vr, 1)} · ${fmtT(sp.tR)} (피치 +${c.vrPitch}°)` : '피치가 안 들려 못 찾음') : '피치각 열 없음', 'kt');
@@ -3110,6 +3116,7 @@ function renderEvt() {
       kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
       for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
+    if (typeof attSec === 'function') attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), dc = dirCtl(e);
       sec(`속도 (kt, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · 교정 전)`);
       kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'kt');

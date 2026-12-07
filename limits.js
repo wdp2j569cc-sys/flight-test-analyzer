@@ -1,0 +1,142 @@
+'use strict';
+/* ==================== 이착륙 자세 · 크랩각 · 한계 초과 — v0.42 ====================
+ * ① 자세: 이륙 순간(바퀴가 떨어진 때)과 접지 순간의 피치·롤·기수 방위, 지면 궤적 방향(GS 북·동 성분 → 없으면 위경도 ±1 s 이동)
+ *    크랩각 = 기수 방위 − 궤적 방향, 기수 − 활주로 방향, 궤적 − 활주로 방향 (°, 오른쪽 +)
+ *    기수 방위는 '기수 방위 보정' (자편각, 동쪽 +) 을 더해 진북 기준으로 봄. 활주로 방향 = 등록 활주로를 진행 방향으로
+ *    판정(설정한 것만): 이륙 피치 ≤ loPitchMax · |롤| ≤ loRollMax, 접지 피치 tdPitchMin ~ tdPitchMax · |롤| ≤ tdRollMax · |크랩각| ≤ tdCrabMax
+ * ② 한계 초과: 설정 '한계 초과 목록' 한 줄 = "항목, 최소, 최대, 지속 s, 구간(전체/공중/지상), 판정(부적합/주의)"
+ *    항목 = 열 지정 항목 이름(대기속도 EAS, 하중계수 …) 또는 키(eas, nz …). 공통 시간축 값이 최소보다 작거나 최대보다 큰 구간이
+ *    지속 시간 이상이면 1회. 판정 요약에 줄마다 횟수·최대 넘은 값·처음 시각 */
+const ang180 = d => isFinite(d) ? ((d % 360) + 540) % 360 - 180 : NaN;
+const ang360 = d => isFinite(d) ? ((d % 360) + 360) % 360 : NaN;
+const optNum = v => { const s = String(v ?? '').trim(); if (s === '') return NaN; const x = +s; return isFinite(x) ? x : NaN; };
+/* 지면 궤적 방향 (°, 진북) */
+function trackAt(t) {
+  if (S.sig.gs_n && S.sig.gs_e) { const n = sigAt('gs_n', t), e = sigAt('gs_e', t); if (isFinite(n) && isFinite(e) && Math.hypot(n, e) > 5) return ang360(Math.atan2(e, n) * 180 / Math.PI); }
+  if (!S.sig.lat || !S.sig.lon) return NaN;
+  const la0 = sigAt('lat', t - 1), lo0 = sigAt('lon', t - 1), la1 = sigAt('lat', t + 1), lo1 = sigAt('lon', t + 1);
+  if (![la0, lo0, la1, lo1].every(isFinite)) return NaN;
+  const dy = (la1 - la0) * 111320, dx = (lo1 - lo0) * 111320 * Math.cos((la0 + la1) / 2 * Math.PI / 180);
+  return Math.hypot(dx, dy) > 5 ? ang360(Math.atan2(dx, dy) * 180 / Math.PI) : NaN;
+}
+/* 구간 [i0, i1] 공통 시간축에서 |값| 최대 (부호 그대로 돌려줌) */
+function gridAbsMax(key, i0, i1) {
+  const V = S.grid && S.grid.v[key]; if (!V || !(i1 >= i0) || i0 < 0) return { v: NaN, t: NaN };
+  let m = NaN, it = -1; for (let i = i0; i <= Math.min(i1, S.grid.N - 1); i++) { const y = V[i]; if (isFinite(y) && !(Math.abs(y) <= Math.abs(m))) { m = y; it = i; } }
+  return { v: m, t: it >= 0 ? S.grid.t[it] : NaN };
+}
+function evAttitude(e) {
+  if (e._att && e._att.g === S.grid && e._att.var === S.cfg.hdgVar) return e._att;
+  const P = e.type === 'to' ? e.pts.L : e.pts.D, t = P ? P.t : NaN, G = e.rwy;
+  const hdg = S.sig.hdg ? ang360(sigAt('hdg', t) + (+S.cfg.hdgVar || 0)) : NaN, trk = trackAt(t);
+  const rwy = G && isFinite(G.hdg) ? ang360(e.dir === -1 ? G.hdg + 180 : G.hdg) : NaN;
+  const a = { g: S.grid, var: S.cfg.hdgVar, t, pitch: S.sig.pitch ? sigAt('pitch', t) : NaN, roll: S.sig.roll ? sigAt('roll', t) : NaN, hdg, trk, rwy,
+    crab: ang180(hdg - trk), hdgRwy: ang180(hdg - rwy), trkRwy: ang180(trk - rwy) };
+  if (e.type === 'to') {
+    const c = e.C > 0 ? e.C : e.L + Math.round(5 / S.grid.dt);
+    a.maxPitch = gridAbsMax('pitch', e.L, c); a.maxRoll = gridAbsMax('roll', e.R, c);
+  } else {
+    a.maxRoll = gridAbsMax('roll', e.A > 0 ? e.A : Math.max(0, e.D - Math.round(10 / S.grid.dt)), e.D);
+  }
+  return (e._att = a);
+}
+const degTxt = v => isFinite(v) ? `${v > 0 ? '+' : ''}${f(v, 1)}°` : '-';
+/* 판정 요약 줄 (verdictRows 의 row) */
+function attRows(row, nm, e) {
+  const a = evAttitude(e), c = S.cfg, has = k => !!S.sig[k];
+  const up = (v, lim) => isFinite(lim) ? (isFinite(v) ? (v <= lim ? 'ok' : 'bad') : 'na') : 'na';
+  if (e.type === 'to') {
+    const L = optNum(c.loPitchMax), Lr = optNum(c.loRollMax);
+    if (has('pitch')) row(nm, e, '이륙 순간 피치각', a.pitch, NaN, '°', isFinite(L) ? `≤ ${L}°` : '-', up(a.pitch, L), `꼬리 닿음 여유 (설정) · 이륙~이륙완료 최대 ${degTxt(a.maxPitch.v)}`);
+    if (has('roll')) row(nm, e, '이륙 순간 롤각 (절대값)', Math.abs(a.roll), NaN, '°', isFinite(Lr) ? `≤ ${Lr}°` : '-', up(Math.abs(a.roll), Lr), `날개끝 여유 (설정) · 활주~이륙완료 최대 ${degTxt(a.maxRoll.v)}`);
+    return;
+  }
+  const lo = optNum(c.tdPitchMin), hi = optNum(c.tdPitchMax), Rr = optNum(c.tdRollMax), Cr = optNum(c.tdCrabMax);
+  if (has('pitch')) {
+    const st = !isFinite(a.pitch) || (!isFinite(lo) && !isFinite(hi)) ? 'na' : (isFinite(lo) && a.pitch < lo) || (isFinite(hi) && a.pitch > hi) ? 'bad' : 'ok';
+    row(nm, e, '접지 피치각', a.pitch, NaN, '°', isFinite(lo) || isFinite(hi) ? `${isFinite(lo) ? lo : '-∞'} ~ ${isFinite(hi) ? hi : '∞'}°` : '-', st, '앞바퀴 먼저 닿음(하한) · 꼬리 닿음(상한) (설정)');
+  }
+  if (has('roll')) row(nm, e, '접지 롤각 (절대값)', Math.abs(a.roll), NaN, '°', isFinite(Rr) ? `≤ ${Rr}°` : '-', up(Math.abs(a.roll), Rr), `날개끝 여유 (설정) · 접근 기준높이~접지 최대 ${degTxt(a.maxRoll.v)}`);
+  if (has('hdg')) row(nm, e, '접지 크랩각 (기수 − 지면 궤적, 절대값)', Math.abs(a.crab), NaN, '°', isFinite(Cr) ? `≤ ${Cr}°` : '-', up(Math.abs(a.crab), Cr),
+    isFinite(a.crab) ? `기수 ${degTxt(a.crab)} (오른쪽 +)${isFinite(a.hdgRwy) ? ` · 기수 − 활주로 ${degTxt(a.hdgRwy)} · 궤적 − 활주로 ${degTxt(a.trkRwy)}` : ''}${+c.hdgVar ? ` · 자편각 ${c.hdgVar}° 보정` : ''}` : '지면 궤적 방향을 못 구함 (GS 북·동 성분 또는 위경도 필요)');
+}
+/* 이착륙 상세 칸 */
+function attSec(e, sec, kv) {
+  if (!S.sig.pitch && !S.sig.roll && !S.sig.hdg) return;
+  const a = evAttitude(e);
+  sec(`자세 (${e.type === 'to' ? '이륙 순간' : '접지 순간'} ${fmtT(a.t)}, °)`);
+  if (S.sig.pitch) kv('피치각', degTxt(a.pitch));
+  if (S.sig.roll) kv('롤각 (오른쪽 +)', degTxt(a.roll));
+  if (S.sig.hdg) kv(`기수 방위${+S.cfg.hdgVar ? ` (자편각 ${S.cfg.hdgVar}° 보정)` : ''}`, isFinite(a.hdg) ? `${f(a.hdg, 1)}°` : '-');
+  kv('지면 궤적 방향', isFinite(a.trk) ? `${f(a.trk, 1)}°` : '-');
+  if (S.sig.hdg) kv('크랩각 (기수 − 궤적, 오른쪽 +)', degTxt(a.crab));
+  if (isFinite(a.rwy)) { kv('활주로 방향', `${f(a.rwy, 1)}°`); if (S.sig.hdg) kv('기수 − 활주로', degTxt(a.hdgRwy)); kv('궤적 − 활주로', degTxt(a.trkRwy)); }
+  if (e.type === 'to') { if (S.sig.pitch) kv('이륙~이륙완료 최대 피치각', `${degTxt(a.maxPitch.v)} · ${fmtT(a.maxPitch.t)}`); if (S.sig.roll) kv('활주~이륙완료 최대 롤각', `${degTxt(a.maxRoll.v)} · ${fmtT(a.maxRoll.t)}`); }
+  else if (S.sig.roll) kv('접근 기준높이~접지 최대 롤각', `${degTxt(a.maxRoll.v)} · ${fmtT(a.maxRoll.t)}`);
+}
+function attRec(e) {
+  const a = evAttitude(e), r = x => isFinite(x) ? +(+x).toFixed(3) : null;
+  const o = { pitch: r(a.pitch), roll: r(a.roll), heading: r(a.hdg), track: r(a.trk), crab: r(a.crab), runwayHeading: r(a.rwy), headingMinusRunway: r(a.hdgRwy), trackMinusRunway: r(a.trkRwy), maxRoll: r(a.maxRoll.v) };
+  if (e.type === 'to') o.maxPitch = r(a.maxPitch.v);
+  return o;
+}
+/* ---------- ② 한계 초과 ---------- */
+const EXC_PH = { 전체: 'all', all: 'all', 공중: 'air', air: 'air', 비행: 'air', 지상: 'ground', ground: 'ground' };
+function excKey(tok) {
+  const s = String(tok || '').trim(), lo = s.toLowerCase(); if (!s) return '';
+  if (FIELD[lo]) return lo;
+  const ex = FIELDS.find(fd => fd.label === s); if (ex) return ex.key;
+  const part = FIELDS.filter(fd => fd.label.toLowerCase().includes(lo));
+  return part.length === 1 ? part[0].key : part.length > 1 ? { many: part.map(fd => fd.label) } : '';
+}
+/* 설정 글 → [{key, lo, hi, dur, ph, lv, line, err}] */
+function excParse(txt = S.cfg.excTable) {
+  const out = [];
+  String(txt || '').split(/\r?\n/).forEach((ln, n) => {
+    const s = ln.replace(/#.*$/, '').trim(); if (!s) return;
+    const p = s.split(/[,\t;]/).map(x => x.trim());
+    const k0 = excKey(p[0]), key = typeof k0 === 'string' ? k0 : '', lo = optNum(p[1]), hi = optNum(p[2]), dur = Math.max(0, optNum(p[3]) || 0), ph = EXC_PH[p[4] || '전체'], lv = /주의|warn/i.test(p[5] || '') ? 'warn' : 'bad';
+    out.push({ key, lo, hi, dur, ph: ph || 'all', lv, line: n + 1, src: s,
+      err: !key ? (k0 && k0.many ? `항목 "${p[0]}" 이 여러 개와 맞음 (${k0.many.slice(0, 4).join(' · ')}) — 더 정확히 쓰거나 키(eas, alt_msl …)로` : `항목 "${p[0]}" 을 모름 (열 지정 항목 이름 또는 키)`) : !isFinite(lo) && !isFinite(hi) ? '최소·최대가 모두 비어 있음' : isFinite(lo) && isFinite(hi) && lo > hi ? '최소 > 최대' : p[4] && !ph ? `구간 "${p[4]}" 을 모름 (전체·공중·지상)` : '' });
+  });
+  return out;
+}
+function excRun(L) {
+  const g = S.grid, V = g && g.v[L.key], st = S.ev && S.ev.st, eps = [];
+  if (!V) return { n: 0, eps, none: true };
+  let a = -1, side = '', pk = NaN;
+  const close = i => { if (a < 0) return; const t0 = g.t[a], t1 = g.t[i - 1] + g.dt; if (t1 - t0 >= L.dur - 1e-9) eps.push({ t0, t1, side, peak: pk }); a = -1; };
+  for (let i = 0; i < g.N; i++) {
+    const y = V[i], inPh = L.ph === 'all' || !st || (L.ph === 'air' ? st[i] === 0 : st[i] === 1);
+    const sd = !inPh || !isFinite(y) ? '' : isFinite(L.hi) && y > L.hi ? 'hi' : isFinite(L.lo) && y < L.lo ? 'lo' : '';
+    if (sd !== side || !sd) { close(i); if (sd) { a = i; side = sd; pk = y; } else side = ''; continue; }
+    if (sd === 'hi' ? y > pk : y < pk) pk = y;
+  }
+  close(g.N);
+  return { n: eps.length, eps };
+}
+function excResult() {
+  if (S._exc && S._exc.g === S.grid && S._exc.txt === S.cfg.excTable && S._exc.ev === S.ev) return S._exc.R;
+  const R = S.grid ? excParse().map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRun(L))) : [];
+  S._exc = { g: S.grid, txt: S.cfg.excTable, ev: S.ev, R };
+  return R;
+}
+const EXC_PHN = { all: '전체', air: '공중', ground: '지상' };
+function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'} ~ ${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
+/* 판정 요약 줄 */
+function excRows(R) {
+  for (const L of excResult()) {
+    const fd = FIELD[L.key], lab = fd ? fd.label : L.src.split(/[,\t;]/)[0];
+    if (L.err) { R.push({ ev: '한계 초과', type: '', idx: -1, item: `${L.line}번째 줄: ${L.src}`, val: null, U: null, unit: '', lim: '-', st: 'hold', basis: `설정 글 오류 — ${L.err}` }); continue; }
+    if (L.none) { R.push({ ev: '한계 초과', type: '', idx: -1, item: lab, val: null, U: null, unit: '', lim: excLimTxt(L), st: 'na', basis: '이 항목의 열이 지정되지 않음' }); continue; }
+    const w = L.eps.reduce((m, x) => !m || Math.abs(x.peak - (x.side === 'hi' ? L.hi : L.lo)) > Math.abs(m.peak - (m.side === 'hi' ? L.hi : L.lo)) ? x : m, null);
+    const tot = L.eps.reduce((s, x) => s + x.t1 - x.t0, 0);
+    R.push({ ev: '한계 초과', type: '', idx: -1, item: lab, val: L.n ? `${L.n}회 · 최대 ${+(+w.peak).toPrecision(5)}` : '0회', U: null, unit: L.n && fd ? fd.unit : '', lim: excLimTxt(L), st: L.n ? L.lv : 'ok',
+      basis: L.n ? `처음 ${fmtT(L.eps[0].t0)} · 가장 크게 넘은 때 ${fmtT(w.t0)}~${fmtT(w.t1)} · 합 ${f(tot, 1)} s${L.n > 1 ? ` · ${L.eps.slice(1, 4).map(x => fmtT(x.t0)).join(', ')}${L.n > 4 ? ' …' : ''}` : ''}` : '설정한 한계 (한계 초과 목록)' });
+  }
+}
+function excRecord() {
+  const r = x => isFinite(x) ? +(+x).toFixed(4) : null, R = excResult();
+  return R.length ? R.map(L => ({ line: L.line, key: L.key || null, min: r(L.lo), max: r(L.hi), minDur: L.dur, phase: L.ph, level: L.lv, error: L.err || null, count: L.n || 0,
+    episodes: (L.eps || []).slice(0, 50).map(x => ({ t0: r(x.t0), t1: r(x.t1), side: x.side, peak: r(x.peak) })) })) : null;
+}
