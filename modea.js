@@ -110,14 +110,17 @@ function vdXwind(e) {            // 측풍 (AC 25-7D 9.5.2.3, v0.35): 이륙 브
   try { const A = acWind(e); return A.cross && isFinite(A.cross.gust) ? Math.abs(A.cross.gust) : NaN; } catch (x) { return NaN; }
 }
 /* ==================== 기준 세트 Part 2 — 군용항공기 표준감항인증기준 Part 2 (USAR, STANAG 4671 과 같음), v0.38 ====================
- * 기체 제원(설정 ac*)으로 속도 하한을 만들고 이착륙마다 비교. 속도는 kt(CAS). 대기속도 열 = CAS/IAS 가 있으면 그것, 없으면 EAS (지상 근처 EAS ≈ CAS).
+ * 기체 제원(설정 ac*)으로 속도 하한을 만들고 이착륙마다 비교. 속도는 km/h(CAS) (v0.43 부터, 그 전 설정의 kt 값은 읽을 때 km/h 로 바꿈). 대기속도 열 = CAS/IAS 가 있으면 그것, 없으면 EAS (지상 근처 EAS ≈ CAS).
  * 속도계 위치오차 교정(USAR 1323)은 아직 안 함 → 근거에 "교정 전" 표시. */
 const KMH_PER_KT = 1.852, FTS = 0.3048;
 function usarOn() { return S.cfg.critSet !== 'faa'; }
 function sinkLim() { return usarOn() ? +S.cfg.sinkUsar : +S.cfg.sinkWarn; }          // 부적합 강하율 (USAR 473(d) 설계 제한 강하속도 · FAA 25.473 10 ft/s)
 function asSrc() { return S.sig.cas ? 'cas' : S.sig.eas ? 'eas' : ''; }
-function asKt(t) { const k = asSrc(); return k && isFinite(t) ? sigAt(k, t) / KMH_PER_KT : NaN; }
-/* 기체 제원 → 기준 속도 (kt). 필요한 값이 없으면 NaN 과 이유(need) */
+function asSpd(t) { const k = asSrc(); return k && isFinite(t) ? sigAt(k, t) : NaN; }         // km/h
+/* 풍속 표시 단위 (설정 windUnit: km/h · m/s). 계산·기록은 km/h */
+function windU() { return S.cfg.windUnit === 'ms' ? { k: 1 / 3.6, u: 'm/s' } : { k: 1, u: 'km/h' }; }
+const wnd = v => isFinite(v) ? v * windU().k : NaN;
+/* 기체 제원 → 기준 속도 (km/h CAS). 필요한 값이 없으면 NaN 과 이유(need) */
 function usarLims(c = S.cfg) {
   const multi = c.acEng === 'multi', vs0 = +c.acVs0, vs1 = +c.acVs1, vmc = +c.acVmc, ok = x => x > 0;
   const big = (parts, need) => parts.every(([v]) => ok(v)) ? { v: Math.max(...parts.map(([v, k]) => v * k)), txt: parts.map(([, k, n]) => (k === 1 ? '' : k.toFixed(2) + ' ') + n).join(', ') }
@@ -148,17 +151,17 @@ function rotationT(e) {
     return { t: p.t[j - 1] + (thr - p.v[j - 1]) * (p.t[j] - p.t[j - 1]) / (p.v[j] - p.v[j - 1]), base: b0, thr };
   return null;
 }
-/* 이착륙 속도 (kt, 교정 전): VR · VLOF · V15m(이륙완료 높이) · 접근(기준높이 통과 직전 apprWin 초 최소) · 접지 */
+/* 이착륙 속도 (km/h CAS, 교정 전): VR · VLOF · V15m(이륙완료 높이) · 접근(기준높이 통과 직전 apprWin 초 최소) · 접지 */
 function evSpeeds(e) {
   const o = { src: asSrc() };
   if (e.type === 'to') {
-    const rt = rotationT(e); o.tR = rt ? rt.t : NaN; o.vr = rt ? asKt(rt.t) : NaN;
-    o.vlof = asKt(e.pts.L && e.pts.L.t); o.v15 = asKt(e.pts.C && e.pts.C.t);
+    const rt = rotationT(e); o.tR = rt ? rt.t : NaN; o.vr = rt ? asSpd(rt.t) : NaN;
+    o.vlof = asSpd(e.pts.L && e.pts.L.t); o.v15 = asSpd(e.pts.C && e.pts.C.t);
   } else {
     const tA = e.pts.A && e.pts.A.t, w = Math.max(0, +S.cfg.apprWin || 0), s = S.sig[o.src];
-    o.vgate = asKt(tA); o.vapp = o.vgate;
-    if (s && isFinite(tA)) for (let j = lowerBound(s.t, tA - w); j < s.n && s.t[j] < tA; j++) { const v = s.v[j] / KMH_PER_KT; if (isFinite(v) && !(v >= o.vapp)) o.vapp = v; }
-    o.vtd = asKt(e.pts.D && e.pts.D.t);
+    o.vgate = asSpd(tA); o.vapp = o.vgate;
+    if (s && isFinite(tA)) for (let j = lowerBound(s.t, tA - w); j < s.n && s.t[j] < tA; j++) { const v = s.v[j]; if (isFinite(v) && !(v >= o.vapp)) o.vapp = v; }
+    o.vtd = asSpd(e.pts.D && e.pts.D.t);
   }
   return o;
 }
@@ -174,22 +177,22 @@ function dirCtl(e) {
     const x = w[w.length >> 1]; if (!(Math.abs(x) <= Math.abs(mx))) mx = x; }
   return { max: mx, gs0, gs50: 0.5 * gs0, t1: g.t[b], reached: isFinite(V.gs[b]) && V.gs[b] < 0.5 * gs0 };
 }
-function xwKt(e) {               // 233(a) 측풍 실증: AC 25-7D 구간 평균 |측풍| (10 m) kt
+function xwSpd(e) {              // 233(a) 측풍 실증: AC 25-7D 구간 평균 |측풍| (10 m) km/h
   if (typeof acWind !== 'function' || !S.grid) return NaN;
-  try { const A = acWind(e); return A.cross && isFinite(A.cross.mean) ? Math.abs(A.cross.mean) / KMH_PER_KT : NaN; } catch (x) { return NaN; }
+  try { const A = acWind(e); return A.cross && isFinite(A.cross.mean) ? Math.abs(A.cross.mean) : NaN; } catch (x) { return NaN; }
 }
 /* 분석 기록: 기준 세트 · 기체 제원 · 기준 속도 (MATLAB fta_usar · Python usar_check 가 같은 규칙으로 다시 판정) */
 function critRec() {
   const c = S.cfg, L = usarLims();
   return { set: usarOn() ? 'USAR' : 'FAA', rule: c.accRule, aircraft: { engines: c.acEng, baseWeight: +c.acBaseW, mtow: +c.acMtow, mlw: +c.acMlw, wingArea: +c.acWingS, VS0: +c.acVs0, VS1: +c.acVs1, VMC: +c.acVmc, VREF: +c.acVref, DH: +c.acDh },
-    sinkLimit: sinkLim(), sinkCaution: +c.sinkCaution, vrPitch: +c.vrPitch, apprWin: +c.apprWin,
+    speedUnit: 'km/h', windUnit: windU().u, sinkLimit: sinkLim(), sinkCaution: +c.sinkCaution, vrPitch: +c.vrPitch, apprWin: +c.apprWin,
     limits: Object.fromEntries(Object.entries(L).map(([k, x]) => [k, isFinite(x.v) ? x.v : null])) };
 }
 function spRec(e) {
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null, o = evSpeeds(e), out = { source: o.src || null };
   for (const k of ['vr', 'tR', 'vlof', 'v15', 'vgate', 'vapp', 'vtd']) if (k in o) out[k] = r(o[k]);
   if (e.type === 'ld') { const d = dirCtl(e); out.dirCtl = d ? { maxCross: r(d.max), gs50: r(d.gs50), reached: d.reached } : null; }
-  out.xwind = r(xwKt(e));
+  out.xwind = r(xwSpd(e));
   { const W = evWeight(e); out.weight = { w: r(W.w), base: r(W.base), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r((e.type === 'to' ? e.pts.R : e.pts.D) && (e.type === 'to' ? e.pts.R : e.pts.D).t) }; }
   return out;
 }
@@ -215,7 +218,7 @@ function wtRow(R, nm, e) {
 }
 function usarRows(row, R) {        // 기체 제원 점검 (한 번): USAR 73
   const c = S.cfg, L = usarLims(), vref = +c.acVref;
-  R.push({ ev: '기체 제원', type: '', idx: -1, item: `기준 착륙접근속도 VREF (${c.acEng === 'multi' ? '다발' : '단발'})`, val: vref > 0 ? vref : null, U: null, unit: 'kt',
+  R.push({ ev: '기체 제원', type: '', idx: -1, item: `기준 착륙접근속도 VREF (${c.acEng === 'multi' ? '다발' : '단발'})`, val: vref > 0 ? vref : null, U: null, unit: 'km/h',
     lim: isFinite(L.vref.v) ? `≥ ${L.vref.v} (${L.vref.txt})` : L.vref.need, st: !(vref > 0) ? 'na' : isFinite(L.vref.v) ? (vref >= L.vref.v ? 'ok' : 'bad') : 'na', basis: 'USAR 73 — 기체 제원 설정 값 점검' });
 }
 function verdictRows() {
@@ -234,9 +237,9 @@ function verdictRows() {
       row(nm, e, '이륙시작 기준', NaN, NaN, '', '브레이크 해제', rr.ok ? 'ok' : 'warn', rr.txt);
       if (us) {
         const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · 교정 전` : '대기속도 열 없음';
-        const spd = (item, v, L, basis, extra = '') => row(nm, e, item, v, NaN, 'kt', isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, isFinite(L.v) ? vdLower(v, NaN, L.v) : 'na', `${basis} · ${src}${extra}`);
+        const spd = (item, v, L, basis, extra = '') => row(nm, e, item, v, NaN, 'km/h', isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, isFinite(L.v) ? vdLower(v, NaN, L.v) : 'na', `${basis} · ${src}${extra}`);
         if (S.sig.pitch) spd('기수 들기 속도 VR', sp.vr, ULim.vr, `USAR 51(a)(${c.acEng === 'multi' ? 1 : 2})`, isFinite(sp.vr) ? ` · 피치 +${c.vrPitch}° 시점` : ' · 피치가 안 들려 시점 못 찾음');
-        else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'kt', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음 — 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} kt 참고`);
+        else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'km/h', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음 — 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고`);
         spd(`15 m 높이 속도 V15m (${e.href} ${c.toHeight} m)`, sp.v15, ULim.v15, `USAR 51(b)(${c.acEng === 'multi' ? 1 : 2})`, +c.toHeight === 15 ? '' : ` · 이륙완료 높이 설정이 ${c.toHeight} m (15 m 아님)`);
       }
     } else {
@@ -247,7 +250,7 @@ function verdictRows() {
         us ? `USAR 473(d) 설계 제한 강하속도 ${f(warn / FTS, 1)} ft/s · 주의 ${f(cau / FTS, 1)} ft/s (설정)` : 'AC 25-7 (6 ft/s) · 14 CFR 25.473 (10 ft/s)', 2);
       if (us) {
         const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · 교정 전` : '대기속도 열 없음';
-        row(nm, e, `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, sp.vapp, NaN, 'kt', isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
+        row(nm, e, `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, sp.vapp, NaN, 'km/h', isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
           +c.acVref > 0 ? vdLower(sp.vapp, NaN, +c.acVref) : 'na', `USAR 75(a) · ${src}${+c.ldHeight === 15 ? '' : ` · 접근 기준 높이 설정이 ${c.ldHeight} m (15 m 아님)`}`);
         const dc = dirCtl(e), lim = +c.accCross > 0 ? +c.accCross : e.rwy && +c.rwyWidth > 0 ? +c.rwyWidth / 2 : 0;
         if (dc) row(nm, e, `방향 조종: 접지 ~ GS 50 % (${f(dc.gs50, 0)} km/h) 최대 중심선 편차`, Math.abs(dc.max), NaN, 'm', lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-',
@@ -267,10 +270,11 @@ function verdictRows() {
     if (typeof attRows === 'function') attRows(row, nm, e);          // 이착륙 자세 · 크랩각 (limits.js)
     row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', vdUpper(cr, NaN, +c.accCross), '합격 기준 (설정)');
     const xw = vdXwind(e);
-    if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', xw, NaN, 'km/h', c.accXwind > 0 ? `≤ ${c.accXwind} km/h` : '-', vdUpper(xw, NaN, +c.accXwind), '측풍 한계 (설정)');
-    if (us) { const xk = xwKt(e);
-      if (isFinite(xk)) R.push({ ev: nm, type: e.type, idx: (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), item: '90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)', val: +xk.toFixed(1), U: null, unit: 'kt',
-        lim: isFinite(ULim.xw.v) ? `≥ ${ULim.xw.v} (${ULim.xw.txt})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',
+    const WU = windU();              // 측풍 상한(accXwind)은 풍속 표시 단위로 넣음
+    if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', wnd(xw), NaN, WU.u, c.accXwind > 0 ? `≤ ${c.accXwind} ${WU.u}` : '-', vdUpper(wnd(xw), NaN, +c.accXwind), '측풍 한계 (설정)');
+    if (us) { const xk = xwSpd(e);
+      if (isFinite(xk)) R.push({ ev: nm, type: e.type, idx: (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), item: '90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)', val: +wnd(xk).toFixed(1), U: null, unit: WU.u,
+        lim: isFinite(ULim.xw.v) ? `≥ ${+wnd(ULim.xw.v).toFixed(2)} (${ULim.xw.txt}${WU.u === 'km/h' ? '' : ` = ${ULim.xw.v} km/h`})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',
         basis: isFinite(ULim.xw.v) ? (xk >= ULim.xw.v ? 'USAR 233(a) — 이 시험으로 0.2 VS0 측풍 실증' : 'USAR 233(a) — 측풍이 0.2 VS0 보다 약해 실증 자료로는 못 씀 (부적합 아님)') : 'USAR 233(a)' }); }
   }
   if (typeof excRows === 'function') excRows(R);                    // 한계 초과 (limits.js)
@@ -308,6 +312,12 @@ function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; renderTest
 document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.ti; if (!k) return;
   testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); });
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
+  if (k === 'windUnit') {           // 풍속 단위: 측풍 상한 값도 같이 바꿈 (같은 바람 세기로)
+    const old = S.cfg.windUnit, v = e.target.value === 'ms' ? 'ms' : 'kmh';
+    if (old !== v && +S.cfg.accXwind > 0) { S.cfg.accXwind = +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(2); const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
+    S.cfg.windUnit = v; saveLS('fta.cfg', S.cfg); windUnitLabels();
+    if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
+  }
   if (/^(acc|ac[A-Z]|critSet|sinkUsar|vrPitch|apprWin|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
     const v = e.target.value; S.cfg[k] = k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
@@ -319,7 +329,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     saveLS('fta.cfg', S.cfg);
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|critSet|vrPitch|apprWin|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
+  if (/^(acc|ac[A-Z]|critSet|vrPitch|apprWin|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable|windUnit)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const go = t.closest('[data-vdgo]');
@@ -335,3 +345,5 @@ function verdictReportHtml() {
     <table class="sign"><tr><th></th><th>작성</th><th>검토</th><th>승인</th></tr><tr><th>이름</th><td>${esc(T.author || '')}</td><td>${esc(T.reviewer || '')}</td><td>${esc(T.approver || '')}</td></tr>
     <tr><th>서명</th><td></td><td></td><td></td></tr><tr><th>일자</th><td></td><td></td><td></td></tr></table>`;
 }
+/* 풍속 단위가 들어간 설정 이름표 */
+function windUnitLabels() { for (const el of $$('.wu')) el.textContent = windU().u; }

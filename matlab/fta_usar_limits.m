@@ -1,8 +1,8 @@
 function L = fta_usar_limits(ac)
-%FTA_USAR_LIMITS  기체 제원 → Part 2 (USAR = STANAG 4671) 기준 속도 (kt CAS). HTML(modea.js usarLims) 과 같은 규칙.
+%FTA_USAR_LIMITS  기체 제원 → Part 2 (USAR = STANAG 4671) 기준 속도 (CAS, 기록의 단위 그대로 — v0.43 부터 km/h). HTML(modea.js usarLims) 과 같은 규칙.
 %
 %   L = fta_usar_limits(ac)
-%     ac.engines = 'single' | 'multi',  ac.VS0, ac.VS1, ac.VMC (kt, 0 = 입력 안 함)
+%     ac.engines = 'single' | 'multi',  ac.VS0, ac.VS1, ac.VMC (기록과 같은 단위 — v0.43 부터 km/h, 0 = 입력 안 함)
 %   L.vr   USAR 51(a): VR ≥ VS1 (단발),  max(1.05 VMC, 1.10 VS1) (다발)
 %   L.v15  USAR 51(b): 15 m 속도 ≥ 1.20 VS1 (단발),  max(1.10 VMC, 1.20 VS1) (다발)
 %   L.vref USAR 73   : VREF ≥ max(VMC, 1.3 VS0)  (단발은 VMC 를 넣었을 때만 VMC 포함)

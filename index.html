@@ -461,6 +461,7 @@
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
         </details>
         <details class="fs" data-fs="바람 (AC 25-7D)"><summary>바람 (AC 25-7D)</summary>
+          <label>풍속 단위 <select data-cfg="windUnit"><option value="kmh">km/h</option><option value="ms">m/s</option></select></label>
           <label>풍속계 높이(m) <input type="number" data-cfg="windH" min="1.524" step="0.5"></label>
           <label>기체 대기자료 센서 지상 높이(m) <input type="number" data-cfg="windAdsH" min="0" step="0.1"></label>
           <label>돌풍: 가운데 이동평균(초) <input type="number" data-cfg="gustSec" min="1" max="30" step="0.5"></label>
@@ -473,10 +474,10 @@
           <label>최대이륙중량(kg) <input type="number" data-cfg="acMtow" min="0" step="1"></label>
           <label>설계착륙중량(kg) <input type="number" data-cfg="acMlw" min="0" step="1"></label>
           <label>날개면적(m²) <input type="number" data-cfg="acWingS" min="0" step="0.01"></label>
-          <label>VS0 착륙형상 실속(kt CAS) <input type="number" data-cfg="acVs0" min="0" step="0.1"></label>
-          <label>VS1 이륙형상 실속(kt CAS) <input type="number" data-cfg="acVs1" min="0" step="0.1"></label>
-          <label>VMC 최소 조종속도(kt CAS, 다발) <input type="number" data-cfg="acVmc" min="0" step="0.1"></label>
-          <label>VREF 기준 착륙접근속도(kt CAS) <input type="number" data-cfg="acVref" min="0" step="0.1"></label>
+          <label>VS0 착륙형상 실속(km/h CAS) <input type="number" data-cfg="acVs0" min="0" step="0.1"></label>
+          <label>VS1 이륙형상 실속(km/h CAS) <input type="number" data-cfg="acVs1" min="0" step="0.1"></label>
+          <label>VMC 최소 조종속도(km/h CAS, 다발) <input type="number" data-cfg="acVmc" min="0" step="0.1"></label>
+          <label>VREF 기준 착륙접근속도(km/h CAS) <input type="number" data-cfg="acVref" min="0" step="0.1"></label>
           <label>결심 고도(m, 복행 판정용) <input type="number" data-cfg="acDh" min="0" step="0.5"></label>
           <label>설계 제한 강하속도(m/s, USAR 473(d)) <input type="number" data-cfg="sinkUsar" min="0" step="0.01"></label>
           <label>기수 들기 = 활주 피치 + (°) <input type="number" data-cfg="vrPitch" min="0.1" step="0.1"></label>
@@ -494,7 +495,7 @@
           <label>착륙 지상활주 상한(m) <input type="number" data-cfg="accLdRoll" min="0" step="10"></label>
           <label>지상활주 중 중심선 편차 상한(m) <input type="number" data-cfg="accCross" min="0" step="0.5"></label>
           <label>허용 바운스(회) <input type="number" data-cfg="accBounce" min="0" step="1"></label>
-          <label>측풍 상한(km/h, AC 25-7D 구간 · 돌풍 포함) <input type="number" data-cfg="accXwind" min="0" step="1"></label>
+          <label>측풍 상한(<span class="wu">km/h</span>, AC 25-7D 구간 · 돌풍 포함) <input type="number" data-cfg="accXwind" min="0" step="0.1"></label>
           <label>판정 규칙 <select data-cfg="accRule"><option value="guard">불확도 고려 (권장)</option><option value="simple">측정값만 비교</option></select></label>
           <label>이륙 순간 피치 상한(°, 꼬리 닿음) <input type="text" data-cfg="loPitchMax" style="width:60px" placeholder="없음"></label>
           <label>이륙 순간 |롤| 상한(°) <input type="text" data-cfg="loRollMax" style="width:60px" placeholder="없음"></label>
