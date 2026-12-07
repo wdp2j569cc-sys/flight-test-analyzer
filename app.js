@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.45.0';
+const APP_VERSION = '0.46.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1196,6 +1196,7 @@ function guessMapping(fresh = false) {
 }
 function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
 function renderFiles() {
+  renderFlow();
   $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
     S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
@@ -1276,6 +1277,7 @@ function renderReady() {
   const el = $('#mapReady'); if (!el) return;
   if (!S.files.length) { el.innerHTML = ''; return; }
   el.innerHTML = readyItems().map(([n, v, need]) => `<span class="${v ? 'ok' : need ? 'no' : 'opt'}" title="${v ? esc(v) : need ? '없으면 이 결과를 계산하지 못합니다' : '없어도 분석은 됩니다'}">${v ? '✓' : need ? '✕' : '–'} ${n}${v ? ` <small>${esc(v)}</small>` : ''}</span>`).join('');
+  renderFlow();
 }
 function renderExtraList() {
   const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.filter(isRep).length > 1;
@@ -1821,7 +1823,7 @@ async function runAnalysis() {
     }
     $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
     S.view = null; S.curT = NaN; $('#timeline').classList.add('on'); $('#tlNow').textContent = '그래프나 타임라인에 마우스를 올리면 그 시각의 값이 여기 나옵니다.';
-    showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
+    S._reported = false; S._seenRes = false; showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
   } catch (e) {
     console.error(e);
     msg('오류: ' + (e && e.name === 'RangeError' ? '메모리가 부족합니다. 추가 신호를 줄이거나 공통 시간축 주기를 낮춰 보세요. (' + e.message + ')' : e.message), 'err');
@@ -3423,8 +3425,47 @@ function themeLayout(L) {
   return L;
 }
 
+/* ---- 작업 순서 표시줄 (v0.46): 열기 → 열 지정 → 분석 → 결과 확인 → 보고서. 지금 할 일을 강조, 누르면 그 단계로 ---- */
+function flowState() {
+  const has = S.files.length > 0, done = !!(S.grid && S.ev);
+  const n = done && typeof verdictRows === 'function' ? verdictCount(verdictRows()) : null, o = n ? verdictOverall(n) : '';
+  const miss = has && !done ? $$('#mapReady .no').length : 0;
+  const st = [
+    { k: 'open', t: '자료 열기', d: has ? `${S.files.length}개 파일` : 'CSV · Excel', ok: has },
+    { k: 'map', t: '열 지정 확인', d: !has ? '' : done ? '적용됨' : miss ? `없는 항목 ${miss}개` : '자동 지정됨', ok: done || (has && !miss && !!$('#mapReady .ok')), warn: miss > 0 },
+    { k: 'run', t: '분석', d: done ? `이륙 ${S.ev.TO.length} · 착륙 ${S.ev.LD.length}` : has ? 'Ctrl+Enter' : '', ok: done },
+    { k: 'res', t: '결과 확인', d: n ? (n.bad + n.hold + n.warn ? `확인 필요 ${n.bad + n.hold + n.warn}` : VD_ST[o][0]) : '', ok: done && !!S._seenRes, tone: o },
+    { k: 'rep', t: '보고서', d: S._reported ? '만듦' : done ? '인쇄 · PDF' : '', ok: done && !!S._reported } ];
+  const cur = st.findIndex(x => !x.ok); return { st, cur: cur < 0 ? st.length : cur };
+}
+function renderFlow() {
+  const el = $('#flow'); if (!el) return; const { st, cur } = flowState();
+  el.innerHTML = st.map((x, i) => `<button type="button" class="fstep${x.ok ? ' ok' : ''}${i === cur ? ' cur' : ''}${x.warn ? ' warn' : ''}${x.tone ? ' t-' + x.tone : ''}" data-flow="${x.k}"${i > cur && !x.ok && x.k !== 'open' && (x.k !== 'run' || !S.files.length) ? ' aria-disabled="true"' : ''}>`
+    + `<i>${x.ok ? '✓' : i + 1}</i><span><b>${x.t}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span></button>${i < st.length - 1 ? '<em class="fsep"></em>' : ''}`).join('');
+  renderNavBadges();
+}
+function flowGo(k) {
+  if (k === 'open') { $('#file').click(); return; }
+  if (k === 'map') { showTab('map'); return; }
+  if (k === 'run') { if (!$('#btnRun').disabled) $('#btnRun').click(); return; }
+  if (!(S.grid && S.ev)) return;
+  if (k === 'res') { showTab('ov'); const c = $('#ovVerdictCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (k === 'rep') $('#btnReport').click();
+}
+// 사이드바 탭 옆 상태 표시: 개요 = 판정에서 확인할 개수(색 = 종합 판정), 품질 = 경고 수
+function renderNavBadges() {
+  const put = (tab, txt, tone, tip) => { const b = $(`#tabs button[data-tab="${tab}"]`); if (!b) return; let e = b.querySelector('.nb');
+    if (!txt) { if (e) e.hidden = true; return; }
+    if (!e) { e = document.createElement('em'); b.insertBefore(e, b.querySelector('kbd')); }
+    e.hidden = false; e.className = 'nb nb-' + tone; e.textContent = txt; e.title = tip; };
+  const done = !!(S.grid && S.ev), n = done && typeof verdictRows === 'function' ? verdictCount(verdictRows()) : null;
+  if (n) { const o = verdictOverall(n), k = n.bad + n.hold + n.warn; put('ov', k ? String(k) : '✓', o, `종합 판정: ${VD_ST[o][0]}${k ? ` · 확인 필요 ${k}개` : ''}`); } else put('ov', '');
+  const Q = done && S.quality; put('info', Q && Q.summary.warn ? String(Q.summary.warn) : '', 'bad', Q ? `품질 경고 ${Q.summary.warn}개` : '');
+}
+
 /* ---- 사이드바 아래 요약 ---- */
 function renderSideFoot() {
+  renderFlow();
   const el = $('#sideFoot'); if (!el) return;
   const icdLine = typeof ICD !== 'undefined' && ICD.dict ? `<div class="row2"><span>ICD</span><b title="${esc(ICD.dict.files.map(x => x.name).join(', '))}">${ICD.dict.list.length.toLocaleString()}개</b></div>` : '';
   if (!S.files.length) { el.innerHTML = '<div>자료를 여세요</div><div class="hint">왼쪽 위 <b>열기</b> 또는 파일을 끌어다 놓기</div>' + icdLine; return; }
@@ -3499,7 +3540,10 @@ function renderOverview() {
   const kp = (lab, val, sub = '', cls = '') => `<div class="${cls}"><span>${lab}</span><b>${val}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
   const maxSink = LD.length ? Math.max(...LD.map(e => isFinite(e.sink) ? e.sink : -Infinity)) : NaN;
   const nb = LD.reduce((a, e) => a + (e.bounce ? e.bounce.n : 0), 0);
-  $('#ovKpis').innerHTML = kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])}`) +
+  // v0.46: 맨 앞 = 시험 판정 (누르면 판정 요약으로). 다른 카드의 warn/bad 와 섞이지 않게 vk- 색 이름
+  const vn = verdictCount(verdictRows()), vo = verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
+  const vcard = `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${VD_ST[vo][0]}</b><i>${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
+  $('#ovKpis').innerHTML = vcard + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])}`) +
     kp('비행', `${FL.length}회`, `총 비행시간 ${hms(ft, 0)}`) +
     kp('이륙 지상활주 (브레이크 해제~이륙)', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : `${f(TO[0].rollT, 1)} s`,
       isFinite(TO[0].totGS) ? `이륙완료까지 ${f(TO[0].totGS, 0)} m` : '', rollRefTxt(TO[0]).ok ? '' : '⚠ ' + rollRefTxt(TO[0]).txt].filter(Boolean).join(' · ') : '', TO.some(e => !rollRefTxt(e).ok) ? 'warn' : '') +
@@ -3690,7 +3734,7 @@ function showTab(t, again) {
   if (t === 'tool') renderTool();
   if (!S.grid) return;
   if (t === 'ts') { renderTsControls(); renderTs(); }
-  if (t === 'ov') renderOverview();
+  if (t === 'ov') { renderOverview(); if (!S._seenRes) { S._seenRes = true; renderFlow(); } }
   if (t === 'trk') renderTrack();
   if (t === 'xy') renderXY();
   if (t === 'evt') { const v = $('#evtSel').value; renderEvtSelect(); if (v && $(`#evtSel option[value="${v}"]`)) $('#evtSel').value = v; renderEvt(); }
@@ -4070,7 +4114,9 @@ function init() {
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
   $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); });
-  $('#btnReport').addEventListener('click', makeReport);
+  $('#btnReport').addEventListener('click', () => { S._reported = true; renderFlow(); return makeReport(); });
+  $('#ovKpis').addEventListener('click', e => { if (e.target.closest('[data-flow]')) flowGo('res'); });
+  $('#flow').addEventListener('click', e => { const b = e.target.closest('[data-flow]'); if (b && b.getAttribute('aria-disabled') !== 'true') flowGo(b.dataset.flow); });
   $('#btnRecOpen').addEventListener('click', () => $('#recFile').click());
   $('#recFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
