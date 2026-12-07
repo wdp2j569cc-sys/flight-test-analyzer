@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.46.0';
+const APP_VERSION = '0.47.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -25,7 +25,7 @@ const PHASES = [
   ['unk',     '미상(WOW 없음)',            '#dadce0'],
 ];
 const PH = Object.fromEntries(PHASES.map((p, i) => [p[0], i]));
-const MODE_COLORS = ['#007aff', '#ff9500', '#34c759', '#ff3b30', '#af52de', '#a2845e', '#ff2d55', '#30b0c7', '#ffcc00', '#8e8e93', '#5856d6', '#00c7be'];
+const MODE_COLORS = ['#0a64d6', '#e06f00', '#1e8e3e', '#d70015', '#8944ab', '#9a6b1c', '#c2367a', '#00879e', '#c99a00', '#8e8e93', '#5856d6', '#00c7be'];     // v0.47: 앞 8개 = 검사한 색 (방식은 이름표·범례가 같이 있음)
 const DEF_CFG = {
   enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'clock', tOffset: 0, dayAlign: true, concatSame: true,
   tReverse: true, gridHz: 0, maxGap: 0, dedupe: false, posFill: 'auto',
@@ -1924,7 +1924,11 @@ function note(div, t) { Plotly.purge(div); div._spBound = div._lbBound = false; 
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* ===== 시간 그래프: 시간 = 가로축(아래, 위 보조 눈금 선택), 칸마다 왼쪽·오른쪽 세로축 여러 개 ===== */
 // 흰 바탕·검은 바탕 모두에서 잘 보이는 색만 (v0.27: 연한 하늘색·노랑 → 청록·황토로), 이웃한 색은 색상이 멀게
-const PARAM_COLORS = ['#0a84ff', '#ff9500', '#12a4af', '#e0245e', '#5e5ce6', '#2e9e44', '#b04fe0', '#8d6e63', '#c99a00', '#7a8691'];
+// v0.47 그래프 선 색 (dataviz 색 검사 통과: 밝기 · 채도 · 이웃 색약 구분 ΔE ≥ 9 · 정상 시각 ΔE ≥ 15 · 바탕 대비 3:1)
+// 파랑 → 초록 → 보라 → 빨강 → 청록 → 갈색 → 분홍 → 주황. 다크는 같은 색상각을 다크 바탕(#262628)에 맞춘 밝기로 — 같은 신호는 같은 색 계열
+const SERIES_COLORS = { light: ['#0a64d6', '#1e8e3e', '#8944ab', '#d70015', '#00879e', '#9a6b1c', '#c2367a', '#e06f00'],
+  dark: ['#3f93f7', '#3db355', '#af64e0', '#ed413b', '#25aabe', '#bc863e', '#e24d87', '#e57c20'] };
+const seriesPal = () => SERIES_COLORS[isDark() ? 'dark' : 'light'];
 const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4,
   wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6, sysmode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 };
@@ -2226,7 +2230,7 @@ function drawPlot(div, data, layout) {
 /* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
  * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
 const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', '╍', '─·'];
-const CUR_COLS = ['#ff9500', '#1967d2', '#34c759', '#ff3b30', '#af52de', '#00838f', '#c2185b', '#795548'], CUR_MAX = 52;
+const CUR_COLS = ['#e06f00', '#0a64d6', '#1e8e3e', '#d70015', '#8944ab', '#00879e', '#c2367a', '#9a6b1c'], CUR_MAX = 52;     // v0.47 검사한 8색 (A = 주황)
 S.curDelta = 'prev';                  // Δ 기준: 'prev' = 바로 앞 커서, 'first' = 커서 A
 function curName(k) { let n = k + 1, s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }   // A … Z, AA, AB …
 const curCol = k => CUR_COLS[k % CUR_COLS.length];
@@ -2313,7 +2317,8 @@ function stackPlot(div, series, opt = {}) {
       yi++;
       const id = yi === 1 ? 'y' : 'y' + yi;
       const sers = ps.filter(x => (x.axis || 'L1') === a);
-      sers.forEach((x, j) => { x.ax = id; x.color = x.color || PARAM_COLORS[ci++ % PARAM_COLORS.length]; x.dash = DASHES[j % DASHES.length]; });
+      // 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색·같은 모양이 겹치지 않게
+      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), c = ci++; x.color = P[c % P.length]; lap = Math.floor(c / P.length); } x.dash = DASHES[(j + lap) % DASHES.length]; });
       const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
@@ -3404,8 +3409,7 @@ function placeLegend(L, dark, line) {
   if (title) L.legend.title = title;
 }
 /* macOS 시스템 색 (라이트 · 다크): 그래프 선 순서 — 파랑 · 주황 · 초록 · 빨강 · 보라 · 청록 · 분홍 · 남색 · 갈색 · 민트 · 노랑 · 회색 (v0.45) */
-const MAC_COLORS = { light: ['#007aff', '#ff9500', '#34c759', '#ff3b30', '#af52de', '#30b0c7', '#ff2d55', '#5856d6', '#a2845e', '#00c7be', '#e6b800', '#8e8e93'],
-  dark: ['#0a84ff', '#ff9f0a', '#30d158', '#ff453a', '#bf5af2', '#40c8e0', '#ff375f', '#5e5ce6', '#ac8e68', '#63e6e2', '#ffd60a', '#98989d'] };
+const MAC_COLORS = SERIES_COLORS;     // Plotly 기본 색 순서도 같은 8색 (v0.47)
 function themeLayout(L) {
   const dark = isDark(), fg = dark ? '#e5e5ea' : '#1d1d1f', grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)', line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
   L.paper_bgcolor = 'rgba(0,0,0,0)'; if (!L.plot_bgcolor) L.plot_bgcolor = 'rgba(0,0,0,0)';      // 바탕 지도 칸 색(geo.js)은 그대로
