@@ -211,7 +211,7 @@ function figTidy(lay, data, w, h, px) {
         const hasT = lay.annotations.slice(0, n0).some(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - od2top(od)) < 1e-6 && (an.x || 0) < 0.5);
         const right = ax.side === 'right' || hasT;
         lay.annotations.push({ xref: 'paper', yref: 'paper', x: right ? 1 : 0, xanchor: right ? 'right' : 'left', y: nd[1], yanchor: 'bottom', yshift: 1,
-          text: t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#202124' } });
+          text: t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#1d1d1f' } });
         ax.title = { text: '' };
       }
       // 칸 위·아래 끝에 붙은 종이 기준 주석(사건 이름표·칸 제목)은 옮긴 칸을 따라감

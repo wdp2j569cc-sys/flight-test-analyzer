@@ -99,14 +99,14 @@
   /* 설정 (시스템 설정 느낌) */
   .ready { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
   .ready span { padding:3px 9px; border-radius:12px; font-size:12px; background:var(--th); }
-  .ready .ok { background:#e6f4ea; color:#137333; } .ready .no { background:#fce8e6; color:#c5221f; } .ready .opt { background:#fef7e0; color:#b06000; }
+  .ready .ok { background:#e6f4ea; color:#248a3d; } .ready .no { background:#fce8e6; color:#d70015; } .ready .opt { background:#fef7e0; color:#c93400; }
   html[data-theme="dark"] .ready .ok { background:#1e3a2a; color:#81c995; } html[data-theme="dark"] .ready .no { background:#4a2020; color:#f28b82; } html[data-theme="dark"] .ready .opt { background:#3f3415; color:#fdd663; }
   .mapopt { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:6px; font-size:12.5px; }
   .mapopt details.help { flex-basis:100%; } .mapopt summary { cursor:pointer; color:var(--mu); }
-  .mapT:not(.tcols) .tcol { display:none; } .mapT tr.miss td:first-child { color:#c5221f; } .mapT tr.hide { display:none; }
+  .mapT:not(.tcols) .tcol { display:none; } .mapT tr.miss td:first-child { color:#d70015; } .mapT tr.hide { display:none; }
   .mapT .conf { cursor:help; white-space:nowrap; } .mapT input.res { width:74px; } .btn.mini { padding:1px 6px; font-size:11.5px; } .mapT td { vertical-align:middle; }
   details.help > summary { cursor:pointer; margin-top:4px; }
- background:var(--th); border-radius:10px; margin:0 0 8px; padding:6px 10px; }
+  .cfg details.fs { background:var(--th); border-radius:10px; margin:0 0 8px; padding:6px 10px; }
   .cfg details.fs > summary { font-weight:700; font-size:12px; cursor:pointer; list-style:none; }
   .cfg details.fs > summary::before { content:'▸ '; color:var(--mu); } .cfg details.fs[open] > summary::before { content:'▾ '; }
   .cfg details.fs[open] > summary { margin-bottom:4px; }
@@ -130,7 +130,7 @@
   .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.28); z-index:50; align-items:center; justify-content:center; }
   .modal.on { display:flex; } .modal .box { background:var(--card); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.3); padding:18px 22px; width:520px; max-height:86vh; overflow:auto; }
   .modal h2 { margin:0 0 8px; font-size:16px; }
-  .icdmsg { margin:6px 0 0; font-size:12px; } .icdmsg.err { color:var(--bad); } .icdmsg.ok { color:var(--ok); } .icdmsg.warn { color:#b06000; }
+  .icdmsg { margin:6px 0 0; font-size:12px; } .icdmsg.err { color:var(--bad); } .icdmsg.ok { color:var(--ok); } .icdmsg.warn { color:#c93400; }
   .roles { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:4px 14px; margin-top:6px; }
   .roles label { display:flex; justify-content:space-between; gap:6px; align-items:center; font-size:12px; }
   .roles select { width:130px; }
@@ -194,6 +194,67 @@
   .drop { border:2px dashed var(--line2); border-radius:14px; padding:34px 20px; text-align:center; color:var(--mu); }
   .drop h3 { color:var(--text); font-size:17px; margin:8px 0 4px; } .drop .big { font-size:34px; }
   body.dragover .drop { border-color:var(--ac); background:var(--sel); }
+  /* ===== macOS 다듬기 (v0.45): 시스템 색 · 컨트롤 · 접힘 표시 · 표 · 사이드바 선택 ===== */
+  :root { --ok:#248a3d; --warn:#c93400; --bad:#d70015; --field-bd:rgba(0,0,0,.16); --ring:rgba(0,122,255,.35);
+    --btn:linear-gradient(#ffffff,#fbfbfd); --btn-bd:rgba(0,0,0,.13); --btn-sh:0 .5px 1.5px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.02);
+    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1.2 4.4 4 1.6l2.8 2.8M1.2 7.6 4 10.4l2.8-2.8' fill='none' stroke='%236e6e73' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --disc:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 1.8 6.7 5 3.5 8.2' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  html[data-theme="dark"] { --field-bd:rgba(255,255,255,.16); --ring:rgba(10,132,255,.5); --btn:linear-gradient(#4a4a4d,#3f3f42); --btn-bd:rgba(255,255,255,.10); --btn-sh:0 .5px 1px rgba(0,0,0,.5);
+    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1.2 4.4 4 1.6l2.8 2.8M1.2 7.6 4 10.4l2.8-2.8' fill='none' stroke='%23aeaeb2' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  /* 입력 칸 · 팝업 단추(select) */
+  select, input[type=text], input[type=number], input[type=password], textarea { border:1px solid var(--field-bd); border-radius:6px; min-height:24px; }
+  input[type=text], input[type=number], input[type=password], textarea { box-shadow:inset 0 .5px 1px rgba(0,0,0,.06); }
+  textarea { font:inherit; font-size:12.5px; color:var(--text); background:var(--field); padding:5px 8px; outline:none; }
+  select { -webkit-appearance:none; appearance:none; background:var(--chev) no-repeat right 7px center / 8px 12px, var(--btn); padding:3px 24px 3px 9px; box-shadow:var(--btn-sh); border-color:var(--btn-bd); cursor:default; }
+  select:disabled { opacity:.5; }
+  select:focus, input[type=text]:focus, input[type=number]:focus, input[type=password]:focus, textarea:focus { border-color:var(--ac); box-shadow:0 0 0 3.5px var(--ring); }
+  input::placeholder, textarea::placeholder { color:var(--mu); opacity:.7; }
+  input[type=checkbox], input[type=radio] { width:14px; height:14px; margin:0 5px 0 0; vertical-align:-2px; }
+  /* 단추 */
+  button.btn, label.btn { border-radius:6px; padding:4px 12px; min-height:24px; font-weight:500; background:linear-gradient(#3d93ff,#007aff); box-shadow:0 .5px 1.5px rgba(0,0,0,.2), inset 0 .5px 0 rgba(255,255,255,.18); }
+  html[data-theme="dark"] button.btn:not(.sub), html[data-theme="dark"] label.btn:not(.sub) { background:linear-gradient(#2f95ff,#0a84ff); }
+  button.btn.sub, label.btn.sub { font-weight:400; background:var(--btn); border:1px solid var(--btn-bd); box-shadow:var(--btn-sh); }
+  button.btn.sub:active, label.btn.sub:active { background:var(--hover); filter:none; }
+  button.btn:focus-visible, label.btn:focus-visible, select:focus-visible { outline:none; box-shadow:0 0 0 3.5px var(--ring); }
+  .btn.mini { min-height:0; padding:1px 7px; border-radius:5px; }
+  /* 사이드바: 고른 항목은 시스템 설정처럼 강조색 */
+  #tabs button { padding:5px 10px; border-radius:6px; }
+  #tabs button.on { background:var(--ac); color:#fff; font-weight:500; }
+  #tabs button.on svg { stroke:#fff; } #tabs button.on kbd { color:#fff; opacity:.75; }
+  .navsec { text-transform:none; letter-spacing:0; padding:12px 10px 3px; opacity:.85; }
+  /* 카드 · 제목 */
+  .card { border:.5px solid var(--line2); border-radius:12px; box-shadow:0 1px 2px rgba(0,0,0,.04), 0 2px 12px rgba(0,0,0,.035); }
+  html[data-theme="dark"] .card, html[data-theme="dark"] .kpis div { box-shadow:none; }
+  .card h2 { font-size:13.5px; font-weight:600; letter-spacing:-.01em; }
+  .kpis div { border:.5px solid var(--line2); }
+  .kpis span { font-weight:500; }
+  /* 접힘 표시: 브라우저 기본 삼각형을 숨기고 macOS 꺾쇠 하나만 (예전엔 ▶ ▸ 두 개가 보였음) */
+  summary { list-style:none; } summary::-webkit-details-marker { display:none; }
+  details > summary::before { content:''; display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; background:var(--disc) no-repeat center / 10px 10px; transition:transform .15s ease; }
+  details[open] > summary::before { transform:rotate(90deg); }
+  .cfg details.fs > summary::before, .cfg details.fs[open] > summary::before { content:''; }
+  .cfg details.fs > summary { font-weight:600; font-size:12.5px; }
+  /* 표: 머리줄은 옅게, 줄무늬 · 마우스 올림 */
+  th { background:var(--card); font-weight:600; font-size:11.5px; color:var(--mu); border-bottom:1px solid var(--line2); }
+  tr:nth-child(even) td { background:var(--zebra); }
+  html:not([data-theme="dark"]) { --zebra:rgba(0,0,0,.022); }
+  tbody tr:hover td, table tr:hover td { background:var(--hover); }
+  /* 알림 줄 · 상태 */
+  #msg.ok { background:rgba(52,199,89,.13); color:var(--ok); } #msg.err { background:rgba(255,59,48,.11); }
+  #msg:not(:empty) { border:.5px solid var(--line); }
+  .ready span { border:.5px solid var(--line); }
+  .ready .ok { background:rgba(52,199,89,.14); color:var(--ok); } .ready .no { background:rgba(255,59,48,.12); color:var(--bad); } .ready .opt { background:rgba(255,149,0,.14); color:var(--warn); }
+  html[data-theme="dark"] .ready .ok { background:rgba(48,209,88,.18); color:#30d158; } html[data-theme="dark"] .ready .no { background:rgba(255,69,58,.18); color:#ff6961; } html[data-theme="dark"] .ready .opt { background:rgba(255,159,10,.18); color:#ffb340; }
+  .mapT tr.miss td:first-child { color:var(--bad); } .icdmsg.warn { color:var(--warn); }
+  .conf { border-radius:5px; padding:1px 6px; font-weight:500; }
+  .chip { border:.5px solid var(--line); }
+  .seg { background:rgba(118,118,128,.12); border-radius:8px; } .seg button { border-radius:6px; } .seg button.on { box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); font-weight:500; }
+  html[data-theme="dark"] .seg { background:rgba(118,118,128,.24); } html[data-theme="dark"] .seg button.on { background:#636366; }
+  .menu > .pop { border:.5px solid var(--line2); border-radius:10px; backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); }
+  .pop button, .pop label { border-radius:5px; padding:5px 10px; }
+  .modal .box { border:.5px solid var(--line2); border-radius:12px; }
+  .vdall { border-radius:7px; font-size:14px; font-weight:600; }
+  .vdchip { border-width:1px; font-weight:500; }
 </style>
 </head>
 <body>
@@ -349,7 +410,7 @@
         <table id="fileTable"></table>
         <p class="hint">시각 보정: 그 파일의 시간에 더할 초. 예) 이 파일 시간이 GPS 시각이고 다른 파일이 UTC면 -18. 시간 열 이름별로 기억합니다.</p>
         <label id="concatBox" style="margin-right:12px"><input type="checkbox" data-cfg="concatSame"> 열 구성이 같은 파일은 한 묶음으로 이어 붙이기 (시간대별로 나뉜 기록 파일)</label>
-        <button class="btn sub" id="btnClear">파일 모두 빼기</button>
+        <button class="btn sub" id="btnClear">모든 파일 제거</button>
       </div>
       <div class="card">
         <h2>열 지정 <span class="hint">파일을 열면 열 이름·단위·값 범위로 자동으로 고릅니다. 틀린 것만 고치세요 (고친 것은 다음 파일에도 씀)</span>
@@ -361,7 +422,7 @@
           <label><input type="checkbox" id="mapShowTime"> 항목별 시간 열 보기</label>
           <button class="btn sub" id="btnResIcd" title="쓰는 열 중 ICD 사전에 이름이 같은 항목의 LSB·분해능(resolution)을 분해능 칸에 넣음">ICD 사전에서 분해능 불러오기</button>
           <details class="help"><summary>도움말</summary><p class="hint">
-            <b>판단</b> 색: <b style="color:#137333">높음</b> 이름이 확실 · <b style="color:#b06000">보통</b> 일반 이름 + 단위·값으로 추정(확인 필요) · <b style="color:#1a73e8">저장</b> 전에 직접 고른 열. 칩에 마우스를 올리면 근거가 나옵니다.<br>
+            <b>판단</b> 색: <b style="color:#248a3d">높음</b> 이름이 확실 · <b style="color:#c93400">보통</b> 일반 이름 + 단위·값으로 추정(확인 필요) · <b style="color:#007aff">저장</b> 전에 직접 고른 열. 칩에 마우스를 올리면 근거가 나옵니다.<br>
             <b>단위</b>: 열 값의 단위(kt·ft·rad 등). 이름에서 찾으면 자동이고, 분석할 때 km/h·m·° 로 바꿔 계산합니다.<br>
             <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고, ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
             <b>시간 열</b>: 기본은 그 파일의 시간 열. 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.</p></details>
