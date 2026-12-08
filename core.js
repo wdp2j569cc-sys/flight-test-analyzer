@@ -134,6 +134,47 @@ function rwyGeomOf(r) {
   return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, elev: isFinite(ev) ? ev : NaN, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
 }
 function runwaysOf(cfg) { return (cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
+/* 활주로 목록 파일 (v0.61, 사용자 요청: 시험 비행장 활주로를 파일로 넣기). 비행장 좌표는 코드에 넣지 않고 파일 → 설정(localStorage · 프로필)에만.
+ * CSV: 머리줄 name,lat1,lon1,lat2,lon2,n1,n2,elev (순서 · 대소문자 상관없음, lat1 · lon1 · lat2 · lon2 는 꼭), '#' 로 시작하는 줄은 메모.
+ * JSON: 배열 · { runways: [...] } · 프로필({ cfg: { runways } }). 좌표가 범위 밖이거나 두 끝이 10 m 안이면 그 줄은 뺌(bad). */
+const RWY_KEYS = ['name', 'lat1', 'lon1', 'lat2', 'lon2', 'n1', 'n2', 'elev'];
+function runwaysFromText(text) {
+  const t = String(text ?? '').replace(/^\uFEFF/, '').trim(); let rows = [];
+  if (/^[[{]/.test(t)) {
+    let j; try { j = JSON.parse(t); } catch (x) { return { list: [], bad: 0, err: 'JSON 형식이 아닙니다' }; }
+    rows = Array.isArray(j) ? j : j && Array.isArray(j.runways) ? j.runways : j && j.cfg && Array.isArray(j.cfg.runways) ? j.cfg.runways : [];
+  } else {
+    const split = l => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if ((ch === ',' || ch === '\t' || ch === ';') && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); };
+    const lines = t.split(/\r?\n/).filter(l => l.trim() && !/^\s*#/.test(l));
+    if (!lines.length) return { list: [], bad: 0, err: '활주로 줄이 없습니다' };
+    const head = split(lines[0]).map(h => h.toLowerCase()), idx = RWY_KEYS.map(k => head.indexOf(k));
+    if ([1, 2, 3, 4].some(i => idx[i] < 0)) return { list: [], bad: 0, err: '머리줄에 lat1 · lon1 · lat2 · lon2 열이 없습니다' };
+    rows = lines.slice(1).map(l => { const c = split(l); return Object.fromEntries(RWY_KEYS.map((k, i) => [k, idx[i] >= 0 ? c[idx[i]] ?? '' : ''])); });
+  }
+  const list = []; let bad = 0;
+  for (const r of rows.slice(0, 200)) {
+    if (!r || typeof r !== 'object') { bad++; continue; }
+    const o = Object.fromEntries(RWY_KEYS.map(k => [k, String(r[k] ?? '').trim()])), la = [+o.lat1, +o.lat2], lo = [+o.lon1, +o.lon2];
+    if (o.lat1 === '' || o.lon1 === '' || o.lat2 === '' || o.lon2 === '' || !la.every(x => Math.abs(x) <= 90) || !lo.every(x => Math.abs(x) <= 180) || !rwyGeomOf(o)) { bad++; continue; }
+    list.push(o);
+  }
+  return { list, bad, err: list.length || bad ? '' : '활주로 줄이 없습니다' };
+}
+function mergeRunways(cur, add) {          // 같은 이름 · 방향 이름(또는 같은 두 끝 좌표)이면 바꿈, 아니면 뒤에 붙임 (최대 50개)
+  const key = r => `${String(r.name || '').trim().toLowerCase()}|${String(r.n1 || '').trim().toLowerCase()}|${String(r.n2 || '').trim().toLowerCase()}`;
+  const pos = r => [r.lat1, r.lon1, r.lat2, r.lon2].map(Number).join(',');
+  const list = (cur || []).map(r => Object.assign({}, r)); let added = 0, replaced = 0;
+  for (const r of add || []) {
+    const i = list.findIndex(x => key(x) === key(r) || pos(x) === pos(r));
+    if (i >= 0) { list[i] = Object.assign({}, r); replaced++; } else if (list.length < 50) { list.push(Object.assign({}, r)); added++; }
+  }
+  return { list, added, replaced };
+}
+function runwaysToCsv(rs) {
+  const q = v => { const x = String(v ?? ''); return /[",;\t\n]/.test(x) ? `"${x.replace(/"/g, '')}"` : x; };
+  return '# 활주로 목록 (비행시험 분석기 설정 > 활주로). 위경도 = WGS-84 도 (1번 끝 → 2번 끝), n1 = 1→2 방향 이름, elev = 중앙점 WGS84 고도(m), 빈칸 = 자동\n'
+    + RWY_KEYS.join(',') + '\n' + (rs || []).map(r => RWY_KEYS.map(k => q(r[k])).join(',')).join('\n') + '\n';
+}
 function allRunways() { return runwaysOf(S.cfg); }
 /* 등록한 활주로가 없을 때: 이착륙 지상활주 경로(위경도)로 활주로를 추정 (그림 표시용, 판정에는 안 씀)
  * 활주 구간들을 4 km 안끼리 묶고, 주성분 방향의 직선 + 활주 범위 앞뒤 100 m */

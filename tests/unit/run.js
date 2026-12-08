@@ -52,6 +52,21 @@ section('core.js 기초 계산 (자료를 인자로)');
   is('enumTable: 0x58 → 88 · "58" 둘 다 이름', [X.enumTable('0x58 이륙중지')[88], X.enumTable('0x58 이륙중지')[58]], ['이륙중지', '이륙중지']);
 }
 
+section('core.js 활주로 목록 파일 (v0.61) — runwaysFromText · mergeRunways · runwaysToCsv');
+{
+  const csv = '\uFEFF# 메모 줄\nLat1,lon1,lat2,lon2,name,n1,n2\n37,127,37.0269495,127,"시험, A",36,18\n37,127,37,127,같은 점,,\n95,127,37.1,127,위도 밖,,\n\n';
+  const r = X.runwaysFromText(csv);
+  is('CSV: 머리줄 순서 · 대소문자 · 따옴표 안 쉼표 · BOM · # 메모 줄 → 1개, 두 끝 같은 점 · 위도 밖은 뺌', [r.list.length, r.list[0].name, r.list[0].n1, r.list[0].elev, r.bad], [1, '시험, A', '36', '', 2]);
+  is('CSV: 좌표 열 없으면 오류 · 빈 파일 오류 · JSON 깨짐 오류', [!!X.runwaysFromText('name,lat\nx,1').err, !!X.runwaysFromText('# 메모만').err, !!X.runwaysFromText('{x').err], [true, true, true]);
+  const j = X.runwaysFromText(JSON.stringify({ cfg: { runways: [{ name: 'P', lat1: 37, lon1: 127, lat2: 37.01, lon2: 127, n1: '', n2: '' }] } }));
+  is('JSON: 프로필 꼴 { cfg: { runways } } 도 읽음 (숫자 → 글자)', [j.list.length, j.list[0].lat2], [1, '37.01']);
+  const cur = [{ name: '시험, A', lat1: '1', lon1: '1', lat2: '2', lon2: '2', n1: '36', n2: '18' }, { name: 'B', lat1: '37', lon1: '128', lat2: '37.01', lon2: '128', n1: '', n2: '' }];
+  const m = X.mergeRunways(cur, [r.list[0], { name: 'C', lat1: '36', lon1: '127', lat2: '36.01', lon2: '127', n1: '', n2: '' }, Object.assign({}, cur[1], { name: 'B2' })]);
+  is('mergeRunways: 같은 이름 · 방향 이름 → 바꿈, 같은 두 끝 좌표 → 바꿈, 나머지 → 더함', [m.list.length, m.added, m.replaced, m.list[0].lat2, m.list[1].name, m.list[2].name], [3, 1, 2, '37.0269495', 'B2', 'C']);
+  const back = X.runwaysFromText(X.runwaysToCsv(m.list));
+  is('runwaysToCsv → runwaysFromText 왕복이 같음 (쉼표 든 이름 따옴표)', JSON.stringify(back.list), JSON.stringify(m.list.map(x => Object.fromEntries(X.RWY_KEYS.map(k => [k, String(x[k] ?? '')])))));
+}
+
 section('usar2.js 이륙 포기 detectRTO(D) — 손계산');
 {
   // 브레이크 해제 10 s · 자동이륙(82) 2 m/s² → 30 s 이륙중지(88) 4 m/s² → 40 s 정지. 시작점 = 시단 + 100 m. 60 s 부터 고속활주(81, 최대 70 km/h)

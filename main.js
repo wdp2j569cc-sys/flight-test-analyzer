@@ -384,6 +384,14 @@ function init() {
   $('[data-cfg=yZero]').addEventListener('change', e => { S.cfg.yZero = e.target.checked; saveLS('fta.cfg', S.cfg); if (S.grid) showTab(curTab); });
   $('[data-cfg=legendPos]').addEventListener('change', e => { S.cfg.legendPos = CFG_ENUM.legendPos.includes(e.target.value) ? e.target.value : 'tr'; saveLS('fta.cfg', S.cfg); if (S.grid) showTab(curTab); });
   $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
+  $('#rwyExport').addEventListener('click', () => { readRunwayUI(); download('runways.csv', runwaysToCsv(S.cfg.runways)); });
+  $('#rwyFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return; const r = runwaysFromText(await f.text()); e.target.value = '';
+    if (!r.list.length) return msg(`활주로 파일을 읽지 못했습니다: ${r.err || '좌표가 맞는 줄 없음'}${r.bad ? ` (뺀 줄 ${r.bad}개)` : ''}`, 'err');
+    readRunwayUI(); const m = mergeRunways(S.cfg.runways, r.list);
+    S.cfg.runways = cleanCfg(Object.assign({}, S.cfg, { runways: m.list })).runways; saveLS('fta.cfg', S.cfg); renderRunwayUI();
+    msg(`활주로 ${r.list.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}${r.bad ? ` · 좌표가 틀려 뺀 줄 ${r.bad}` : ''}).${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''} 좌표는 측량값인지 확인하세요.`, 'ok');
+  });
   $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); saveLS('fta.cfg', S.cfg); });
 }
 VAULT.ready(init);

@@ -353,6 +353,8 @@
         <details class="fs" data-fs="활주로" open><summary>활주로 (양 끝 시단 좌표, WGS-84 도)</summary>
           <div id="rwyList"></div>
           <button class="btn sub" id="rwyAdd" style="margin-top:4px">활주로 추가</button>
+          <label class="btn sub" style="margin-top:4px" title="CSV(머리줄 name,lat1,lon1,lat2,lon2,n1,n2,elev) 또는 JSON — 같은 이름 · 방향 이름이면 바꾸고 아니면 더함">활주로 파일 가져오기<input type="file" id="rwyFile" accept=".csv,.txt,.json" hidden></label>
+          <button class="btn sub" id="rwyExport" style="margin-top:4px">활주로 내보내기 (CSV)</button>
           <div class="hint">여러 개를 등록하면 이착륙마다 위치가 가장 가까운 활주로(중심선 300 m 이내)를 자동으로 씁니다. "1→2 방향 이름" = 1번 끝에서 2번 끝 쪽으로 쓸 때의 이름(비우면 진북 방위로 자동). 사용 방향은 이동 방향으로 판단하고, 시단부터 거리와 중심선 좌우 편차(진행방향 오른쪽 +)를 계산합니다.</div>
         </details>
         <details class="fs" data-fs="이름표 · 그림 글자"><summary>이름표 · 그림 글자</summary>
