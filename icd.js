@@ -315,26 +315,53 @@ function resCsvSplit(l) {
   for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (ch === d && !q) { out.push(cur); cur = ''; } else cur += ch; }
   out.push(cur); return out.map(x => x.trim());
 }
-function resTableParse(text) {
-  const L = String(text ?? '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).slice(0, 200000).map(resCsvSplit);
-  let h = -1, R = null;
-  for (let i = 0; i < Math.min(30, L.length); i++) { const r = icdAssign(L[i], RES_ROLES); if (r.name && r.k) { h = i; R = r; break; } }
-  const ci = R ? { name: L[h].indexOf(R.name), k: L[h].indexOf(R.k), o: R.o ? L[h].indexOf(R.o) : -1 } : { name: 0, k: 1, o: -1 };
-  const seen = new Map(), conf = new Set(); let one = 0, bad = 0, off = 0, rows = 0;
-  for (const r of L.slice(h + 1)) {
-    const nm = String(r[ci.name] ?? '').trim(), kt = String(r[ci.k] ?? '').trim(); if (!nm) continue; rows++;
-    const k = parseFloat(kt.replace(',', '.'));
-    if (!isFinite(k) || k === 0) { if (kt) bad++; continue; }
-    if (k === 1) { one++; continue; }
-    if (ci.o >= 0 && parseFloat(r[ci.o]) && isFinite(parseFloat(r[ci.o]))) off++;
-    if (seen.has(nm) && seen.get(nm) !== k) conf.add(nm); else seen.set(nm, k);
+function resTableParse(src) {
+  // src: CSV 글자, 또는 Access · Excel 표 목록 [{ name, rows: 2차원 배열(첫 줄 = 열 이름) }]
+  const T = typeof src === 'string' ? [{ name: '', rows: src.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).slice(0, 200000).map(resCsvSplit), plain: true }] : src;
+  const seen = new Map(), conf = new Set(), used = []; let one = 0, bad = 0, off = 0, rows = 0, nameCol = '', kCol = '';
+  for (const t of T) {
+    const L = t.rows; let h = -1, R = null;
+    for (let i = 0; i < Math.min(30, L.length); i++) { const r = icdAssign(L[i].map(String), RES_ROLES); if (r.name && r.k) { h = i; R = r; break; } }
+    if (!R && !t.plain) continue;                 // Access 표 중 이름 · 분해능 열이 없는 표(열거값 · 메시지 표 등)는 건너뜀
+    const ci = R ? { name: L[h].indexOf(R.name), k: L[h].indexOf(R.k), o: R.o ? L[h].indexOf(R.o) : -1 } : { name: 0, k: 1, o: -1 };
+    if (!nameCol) { nameCol = R ? R.name : '1열'; kCol = R ? R.k : '2열'; }
+    let n0 = seen.size + conf.size;
+    for (const r of L.slice(h + 1)) {
+      const nm = icdStr(r[ci.name]), kt = r[ci.k]; if (!nm) continue; rows++;
+      const k = icdNum(kt);                       // 0.25 · 0,25 · 1/1024 · 2^-7 · 180/2^15 (ICD 사전과 같은 해석)
+      if (!isFinite(k) || k === 0) { if (icdStr(kt)) bad++; continue; }
+      if (k === 1) { one++; continue; }
+      if (ci.o >= 0 && icdNum(r[ci.o])) off++;
+      if (seen.has(nm) && Math.abs(seen.get(nm) - k) > 1e-12 * Math.abs(k)) conf.add(nm); else seen.set(nm, k);
+    }
+    if (R) used.push(t.name ? `${t.name}(${R.name} · ${R.k}, ${seen.size + conf.size - n0}개)` : '');
   }
   for (const nm of conf) seen.delete(nm);
-  if (!R && !seen.size) throw new Error('이름 열과 분해능 열을 찾지 못했습니다 (머리줄에 Field Name · Resolution 같은 이름이 필요).');
-  return { map: Object.fromEntries(seen), conf: [...conf], one, bad, off, rows, nameCol: R ? R.name : '1열', kCol: R ? R.k : '2열' };
+  if (!nameCol || (!seen.size && !conf.size && nameCol === '1열')) throw new Error('이름 열과 분해능 열을 찾지 못했습니다 (머리줄에 Field Name · Resolution 같은 이름이 필요).');
+  return { map: Object.fromEntries(seen), conf: [...conf], one, bad, off, rows, nameCol, kCol, tables: used.filter(Boolean) };
 }
-function resImport(text) {
-  const P = resTableParse(text), T = resTab(), byKey = new Map();
+/* Access(.accdb · .mdb) ESICD 에서 바로 (v0.51.1): 모든 표 중 이름 · 분해능 열이 있는 표만 읽음 — ICD 사전 전체를 만들지 않아 가벼움 */
+async function resAccessTables(file) {
+  if (typeof readMdb !== 'function') throw new Error('Access 읽기 모듈(vendor/mdb-reader.min.js)이 없습니다.');
+  const buf = await file.arrayBuffer(); let db, pw;
+  for (let tries = 0; ; tries++) {
+    try { db = readMdb(buf, pw); db.getTableNames(); break; }
+    catch (e) {
+      if (tries < 3 && /password|encrypt|decrypt|암호/i.test(e.message)) { pw = prompt(`${file.name} 은 암호가 걸려 있습니다. 데이터베이스 암호를 넣으세요.`); if (pw === null) throw new Error('암호를 넣지 않아 열지 않았습니다.'); continue; }
+      throw new Error(`${file.name} 을 Access 파일로 읽지 못했습니다: ${e.message}`);
+    }
+  }
+  const out = [];
+  for (const name of db.getTableNames()) {
+    const T = db.getTable(name), cols = T.getColumnNames(), R = icdAssign(cols, RES_ROLES);
+    if (!R.name || !R.k) continue;
+    out.push({ name, rows: [cols, ...T.getData().map(r => cols.map(c => r[c]))] });
+  }
+  if (!out.length) throw new Error(`${file.name}: 이름 열(Field Name 등)과 분해능 열(Resolution · LSB 등)이 둘 다 있는 표가 없습니다.`);
+  return out;
+}
+function resImport(src) {
+  const P = resTableParse(src), T = resTab(), byKey = new Map();
   for (const [nm, k] of Object.entries(P.map)) { T[nm] = k; const q = icdKey(nm); if (q) byKey.set(q, byKey.has(q) && byKey.get(q) !== k ? NaN : k); }
   const hit = [];
   for (const F of S.files || []) for (const h of F.headers || []) {

@@ -1,10 +1,12 @@
 function T = fta_esicd(icdFile, outCsv)
-%FTA_ESICD  ESICD(ICD 표) 전체에서 분해능 표만 한 번 뽑기 (v0.51) — HTML '분해능 표 가져오기' 로 넣음.
+%FTA_ESICD  ESICD(ICD 표 · Access) 전체에서 분해능 표만 한 번 뽑기 (v0.51) — HTML '분해능 표 가져오기' 로 넣음.
 %
 %   T = fta_esicd('ESICD.xlsx')                       뽑기만
 %   T = fta_esicd('ESICD.csv', 'resolution_table.csv') 뽑아서 CSV 로 저장 (+ resolution_table_conflicts.csv)
 %
-%   읽는 파일: CSV · TXT(쉼표 · 탭 · 세미콜론), Excel(.xlsx · .xls — MATLAB R2019a 이후 readcell, 모든 시트)
+%   읽는 파일: Access(.accdb · .mdb — Windows MATLAB + Access Database Engine, 모든 표 중 이름 · 분해능 열이 있는 표),
+%             CSV · TXT(쉼표 · 탭 · 세미콜론), Excel(.xlsx · .xls — MATLAB R2019a 이후 readcell, 모든 시트)
+%   Access 를 MATLAB 에서 못 열면: HTML 열 지정 탭 '분해능 표 가져오기' 에 .accdb 를 그대로 넣어도 됨 (같은 규칙)
 %   머리줄: 앞 30줄 중 이름 열(Field Name · Mnemonic · 신호명 …)과 분해능 열(Resolution · LSB · 분해능 …)이 다 있는 첫 줄
 %           (제목 줄 · 빈 줄이 위에 있어도 됨). 단위 · 오프셋 · 최소 · 최대 · 메시지 열은 있으면 같이.
 %   규칙 (HTML 과 같음): 분해능 빈칸 · 0 · 글자 · 1 은 뺌 · 같은 이름이 메시지마다 분해능이 다르면 표에 넣지 않고
@@ -25,7 +27,7 @@ for s = 1:numel(C)
   for r = h + 1:size(X, 1)
     nm = strtrim(txt(X{r, ci.name})); if isempty(nm), continue; end
     T.rows = T.rows + 1;
-    kt = X{r, ci.k}; if ischar(kt), k = str2double(strrep(strtrim(kt), ',', '.')); else, k = double(kt); end
+    kt = X{r, ci.k}; k = parseK(kt);
     if isempty(k) || ~isfinite(k) || k == 0, if ~isempty(strtrim(txt(kt))), T.bad = T.bad + 1; end, continue; end
     if k == 1, T.one = T.one + 1; continue; end
     e = struct('name', nm, 'res', k, 'unit', col(X, r, ci.unit), 'offset', num(X, r, ci.o), 'min', num(X, r, ci.lo), 'max', num(X, r, ci.hi), 'msg', col(X, r, ci.msg));
@@ -70,6 +72,7 @@ end
 % =============================================================================
 function C = readCells(f)
 [~, ~, x] = fileparts(f);
+if any(strcmpi(x, {'.accdb', '.mdb'})), C = readAccess(f); return; end
 if any(strcmpi(x, {'.xlsx', '.xls', '.xlsm'}))
   if exist('readcell', 'file') ~= 2 && exist('readcell', 'builtin') ~= 5
     error('fta:xlsx', 'Excel 읽기(readcell)가 없는 환경입니다 (MATLAB R2019a 이후 필요). Excel 에서 CSV(UTF-8)로 저장해 넣으세요.');
@@ -92,6 +95,43 @@ X = repmat({''}, numel(rows), w);
 for r = 1:numel(rows), X(r, 1:numel(rows{r})) = rows{r}; end
 C = {X};
 end
+
+function C = readAccess(f)
+% Access ESICD (Windows MATLAB): Microsoft Access Database Engine(ACE OLEDB) 으로 모든 표를 읽음 — Database Toolbox 필요 없음
+if exist('OCTAVE_VERSION', 'builtin') > 0 || ~ispc
+  error('fta:access', ['Access 파일은 Windows 의 MATLAB 에서만 읽습니다 (Access Database Engine 필요).\n', ...
+    'HTML 열 지정 탭 ''분해능 표 가져오기'' 에 .accdb 를 그대로 넣거나, Access 에서 파라미터 표를 CSV 로 내보내 넣으세요.']);
+end
+f = char(java.io.File(f).getAbsolutePath());
+cn = actxserver('ADODB.Connection'); c0 = onCleanup(@() closeConn(cn));
+ok = false; msg = '';
+for pv = {'Microsoft.ACE.OLEDB.16.0', 'Microsoft.ACE.OLEDB.12.0', 'Microsoft.Jet.OLEDB.4.0'}
+  try, cn.Open(['Provider=' pv{1} ';Data Source=' f ';']); ok = true; break; catch e, msg = e.message; end
+end
+if ~ok
+  error('fta:access', ['Access 파일을 열지 못했습니다: %s\n(%s)\n', ...
+    'Microsoft Access Database Engine(MATLAB 과 같은 64/32 비트)을 설치하거나, HTML ''분해능 표 가져오기'' 에 .accdb 를 그대로 넣으세요.'], f, msg);
+end
+rs = cn.OpenSchema(20);                          % adSchemaTables
+names = {};
+while ~rs.EOF
+  if strcmpi(rs.Fields.Item('TABLE_TYPE').Value, 'TABLE'), names{end + 1} = rs.Fields.Item('TABLE_NAME').Value; end %#ok<AGROW>
+  rs.MoveNext;
+end
+rs.Close;
+C = {};
+for q = 1:numel(names)
+  r = cn.Execute(['SELECT * FROM [' names{q} ']']);
+  nf = r.Fields.Count; hd = cell(1, nf);
+  for j = 1:nf, hd{j} = r.Fields.Item(j - 1).Name; end
+  if r.EOF, body = cell(0, nf); else, body = r.GetRows'; end   % GetRows = 필드 × 행
+  r.Close;
+  if ~iscell(body), body = num2cell(body); end
+  body(cellfun(@(v) ~(ischar(v) || (isnumeric(v) && isscalar(v)) || islogical(v)), body)) = {''};   % NULL 등
+  C{end + 1} = [hd; body]; %#ok<AGROW>
+end
+end
+function closeConn(cn), try, cn.Close; catch, end, try, delete(cn); catch, end, end %#ok<NOCOM>
 
 function c = splitLine(l)
 if any(l == sprintf('\t')), d = sprintf('\t'); elseif sum(l == ';') > sum(l == ','), d = ';'; else, d = ','; end
@@ -141,6 +181,20 @@ for r = 1:min(30, size(X, 1))
   end
   if got.name > 0 && got.k > 0, h = r; ci = got; return; end
 end
+end
+
+function k = parseK(v)
+% HTML icdNum 과 같은 해석: 0.25 · 0,25 · 1/1024 · 2^-7 · 0.5*2^-3 · 180/2^15
+if ~ischar(v), if isnumeric(v) && isscalar(v), k = double(v); else, k = NaN; end, return; end
+s = regexprep(strtrim(v), '\s+', '');
+if ~isempty(regexp(s, '^[-+]?\d+,\d+$', 'once')), s = strrep(s, ',', '.'); end
+t = regexp(s, '^([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)/2\^\(?([-+]?\d+)\)?$', 'tokens', 'once');
+if ~isempty(t), k = str2double(t{1}) / 2 ^ str2double(t{2}); return; end
+t = regexp(s, '^([-+]?\d*\.?\d+)/([-+]?\d*\.?\d+)$', 'tokens', 'once');
+if ~isempty(t), k = str2double(t{1}) / str2double(t{2}); return; end
+t = regexp(s, '^(?:([-+]?\d*\.?\d+)[*x×])?2\^\(?([-+]?\d+)\)?$', 'tokens', 'once');
+if ~isempty(t), if numel(t) < 2 || isempty(t{1}), a = 1; else, a = str2double(t{1}); end, k = a * 2 ^ str2double(t{end}); return; end   % Octave 는 맞지 않은 선택 묶음을 빼고 줌
+k = str2double(s);
 end
 
 function s = txt(v)

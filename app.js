@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.51.0';
+const APP_VERSION = '0.51.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -4108,13 +4108,18 @@ function init() {
   $('#resFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
     try {
-      const x = await xlRead(fl), sh = x.text ? null : x.sheets.find(q => xlSheetToCsv(q.rows).trim());
-      if (!x.text && !sh) throw new Error('자료가 있는 시트가 없습니다');
-      const R = resImport(x.text ? await fl.text() : xlSheetToCsv(sh.rows));
+      let src;
+      if (/\.(accdb|mdb|accde|mde)$/i.test(fl.name)) src = await resAccessTables(fl);        // ESICD Access 파일 그대로 (v0.51.1)
+      else {
+        const x = await xlRead(fl);
+        src = x.text ? await fl.text() : x.sheets.map(q => ({ name: q.name, rows: q.rows.map(r => (r || []).map(v => v ?? '')) })).filter(q => q.rows.length);
+        if (!x.text && !src.length) throw new Error('자료가 있는 시트가 없습니다');
+      }
+      const R = resImport(src);
       renderMapping();
-      msg(`분해능 표 "${fl.name}" (이름 열 ${R.nameCol} · 분해능 열 ${R.kCol}): ${R.n}개 이름의 분해능을 기억했습니다${S.files.length ? ` · 지금 파일의 열 ${R.hit.length}개에 적용${R.hit.length ? ` (${R.hit.slice(0, 5).join(', ')}${R.hit.length > 5 ? ' …' : ''})` : ''}` : ''}.`
+      msg(`분해능 표 "${fl.name}" (${R.tables.length ? `표 ${R.tables.join(', ')}` : `이름 열 ${R.nameCol} · 분해능 열 ${R.kCol}`}): ${R.n}개 이름의 분해능을 기억했습니다${S.files.length ? ` · 지금 파일의 열 ${R.hit.length}개에 적용${R.hit.length ? ` (${R.hit.slice(0, 5).join(', ')}${R.hit.length > 5 ? ' …' : ''})` : ''}` : ''}.`
         + (R.one ? ` 분해능 1 은 ${R.one}개 뺌.` : '') + (R.conf.length ? ` 같은 이름에 분해능이 달라 넣지 않음 ${R.conf.length}개 (${R.conf.slice(0, 4).join(', ')}) — 줄에 직접 넣으세요.` : '')
-        + (R.off ? ` 오프셋이 있는 항목 ${R.off}개는 분해능만 넣었습니다.` : '') + (S.files.length ? ' "열 지정 적용 & 분석" 으로 다시 계산하세요.' : ''), R.conf.length || R.off ? 'warn' : 'ok');
+        + (R.off ? ` 오프셋이 있는 항목 ${R.off}개는 분해능만 넣었습니다.` : '') + (S.files.length ? ' "열 지정 적용 & 분석" 으로 다시 계산하세요.' : '') + (typeof src !== 'string' ? ' 다음에는 "분해능 표 내보내기" 로 저장한 작은 CSV 나 기체 프로필을 쓰면 원본을 다시 읽지 않아도 됩니다.' : ''), R.conf.length || R.off ? 'warn' : 'ok');
     } catch (er) { msg('분해능 표 오류: ' + er.message, 'err'); }
     e.target.value = '';
   });

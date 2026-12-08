@@ -250,6 +250,12 @@ same('v0.51 ESICD 저장: 머리줄 (HTML 분해능 표 가져오기와 같은 �
 pj = fullfile(tmp, 'aircraft_profile.json'); fid = fopen(pj, 'w', 'n', 'UTF-8');
 fprintf(fid, '{"type":"flight-test-analyzer-profile","name":"시험기","rev":3,"saved":"2026-12-08T10:00:00Z","appVersion":"0.51.0","cfg":{"wlCross":8,"wlHead":15,"wlTail":5,"toHeight":15},"mapping":{"res":{"RAD_ALT":0.25,"rad_alt (m)":0.5,"Q\\"X":2}}}');
 fclose(fid);
+fi2 = fullfile(tmp, 'esicd2.csv'); fid = fopen(fi2, 'w', 'n', 'UTF-8'); fprintf(fid, 'Mnemonic\tLSB\nA\t1/1024\nB\t2^-7\nC\t180/2^15\nD\t0,5\n'); fclose(fid);
+T2 = fta_esicd(fi2);
+check('v0.51.1 ESICD 분해능 글자 해석 (HTML 과 같음): 1/1024 · 2^-7 · 180/2^15 · 0,5', [T2.list.res], [1/1024, 2^-7, 180/2^15, 0.5], 1e-15);
+fa = fullfile(tmp, 'esicd.accdb'); fid = fopen(fa, 'w'); fwrite(fid, uint8(0)); fclose(fid); ea = '';
+try, fta_esicd(fa); catch e, ea = e.identifier; end %#ok<NOCOM>
+same('v0.51.1 ESICD Access: Octave · Windows 아닌 곳은 HTML 로 가져오라는 오류', ea, 'fta:access');
 [Pf, Dp] = fta_profile(pj, D);
 same('v0.51 프로필: 이름 · 판', sprintf('%s 판 %d', Pf.name, Pf.rev), '시험기 판 3');
 same('v0.51 프로필: 분해능 표 (열 이름 그대로 · 따옴표 이스케이프)', strjoin(arrayfun(@(e) sprintf('%s=%g', e.name, e.res), Pf.res, 'UniformOutput', false), '|'), 'RAD_ALT=0.25|rad_alt (m)=0.5|Q"X=2');

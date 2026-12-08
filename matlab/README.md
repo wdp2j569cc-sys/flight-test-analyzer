@@ -131,7 +131,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `W = fta_acwind(D, 'to', 1)` | **이착륙 바람 (FAA AC 25-7D Chg 1 9.5.2.3)**: 구간(이륙 브레이크 해제 → 50 ft, 착륙 50 ft → 완전 정지), 10 m 보정, 정풍·측풍 평균(`W.headMean`·`W.crossMean`), 돌풍(`W.gust`), 행마다 성분 |
 | `F = fta_frame(D, 'ld', 1)` | 활주로 기준 좌표: 진행 거리 `F.along` · 중심선 편차 `F.cross` (행마다), 활주로 길이·진행 방위 |
 | `fta_plot_event(D, 'ld', 1)` | 이륙·착륙 하나의 그래프 창: 대지속도·높이–시간, 대지속도–거리 |
-| `T = fta_esicd('ESICD.xlsx', 'resolution_table.csv')` | v0.51 **ESICD 정리 (한 번만)**: ICD 표(CSV · TXT · Excel, 제목 줄이 위에 있어도 됨)에서 Field Name · Resolution(LSB) · 단위 · 오프셋 · 최소 · 최대 · 메시지만 뽑아 작은 CSV 로. 분해능 1 · 빈칸 · 글자는 뺌, 같은 이름이 메시지마다 분해능이 다르면 표에 넣지 않고 `*_conflicts.csv` 로(사람이 확인). 이 CSV 를 HTML 열 지정 탭 **'분해능 표 가져오기'** 로 넣으면 기체 프로필에 같이 저장 → 다음 비행부터 ESICD 없이 같은 분해능 |
+| `T = fta_esicd('ESICD.xlsx', 'resolution_table.csv')` | v0.51 **ESICD 정리 (한 번만)**: ICD 표(**Access .accdb · .mdb**(Windows MATLAB + Access Database Engine), CSV · TXT · Excel, 제목 줄이 위에 있어도 됨)에서 Field Name · Resolution(LSB) · 단위 · 오프셋 · 최소 · 최대 · 메시지만 뽑아 작은 CSV 로. 분해능 1 · 빈칸 · 글자는 뺌, 같은 이름이 메시지마다 분해능이 다르면 표에 넣지 않고 `*_conflicts.csv` 로(사람이 확인). 이 CSV 를 HTML 열 지정 탭 **'분해능 표 가져오기'** 로 넣으면 기체 프로필에 같이 저장 → 다음 비행부터 ESICD 없이 같은 분해능 |
 | `[P, D2] = fta_profile('aircraft_profile.json', D)` | v0.51 **HTML 기체 프로필 읽기**: 이름 · 판 번호(`P.rev`, 저장할 때마다 +1) · 분석 설정 `P.cfg` · 분해능 표 `P.res`. D 를 주면 기록을 분석할 때 쓴 프로필(이름 · 판)과 비교(`P.sameRev`), 설정 차이 `P.diff`, 분해능이 다른 열 `P.resDiff`, `D2.cfg` = 프로필 설정(그래프 제한선 등). 암호 걸린 프로필은 못 읽음 |
 | `A = fta_agl(D, 'to', 1)` | v0.50 AGL: `A.h` = WGS84 고도 − 활주로 중앙점 WGS84 고도(행마다), `A.elev`·`A.src` — 기록의 `agl.elev`(HTML 활주로 설정 입력 또는 추정), 예전 기록은 지상 활주 중 WGS84 − RALT 중앙값 |
 | `fta_gs_distance(gs, dt, a, b, bridge)` | GS 적분 거리 (HTML 과 같은 정의) |

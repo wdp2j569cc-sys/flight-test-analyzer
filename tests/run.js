@@ -2321,6 +2321,17 @@ function checkCore(r, opt = {}) {
     is('머리줄 없는 두 열 표 · 못 읽는 표는 오류', [r.plain, r.err], [{ A1: 0.5, B2: 2 }, true]);
     is('기체 프로필 판 번호: 두 번 저장 → 판 2 · 분해능 포함 · 화면 표시', r.rev, [2, 0.25, true]);
     is('분석 기록: 프로필 이름 · 판 · 분해능', r.rec, ['시험기', 2, 0.25]);
+    // v0.51.1: ESICD Access 파일(.accdb) 그대로 가져오기
+    const acc = fs.readFileSync(path.join(FIX, 'esicd_sample.accdb')).toString('base64');
+    const ra = await pg.evaluate(async b => {
+      S.res = {}; saveRes();
+      const u8 = Uint8Array.from(atob(b), c => c.charCodeAt(0)), t0 = performance.now();
+      const dt = new DataTransfer(); dt.items.add(new File([u8], 'ESICD.accdb')); const inp = $('#resFile'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+      await new Promise(res => { const w = () => resTab().NV_P1 || /분해능 표 오류/.test($('#msg').textContent) ? res() : setTimeout(w, 50); setTimeout(w, 50); });
+      const T = resTab(), m = $('#msg').textContent;
+      return [T.NV_P1, T.RA_HT, T.AD_VE, T.LG_S1 === undefined, T.AD_HB === undefined, Object.keys(T).length > 2000, /TB_PARAMETER/.test(m), !ICD.idx, Math.round(performance.now() - t0) < 20000];
+    }, acc);
+    is('ESICD Access(.accdb) 그대로: 이름 · LSB 표만 읽어 분해능 (1 · BIT 뺌) · 알림에 표 이름 · ICD 사전은 안 만듦', ra, [1e-7, 0.1, 0.1, true, true, true, true, true, true]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 
