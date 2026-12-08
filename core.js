@@ -2,7 +2,11 @@
 /* ==================== 기초 계산 (v0.53, app.js 에서 떼어 냄) ====================
  * 화면(DOM)을 건드리지 않는 기초 함수: 글자 · 숫자 · 시각 읽기와 표시, 거리(위경도 · GS 적분), 활주로 좌표, 원본 신호 보간.
  * 다른 파일은 이 파일 함수만 기대고 app.js 화면 함수에는 기대지 않게 하는 것이 목표 (docs/architecture-review.md 안 A).
- * 전역 상태 S (app.js) 는 부를 때만 읽음 — 이 파일은 맨 먼저 읽히고, 읽힐 때 다른 파일을 부르지 않는다. */
+ * 전역 상태 S (app.js) 는 부를 때만 읽음 — 이 파일은 맨 먼저 읽히고, 읽힐 때 다른 파일을 부르지 않는다.
+ * v0.54 (안 B): 자료를 인자로 받는 판(…On · …In · sampleAt)을 두고, 예전 이름은 S 를 넘기는 껍데기.
+ *   자료 묶음 D = { grid, sig, cfg, st } (dataOf() 가 지금 S 에서 만듦) — 이것만 받는 함수는 브라우저 없이 Node 에서 시험된다 (tests/unit). */
+/* 지금 분석 자료 묶음 (판정 · 탐지 함수에 넘김) */
+function dataOf() { return { grid: S.grid, sig: S.sig, cfg: S.cfg, st: S.ev ? S.ev.st : null }; }
 
 /* ---------- 글자 · 숫자 표시 ---------- */
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -74,8 +78,8 @@ function hav(la1, lo1, la2, lo2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 /* GS 적분 (m). gsBridge 초 이하의 공백(GPS 끊김 등)은 앞뒤 값을 직선으로 이어 적분하고, 이은 시간을 gsGap(a, b) 로 알려 줌 */
-function gsWalk(a, b, each) {
-  const gs = S.grid.v.gs, dt = S.grid.dt, mx = Math.round((+S.cfg.gsBridge || 0) / dt);
+function gsWalkOn(grid, cfg, a, b, each) {
+  const gs = grid.v.gs, dt = grid.dt, mx = Math.round((+cfg.gsBridge || 0) / dt);
   let prev = -1, filled = 0, lost = 0;
   for (let i = a; i <= b; i++) {
     if (!isFinite(gs[i])) continue;
@@ -90,10 +94,12 @@ function gsWalk(a, b, each) {
   if (prev < b) lost += (b - prev) * dt;
   return { filled, lost };
 }
-function distGS(a, b) {
-  if (!S.grid.v.gs || a < 0 || b < 0) return NaN;
-  let d = 0; const r = gsWalk(a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;
+function distGSOn(grid, cfg, a, b) {
+  if (!grid.v.gs || a < 0 || b < 0) return NaN;
+  let d = 0; const r = gsWalkOn(grid, cfg, a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;
 }
+function gsWalk(a, b, each) { return gsWalkOn(S.grid, S.cfg, a, b, each); }
+function distGS(a, b) { return distGSOn(S.grid, S.cfg, a, b); }
 function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
 
 function distGeo(a, b) {       // 위경도 직선거리 (m)
@@ -124,7 +130,8 @@ function rwyGeomOf(r) {
   const ev = parseFloat(r.elev);
   return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, elev: isFinite(ev) ? ev : NaN, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
 }
-function allRunways() { return (S.cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
+function runwaysOf(cfg) { return (cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
+function allRunways() { return runwaysOf(S.cfg); }
 /* 등록한 활주로가 없을 때: 이착륙 지상활주 경로(위경도)로 활주로를 추정 (그림 표시용, 판정에는 안 씀)
  * 활주 구간들을 4 km 안끼리 묶고, 주성분 방향의 직선 + 활주 범위 앞뒤 100 m */
 function estRunways() {
@@ -159,44 +166,50 @@ function shownRunways() {
   return estRunways().map(r => { const G = rwyGeomOf(r); if (G) { G.est = true; G.label = `${G.n1}/${G.n2} (추정)`; } return G; }).filter(Boolean);
 }
 /* 이벤트 위치에서 가장 가까운 활주로 (중심선에서 300 m 이내, 활주로 앞뒤 1 km 이내) */
-function pickRunwayAt(lat, lon) {
+function pickRunwayIn(rws, lat, lon) {
   let best = null, bx = 300;
-  for (const G of allRunways()) {
+  for (const G of rws) {
     const p = rwyPos(G, lat, lon, 1);
     if (!isFinite(p.along) || p.along < -1000 || p.along > G.len + 1000) continue;
     if (Math.abs(p.cross) < bx) { bx = Math.abs(p.cross); best = G; }
   }
   return best;
 }
+function pickRunwayAt(lat, lon) { return pickRunwayIn(allRunways(), lat, lon); }
 /* dir +1: 1번 끝 → 2번 끝 방향으로 사용, -1: 반대. along = 사용 시단에서 진행방향 거리, cross = 중심선 편차(진행방향 오른쪽 +) */
 function rwyPos(G, lat, lon, dir) {
   if (!G || !isFinite(lat) || !isFinite(lon)) return { along: NaN, cross: NaN };
   const p = G.en(lat, lon), a = p[0] * G.u[0] + p[1] * G.u[1], x = p[0] * G.u[1] - p[1] * G.u[0];
   return dir > 0 ? { along: a, cross: x } : { along: G.len - a, cross: -x };
 }
-function rwyDir(G, i0, i1) {
-  const { lat, lon } = S.grid.v;
+function rwyDirOn(grid, G, i0, i1) {
+  const { lat, lon } = grid.v;
   if (!G || !lat || !lon || i0 < 0 || i1 < 0) return 1;
-  const N = S.grid.N, w = Math.round(10 / S.grid.dt);
+  const N = grid.N, w = Math.round(10 / grid.dt);
   const near = (i, d) => { for (let k = 0; k <= w; k++) { const j = i + d * k; if (j >= 0 && j < N && isFinite(lat[j]) && isFinite(lon[j])) return j; } return -1; };
-  if (i1 <= i0) i1 = Math.min(N - 1, i0 + Math.round(3 / S.grid.dt));
+  if (i1 <= i0) i1 = Math.min(N - 1, i0 + Math.round(3 / grid.dt));
   const p = near(i0, -1) >= 0 ? near(i0, -1) : near(i0, 1), q = near(i1, 1) >= 0 ? near(i1, 1) : near(i1, -1);
   if (p < 0 || q < 0 || p === q) return 1;
   const a = rwyPos(G, lat[p], lon[p], 1).along, b = rwyPos(G, lat[q], lon[q], 1).along;
   return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
 }
+function rwyDir(G, i0, i1) { return rwyDirOn(S.grid, G, i0, i1); }
 
 /* 원본 샘플 값(연속값=선형보간, 상태값=직전값) */
-function sigAt(key, t) {
-  const s = S.sig[key]; if (!s || !s.n || !isFinite(t)) return NaN;
-  if (S.posFill && S.posFill.grid === S.grid && (key === 'lat' || key === 'lon')) { const p = posAt(key, t); if (isFinite(p)) return p; }
+function sampleAt(s, t, cfg, grid) {         // 신호 하나(s = S.sig[key])의 t 시각 값. 보간 안 하는 공백 = maxGap (없으면 샘플 간격 5배 · 시간축 2칸)
+  if (!s || !s.n || !isFinite(t)) return NaN;
   const j = lowerBound(s.t, t);
   if (j < s.n && s.t[j] === t) return s.v[j];
   if (s.kind === 'disc') return j > 0 ? s.v[j - 1] : NaN;
   if (j === 0 || j >= s.n) return NaN;
-  const t0 = s.t[j - 1], t1 = s.t[j], gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s.mdt || 0), 2 * (S.grid ? S.grid.dt : 0.1));
+  const t0 = s.t[j - 1], t1 = s.t[j], gap = cfg.maxGap > 0 ? cfg.maxGap : Math.max(5 * (s.mdt || 0), 2 * (grid ? grid.dt : 0.1));
   if (t1 - t0 > gap && !(s.deduped && s.v[j - 1] === s.v[j])) return NaN;
   return s.v[j - 1] + (s.v[j] - s.v[j - 1]) * (t - t0) / (t1 - t0);
+}
+function sigAt(key, t) {
+  const s = S.sig[key]; if (!s || !s.n || !isFinite(t)) return NaN;
+  if (S.posFill && S.posFill.grid === S.grid && (key === 'lat' || key === 'lon')) { const p = posAt(key, t); if (isFinite(p)) return p; }
+  return sampleAt(s, t, S.cfg, S.grid);
 }
 /* 원본 샘플에서 상태가 isNew 로 바뀐 시각들 (바뀐 뒤 첫 샘플 시각) */
 function rawEdges(key, t0, t1, isNew) {

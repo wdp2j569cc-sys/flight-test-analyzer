@@ -8,38 +8,40 @@
  *    또는 복행 방식(gaMode) 진입. 시작 = 복행 방식 진입(없으면 최저점), 최저 높이 · 높이 손실 · 상승 구배(최저점 → +gaClimb, GS 기준 지면 구배).
  * ③ 착륙 튐 · 퍼포이징 · 지상 루프 (USAR 75(c)): 접지 → 정지(없으면 활주 끝)
  *    퍼포이징 = 피치각이 porpAmp° 넘게 오르내린 횟수(반복 2번 = 1주기), 지상 루프 = 기수 방위 변화율 · 활주로 방향과의 차이.
- * 높이 = 레이더 고도(없으면 고도 − 지상 고도 중앙값). 방식 값은 설정 칸, 비우면 조종방식 이름표에서 '이륙중지' · '복행' 이름을 찾음. */
-function u2ModeSet(v, re) {
+ * 높이 = 레이더 고도(없으면 고도 − 지상 고도 중앙값). 방식 값은 설정 칸, 비우면 조종방식 이름표에서 '이륙중지' · '복행' 이름을 찾음.
+ * v0.54: 탐지 · 계산 함수는 자료 묶음 D = { grid, sig, cfg, st } (core.js dataOf) 만 받음 — 전역 S · 화면을 안 읽어 Node 에서 바로 시험 (tests/unit). */
+function u2ModeSet(v, re, cfg) {
   const s = String(v ?? '').trim(), out = new Set();
   if (s !== '') { const x = /^0x[0-9a-f]+$/i.test(s) ? parseInt(s, 16) : parseFloat(s); if (isFinite(x)) out.add(x); return out; }
   if (!re) return out;
-  const T = typeof enumTable === 'function' ? enumTable(S.cfg.modeTable) : {};
-  for (const [k, n] of Object.entries(T)) if (re.test(n)) out.add(+k);
+  for (const [k, n] of Object.entries(enumTable(cfg.modeTable))) if (re.test(n)) out.add(+k);
   return out;
 }
-function u2Height() {
-  const g = S.grid, V = g.v;
+function u2Height(D) {
+  const g = D.grid, V = g.v;
   if (V.radalt) return { f: i => V.radalt[i], src: 'RALT' };
-  const alt = V.alt_wgs || V.alt_msl; if (!alt || !S.ev) return null;
-  const xs = []; for (let i = 0; i < g.N; i += Math.max(1, g.N >> 14)) if (S.ev.st[i] === 1 && isFinite(alt[i])) xs.push(alt[i]);
+  const alt = V.alt_wgs || V.alt_msl; if (!alt || !D.st) return null;
+  const xs = []; for (let i = 0; i < g.N; i += Math.max(1, g.N >> 14)) if (D.st[i] === 1 && isFinite(alt[i])) xs.push(alt[i]);
   if (!xs.length) return null; xs.sort((a, b) => a - b); const g0 = xs[xs.length >> 1];
   return { f: i => alt[i] - g0, src: `${V.alt_wgs ? 'WGS84' : '해발'} 고도 − 지상 ${g0.toFixed(1)} m` };
 }
-function u2MaxCross(G, a, b, dir) {          // computeEvents 의 maxCross 와 같음 (위치 튐은 중앙값으로 무시)
-  const V = S.grid.v; if (!G || !V.lat || !V.lon || a < 0 || b < a) return NaN;
+function u2MaxCross(D, G, a, b, dir) {          // computeEvents 의 maxCross 와 같음 (위치 튐은 중앙값으로 무시)
+  const V = D.grid.v; if (!G || !V.lat || !V.lon || a < 0 || b < a) return NaN;
   const cr = []; for (let i = a; i <= b; i++) cr.push(rwyPos(G, V.lat[i], V.lon[i], dir).cross);
-  const hw = Math.max(2, Math.ceil(3 * ((S.sig.lat && S.sig.lat.mdt) || 0) / S.grid.dt)); let mx = 0, any = false;
+  const hw = Math.max(2, Math.ceil(3 * ((D.sig.lat && D.sig.lat.mdt) || 0) / D.grid.dt)); let mx = 0, any = false;
   for (let i = 0; i < cr.length; i++) { const w = cr.slice(Math.max(0, i - hw), i + hw + 1).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue; any = true;
     const x = w[w.length >> 1]; if (Math.abs(x) > Math.abs(mx)) mx = x; }
   return any ? mx : NaN;
 }
 const u2Edge = (V, set, a, b) => { if (!V || !set.size) return -1; for (let i = Math.max(1, a); i <= b; i++) if (set.has(V[i]) && !set.has(V[i - 1])) return i; return -1; };
 const u2Seen = (V, set, a, b) => { if (!V || !set.size) return false; for (let i = a; i <= b; i++) if (set.has(V[i])) return true; return false; };
+const u2As = D => D.sig.cas || D.sig.eas || null;            // 대기속도 신호 (modea.js asSrc 와 같은 순서: CAS → EAS)
 
 /* ① 이륙 포기 */
-function detectRTO() {
-  const g = S.grid, V = g.v, N = g.N, c = S.cfg, st = S.ev.st, gs = V.gs, dt = g.dt; if (!gs) return [];
-  const ato = u2ModeSet(c.atoMode, null), rto = u2ModeSet(c.rtoMode, /이륙\s*(중지|포기|중단)|reject|abort/i), modeOn = !!(V.mode && (ato.size || rto.size));
+function detectRTO(D) {
+  const g = D.grid, V = g.v, N = g.N, c = D.cfg, st = D.st, gs = V.gs, dt = g.dt; if (!gs || !st) return [];
+  const ato = u2ModeSet(c.atoMode, null, c), rto = u2ModeSet(c.rtoMode, /이륙\s*(중지|포기|중단)|reject|abort/i, c), modeOn = !!(V.mode && (ato.size || rto.size));
+  const rws = runwaysOf(c), as = u2As(D);
   let prevEnd = 0; const vMin = Math.max(+c.rollGs || 0, +c.rtoGs || 0), out = [], hold = Math.max(1, Math.round(1 / dt)), gap = Math.max(1, Math.round((+c.gsBridge || 0) / dt));
   for (let i = 1; i < N; i++) {
     if (!(st[i] === 1 && gs[i] > c.rollGs && !(gs[i - 1] > c.rollGs) && st[i - 1] === 1)) continue;      // 지상에서 GS 가 기준값을 넘어 가속 시작
@@ -61,28 +63,28 @@ function detectRTO() {
     let s = -1; const lim = Math.min(N - 1, j + Math.round(30 / dt));
     for (let k = d; k <= lim && s < 0; k++) { if (!(gs[k] < c.fullStopGs)) continue; let ok = true; for (let q = k; q < Math.min(N, k + hold); q++) if (!(gs[q] < c.fullStopGs)) { ok = false; break; } if (ok) s = k; }
     const sName = s >= 0 ? '정지' : `GS < ${c.stopGs} km/h`; if (s < 0) s = j;
-    const G = V.lat && V.lon ? pickRunwayAt(V.lat[d], V.lon[d]) : null, dir = rwyDir(G, a, s);
+    const G = V.lat && V.lon ? pickRunwayIn(rws, V.lat[d], V.lon[d]) : null, dir = rwyDirOn(g, G, a, s);
     const ps = G ? rwyPos(G, V.lat[s], V.lon[s], dir) : { along: NaN }, remain = G && isFinite(ps.along) ? G.len - ps.along : NaN;
     const vd = gs[d], tS = g.t[s] - g.t[d];
     out.push({ type: 'rto', k: out.length + 1, a, aBy, d, dBy: dm >= 0 ? '이륙중지 방식 진입' : '최대 GS 시점 (감속 시작)', s, sName, pk, rwy: G, dir,
-      vmax: gs[pk], vDec: vd, asDec: typeof asSpd === 'function' ? asSpd(g.t[d]) : NaN, asd: distGS(a, s), stopDist: distGS(d, s), tStop: tS,
-      decel: tS > 0 && isFinite(vd) ? (vd - (gs[s] || 0)) / 3.6 / tS : NaN, remain, maxCross: u2MaxCross(G, a, s, dir), est: !modeOn });
+      vmax: gs[pk], vDec: vd, asDec: as ? sampleAt(as, g.t[d], c, g) : NaN, asd: distGSOn(g, c, a, s), stopDist: distGSOn(g, c, d, s), tStop: tS,
+      decel: tS > 0 && isFinite(vd) ? (vd - (gs[s] || 0)) / 3.6 / tS : NaN, remain, maxCross: u2MaxCross(D, G, a, s, dir), est: !modeOn });
     i = j;
   }
   return out;
 }
 
 /* ② 복행 */
-function detectGA() {
-  const g = S.grid, V = g.v, N = g.N, c = S.cfg, st = S.ev.st, dt = g.dt, H = u2Height(); if (!H) return [];
-  const gam = u2ModeSet(c.gaMode, /복행|go\s*-?\s*around|balk/i), hMax = +c.gaMaxH || 60, climb = +c.gaClimb || 30, desc = 15;
-  const w60 = Math.round(60 / dt), w5 = Math.max(1, Math.round(5 / dt)), out = [];
+function detectGA(D) {
+  const g = D.grid, V = g.v, N = g.N, c = D.cfg, st = D.st, dt = g.dt, H = st && u2Height(D); if (!H) return [];
+  const gam = u2ModeSet(c.gaMode, /복행|go\s*-?\s*around|balk/i, c), hMax = +c.gaMaxH || 60, climb = +c.gaClimb || 30, desc = 15;
+  const w60 = Math.round(60 / dt), w5 = Math.max(1, Math.round(5 / dt)), out = [], rws = runwaysOf(c), s = u2As(D);
   const add = (ini, m, by) => {
     let k2 = -1; for (let k = m; k < Math.min(N, m + w60 * 2); k++) { if (st[k] === 1) break; const x = H.f(k); if (isFinite(x) && x >= H.f(m) + climb) { k2 = k; break; } }
-    const hIni = ini >= 0 ? H.f(ini) : NaN, hMin = H.f(m), dist = k2 > 0 ? distGS(m, k2) : NaN;
-    let vmin = NaN; const s = typeof asSrc === 'function' && asSrc() ? S.sig[asSrc()] : null;
+    const hIni = ini >= 0 ? H.f(ini) : NaN, hMin = H.f(m), dist = k2 > 0 ? distGSOn(g, c, m, k2) : NaN;
+    let vmin = NaN;
     if (s) for (let j = lowerBound(s.t, g.t[ini >= 0 ? ini : m]); j < s.n && s.t[j] <= g.t[k2 > 0 ? k2 : m]; j++) if (isFinite(s.v[j]) && !(s.v[j] >= vmin)) vmin = s.v[j];
-    const G = V.lat && V.lon ? pickRunwayAt(V.lat[m], V.lon[m]) : null, dir = rwyDir(G, Math.max(0, m - w60), m), pm = G ? rwyPos(G, V.lat[m], V.lon[m], dir) : { along: NaN, cross: NaN };
+    const G = V.lat && V.lon ? pickRunwayIn(rws, V.lat[m], V.lon[m]) : null, dir = rwyDirOn(g, G, Math.max(0, m - w60), m), pm = G ? rwyPos(G, V.lat[m], V.lon[m], dir) : { along: NaN, cross: NaN };
     out.push({ type: 'ga', k: out.length + 1, ini, by, m, k2, hIni, hMin, loss: isFinite(hIni) ? hIni - hMin : NaN, grad: dist > 0 ? (H.f(k2) - hMin) / dist * 100 : NaN, dist,
       tClimb: k2 > 0 ? g.t[k2] - g.t[m] : NaN, vmin, rwy: G, along: pm.along, cross: pm.cross, hsrc: H.src });
   };
@@ -113,13 +115,12 @@ function detectGA() {
   return out;
 }
 
-/* ③ 착륙 튐 · 퍼포이징 · 지상 루프 (USAR 75(c)) */
-function ldDyn(e) {
-  if (!e || e.type !== 'ld' || !S.grid) return null;
-  if (e._dyn && e._dyn.g === S.grid && e._dyn.c === `${S.cfg.porpAmp}|${S.cfg.porpCyc}|${S.cfg.gloopRate}|${S.cfg.gloopHdg}`) return e._dyn;
-  const g = S.grid, c = S.cfg, t0 = e.pts.D.t, b = e.stop ? e.stop.i : e.E > e.D ? e.E : Math.min(g.N - 1, e.D + Math.round(5 / g.dt)), t1 = Math.min(g.t[b], t0 + 30);
-  const o = { g: S.grid, c: `${c.porpAmp}|${c.porpCyc}|${c.gloopRate}|${c.gloopHdg}`, t0, t1, bounce: e.bounce ? e.bounce.n : 0, porp: null, gloop: null };
-  const p = S.sig.pitch, A = +c.porpAmp || 2;
+/* ③ 착륙 튐 · 퍼포이징 · 지상 루프 (USAR 75(c)). e = 착륙 이벤트(pts.D.t · D · E · stop · bounce · rwy · dir) */
+function ldDynOn(e, D) {
+  if (!e || e.type !== 'ld' || !D.grid) return null;
+  const g = D.grid, c = D.cfg, t0 = e.pts.D.t, b = e.stop ? e.stop.i : e.E > e.D ? e.E : Math.min(g.N - 1, e.D + Math.round(5 / g.dt)), t1 = Math.min(g.t[b], t0 + 30);
+  const o = { t0, t1, bounce: e.bounce ? e.bounce.n : 0, porp: null, gloop: null };
+  const p = D.sig.pitch, A = +c.porpAmp || 2;
   if (p) {   // 히스테리시스 극값: 극값에서 A° 넘게 반대로 가면 그 극값 확정. 확정된 극값 둘 사이 = 오르내림 한 번 (접지 뒤 기수 내림 한 번은 0번)
     let ext = NaN, last = NaN, hi = -Infinity, lo = Infinity, dirn = 0, n = 0, pp = 0;
     const turn = (nd, v) => { if (isFinite(last)) { n++; pp = Math.max(pp, Math.abs(ext - last)); } last = ext; ext = v; dirn = nd; };
@@ -131,7 +132,7 @@ function ldDyn(e) {
     }
     o.porp = { swings: n, cycles: Math.floor(n / 2), maxPP: pp, amp: A };
   }
-  const h = S.sig.hdg;
+  const h = D.sig.hdg;
   if (h) {
     const ts = [], hs = []; let off = 0, prev = NaN;
     for (let j = lowerBound(h.t, t0); j < h.n && h.t[j] <= t1; j++) { let v = h.v[j]; if (!isFinite(v)) continue; if (isFinite(prev)) { const d = v + off - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; } v += off; prev = v; ts.push(h.t[j]); hs.push(v); }
@@ -140,6 +141,13 @@ function ldDyn(e) {
     const G = e.rwy; if (G) { const rh = e.dir > 0 ? G.hdg : (G.hdg + 180) % 360; for (const v of hs) { const d = Math.abs(((v + (+c.hdgVar || 0) - rh) % 360 + 540) % 360 - 180); if (!(d <= dev)) dev = d; } }
     o.gloop = { rate, dev };
   }
+  return o;
+}
+function ldDyn(e) {               // 화면 · 판정용: 지금 자료로, 같은 시간축 · 설정이면 다시 계산하지 않음
+  if (!e || e.type !== 'ld' || !S.grid) return null;
+  const key = `${S.cfg.porpAmp}|${S.cfg.porpCyc}|${S.cfg.gloopRate}|${S.cfg.gloopHdg}`;
+  if (e._dyn && e._dyn.g === S.grid && e._dyn.c === key) return e._dyn;
+  const o = ldDynOn(e, dataOf()); if (o) { o.g = S.grid; o.c = key; }
   e._dyn = o; return o;
 }
 
@@ -188,6 +196,7 @@ function ldDynRec(e) {
 }
 function extraEvents() {
   if (!S.ev || !S.grid) return;
-  try { S.ev.RTO = detectRTO(); } catch (x) { S.ev.RTO = []; console.error(x); }
-  try { S.ev.GA = detectGA(); } catch (x) { S.ev.GA = []; console.error(x); }
+  const D = dataOf();
+  try { S.ev.RTO = detectRTO(D); } catch (x) { S.ev.RTO = []; console.error(x); }
+  try { S.ev.GA = detectGA(D); } catch (x) { S.ev.GA = []; console.error(x); }
 }
