@@ -64,6 +64,68 @@ modea.js ↔ usar2.js · limits.js,   tools.js ↔ valid.js
 |---|---|---|
 | 0.53.0 | **A** `core.js` (기초 함수 40여 개, DOM 없음, 맨 먼저 읽힘) · **E** `style.css` (단일 HTML 에는 안에 넣음) | app.js 4,284 → 4,038줄, index.html 872 → 579줄. `limits.js` 는 app.js 의존 없어짐. 남은 app.js 의존은 대부분 화면 서비스(`msg` · `showTab` · `download` · 그래프 `drawPlot` · `tx`)와 열 지정(`ref` · `unref` · `readMapping`) — D 에서 화면 파일로 나눌 때 정리. 회귀 기대값은 고치지 않음 |
 | 0.54.0 | **B 첫 단계**: core.js 에 자료 인자 판(`distGSOn` · `rwyDirOn` · `pickRunwayIn` · `runwaysOf` · `sampleAt` · `dataOf`), usar2.js 탐지 3개가 자료 묶음 D 만 받음. **브라우저 없는 단위 시험** `tests/unit/run.js` 31항목 (S · document 없는 vm 이라 전역을 건드리면 바로 실패) | 남은 B: `limits.js`(자세 · 한계 초과) → `modea.js` 판정 줄(`verdictRows` 를 D 를 받는 `verdictRowsOn` + 껍데기로) → `computeEvents`(가장 크고 MATLAB 비교 가치 큼). 판정 줄 · 기록 만들기는 표시 문구라 S 를 읽어도 되지만, 숫자를 내는 부분은 D 로 |
-| 0.58.0 | **D** app.js → `app.js` · `ingest.js` · `mapping.js` · `report.js` · `analyze.js` · `plot.js` · `tab-ts.js` · `tab-trk.js` · `tab-evt.js` · `shell.js` · `main.js` (원래 순서 그대로 이어 읽음) | 가장 큰 파일 3,775 → 662줄 (plot.js). 정적 경고 15 → 10, 전역 이름 충돌 0, 회귀 · 퍼징 · E2E · 성능 그대로 — **A ~ E 모두 끝** |
-| 0.57.0 | **C** 새 `cfg.js` `CFG_SPEC` (설정 124개 한 표) → `DEF_CFG` · `CFG_ENUM` · `CFG_LABEL` · `CMP_SKIP` · `WIND_LIM` · `cfgLive` · `cfgVd` · `cleanCfg` 범위 검사 | app.js 3,872 → 3,775줄, valid.js · modea.js 의 설정 이름 목록 · 정규식 없어짐. 단위 60/60, 회귀 1230/1230 그대로 |
 | 0.55.0 | **B 나머지**: `computeEvents` → 새 `events.js` `computeEventsOn(dat)` (S 를 읽지도 쓰지도 않음, app.js 는 결과를 S.ev 에 넣는 껍데기). `limits.js` 자세 · 한계 초과, `modea.js` 판정 숫자(VR · 속도 · 방향 조종 · 중량)도 자료 인자 판. `FIELDS` · `FIELD` 는 params.js 로 — limits.js 의 app.js 의존이 없어짐. 단위 시험 55항목 | app.js 4,038 → 3,851줄 (events.js 194줄). 회귀 기대값은 고치지 않음. 아직 S 를 읽는 계산: 바람 `acWind`(app.js) · 품질 `computeQuality` · 조종방식 `computeModes` — 판정 줄 · 기록 문구는 일부러 S 를 그대로 읽음(화면 쪽). 다음은 C(MATLAB 비교를 단위 시험 값으로) 또는 UI 재배치 |
+| 0.57.0 | **C** 새 `cfg.js` `CFG_SPEC` (설정 124개 한 표) → `DEF_CFG` · `CFG_ENUM` · `CFG_LABEL` · `CMP_SKIP` · `WIND_LIM` · `cfgLive` · `cfgVd` · `cleanCfg` 범위 검사 | app.js 3,872 → 3,775줄, valid.js · modea.js 의 설정 이름 목록 · 정규식 없어짐. 단위 60/60, 회귀 1230/1230 그대로 |
+| 0.58.0 | **D** app.js → `app.js` · `ingest.js` · `mapping.js` · `report.js` · `analyze.js` · `plot.js` · `tab-ts.js` · `tab-trk.js` · `tab-evt.js` · `shell.js` · `main.js` (원래 순서 그대로 이어 읽음) | 가장 큰 파일 3,775 → 662줄 (plot.js). 정적 경고 15 → 10, 전역 이름 충돌 0, 회귀 · 퍼징 · E2E · 성능 그대로 — **A ~ E 모두 끝** |
+
+---
+
+# MATLAB 연동 패키지 (`matlab/`) 구조 검토 (v0.59.0 기준)
+
+검토만 했다. 코드는 바꾸지 않았다. 숫자는 `wc` · `grep` 으로 쟀다.
+
+## 7. 지금 모양
+
+| 항목 | 숫자 |
+|---|---|
+| 크기 | `fta_*.m` 28개 · 3,775줄 · 196 KB, 한 폴더에 평평하게 있음 (패키지 `+fta` · `private/` 없음) |
+| 큰 파일 | `fta_draw_graph.m` 698줄 · 지역 함수 45개, `fta_app.m` 519줄 · 32개, `fta_selftest.m` 327줄 (확인 78곳, 200자 넘는 줄 8개), `fta_esicd.m` 226줄 |
+| 작은 파일 | 30줄 이하 9개 (`fta_si` · `fta_readtext` · `fta_jread` · `fta_verdict_upper` · `fta_paste` · `fta_sink_limit` · `fta_plot_event` · `fta_gs_distance` · `fta_demo`) |
+| 허브 | `fta_read` (8개 파일이 부름) · `fta_si` (단위 바꾸기, 8개) · `fta_readtext` (5개) — 모두 작은 입구라 괜찮음 |
+| 시험 | `fta_selftest` (Octave 로 CI, 확인 78곳), Python 독립 구현 2개: `tests/reference.py` (재계산 = 지상활주 · 이륙거리 · 강하율 · 판정) · `tests/usar_check.py` (USAR 속도 · 강하율 · 중량 판정) |
+
+의존 방향 (부르는 쪽 → 불리는 쪽):
+
+```
+fta_app (창) ─→ fta_read · fta_receive · fta_paste · fta_recompute · fta_compare · fta_batch · fta_plot · fta_draw_graph · fta_draw_event
+fta_draw_graph (그림) ─→ fta_frame · fta_acwind · fta_agl · fta_gs_distance · fta_sink_limit · fta_si
+fta_recompute (재계산) ─→ fta_gs_distance · fta_verdict_upper · fta_sink_limit · fta_si
+fta_read ─→ fta_read_grid · fta_receive · fta_readtext
+```
+
+순환 없음, 계산 파일(`fta_recompute` · `fta_frame` · `fta_acwind` · `fta_agl` · `fta_usar`)이 그림 · 창 파일을 부르지 않음.
+
+## 8. 잘 된 점 (지킬 것)
+
+- **정본은 HTML, MATLAB 은 지점을 받아 사이 값만 다시 계산** — 두 구현이 이착륙 지점을 따로 찾다 어긋나는 일이 없음.
+- **세 언어 교차 확인**: HTML(JS) · MATLAB · Python 이 같은 예제 기록으로 같은 값을 내는지 CI 가 봄 (`matlab.yml`).
+- 도구상자 없이 기본 MATLAB · Octave 둘 다, 창도 `figure` + `uicontrol` 이라 버전을 안 탐.
+- 입구가 작음: 사용자는 `fta_read` → `fta_recompute` → `fta_compare` 세 개면 됨.
+
+## 9. 문제 (가치가 큰 순)
+
+1. **설정 기본값이 HTML 과 따로 적혀 있고 이미 어긋남.** MATLAB 이 설정을 읽는 곳 25개가 저마다 기본값을 적음 (`getc(c, 'gsBridge', 1)` · `cfg(c, 'gsBridge', 0)`). HTML `cfg.js` 의 `gsBridge` 기본은 **10** 인데 MATLAB 은 `fta_recompute` 에서 **0**, `fta_draw_graph` 에서 **1** — 한 패키지 안에서도 다름. 기록에 그 설정이 있으면 기록 값을 쓰므로 지금 예제 결과는 같지만, 예전 기록(예제 `sample_record.json` 의 설정은 75개, 지금 HTML 은 124개)을 열면 빠진 설정은 이 기본값으로 계산된다.
+2. **판정 항목 이름 · 기록 필드 이름이 글자로 묶여 있음.** `fta_app` 이 판정 줄을 `'지상활주 중 최대 중심선 편차'` · `'최대 측풍'` 같은 HTML 문구로 찾고, `fta_read` 가 기록 필드 수십 개를 이름으로 읽음. 이 약속을 적어 둔 곳이 없어 HTML 에서 문구를 바꾸면 MATLAB 표가 조용히 '-' 가 됨 (지금은 저장소 규칙 문서에 '바꾸지 말 것' 한 줄뿐).
+3. **같은 도움 함수가 여러 파일에 복사돼 있음.** `iff` 9곳, `num` 6곳(서로 인자가 다름: `num(x)` · `num(r, f)` · `num(X, r, c)`), `getf` · `getc` 3곳, `cfg` · `overall` · `height` 2곳. 특히 **지면 위 높이 `height`** 는 `fta_acwind` 와 `fta_draw_graph` 에 따로 있고 생김새가 조금 다름 (HTML `evtHeight` 를 두 번 옮겨 적음), **종합 판정 `overall`** 은 `fta_app` · `fta_batch` 에 따로.
+4. **그림 파일 안에 계산이 숨어 있음.** `fta_draw_graph` 의 기수 들기(VR) 찾기 `rotation` · 피치 변화율 · 이동평균 · 미분 · GS 누적 거리 · 활공각 편차 · 그림 범위가 그리기 함수와 섞여 있음. 그래서 MATLAB 의 VR 값은 `fta_compare` 에도 `fta_selftest` 손 계산에도 없음 — 그림이 열리는지만 봄 (`fta_selftest` 가 `fta_draw_graph` 를 7번 부르지만 값은 안 봄).
+5. **v0.52 판정(이륙 포기 · 복행 · 퍼포이징 · 지상 루프)은 HTML 에만 있음.** MATLAB · Python 어디에도 같은 계산이 없음 (`grep` 0건) — 앞서 '반드시 필요' 로 꼽은 독립 확인이 비어 있는 곳이 여기.
+6. `fta_app` 519줄에 창 배치 · 단추 처리 · 판정 표 만들기 · 글자 꾸미기(`pmTxt` · `numTxt` · `clk` …)가 같이 있음. 크기는 아직 다룰 만함.
+
+## 10. 개선안 (가치 ÷ 위험 순, M1 · M2 는 결과 숫자 그대로)
+
+| 안 | 내용 | 얻는 것 | 위험 | 시험 | 크기 |
+|---|---|---|---|---|---|
+| **M1** | **`matlab/private/` 에 도움 함수 한 벌**: `iff` · `getf` · `str` · `overall` · `height` · 설정 읽기 `cfgv(c, k)` 를 옮김. `private/` 안 함수는 `matlab/` 의 `fta_*` 만 부를 수 있어 사용자 경로를 더럽히지 않고, 호출 모양도 그대로. 인자가 다른 `num` 은 이름을 갈라 (`numField` · `numCell`) 둠 | 복사본 25곳 → 1곳, `height` 두 판이 하나로 | 작음 (Octave 도 `private/` 지원). 지역 함수와 이름이 겹치면 지역 함수가 이기므로 옮긴 뒤 지역 정의를 지워야 함 | `fta_selftest` 78곳 + Python 대조 그대로 통과 | 작음 |
+| **M2** | **설정 기본값을 HTML 에서 받음**: `scripts/` 에 `cfg.js` 의 `DEF_CFG` 를 `matlab/fta_defaults.json` 으로 쓰는 작은 Node 스크립트, `cfgv` 가 기록에 없는 키는 이 표에서 읽음. CI 에서 'JSON 이 지금 `cfg.js` 와 같은지' 확인 | 기본값 어긋남(gsBridge 0 · 1 · 10) 없어짐, 설정이 늘어도 MATLAB 은 고칠 곳 없음 | 작음 — 예전 기록을 열 때 빠진 설정 값이 HTML 과 같아짐(그게 맞는 값). 지금 예제 결과는 그대로 | selftest + '기록에서 gsBridge 를 지운 경우' 1곳 추가 | 작음 |
+| **M3** | **기록 약속 한 파일**: `matlab/fta_contract.json` (MATLAB 이 읽는 기록 필드 · 판정 항목 이름 목록). HTML 회귀(`tests/run.js`)가 `analysisRecord()` 결과에 그 이름들이 다 있는지, MATLAB selftest 가 `fta_read` 가 그 목록만 읽는지 봄 | HTML 쪽에서 문구를 바꾸면 회귀 시험이 바로 알려 줌 | 작음 | 회귀 1항목 + selftest 1항목 | 작음 |
+| **M4** | **그림 속 계산 떼기**: `fta_draw_graph` 의 `rotation` · `pitchRate` · `cumGS` · `glideDev` · `profRange` 를 `fta_speeds.m` (VR · VLOF · V15m · 피치 변화율) · `fta_profile_range.m` 로. 그림은 결과만 그림. `fta_compare` 에 VR · V15m 비교 줄 추가 | MATLAB VR 이 HTML 값과 맞는지 처음으로 확인됨, `fta_draw_graph` 698 → 약 550줄 | 중간 (그림 결과가 바뀌면 안 됨 → 그림에 쓰는 숫자를 옮기기 전후 비교) | 손 계산 VR (피치 계단 자료) + 예제 기록 VR = HTML 값 | 중간 |
+| **M5** | **v0.52 판정의 독립 확인**: `fta_usar2.m` (이륙 포기 · 복행 · 퍼포이징 · 지상 루프) + Python `tests/usar2_check.py`, 예제 기록 1개(`usar2_record.json` + 공통 시간축 CSV) | HTML 만 있던 판정 4개를 다른 언어 둘이 다시 계산 | 중간 — 정의 해석이 다르면 차이가 나옴 (그게 이 일의 목적) | CI `matlab.yml` 에 추가 | 큼 |
+| M6 | `fta_app` 의 판정 표 만들기(`vdRow` · `findVerdict` · `overall`)를 `fta_verdict_table.m` 으로 | 창 없이 판정 표를 시험 | 작음 | selftest | 작음 |
+
+**추천 순서: M1 → M2 → M3 → M4 → M5.** M1 · M2 · M3 은 하루 안에, 결과 숫자 그대로. M5 는 앞서 '반드시 필요' 로 꼽은 독립 확인이라 구조와 별개로 가치가 큼.
+
+## 11. 하지 않는 게 나은 것
+
+- **`+fta` 패키지로 바꾸기** (`fta.read(…)`) — 사용자 스크립트 · README · 예제의 호출이 다 바뀜. `private/` 로 같은 정리 효과를 얻음.
+- **MATLAB 이 이착륙 지점을 직접 찾게 하기** — 정본이 둘이 되어 '어느 쪽이 맞나' 문제가 생김. 지점 찾기 확인은 HTML 단위 시험(`tests/unit`)이 맡음.
+- **`fta_selftest` 를 MATLAB Unit Test 틀(`matlab.unittest`)로 옮기기** — Octave 에서 안 돌아 CI 가 깨짐. 파일을 항목별로 나누는 정도만.
