@@ -63,6 +63,8 @@ section('core.js 활주로 목록 파일 (v0.61) — runwaysFromText · mergeRun
   const cur = [{ name: '시험, A', lat1: '1', lon1: '1', lat2: '2', lon2: '2', n1: '36', n2: '18' }, { name: 'B', lat1: '37', lon1: '128', lat2: '37.01', lon2: '128', n1: '', n2: '' }];
   const m = X.mergeRunways(cur, [r.list[0], { name: 'C', lat1: '36', lon1: '127', lat2: '36.01', lon2: '127', n1: '', n2: '' }, Object.assign({}, cur[1], { name: 'B2' })]);
   is('mergeRunways: 같은 이름 · 방향 이름 → 바꿈, 같은 두 끝 좌표 → 바꿈, 나머지 → 더함', [m.list.length, m.added, m.replaced, m.list[0].lat2, m.list[1].name, m.list[2].name], [3, 1, 2, '37.0269495', 'B2', 'C']);
+  const P = X.RWY_PRESET.map(X.rwyGeomOf).map(G => [G.label, Math.round(G.len), Math.round(G.hdg)]);
+  is('내장 활주로 (논산 · 포천): 좌표 → 이름 · 길이 · 진북 방위', JSON.stringify(P), JSON.stringify([['포천 G-217 04/22', 1082, 35], ['논산 G-536 11L/29R', 1199, 103], ['논산 G-536 11R/29L', 475, 109]]));
   const back = X.runwaysFromText(X.runwaysToCsv(m.list));
   is('runwaysToCsv → runwaysFromText 왕복이 같음 (쉼표 든 이름 따옴표)', JSON.stringify(back.list), JSON.stringify(m.list.map(x => Object.fromEntries(X.RWY_KEYS.map(k => [k, String(x[k] ?? '')])))));
 }

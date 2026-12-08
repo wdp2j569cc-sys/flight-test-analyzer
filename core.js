@@ -160,6 +160,14 @@ function runwaysFromText(text) {
   }
   return { list, bad, err: list.length || bad ? '' : '활주로 줄이 없습니다' };
 }
+/* 시험 비행장 활주로 (v0.62, 사용자 요청 — 회사 PC 는 DRM 때문에 활주로 파일을 못 읽어 HTML 안에 넣음). 설정 > 활주로 '논산 · 포천 활주로 넣기' 단추.
+ * 출처: OurAirports 공개 자료 (2026-12-08). 좌표는 소수 넷째 자리(약 ±10 m) — 중심선 편차 · 남은 활주로 판정 전에 측량값으로 고칠 것.
+ * 좌표로 잰 길이(공표): 포천 04/22 1082 m (1109 m), 논산 11L/29R 1199 m (1200 m), 11R/29L 475 m (450 m). elev(중앙점 WGS84 고도)는 공개 자료에 없어 비움(자료로 추정). */
+const RWY_PRESET = [
+  { name: '포천 G-217', lat1: '37.8625', lon1: '127.1710', lat2: '37.8705', lon2: '127.1780', n1: '04', n2: '22', elev: '' },
+  { name: '논산 G-536', lat1: '36.2707', lon1: '127.1070', lat2: '36.2682', lon2: '127.1200', n1: '11L', n2: '29R', elev: '' },
+  { name: '논산 G-536', lat1: '36.2693', lon1: '127.1080', lat2: '36.2679', lon2: '127.1130', n1: '11R', n2: '29L', elev: '' },
+];
 function mergeRunways(cur, add) {          // 같은 이름 · 방향 이름(또는 같은 두 끝 좌표)이면 바꿈, 아니면 뒤에 붙임 (최대 50개)
   const key = r => `${String(r.name || '').trim().toLowerCase()}|${String(r.n1 || '').trim().toLowerCase()}|${String(r.n2 || '').trim().toLowerCase()}`;
   const pos = r => [r.lat1, r.lon1, r.lat2, r.lon2].map(Number).join(',');
