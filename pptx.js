@@ -242,7 +242,7 @@ function figTidy(lay, data, w, h, px) {
   const items = data.filter(t => t.name && t.showlegend !== false && t.visible !== false && t.visible !== 'legendonly' && (t.showlegend || data.length > 1));
   if (lay.showlegend === false || !items.length) return;
   const L = lay.legend = Object.assign({}, lay.legend);
-  const inside = (L.orientation || 'v') === 'v' && (L.x === undefined || L.x <= 1.0001);
+  const inside = (L.orientation || 'v') === 'v' && (L.x === undefined || L.x <= 1.0001 || L._auto); delete L._auto;      // _auto = 항목이 많아 화면에서만 밖으로 뺀 범례 (v0.56)
   const below = L.orientation === 'h' && (L.y === undefined || L.y < 0);
   if (!inside && !below) return;
   const xa = lay.xaxis || {}, xt = tText(xa), pw = w - M.l - M.r;

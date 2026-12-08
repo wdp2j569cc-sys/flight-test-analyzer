@@ -24,7 +24,7 @@ function renderTdDisp() {
   box.innerHTML = tdHtml(D);
   const data = [{ type: 'scatter', mode: 'markers+text', name: '접지점', x: D.pts.map(p => p.along), y: D.pts.map(p => p.cross), text: D.pts.map(p => '#' + p.k), textposition: 'top center',
     marker: { size: 10, color: D.pts.map(p => p.inside ? '#34c759' : '#ff3b30'), symbol: 'x' } }];
-  if (D.pts.length > 1) data.push({ type: 'scatter', mode: 'markers', name: '평균', x: [D.A.m], y: [D.X.m], marker: { size: 12, symbol: 'circle-open', color: '#007aff', line: { width: 2 } } });
+  if (D.pts.length > 1) data.push({ type: 'scatter', mode: 'markers', name: '평균', x: [D.A.m], y: [D.X.m], marker: { size: 12, symbol: 'circle-open', color: seriesPal()[0], line: { width: 2 } } });
   const shapes = [{ type: 'rect', x0: D.aim - D.bl, x1: D.aim + D.bl, y0: -D.bc, y1: D.bc, line: { color: '#34c759', dash: 'dash' }, fillcolor: 'rgba(24,128,56,0.06)' },
     { type: 'line', x0: Math.min(0, D.aim - 2 * D.bl), x1: D.aim + 2 * D.bl, y0: 0, y1: 0, line: { color: '#888', width: 1 } }];
   if (D.pts.length > 2 && isFinite(D.A.sd)) shapes.push({ type: 'circle', x0: D.A.m - 2 * D.A.sd, x1: D.A.m + 2 * D.A.sd, y0: D.X.m - 2 * D.X.sd, y1: D.X.m + 2 * D.X.sd, line: { color: '#007aff', dash: 'dot' } });
@@ -86,7 +86,7 @@ function maDrawLinkPlot(G, gaps) {
   const idx = stepIdx(0, g.N - 1, 6000), dist = i => isFinite(V.lat[i]) ? hav(G.lat, G.lon, V.lat[i], V.lon[i]) / 1000 : NaN;
   const data = [], rssi = V.rssi;
   if (rssi) data.push({ type: 'scatter', mode: 'markers', name: S.sig.rssi.label, x: idx.map(dist), y: idx.map(i => rssi[i]), marker: { size: 3, color: '#007aff', opacity: 0.5 } });
-  else data.push({ type: 'scatter', mode: 'lines', name: '지상국 거리', x: idx.map(i => tx(g.t[i])), y: idx.map(dist), line: { color: '#007aff', width: 1.2 } });
+  else data.push({ type: 'scatter', mode: 'lines', name: '지상국 거리', x: idx.map(i => tx(g.t[i])), y: idx.map(dist), line: { color: seriesPal()[0], width: 2 } });
   if (gaps.length) data.push({ type: 'scatter', mode: 'markers', name: '자료 끊김', x: gaps.map(x => rssi ? x.dist : tx(x.t0)), y: gaps.map(x => rssi ? sigAt('rssi', x.t0) : x.dist),
     text: gaps.map(x => `${S.sig[x.k].label} ${f(x.dur, 1)} s`), marker: { size: gaps.map(x => Math.min(18, 6 + x.dur)), color: '#ff3b30', symbol: 'x' } });
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.25 },
@@ -321,6 +321,11 @@ function testInfo() { if (!S.testInfo) { const t = loadLS('fta.testInfo', {}); S
 function renderTestInfo() {
   const box = $('#testInfo'); if (!box) return; const T = testInfo();
   box.innerHTML = TI_FIELDS.map(([k, nm]) => `<label>${nm} <input type="text" data-ti="${k}" value="${esc(T[k] || '')}" maxlength="80"${k === 'date' ? ' placeholder="예: 2026-12-05"' : ''}></label>`).join('');
+  tiSumTxt();
+}
+function tiSumTxt() {             // v0.56: 접은 시험 정보 칸 요약 (번호 · 일자 · 채운 칸 수)
+  const T = testInfo(), sm = $('#tiSum'); if (!sm) return; const n = TI_FIELDS.filter(([k]) => T[k]).length;
+  sm.textContent = n ? [T.no, T.date, `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음 — 눌러서 입력 (보고서 · 분석 기록에 들어감)';
 }
 // 판정 거르기 (화면만): 고른 판정이 0개가 되면 전체로
 function vdFilt(n) { const F = S.vdF || 'all'; if (F === 'all') return F; if (F === 'issue') return n.bad + n.hold + n.warn ? F : 'all'; return n[F] ? F : 'all'; }
@@ -333,7 +338,7 @@ function bindVerdictFilter() {
 }
 function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; bindVerdictFilter(); renderTestInfo(); b.innerHTML = S.ev ? verdictHtml() : '<div class="hint">분석하면 합격 기준 대비 판정이 여기에 나옵니다.</div>'; }
 document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.ti; if (!k) return;
-  testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); });
+  testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); tiSumTxt(); });
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
   if (k === 'windUnit') {           // 풍속 단위: 측풍 상한 값도 같이 바꿈 (같은 바람 세기로)
     const old = S.cfg.windUnit, v = e.target.value === 'ms' ? 'ms' : 'kmh';

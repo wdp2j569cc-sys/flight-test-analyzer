@@ -382,7 +382,7 @@ function runSteady() {
 }
 function drawSteadyPlot(R) {
   const g = S.grid, keys = R.crit.map(x => x.k).filter(k => g.v[k]).slice(0, 3), idx = stepIdx(0, g.N - 1, 8000);
-  const data = keys.map((k, j) => ({ type: 'scatter', mode: 'lines', name: S.sig[k].label, x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[k][i]), yaxis: j ? 'y' + (j + 1) : 'y', line: { width: 1.3, color: seriesPal()[j % 8] } }));
+  const data = keys.map((k, j) => ({ type: 'scatter', mode: 'lines', name: S.sig[k].label, x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[k][i]), yaxis: j ? 'y' + (j + 1) : 'y', line: { width: 2, color: seriesPal()[j % 8] } }));
   const shapes = R.rows.map(r => ({ type: 'rect', xref: 'x', yref: 'paper', x0: tx(r.t0), x1: tx(r.t1), y0: 0, y1: 1, fillcolor: 'rgba(52,199,89,0.18)', line: { width: 0 } }));
   const ann = R.rows.map((r, i) => ({ xref: 'x', yref: 'paper', x: tx((r.t0 + r.t1) / 2), y: 1, yanchor: 'bottom', showarrow: false, text: String(i + 1), font: { size: 10, color: '#248a3d' } }));
   const lay = { margin: { l: 70, r: 70, t: 24, b: 50 }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 }, shapes, annotations: ann, xaxis: timeAxis([g.t[0], g.t[g.N - 1]]),
@@ -434,8 +434,8 @@ function trackResultHtml(R) {
 }
 function drawTrackPlot(R, range) {
   const g = S.grid, P = R.P, idx = range ? stepIdx(lowerBound(g.t, range[0]), Math.min(g.N - 1, lowerBound(g.t, range[1])), 8000) : stepIdx(0, g.N - 1, 8000);
-  const data = [{ type: 'scatter', mode: 'lines', name: S.sig[P.cmd].label + ' (명령)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.cmd][i]), line: { width: 1.5, dash: 'dash', color: '#ff9f0a' } },
-    { type: 'scatter', mode: 'lines', name: S.sig[P.act].label + ' (실제)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.act][i]), line: { width: 1.5, color: '#0a84ff' } },
+  const data = [{ type: 'scatter', mode: 'lines', name: S.sig[P.cmd].label + ' (명령)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.cmd][i]), line: { width: 2, dash: 'dash', color: seriesPal()[7] } },
+    { type: 'scatter', mode: 'lines', name: S.sig[P.act].label + ' (실제)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.act][i]), line: { width: 2, color: seriesPal()[0] } },
     { type: 'scatter', mode: 'lines', name: '오차', x: idx.map(i => tx(g.t[i])), y: idx.map(i => R.err[i]), yaxis: 'y2', line: { width: 1, color: '#ff375f' } }];
   const shapes = R.steps.map(s => ({ type: 'line', xref: 'x', yref: 'paper', x0: tx(s.t), x1: tx(s.t), y0: 0, y1: 1, line: { color: '#8e8e93', width: 1, dash: 'dot' } }));
   drawPlot($('#tpPlot'), data, { margin: { l: 70, r: 70, t: 20, b: 50 }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 }, shapes,
@@ -509,7 +509,7 @@ function drawCmp() {
       shapes: isFinite(mean) ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: mean, y1: mean, line: { dash: 'dash', color: '#8e8e93' } }] : [],
       annotations: isFinite(mean) ? [{ xref: 'paper', x: 1, y: mean, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `평균 ${f(mean, 1)}`, font: { size: 11, color: '#8e8e93' } }] : [] });
   const [ty, k] = ($('#cmpTrace').value || 'to:gs').split(':'), data = [];
-  H.forEach((h, i) => ((h.traces && h.traces[ty]) || []).forEach(t => { if (t[k]) data.push({ type: 'scatter', mode: 'lines', name: `${i + 1}. ${h.name} #${t.k}`, x: t.t, y: t[k], line: { width: 1.6, color: seriesPal()[data.length % 8] } }); }));
+  H.forEach((h, i) => ((h.traces && h.traces[ty]) || []).forEach(t => { if (t[k]) data.push({ type: 'scatter', mode: 'lines', name: `${i + 1}. ${h.name} #${t.k}`, x: t.t, y: t[k], line: { width: 2, color: seriesPal()[data.length % 8] } }); }));
   if (data.length) { clearNote($('#cmpOver')); drawPlot($('#cmpOver'), data, { margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.22 }, xaxis: { title: { text: '기준 시각부터 (s)' } }, yaxis: { title: { text: k } },
     shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 0, x1: 0, y0: 0, y1: 1, line: { color: '#ff3b30', dash: 'dot' } }] }); }
   else note($('#cmpOver'), '이 신호의 이착륙 기록이 없습니다 (v0.17 이후 분석 기록에만 들어 있음).');

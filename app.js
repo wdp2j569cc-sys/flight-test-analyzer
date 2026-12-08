@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.55.0';
+const APP_VERSION = '0.56.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -13,7 +13,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const defUnitOf = fd => fd.qty ? (fd.defUnit && UNITS[fd.qty].list[fd.defUnit] ? fd.defUnit : Object.keys(UNITS[fd.qty].list)[0]) : '';   // 열 이름에 단위가 없을 때
 const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
 const GUESS = { time: [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')] };
-const MODE_COLORS = ['#0a64d6', '#e06f00', '#1e8e3e', '#d70015', '#8944ab', '#9a6b1c', '#c2367a', '#00879e', '#c99a00', '#8e8e93', '#5856d6', '#00c7be'];     // v0.47: 앞 8개 = 검사한 색 (방식은 이름표·범례가 같이 있음)
+const MODE_EXTRA = ['#c99a00', '#8e8e93', '#5856d6', '#00c7be'];     // v0.56: 조종방식 색 = 앞 8개는 그래프 선 색(SERIES_COLORS, 라이트·다크 검사 통과)과 같은 순서, 9번째부터 이것     // v0.47: 앞 8개 = 검사한 색 (방식은 이름표·범례가 같이 있음)
 const DEF_CFG = {
   enc: 'utf-8', headerRow: 1, skipRows: 0, tUnit: 1, timeDisp: 'clock', tOffset: 0, dayAlign: true, concatSame: true,
   tReverse: true, gridHz: 0, maxGap: 0, dedupe: false, posFill: 'auto',
@@ -123,6 +123,11 @@ function loadState() {
     panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null) });
 }
 function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.className = cls; if (cls === 'err') uxEv('err'); }
+/* v0.56: 알림은 작업 순서 옆 한 줄 — 누르면 펼침 · 접힌 칸(시간 그래프 편집 · 시험 정보) 열림 상태 기억 */
+function bindFold() {
+  $('#msg').addEventListener('click', () => $('#msg').classList.toggle('full'));
+  for (const [id, k, def] of [['#tsAxBox', 'fta.fold.tsAx', false], ['#tiBox', 'fta.fold.ti', false]]) { const d = $(id); if (!d) continue; d.open = !!loadLS(k, def); d.addEventListener('toggle', () => saveLS(k, d.open)); }
+}
 
 /* ---------- CSV ---------- */
 function splitQuoted(line, d) {
@@ -607,8 +612,12 @@ function rollRefTxt(e) {
   return { ok: false, txt: `브레이크 해제를 찾지 못해 ${RN[e.rollUsed] || '이륙 시점'}부터${S.sig.brake ? ` (브레이크 해제 값 ${S.cfg.brakeRel} 확인)` : ' (브레이크 열 없음)'}` };
 }
 /* 체계모드 구간: 원본 샘플에서 값이 바뀌는 곳마다 나눔. 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
-const SYS_COLORS = ['#aeaeb2', '#34a853', '#ff9500', '#007aff', '#af52de', '#ff3b30', '#ffcc00', '#12b5cb'];
-function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_COLORS.length ? v : sysModeValues().indexOf(v); return i < 0 ? '#bbb' : SYS_COLORS[i % SYS_COLORS.length]; }
+const SYS_N = 8;     // 체계모드 0 = 회색(대기), 1~7 = 그래프 선 색 순서 (v0.56: 예전 노랑 · 연회색은 흰 바탕에서 안 보여 바꿈)
+function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_N ? v : sysModeValues().indexOf(v); return i < 0 ? '#bbb' : i % SYS_N === 0 ? '#8e8e93' : seriesPal()[(i % SYS_N) - 1]; }
+/* 비행구간 색 (라이트 = events.js PHASES, 다크 = 아래) · 이착륙 지점 표시 색 — v0.56 dataviz 검사 통과 (라이트 · 다크 각각) */
+const PH_DARK = ['#8e8e93', '#e57c20', '#e24d87', '#3f93f7', '#3db355', '#af64e0', '#48484a'];
+function phColor(pi) { return isDark() ? PH_DARK[pi] : PHASES[pi][2]; }
+function EVC() { return isDark() ? { R: '#3f93f7', L: '#e57c20', C: '#25aabe', A: '#af64e0', D: '#ed413b', E: '#98989d' } : { R: '#0a64d6', L: '#e06f00', C: '#00879e', A: '#8944ab', D: '#d70015', E: '#8e8e93' }; }
 function sysModeStats() {
   const s = S.sig.sysmode; if (!s || !s.n) return null;
   if (s._stats) return s._stats;
@@ -635,7 +644,7 @@ function sysModeHtml(maxRows = 300, bars = true) {
   const fs = TO.length ? TO[0].pts.L.t : NaN, fe = LD.length ? LD[LD.length - 1].pts.D.t : NaN;
   const el = t => isFinite(fs) ? `T${t < fs ? '−' : '+'}${hms(Math.abs(t - fs), 0)}` : '-';
   const where = g => !isFinite(fs) ? '' : g.t1 <= fs ? 'pre' : isFinite(fe) && g.t0 >= fe ? 'post' : 'fl';
-  const evs = [...TO.map(e => ({ t: e.pts.L.t, txt: `▲ 이륙 #${e.k}${e === TO[0] ? ' — 비행 시작' : ''}`, c: '#ff9500' })), ...LD.map(e => ({ t: e.pts.D.t, txt: `▼ 접지 #${e.k}${e === LD[LD.length - 1] ? ' — 비행 종료' : ''}`, c: '#ff3b30' }))].sort((a, b) => a.t - b.t);
+  const evs = [...TO.map(e => ({ t: e.pts.L.t, txt: `▲ 이륙 #${e.k}${e === TO[0] ? ' — 비행 시작' : ''}`, c: EVC().L })), ...LD.map(e => ({ t: e.pts.D.t, txt: `▼ 접지 #${e.k}${e === LD[LD.length - 1] ? ' — 비행 종료' : ''}`, c: EVC().D }))].sort((a, b) => a.t - b.t);
   const seq = []; let ei = 0;       // 이벤트 행은 그 시각이 든 모드 구간 바로 뒤
   while (ei < evs.length && rows.length && evs[ei].t < rows[0].t0) seq.push({ ev: evs[ei++] });
   rows.forEach((g, i) => { seq.push({ g, i }); const nx = rows[i + 1] ? rows[i + 1].t0 : Infinity; while (ei < evs.length && evs[ei].t < nx) seq.push({ ev: evs[ei++] }); });
@@ -651,7 +660,7 @@ function discLabel(key, v) { return key === 'mode' ? modeName(v) : key === 'sysm
 function sigValTxt(key, v, d = 3) { const n = discLabel(key, v); return n !== null ? esc(n) : f(v, Math.abs(v) >= 1000 ? 1 : d); }
 function modeColor(v) {
   const i = S.modes ? S.modes.values.indexOf(v) : -1;
-  return i < 0 ? '#bbb' : MODE_COLORS[i % MODE_COLORS.length];
+  return i < 0 ? '#bbb' : i < 8 ? seriesPal()[i] : MODE_EXTRA[(i - 8) % MODE_EXTRA.length];
 }
 function computeModes() {
   const m = S.grid.v.mode;
@@ -1424,7 +1433,7 @@ async function runAnalysis() {
       msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개 → 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
     }
     $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
-    S.view = null; S.curT = NaN; $('#timeline').classList.add('on'); $('#tlNow').textContent = '그래프나 타임라인에 마우스를 올리면 그 시각의 값이 여기 나옵니다.';
+    S.view = null; S.curT = NaN; $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';
     S._reported = false; S._seenRes = false; showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
   } catch (e) {
     console.error(e);
@@ -1502,8 +1511,8 @@ function decim(T, Y, a, b, gap = Infinity) {
 function eventMarks(only) {
   const out = [];
   const add = (p, label, color) => { if (p) out.push({ t: p.t, label, color }); };
-  for (const e of (only ? [only] : S.ev.TO)) if (e.type === 'to') { add(e.pts.R, `이륙시작${e.k}`, '#34c759'); add(e.pts.L, `이륙${e.k}`, '#ff9500'); add(e.pts.C, `이륙완료${e.k}`, '#ffcc00'); }
-  for (const e of (only ? [only] : S.ev.LD)) if (e.type === 'ld') { add(e.pts.A, `접근${e.k}`, '#af52de'); add(e.pts.D, `접지${e.k}`, '#ff3b30'); add(e.pts.E, `활주끝${e.k}`, '#8e8e93'); }
+  for (const e of (only ? [only] : S.ev.TO)) if (e.type === 'to') { add(e.pts.R, `이륙시작${e.k}`, EVC().R); add(e.pts.L, `이륙${e.k}`, EVC().L); add(e.pts.C, `이륙완료${e.k}`, EVC().C); }
+  for (const e of (only ? [only] : S.ev.LD)) if (e.type === 'ld') { add(e.pts.A, `접근${e.k}`, EVC().A); add(e.pts.D, `접지${e.k}`, EVC().D); add(e.pts.E, `활주끝${e.k}`, EVC().E); }
   if (!only) for (const m of S.marks) out.push({ t: m.t, label: m.name, color: '#5e5ce6' });
   if (only) for (const [k, nm] of WHEELS) if (only.wh[k] && Math.abs(only.wh[k].t - (only.type === 'to' ? only.pts.L : only.pts.D).t) > 0.05) add(only.wh[k], nm, '#8e8e93');
   return out;
@@ -1591,9 +1600,9 @@ function spTraces(series, range, byMode) {
           else if (prev) { xs.push(null); ys.push(null); }
           prev = inn;
         }
-        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 1.8, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
+        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 2, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
       }
-    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 1.5, shape: s.disc ? 'hv' : 'linear', color: s.color } }));
+    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 2, shape: s.disc ? 'hv' : 'linear', color: s.color } }));
   }
   return { data, reduced };
 }
@@ -1813,6 +1822,7 @@ function drawPlot(div, data, layout) {
   ensureToolbar(div);
   div._baseAnn = layout.annotations || [];
   if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
+  { const g = new Set(); let n = 0; for (const t of data) if (t && t.name && t.showlegend !== false && !(t.legendgroup && g.has(t.legendgroup))) { n++; if (t.legendgroup) g.add(t.legendgroup); } layout._legN = n; }
   themeLayout(layout);
   return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => bindLabelClick(div));
 }
@@ -2183,6 +2193,7 @@ function renderTs() {
   layoutAxisEd($('#tsAxEd'), { keys: () => S.tsSel, pa: k => [panelOf(k), axisOf(k)],
     set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); S.panels[k] = Math.min(16, p); S.axes[k] = a; saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes); },
     del: k => { S.tsSel = S.tsSel.filter(x => x !== k); } }, () => { S.tsRange = shownRange($('#tsPlot')); renderTsControls(); renderTs(); }, k => colOf[k]);
+  { const np = new Set(S.tsSel.map(panelOf)).size, sm = $('#tsAxSum'); if (sm) sm.textContent = `${np}칸 · 신호 ${S.tsSel.length}개`; }      // v0.56: 접은 편집 칸 요약
   renderTsStats(series, S.tsRange);
   S.tsRange = null;
 }
@@ -2199,7 +2210,7 @@ function modeLegend(lay, title = '비행조종방식', below = false) {
 }
 function colorGroups(colorBy) {
   const V = S.grid.v;
-  if (colorBy === 'phase') return PHASES.map((p, pi) => ({ name: p[1], color: p[2], test: i => S.ev.ph[i] === pi }));
+  if (colorBy === 'phase') return PHASES.map((p, pi) => ({ name: p[1], color: phColor(pi), test: i => S.ev.ph[i] === pi }));
   if (S.modes) return S.modes.values.map(v => ({ name: modeName(v), color: modeColor(v), test: i => V.mode[i] === v }));
   return [{ name: '전체', color: '#007aff', test: () => true }];
 }
@@ -2264,8 +2275,8 @@ function fillRangeSel(sel) {
 function eventsIn(a, b) { const t0 = S.grid.t[a], t1 = S.grid.t[b]; return [...S.ev.TO.filter(e => e.pts.L.t >= t0 && e.pts.L.t <= t1), ...S.ev.LD.filter(e => e.pts.D.t >= t0 && e.pts.D.t <= t1)]; }
 function altKeys() { return ['alt_msl', 'alt_wgs', 'radalt'].filter(k => S.grid.v[k]); }
 function eventPointTraces(list) {
-  const defs = { R: ['이륙시작', 'triangle-up', '#34c759'], L: ['이륙(WOW)', 'diamond', '#ff9500'], C: ['이륙완료', 'star', '#ffcc00'],
-    A: ['접근 기준높이', 'triangle-down', '#af52de'], D: ['접지', 'x', '#ff3b30'], E: ['착륙활주 끝', 'square', FG()] };
+  const defs = { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙(WOW)', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C],
+    A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   const out = [];
   for (const [key, [nm, sym, col]] of Object.entries(defs)) {
     const ps = list.map(e => e.pts[key] ? [e, e.pts[key]] : null).filter(p => p && isFinite(p[1].lat));
@@ -2318,7 +2329,7 @@ function renderTrack() {
         : groupTraces(i3, { x: i => V.lon[i], y: i => V.lat[i], z: i => alt[i], text: ptHover }, cb2, { type: 'scatter3d', mode: 'lines', width: 5 });
       d3.unshift(...airspace3d(al[0]));
       d3.unshift({ type: 'scatter3d', mode: 'lines', name: '지면 투영', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(() => al[0]), line: { color: '#bdc1c6', width: 2 }, hoverinfo: 'skip', showlegend: false });
-      const D3 = { R: ['이륙시작', '#34c759'], L: ['이륙', '#ff9500'], C: ['이륙완료', '#ffcc00'], A: ['접근 기준높이', '#af52de'], D: ['접지', '#ff3b30'], E: ['착륙활주 끝', FG()] };
+      const D3 = { R: ['이륙시작', EVC().R], L: ['이륙', EVC().L], C: ['이륙완료', EVC().C], A: ['접근 기준높이', EVC().A], D: ['접지', EVC().D], E: ['착륙활주 끝', FG()] };
       for (const [k, [nm, col]] of Object.entries(D3)) {
         const ps = evs.map(e => e.pts[k]).filter(p => p && isFinite(p.lat));
         if (ps.length) d3.push({ type: 'scatter3d', mode: 'markers', name: nm, x: ps.map(p => p.lon), y: ps.map(p => p.lat), z: ps.map(p => p[altK]),
@@ -2340,13 +2351,14 @@ function renderTrack() {
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
   // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
   if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
-  const PC = ['#3c4043', '#9334e6', '#ff9500', '#129eaf', '#c93400', '#d01884'], prL = S.prAxes.L.filter(k => V[k] && k !== altK), prR = S.prAxes.R.filter(k => V[k] && k !== altK), prCol = {};
+  const sp = seriesPal(), PC = [FG(), sp[2], sp[7], sp[4], sp[3], sp[6]],     // v0.56: 그래프 선 색 순서 (테마 따름)
+    prL = S.prAxes.L.filter(k => V[k] && k !== altK), prR = S.prAxes.R.filter(k => V[k] && k !== altK), prCol = {};
   const idx2 = stepIdx(r.a, r.b, 6000);     // 더 그리는 선은 WebGL 없이 (보조 축과 WebGL 을 같이 쓰면 다시 그릴 때 셰이더 오류, v0.27.1)
   [...prL, ...prR].forEach((k, j) => { prCol[k] = k === 'radalt' ? FG() : PC[j % PC.length];
     data.push({ type: 'scatter', mode: 'lines', name: S.sig[k].label + (prR.includes(k) ? ' (오른쪽 축)' : ''), x: idx2.map(i => cd[i - r.a] / 1000), y: idx2.map(i => V[k][i]), yaxis: prR.includes(k) ? 'y2' : 'y',
-      line: { color: prCol[k], width: 1.4, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
+      line: { color: prCol[k], width: 2, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
   axisChips($('#prAxEd'), S.prAxes, () => { saveLS('fta.prAxes', S.prAxes); renderTrack(); }, { color: k => prCol[k] });
-  const defs = { R: ['이륙시작', 'triangle-up', '#34c759'], L: ['이륙', 'diamond', '#ff9500'], C: ['이륙완료', 'star', '#ffcc00'], A: ['접근 기준높이', 'triangle-down', '#af52de'], D: ['접지', 'x', '#ff3b30'], E: ['착륙활주 끝', 'square', FG()] };
+  const defs = { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C], A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
     const ps = evs.map(e => e.pts[k]).filter(p => p && p.i >= r.a && p.i <= r.b);
     if (ps.length) data.push({ type: 'scatter', mode: 'markers', name: nm, x: ps.map(p => cd[p.i - r.a] / 1000), y: ps.map(p => p[altK]), hovertext: ps.map(p => `${nm}<br>${fmtT(p.t)}`), hoverinfo: 'text', marker: { symbol: sym, size: 11, color: col } });
@@ -2525,8 +2537,8 @@ function renderSideProfile(e, i0, i1) {
       { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: '#fff', width: 1, dash: 'dash' } });
     for (const xe of [0, F.len]) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
   }
-  const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', '#34c759'], L: ['이륙', 'diamond', '#ff9500'], C: ['이륙완료', 'star', '#ffcc00'] }
-    : { A: ['접근 기준높이', 'triangle-down', '#af52de'], D: ['접지', 'x', '#ff3b30'], E: ['착륙활주 끝', 'square', FG()] };
+  const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
+    : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
     const p = e.pts[k]; if (!p || F.noPlan || !(p.i >= PR.a && p.i <= PR.b)) continue;
     const q = F.pos(p.i), h = V.radalt && isFinite(p.radalt) ? p.radalt : hk ? p[hk] - gref : NaN;
@@ -2637,23 +2649,23 @@ function renderEvtWind(e, i0, i1) {
   const X = WD.T.map(tx), data = [];
   const WU = EVT_WU;              // v0.50: 이착륙 바람은 늘 m/s (사용자 요청)
   const add = (Y, name, ax, color, dash, w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
-  if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', '#007aff'); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', '#007aff'); }
-  if (WD.est) { add(WD.est[0], '정풍 (기체 계산)', 'y', '#ff9500'); add(WD.est[1], '측풍 (기체 계산)', 'y2', '#ff9500'); }
-  if (WD.tg) add(WD.tg, '정풍 (TAS − GS, 활주)', 'y', '#34c759', 'dot');
+  if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', seriesPal()[0]); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', seriesPal()[0]); }
+  if (WD.est) { add(WD.est[0], '정풍 (기체 계산)', 'y', seriesPal()[7]); add(WD.est[1], '측풍 (기체 계산)', 'y2', seriesPal()[7]); }
+  if (WD.tg) add(WD.tg, '정풍 (TAS − GS, 활주)', 'y', seriesPal()[1], 'dot');
   { const ak = evtAirKey(), V = S.grid.v, rawAdd = (Y, name, color, dash, unit) => { if (!Y.some(isFinite)) return;
       for (const ax of ['y', 'y2']) data.push({ type: 'scatter', mode: 'lines', name, legendgroup: name, showlegend: ax === 'y', x: X, y: Y, yaxis: ax, connectgaps: false,
-        line: { color, width: 1.6, dash }, hovertemplate: `%{y:.1f} (× 10 = %{customdata:.0f} ${unit})<extra>${name}</extra>`, customdata: Y.map(v => v * 10), _scaled: 1 }); };
+        line: { color, width: 2, dash }, hovertemplate: `%{y:.1f} (× 10 = %{customdata:.0f} ${unit})<extra>${name}</extra>`, customdata: Y.map(v => v * 10), _scaled: 1 }); };
     if (ak) rawAdd(Array.from(WD.T, (t, j) => V[ak][j0 + j] / 10), `대기속도 × 10 (${ak.toUpperCase()}, km/h)`, FG(), 'solid');
-    if (e.type === 'ld' && V.radalt) rawAdd(Array.from(WD.T, (t, j) => V.radalt[j0 + j] / 10), 'RALT × 10 (m)', seriesPal()[2], 'dash'); }
+    if (e.type === 'ld' && V.radalt) rawAdd(Array.from(WD.T, (t, j) => V.radalt[j0 + j] / 10), 'RALT × 10 (m)', seriesPal()[5], 'dash'); }
   if (AW.cross) {             // 돌풍: 구간 안 가운데 이동평균
     const G = WD.T.map((t, j) => { const i = j0 + j; return i >= AW.W.a && i <= AW.W.b ? AW.cross.cma[i - AW.i0] : NaN; });
-    add(G, `측풍 ${f(S.cfg.gustSec, 1)} s 가운데 이동평균 (돌풍)`, 'y2', '#af52de', 'dash', 1.6);
+    add(G, `측풍 ${f(S.cfg.gustSec, 1)} s 가운데 이동평균 (돌풍)`, 'y2', seriesPal()[2], 'dash', 2);
   }
   const shapes = [], ann = [], xa = tx(AW.ta), xb = tx(AW.tb);
   shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
   ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}`, showarrow: false, font: { size: 10, color: '#8944ab' }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
   for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (st && isFinite(st.mean)) {
-    shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: '#8944ab', width: 2 } });
+    shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: 2 } });
     ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: '#8944ab' }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
   }
   for (const m of eventMarks(e)) {
@@ -2901,7 +2913,7 @@ function renderModes() {
   // 타임라인 (시간 = 가로축): 위 고도, 아래 비행구간·조종방식 막대
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: '#0a84ff', width: 1.3 }, xaxis: 'x', yaxis: 'y2' }); }
+  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: seriesPal()[0], width: 2 }, xaxis: 'x', yaxis: 'y2' }); }
   for (const v of M.values) {
     const x = [], y = [];
     for (const sg of M.segs) if (sg.val === v) { x.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); y.push(modeName(v), modeName(v), null); }
@@ -2915,7 +2927,7 @@ function renderModes() {
       if (inn && s0 < 0) s0 = i;
       if (!inn && s0 >= 0) { x.push(tx(g.t[s0]), tx(g.t[i - 1] + g.dt), null); y.push('비행구간', '비행구간', null); s0 = -1; }
     }
-    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: p[2], width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
+    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: phColor(pi), width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
   }
   const cats = ['비행구간', ...names];
   drawPlot($('#modeGantt'), data, {
@@ -3057,9 +3069,13 @@ function applyTheme() {
 }
 /* 범례 위치: 그래프 안 오른쪽 위(tr) / 왼쪽 위(tl) / 그래프 밖(out, 그래프마다 원래 자리) */
 function placeLegend(L, dark, line) {
-  const pos = S.cfg.legendPos || 'tr';
+  const pos = S.cfg.legendPos || 'tr', nLeg = L._legN || 0; delete L._legN;
   if (L.legend && L.legend._keep) { delete L.legend._keep; return; }      // 칸이 여러 개라 그래프 안에 두면 선을 가림 → 아래에 둠
   if (pos === 'out' || L.showlegend === false) return;
+  if (nLeg > 6 && !L.scene) {          // v0.56: 항목이 많으면 그래프 안 범례가 선을 가림 → 오른쪽 밖
+    L.legend = Object.assign({}, L.legend, { orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)', borderwidth: 0, _auto: 1 });     // _auto: 그림 내보내기는 예전처럼 아래로 (pptx.js figTidy)
+    L.margin = Object.assign({}, L.margin, { r: Math.max((L.margin && L.margin.r) || 0, 140) }); return;
+  }
   const dom = (L.xaxis && L.xaxis.domain) || [0, 1];
   const title = L.legend && L.legend.title ? Object.assign({}, L.legend.title, { side: 'top' }) : undefined;
   L.legend = Object.assign({}, L.legend, { orientation: 'v', x: pos === 'tl' ? dom[0] + 0.01 : dom[1] - 0.01, xanchor: pos === 'tl' ? 'left' : 'right', y: 0.99, yanchor: 'top',
@@ -3154,7 +3170,7 @@ function setView(r, from) {
   S.viewVer++;
   drawTimeline(); tsRangeIn();
   $('#tlInfo').innerHTML = S.view ? `구간 <b>${fmtT(S.view[0])} ~ ${fmtT(S.view[1])}</b> (${fmtDur(S.view[1] - S.view[0])}) — 모든 그래프에 적용 · 더블클릭/Esc = 전체`
-    : '드래그 = 구간 선택(모든 그래프에 적용) · 클릭 = 커서 · 더블클릭 = 전체';
+    : '';                 // v0.56: 안내 글은 값 줄(tlNow) · 캔버스 title 로
   if (from === 'ts' || from === 'init') return;     // 시간 그래프 확대에서 온 것은 그 그래프가 이미 그 구간, init = 분석 직후(방금 그림)
   if (curTab === 'ts') { S.tsRange = S.view; renderTs(); }
   else if (curTab === 'trk') renderTrack();
@@ -3185,7 +3201,7 @@ function updateNow(t) {
   let h = nv('시각', fmtT(t));
   if (S.sig.mode) h += nv('조종방식', `<span class="sw" style="background:${modeColor(sigAt('mode', t))}"></span>${esc(modeName(sigAt('mode', t)))}`);
   if (S.sig.sysmode) h += nv('체계모드', esc(sysModeName(sigAt('sysmode', t))));
-  h += nv('비행구간', `<span class="sw" style="background:${ph[2]}"></span>${ph[1]}`);
+  h += nv('비행구간', `<span class="sw" style="background:${phColor(S.ev.ph[i])}"></span>${ph[1]}`);
   for (const k of NOW_KEYS) if (S.sig[k]) { const s = S.sig[k], v = sigAt(k, t); h += nv(esc(s.label), `${s.kind === 'disc' ? f(v, 0) : f(v, Math.abs(v) >= 100 ? 1 : 2)} ${esc(s.unit || '')}`); }
   $('#tlNow').innerHTML = h;
 }
@@ -3240,9 +3256,9 @@ function renderOverview() {
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
-    ? `<div class="evcard" data-ev="to:${S.ev.TO.indexOf(e)}"><span class="t" style="color:#ff9500">▲ 이륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.L.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
+    ? `<div class="evcard" data-ev="to:${S.ev.TO.indexOf(e)}"><span class="t" style="color:${EVC().L}">▲ 이륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.L.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
        <div class="v">지상활주 <b>${f(e.rollGS, 1)} m</b> (${esc((rollRefTxt(e).ok ? '' : '⚠ ') + rollRefTxt(e).txt)}) · ${f(e.rollT, 1)} s${isFinite(e.totGS) ? ` · 이륙완료까지 ${f(e.totGS, 0)} m` : ''} · 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.pts.L.along) ? ` · 시단 ${f(e.pts.L.along, 0)} m` : ''}</div></div>`
-    : `<div class="evcard" data-ev="ld:${S.ev.LD.indexOf(e)}"><span class="t" style="color:#ff3b30">▼ 착륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.D.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
+    : `<div class="evcard" data-ev="ld:${S.ev.LD.indexOf(e)}"><span class="t" style="color:${EVC().D}">▼ 착륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.D.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
        <div class="v">강하율 <b>${f(e.sink, 2)} m/s</b> · 접지 GS ${f(e.pts.D.gs, 0)} km/h · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}${isFinite(e.pts.D.along) ? ` · 시단 ${f(e.pts.D.along, 0)} m, 편차 ${f(e.pts.D.cross, 1)} m` : ''} · 활주 ${f(e.rollGS, 0)} m</div></div>`).join('')
     || '<div class="hint">이착륙이 없습니다 (WOW 확인).</div>';
   // 조종방식 요약
@@ -3308,11 +3324,11 @@ function drawTimeline() {
   // 조종방식 띠 (37~47) · 비행구간 띠 (49~54)
   if (S.modes) for (const sg of S.modes.segs) { c.fillStyle = modeColor(sg.val); c.fillRect(tlX(g.t[sg.s], W), 37, Math.max(1, tlX(g.t[sg.e] + g.dt, W) - tlX(g.t[sg.s], W)), 10); }
   let s0 = 0;
-  for (let i = 1; i <= g.N; i++) if (i === g.N || S.ev.ph[i] !== S.ev.ph[s0]) { c.fillStyle = PHASES[S.ev.ph[s0]][2]; c.fillRect(tlX(g.t[s0], W), 49, Math.max(1, tlX(g.t[i - 1], W) - tlX(g.t[s0], W)), 5); s0 = i; }
+  for (let i = 1; i <= g.N; i++) if (i === g.N || S.ev.ph[i] !== S.ev.ph[s0]) { c.fillStyle = phColor(S.ev.ph[s0]); c.fillRect(tlX(g.t[s0], W), 49, Math.max(1, tlX(g.t[i - 1], W) - tlX(g.t[s0], W)), 5); s0 = i; }
   // 이착륙 (▲ ▼) · 시험점 (깃발)
   const tri = (x, up, col) => { c.fillStyle = col; c.beginPath(); if (up) { c.moveTo(x, 56); c.lineTo(x - 5, 64); c.lineTo(x + 5, 64); } else { c.moveTo(x, 64); c.lineTo(x - 5, 56); c.lineTo(x + 5, 56); } c.fill(); };
-  for (const e of S.ev.TO) tri(tlX(e.pts.L.t, W), true, '#ff9500');
-  for (const e of S.ev.LD) tri(tlX(e.pts.D.t, W), false, '#ff3b30');
+  for (const e of S.ev.TO) tri(tlX(e.pts.L.t, W), true, EVC().L);
+  for (const e of S.ev.LD) tri(tlX(e.pts.D.t, W), false, EVC().D);
   c.font = '10px -apple-system, sans-serif';
   for (const m of S.marks) { const x = tlX(m.t, W); c.strokeStyle = '#5e5ce6'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 56); c.stroke(); c.fillStyle = '#5e5ce6'; c.fillRect(x, 0, Math.min(90, c.measureText(m.name).width + 6), 12); c.fillStyle = '#fff'; c.fillText(m.name, x + 3, 9); }
   // 선택 구간 (밖은 어둡게)
@@ -3385,7 +3401,8 @@ function bindChrome() {
 /* ---------- 탭 ---------- */
 let curTab = 'map';
 function showTab(t, again) {
-  curTab = t;
+  const tlWas = document.body.dataset.tab; curTab = t; document.body.dataset.tab = t;      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
+  if (tlWas && /^(map|icd|info)$/.test(tlWas) && !/^(map|icd|info)$/.test(t)) requestAnimationFrame(() => drawTimeline());
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.tab === t);
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;
   renderSideFoot();
@@ -3630,7 +3647,7 @@ function bindLock() {
 function init() {
   loadState(); bindLock();
   { const sn = loadLS('fta.sampleSnap', null); if (sn && sn.ls && sn.cfg) { S.sampleSnap = sn; leaveSample(); } }
-  applyTheme(); bindChrome(); bindTimeline(); renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
+  applyTheme(); bindChrome(); bindTimeline(); bindFold(); document.body.dataset.tab = curTab; renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });

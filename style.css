@@ -291,4 +291,16 @@ button.vdchip.all.on { background:var(--text); color:var(--card); }
 .kpis div.vk::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
 .kpis div.vk b { color:var(--c); } .kpis div.vk:hover { background:color-mix(in srgb, var(--c) 6%, var(--card)); }
 .vk-ok { --c:var(--ok); } .vk-warn { --c:var(--warn); } .vk-bad { --c:var(--bad); } .vk-hold { --c:#af52de; } .vk-na { --c:var(--mu); }
-@media print { .flow { display:none; } }
+/* v0.56 UI 재배치: 작업 순서 + 알림 한 줄 · 타임라인 머리줄에 값 · 접는 편집 칸 */
+.flowbar { display:flex; align-items:center; gap:10px; border-bottom:.5px solid var(--line2); background:var(--tool); flex:none; min-width:0; }
+.flowbar .flow { border-bottom:0; flex:none; }
+.flowbar #msg { margin:0 14px 0 0; flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.flowbar #msg.full, .flowbar #msg.err { white-space:normal; }
+#timeline .tlbar #tlInfo:empty { display:none; } #timeline .tlbar #tlInfo { flex:none; white-space:nowrap; }
+#timeline .tlbar #tlNow { flex:1 1 0; min-width:0; margin:0; min-height:20px; flex-wrap:nowrap; overflow:hidden; white-space:nowrap; }
+body[data-tab="map"] #timeline, body[data-tab="icd"] #timeline, body[data-tab="info"] #timeline { display:none; }
+details.axbox { margin:0 0 6px; }
+details.axbox > summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--mu); padding:3px 0; list-style-position:inside; }
+details.axbox[open] > summary { margin-bottom:6px; }
+@media (max-width: 900px) { .flowbar { flex-wrap:wrap; } .flowbar #msg { flex-basis:100%; margin:0 14px 6px; } }
+@media print { .flow, .flowbar { display:none; } }

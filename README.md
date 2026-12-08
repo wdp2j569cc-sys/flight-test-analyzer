@@ -45,6 +45,7 @@
 | [`docs/validation-plan.md`](docs/validation-plan.md) | 실제 자료 검증 절차 (기존 방법과 비교) |
 | [`docs/usability-test.md`](docs/usability-test.md) | 사용성 시험 절차 |
 | [`docs/reliability-report.md`](docs/reliability-report.md) | 소프트웨어 신뢰성 시험(정적·동적) 결과서 |
+| [`docs/graph-review.md`](docs/graph-review.md) | 분석 그래프 색 · 선 굵기 · 범례 검토 (색 검사 수치, v0.56) |
 | [`docs/changes.md`](docs/changes.md) | 버전별 변경 이력 |
 | [`matlab/README.md`](matlab/README.md) | MATLAB 연동 패키지 사용법 · 계산 정의 · 검증 상태 |
 
@@ -338,9 +339,9 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 |---|---|---|
 | `npm run static` | 정적: 코딩 규칙 40개, 순환 복잡도·깊이·매개변수, 파일 사이 전역 이름 충돌, HTML 주입 경로(검토 기준 목록), 코드 실행 함수 | 위반 0 · 충돌 0 · 새 HTML 경로 0 · 실행 함수 0 |
 | `npm run unit` (`npm test` 가 먼저 돌림) | **단위 시험 (브라우저 없음, 1초 안)**: core.js · events.js · limits.js · modea.js · usar2.js 계산 함수를 전역 S · 화면 없이 손계산 값과 비교 — GS 적분 · 활주로 좌표 · 신호 보간 · **이륙 · 접지 · 활주 거리 · 강하율 · 완전 정지** · 자세 · 크랩각 · 한계 초과 · VR · 접근 속도 · 방향 조종 · 중량 · 이륙 포기 · 복행 · 퍼포이징 · 지상 루프 | 55 / 55 (v0.55.0) |
-| `npm test` | 기능 회귀 (정답을 아는 가상 자료 66개 사례, 앱 잠금·암호화·접지 판정·시간대·시험 판정·Part 2 (USAR) 판정·중량·이중 계통·유효 비트·값 고정·자세·한계 초과·단위·열 분해능·MATLAB 보내기 포함) | 1229 / 1229 (v0.54.0) |
-| `npm run fuzz` | 퍼징·차분 (망가진 CSV, 수식 해석기, 좌표·ICD 숫자·CSV·시각 왕복, 안정 구간) | 15 / 15 (v0.55.0) |
-| `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 114 / 114 (v0.55.0) |
+| `npm test` | 기능 회귀 (정답을 아는 가상 자료 66개 사례, 앱 잠금·암호화·접지 판정·시간대·시험 판정·Part 2 (USAR) 판정·중량·이중 계통·유효 비트·값 고정·자세·한계 초과·단위·열 분해능·MATLAB 보내기 포함) | 1230 / 1230 (v0.56.0) |
+| `npm run fuzz` | 퍼징·차분 (망가진 CSV, 수식 해석기, 좌표·ICD 숫자·CSV·시각 왕복, 안정 구간) | 15 / 15 (v0.56.0) |
+| `npm run e2e` | 시스템(E2E): 모든 화면·버튼·메뉴, 라이트·다크 | 114 / 114 (v0.56.0) |
 | `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | 회귀 1002 / 1002 (v0.34.0) · E2E 114 / 114 (v0.34.0) |
 | `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (v0.34.0, CI 는 시험용 임시 암호) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (v0.55.0, 12시간 자료 4.1 s · 실제형 4.6 s, 탭 0.1~1.3 s) |

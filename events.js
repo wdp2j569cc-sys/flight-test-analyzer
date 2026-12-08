@@ -3,14 +3,15 @@
  * 이륙 · 접지 · 바운스 · 지상활주 · 비행구간을 공통 시간축에서 찾는다.
  * computeEventsOn(dat) 은 자료 묶음 dat = { grid, sig, cfg [, at] } (D 는 안에서 접지 위치 이름이라 dat) 만 읽고 사건 묶음을 돌려준다 (S · 화면 없음 → tests/unit 에서 Node 로 시험).
  * 화면 쪽 computeEvents() (app.js) 가 dataOf() 를 넘기고 결과를 S.ev 에 넣는다. */
+/* 비행구간: 키 · 이름 · 라이트 색 (v0.56 dataviz 검사 통과 색: 이웃 구간 색약 ΔE ≥ 8 · 정상 시각 ΔE ≥ 15 · 바탕 대비 3:1, 다크 색은 app.js phColor) */
 const PHASES = [
-  ['taxi',    '지상(택시·정지)',          '#aeaeb2'],
-  ['to_roll', '이륙 지상활주',             '#ff9500'],
-  ['to_air',  '이륙 상승(이륙완료까지)',   '#ffcc00'],
-  ['air',     '비행',                      '#007aff'],
-  ['appr',    '최종 접근(기준높이~접지)',  '#af52de'],
-  ['ld_roll', '착륙 지상활주',             '#ff3b30'],
-  ['unk',     '미상(WOW 없음)',            '#dadce0'],
+  ['taxi',    '지상(택시·정지)',          '#8e8e93'],
+  ['to_roll', '이륙 지상활주',             '#e06f00'],
+  ['to_air',  '이륙 상승(이륙완료까지)',   '#c2367a'],
+  ['air',     '비행',                      '#0a64d6'],
+  ['appr',    '최종 접근(기준높이~접지)',  '#1e8e3e'],
+  ['ld_roll', '착륙 지상활주',             '#8944ab'],
+  ['unk',     '미상(WOW 없음)',            '#d1d1d6'],
 ];
 const PH = Object.fromEntries(PHASES.map((p, i) => [p[0], i]));
 const WHEELS = [['wow_n', '전륜'], ['wow_l', '좌 주륜'], ['wow_r', '우 주륜']];

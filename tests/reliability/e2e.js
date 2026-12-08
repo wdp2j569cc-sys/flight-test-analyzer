@@ -112,6 +112,7 @@ async function scenario(browser, theme) {
   await S('왼쪽·오른쪽 세로축 편집기 (시간 그래프·이착륙·고도 프로필·개요): 넣기 · 빼기 · 새 칸', async () => {
     const add = async (sel) => { const v = await page.$$eval(`${sel} option`, o => o.map(x => x.value).filter(Boolean)); if (v.length) { await page.selectOption(sel, v[v.length - 1]); await wait(400); } return v.length; };
     await tab('ts'); await wait(300);
+    await page.evaluate(() => { $('#tsAxBox').open = true; }); await wait(200);
     ok('시간 그래프 편집기 칸 줄 있음', (await page.$$('#tsAxEd .axrow')).length > 0);
     await add('#tsAxEd [data-add="0|R"]'); await add('#tsAxEd [data-add="0|L"]'); await add('#tsAxEd [data-addrow]');
     const rm = await page.$('#tsAxEd [data-rm] >> nth=-1'); if (rm) { await rm.click(); await wait(400); }

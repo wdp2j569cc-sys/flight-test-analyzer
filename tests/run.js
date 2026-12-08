@@ -1240,6 +1240,11 @@ function checkCore(r, opt = {}) {
       // ① 타임라인이 탭 내용(main) 위, 커서 값 줄이 타임라인 바로 아래
       const tl = $('#timeline'), mn = document.querySelector('main');
       o.tl = [!!(tl.compareDocumentPosition(mn) & Node.DOCUMENT_POSITION_FOLLOWING), $('#tlNow').parentNode === tl || tl.contains($('#tlNow'))];
+      // v0.56 배치: 알림은 작업 순서 옆 한 줄(누르면 펼침) · 자료/ICD/품질 탭은 타임라인 숨김 · 시간 그래프 편집 · 시험 정보는 접는 칸
+      { const vis = () => getComputedStyle($('#timeline')).display !== 'none', m = $('#msg');
+        showTab('map'); await sleep(100); const a = vis(); showTab('info'); await sleep(100); const b = vis(); showTab('ts'); await sleep(300); const c = vis();
+        const one = getComputedStyle(m).whiteSpace; m.click(); const two = getComputedStyle(m).whiteSpace; m.click();
+        o.ui = [$('#msg').parentNode.classList.contains('flowbar'), a, b, c, one, two, $('#tsAxBox').contains($('#tsAxEd')), $('#tiBox').contains($('#testInfo')), /칸 · 신호 \d+개/.test($('#tsAxSum').textContent)]; }
       showTab('ts'); await sleep(500); setCursorTime(g.t[0] + 200); await sleep(200); o.now = [/시각/.test($('#tlNow').textContent) && !/마우스/.test($('#tlNow').textContent), /조종방식/.test($('#tlNow').textContent)];
       // ② 시간 구간: 경과 초 / +시:분:초 / 시각
       $('#tsT0').value = '100'; $('#tsT1').value = '+00:02:30'; $('#tsRangeGo').click(); await sleep(500);
@@ -1274,6 +1279,7 @@ function checkCore(r, opt = {}) {
       return o; }, csv);
     is('타임라인 = 탭 위, 커서 값 줄은 타임라인 안', r.tl, [true, true]);
     is('커서 값 줄: 시각·조종방식', r.now, [true, true]);
+    is('v0.56 배치: 알림 = 작업 순서 옆 한 줄(누르면 펼침) · 타임라인 숨김(자료 · 품질 탭) · 편집 칸 · 시험 정보 접힘', r.ui, [true, false, false, true, 'nowrap', 'normal', true, true, true]);
     is('시간 구간: 100 s ~ +00:02:30 → 100 ~ 150 s', r.r1, [100, 150]);
     is('시간 구간: 시각 꼴 300 ~ 310 s, 그래프 가로축도 그 구간', [r.r2, r.xr], [[300, 310], [300, 310]]);
     is('못 읽는 시간은 알림', r.bad, true);

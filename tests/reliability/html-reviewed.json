@@ -5,6 +5,8 @@
   "app.js|APP_VERSION",
   "app.js|AX_NAME[a]",
   "app.js|Array.from({ length: 16 }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`)",
+  "app.js|EVC().D",
+  "app.js|EVC().L",
   "app.js|F.sample",
   "app.js|F.sha256",
   "app.js|F.toff",
