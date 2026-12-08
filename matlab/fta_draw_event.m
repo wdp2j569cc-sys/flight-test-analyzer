@@ -3,7 +3,7 @@ function fta_draw_event(ax, D, type, k, varargin)
 %
 %   fta_draw_event([axGS axH axDV], D, 'to', 1)
 %     ax(1)  대지속도 – 시간 (기준 지점부터 초)
-%     ax(2)  높이 – 시간 (레이더 고도, 없으면 해발 고도)
+%     ax(2)  높이 – 시간 (RALT · AGL = WGS84 − 활주로 중앙점 고도, fta_agl)
 %     ax(3)  (있으면) 대지속도 – 거리: 이륙은 이륙시작부터, 착륙은 접지부터 GS 적분 거리
 %   이름-값: 'Before', 20, 'After', 20 (초)
 p = struct('Before', 20, 'After', 20);
@@ -33,14 +33,14 @@ marks(ax(1), P, t0);
 xlim(ax(1), [-p.Before p.After]);
 
 hold(ax(2), 'on'); grid(ax(2), 'on');
-if isfield(G.v, 'radalt'), hk = 'radalt'; nm = '레이더 고도'; elseif isfield(G.v, 'alt_msl'), hk = 'alt_msl'; nm = '해발 고도'; else, hk = ''; end
-if ~isempty(hk)
-  plot(ax(2), x, G.v.(hk)(w), 'LineWidth', 1.3, 'Color', [0.85 0.325 0.098]);
-  ylabel(ax(2), sprintf('%s [%s]', nm, G.unit.(hk)));
-end
+A = fta_agl(D, type, k); hl = {};                % v0.50: 높이는 RALT 와 AGL (WGS84 − 활주로 중앙점 고도) 만
+if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); plot(ax(2), x, ra(w), 'LineWidth', 1.3, 'Color', [0.1 0.45 0.91]); hl{end + 1} = 'RALT'; end
+if ~isempty(A.h), plot(ax(2), x, A.h(w), '--', 'LineWidth', 1.3, 'Color', [0.85 0.37 0.01]); hl{end + 1} = sprintf('AGL (중앙 %.1f m)', A.elev); end
+ylabel(ax(2), '높이 [m]');
 xlabel(ax(2), sprintf('%s 기준 시간 [s]', P{2, 2}));
 marks(ax(2), P, t0);
 xlim(ax(2), [-p.Before p.After]);
+if ~isempty(hl), c2 = get(ax(2), 'Children'); legend(c2(end:-1:end - numel(hl) + 1), hl, 'Location', 'northwest', 'FontSize', 8); end
 
 if numel(ax) >= 3
   a = ax(3); hold(a, 'on'); grid(a, 'on');

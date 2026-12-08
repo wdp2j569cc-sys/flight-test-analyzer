@@ -285,7 +285,7 @@ function resSample(r) {
 }
 function resCell(key) {
   const r = S.map[key], u = unref(r); if (!u) return '<span class="muted">-</span>';
-  const k = resOf(r), A = ICD.idx ? icdResAll(u.h) || [] : [], sm = isFinite(k) ? resSample(r) : null, many = A.length > 1;
+  const k = resOf(r), A = ICD.idx && S.cfg.resIcd ? icdResAll(u.h) || [] : [], sm = isFinite(k) ? resSample(r) : null, many = A.length > 1;   // v0.50: ICD 자동 조회는 설정에서 켤 때만 (기본 = 수동 입력)
   const btn = A.filter(x => x.k !== 1 && x.k !== k).map(x => ` <button class="btn sub mini" data-resicd="${key}" data-k="${x.k}" title="ICD 사전의 같은 이름 항목 LSB·분해능${many ? ' (메시지마다 다름 — 이 열에 맞는 것을 고르세요)' : ''}">ICD ${+x.k.toPrecision(6)}${many && x.m ? ` (${esc(String(x.m).slice(0, 12))})` : ''}</button>`).join('') + (many ? '<div class="hint" style="color:var(--warn)">ICD 분해능이 메시지마다 다름</div>' : '');
   const note = sm ? `<div class="hint"${sm.frac ? ' style="color:var(--warn)"' : ''}>${sm.frac ? '값에 소수가 있음 — 이미 공학값이면 비우세요 · ' : ''}표본 ${+sm.lo.toPrecision(6)}~${+sm.hi.toPrecision(6)} → ${+(sm.lo * k).toPrecision(6)}~${+(sm.hi * k).toPrecision(6)}</div>` : '';
   return `<input type="number" step="any" class="res" data-res="${key}" value="${isFinite(k) ? k : ''}" placeholder="1" title="값 × 분해능 (원시 카운트일 때). 비우면 그대로">${btn}${note}`;

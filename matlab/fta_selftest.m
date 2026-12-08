@@ -214,6 +214,26 @@ app.graph('side'); st = app.state();
 check('창: 측면 프로필로 바꿔도 오류 없음 (활주로 길이)', st.graph.len, Fl.len, 1e-9);
 close(app.fig);
 
+% --- v0.50: 이착륙 그림 구간 (EOR ± 216 m) · 높이 RALT · AGL · 바람 m/s · ÷10 선 · 제한 빨간 선 (HTML 과 같음)
+fv = figure('Visible', vis);
+Is = fta_draw_graph(fv, D, 'side', 'to', 1);
+same('v0.50 이륙 그림 구간: 이륙시작 → 반대쪽 EOR + 216 m', [Is.range.from ' → ' Is.range.to], '이륙시작 → 반대쪽 EOR + 216 m');
+check('v0.50 이륙 끝 = 활주로 길이 + 216 m 를 처음 넘는 점', double(Is.range.x1 >= Is.len + 216 && Is.range.x1 < Is.len + 216 + 5), 1, 0);
+check('v0.50 AGL 기준 고도: 자료 추정 ≈ 175 m (HTML 174.91)', Is.agl.elev, 174.91, 0.05);
+Da = D; Da.takeoffs(1).agl = struct('elev', 170.5, 'src', '활주로 설정'); Aa = fta_agl(Da, 'to', 1);
+check('v0.50 AGL: 기록의 활주로 중앙 고도 170.5 m → AGL = WGS84 − 170.5', max(abs(Aa.h - (fta_si(D.grid, 'alt_wgs') - 170.5))), 0, 1e-9);
+Is = fta_draw_graph(fv, D, 'side', 'ld', 1);
+same('v0.50 착륙 그림 구간: 진입 EOR − 216 m 부터', Is.range.from, '진입 EOR − 216 m');
+check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >= -216 && Is.range.x0 < -211), 1, 0);
+Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
+Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);
+check('v0.50 바람 제한 빨간 선: −8 −5 8 15 m/s', Iw.limits, [-8 -5 8 15], 0);
+same('v0.50 착륙 바람 범례: 대기속도 × 10 · RALT × 10 (두 칸 모두)', strjoin([Iw.legend{1}(end - 1:end), Iw.legend{2}(end - 1:end)], '|'), ...
+  '대기속도 × 10 (EAS, km/h)|RALT × 10 (m)|대기속도 × 10 (EAS, km/h)|RALT × 10 (m)');
+Iw = fta_draw_graph(fv, D, 'wind', 'to', 1);
+check('v0.50 이륙 바람: RALT × 10 없음 · 제한 0 이면 선 없음', [any(strcmp(Iw.legend{1}, 'RALT × 10 (m)')), numel(Iw.limits)], [0 0], 0);
+close(fv);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;
