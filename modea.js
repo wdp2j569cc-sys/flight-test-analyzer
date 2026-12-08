@@ -111,10 +111,11 @@ function vdXwind(e) {            // 측풍 (AC 25-7D 9.5.2.3, v0.35): 이륙 브
 }
 /* ==================== 기준 세트 Part 2 — 군용항공기 표준감항인증기준 Part 2 (USAR, STANAG 4671 과 같음), v0.38 ====================
  * 기체 제원(설정 ac*)으로 속도 하한을 만들고 이착륙마다 비교. 속도는 km/h(CAS) (v0.43 부터, 그 전 설정의 kt 값은 읽을 때 km/h 로 바꿈). 대기속도 열 = CAS/IAS 가 있으면 그것, 없으면 EAS (지상 근처 EAS ≈ CAS).
- * 속도계 위치오차 교정(USAR 1323)은 아직 안 함 → 근거에 "교정 전" 표시. */
+ * 속도계 위치오차 교정(USAR 1323) 여부는 설정 asCal (v0.52 기본 = 교정 완료) → 근거에 표시. */
 const KMH_PER_KT = 1.852, FTS = 0.3048;
 function usarOn() { return S.cfg.critSet !== 'faa'; }
 function sinkLim() { return usarOn() ? +S.cfg.sinkUsar : +S.cfg.sinkWarn; }          // 부적합 강하율 (USAR 473(d) 설계 제한 강하속도 · FAA 25.473 10 ft/s)
+function asCalTxt() { return S.cfg.asCal ? '교정 완료 (USAR 1323)' : '교정 전'; }   // v0.52: 대기속도 위치오차 교정 여부 (설정)
 function asSrc() { return S.sig.cas ? 'cas' : S.sig.eas ? 'eas' : ''; }
 function asSpd(t) { const k = asSrc(); return k && isFinite(t) ? sigAt(k, t) : NaN; }         // km/h
 /* 풍속 표시 단위 (설정 windUnit: km/h · m/s). 계산·기록은 km/h */
@@ -151,7 +152,7 @@ function rotationT(e) {
     return { t: p.t[j - 1] + (thr - p.v[j - 1]) * (p.t[j] - p.t[j - 1]) / (p.v[j] - p.v[j - 1]), base: b0, thr };
   return null;
 }
-/* 이착륙 속도 (km/h CAS, 교정 전): VR · VLOF · V15m(이륙완료 높이) · 접근(기준높이 통과 직전 apprWin 초 최소) · 접지 */
+/* 이착륙 속도 (km/h CAS): VR · VLOF · V15m(이륙완료 높이) · 접근(기준높이 통과 직전 apprWin 초 최소) · 접지 */
 function evSpeeds(e) {
   const o = { src: asSrc() };
   if (e.type === 'to') {
@@ -228,6 +229,7 @@ function verdictRows() {
     val: isFinite(val) ? +(+val).toFixed(d) : null, U: isFinite(U) && U > 0 ? +(+U).toFixed(d) : null, unit, lim, st, basis });
   const us = usarOn(), ULim = usarLims();
   if (us) usarRows(row, R);
+  if (typeof rtoGaRows === 'function') rtoGaRows(row, R);        // 이륙 포기 · 복행 (usar2.js, v0.52)
   const evs = [...S.ev.TO, ...S.ev.LD].sort((x, y) => (x.pts.L || x.pts.D).t - (y.pts.L || y.pts.D).t);
   for (const e of evs) {
     const nm = `${e.type === 'to' ? '이륙' : '착륙'} #${e.k}`, U = u(e), cr = isFinite(e.maxCross) ? Math.abs(e.maxCross) : NaN;
@@ -236,7 +238,7 @@ function verdictRows() {
       const rr = rollRefTxt(e);
       row(nm, e, '이륙시작 기준', NaN, NaN, '', '브레이크 해제', rr.ok ? 'ok' : 'warn', rr.txt);
       if (us) {
-        const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · 교정 전` : '대기속도 열 없음';
+        const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · ${asCalTxt()}` : '대기속도 열 없음';
         const spd = (item, v, L, basis, extra = '') => row(nm, e, item, v, NaN, 'km/h', isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, isFinite(L.v) ? vdLower(v, NaN, L.v) : 'na', `${basis} · ${src}${extra}`);
         if (S.sig.pitch) spd('기수 들기 속도 VR', sp.vr, ULim.vr, `USAR 51(a)(${c.acEng === 'multi' ? 1 : 2})`, isFinite(sp.vr) ? ` · 피치 +${c.vrPitch}° 시점` : ' · 피치가 안 들려 시점 못 찾음');
         else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'km/h', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음 — 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고`);
@@ -249,7 +251,7 @@ function verdictRows() {
       row(nm, e, `접지 강하율 (직전 ${c.sinkWin} s)`, s, su, 'm/s', `주의 > ${cau} · 부적합 > ${warn}`, st,
         us ? `USAR 473(d) 설계 제한 강하속도 ${f(warn / FTS, 1)} ft/s · 주의 ${f(cau / FTS, 1)} ft/s (설정)` : 'AC 25-7 (6 ft/s) · 14 CFR 25.473 (10 ft/s)', 2);
       if (us) {
-        const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · 교정 전` : '대기속도 열 없음';
+        const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · ${asCalTxt()}` : '대기속도 열 없음';
         row(nm, e, `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, sp.vapp, NaN, 'km/h', isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
           +c.acVref > 0 ? vdLower(sp.vapp, NaN, +c.acVref) : 'na', `USAR 75(a) · ${src}${+c.ldHeight === 15 ? '' : ` · 접근 기준 높이 설정이 ${c.ldHeight} m (15 m 아님)`}`);
         const dc = dirCtl(e), lim = +c.accCross > 0 ? +c.accCross : e.rwy && +c.rwyWidth > 0 ? +c.rwyWidth / 2 : 0;
@@ -258,7 +260,8 @@ function verdictRows() {
       }
       if (S.sig.nz) row(nm, e, '접지 하중 nz', e.nzPk, NaN, 'g', `< ${c.nzHard}`, isFinite(e.nzPk) ? (e.nzPk >= c.nzHard ? 'bad' : 'ok') : 'na', '하드랜딩 의심 기준 (설정)', 2);
       const nb = e.bounce ? e.bounce.n : 0;
-      row(nm, e, '바운스', nb, NaN, '회', `≤ ${+c.accBounce || 0}회`, nb > (+c.accBounce || 0) ? 'warn' : 'ok', '합격 기준 (설정)', 0);
+      row(nm, e, '바운스', nb, NaN, '회', `≤ ${+c.accBounce || 0}회`, nb > (+c.accBounce || 0) ? 'warn' : 'ok', us ? 'USAR 75(c) 튐 · 합격 기준 (설정)' : '합격 기준 (설정)', 0);
+      if (typeof ldDynRows === 'function') ldDynRows(row, nm, e);     // 퍼포이징 · 지상 루프 (usar2.js, v0.52)
       if (e.pts.D && isFinite(e.pts.D.along) && isFinite(e.pts.D.cross)) {
         const aim = +c.gsAim || 0, bl = +c.tdBoxAlong || 0, bc = +c.tdBoxCross || 0, inside = Math.abs(e.pts.D.along - aim) <= bl && Math.abs(e.pts.D.cross) <= bc;
         R.push({ ev: nm, type: e.type, idx: S.ev.LD.indexOf(e), item: '접지점 (시단 거리 / 중심선 편차)', val: `${f(e.pts.D.along, 1)} / ${f(e.pts.D.cross, 1)}`, U: null, unit: 'm',
@@ -334,8 +337,8 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     S.cfg.windUnit = v; saveLS('fta.cfg', S.cfg); windUnitLabels();
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|critSet|sinkUsar|vrPitch|apprWin|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
-    const v = e.target.value; S.cfg[k] = k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
+  if (/^(acc|ac[A-Z]|asCal|critSet|sinkUsar|vrPitch|apprWin|gaGrad|gaMinH|porp|gloop|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
+    const v = e.target.value; S.cfg[k] = k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
     saveLS('fta.cfg', S.cfg);
   }
@@ -345,7 +348,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     saveLS('fta.cfg', S.cfg);
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|critSet|vrPitch|apprWin|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable|windUnit)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
+  if (/^(acc|ac[A-Z]|asCal|critSet|vrPitch|apprWin|gaGrad|gaMinH|porp|gloop|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable|windUnit)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const go = t.closest('[data-vdgo]');

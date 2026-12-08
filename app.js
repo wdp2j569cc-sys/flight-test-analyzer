@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.51.1';
+const APP_VERSION = '0.52.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -42,7 +42,10 @@ const DEF_CFG = {
   hdgVar: 0, loPitchMax: '', loRollMax: '', tdPitchMin: '', tdPitchMax: '', tdRollMax: '', tdCrabMax: '', excTable: '',   // 기수 방위 보정(자편각 °, 동 +) · 이착륙 자세 기준(°, 빈칸 = 없음) · 한계 초과 목록 (v0.42)
     // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41)
     // 기준 세트 · 기체 제원 (v0.38, 0 = 입력 안 함, 속도 km/h CAS — v0.43 부터)
-  sinkUsar: 2.13, vrPitch: 1, apprWin: 5,          // USAR 473(d) 설계 제한 강하속도(m/s, 7 ft/s) · 기수 들기 = 활주 피치 + °· 접근 속도 최소를 보는 시간(s)
+  sinkUsar: 2.13, vrPitch: 1, apprWin: 5,
+  asCal: true,                                     // 대기속도 위치오차 교정 완료 (USAR 1323, v0.52) — 판정 근거 표시만
+  rtoMode: '', rtoGs: 60, accAsd: 0, gaMode: '', gaMaxH: 60, gaClimb: 30, gaGrad: 3.3, gaMinH: 0,   // 이륙 포기 · 복행 (U1490(e)(f) · U1492 · USAR 77, v0.52)
+  porpAmp: 2, porpCyc: 2, gloopRate: 10, gloopHdg: 15,                                          // 착륙 퍼포이징 · 지상 루프 (USAR 75(c), v0.52)          // USAR 473(d) 설계 제한 강하속도(m/s, 7 ft/s) · 기수 들기 = 활주 피치 + °· 접근 속도 최소를 보는 시간(s)
   windH: 10, windAdsH: 2, gustSec: 3,               // 바람 (AC 25-7D 9.5.2.3, v0.35): 풍속계 높이(m) · 기체 대기자료 센서의 지상 높이(m) · 돌풍 가운데 이동평균(s)
   uGs: 0.36, uHt: 0.15, uPos: 1.5,                  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   valUtime: 0.05, valUdist: 5, valUsink: 0.1, valUdur: 0.1,
@@ -68,8 +71,9 @@ function cleanCfg(c0) {
     else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, k === 'redRule' || k === 'valOk' ? 2000 : k === 'excTable' ? 4000 : 500);
   }
   for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
-  { const am = String(c.atoMode ?? '').trim();                     // 0x52 처럼 16진으로 넣어도 됨
-    c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
+  for (const k of ['atoMode', 'rtoMode', 'gaMode']) { const am = String(c[k] ?? '').trim();      // 0x52 처럼 16진으로 넣어도 됨
+    c[k] = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
+  for (const k of ['rtoGs', 'accAsd', 'gaMaxH', 'gaClimb', 'gaGrad', 'gaMinH', 'porpAmp', 'porpCyc', 'gloopRate', 'gloopHdg']) c[k] = Math.min(10000, Math.max(0, c[k]));
   c.figPt = Math.min(40, Math.max(6, c.figPt));
   for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);
   c.raMax = Math.min(10000, Math.max(0, c.raMax));    // 레이더 고도계 측정 상한 m (0 = 끔)
@@ -967,6 +971,7 @@ function computeEvents() {
     };
   });
   S.ev = { st, ph, lifts, tds, TO, LD, wowSrc, rwys: allRunways() };
+  if (typeof extraEvents === 'function') extraEvents();          // 이륙 포기 · 복행 (usar2.js, v0.52)
 }
 
 /* 접지 강하율 판정 표시: 주의 6 ft/s(1.83 m/s, AC 25-7 시험 평균 목표) · 경고 10 ft/s(3.05 m/s, 구조 설계 강하율) */
@@ -1349,7 +1354,7 @@ function cfgFromUI() {
     else S.cfg[k] = el.value;
   }
   if (!(S.cfg.gridHz >= 0)) S.cfg.gridHz = 0;
-  { const am = String(S.cfg.atoMode).trim(); if (/^0x[0-9a-f]+$/i.test(am)) S.cfg.atoMode = String(parseInt(am, 16)); }   // 0x52 → 82
+  for (const k of ['atoMode', 'rtoMode', 'gaMode']) { const am = String(S.cfg[k]).trim(); if (/^0x[0-9a-f]+$/i.test(am)) S.cfg[k] = String(parseInt(am, 16)); }   // 0x52 → 82
   readRunwayUI();
   if (S.cfg.headerRow < 1) S.cfg.headerRow = 1;
   saveLS('fta.cfg', S.cfg);
@@ -1612,13 +1617,15 @@ function resultsSummary() {
         ralt15: TI.r15 && { t: r(TI.r15.t), gs: r(TI.r15.gs), geo: r(TI.r15.geo) }, holdToEor: TI.hold && { end: TI.hold.end, along: r(TI.hold.along), direct: r(TI.hold.direct), cross: r(TI.hold.cross) } })(toInfo(e)),
       agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null, agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)) })),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null, agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)),
+      ...(typeof ldDynRec === 'function' ? { dynamics: ldDynRec(e) } : {}) })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
     redundancy: typeof redRecord === 'function' ? redRecord() : null,
     ...(typeof vbRecord === 'function' && vbRecord() ? { dataValidity: vbRecord() } : {}),
     ...(typeof excRecord === 'function' && excRecord() ? { exceedances: excRecord() } : {}),
+    ...(typeof rtoGaRec === 'function' && S.ev && ((S.ev.RTO || []).length || (S.ev.GA || []).length) ? { rejectGoAround: rtoGaRec() } : {}),
   };
 }
 function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
@@ -1679,7 +1686,7 @@ function compareRecord(rec) {
     if (k.startsWith('quality')) continue;
     n++;
     const x = a[k], y = b[k];
-    if (x === undefined && /(rollEnded|\.rollU|\.tU|\.sinkU)$/.test(k)) { n--; continue; }     // 0.17·0.20 이후에 생긴 항목은 예전 기록에 없음
+    if (x === undefined && /(rollEnded|\.rollU|\.tU|\.sinkU)$|\.dynamics\./.test(k)) { n--; continue; }     // 0.17·0.20·0.52 이후에 생긴 항목은 예전 기록에 없음
     const eqv = x === y || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= (Math.abs(x) > 1e5 ? 1e-3 : 1e-6 * Math.max(1, Math.abs(x))));
     if (!eqv) { diff++; if (diff <= 30) rows.push(['결과', k, String(x), String(y), false]); }
   }
@@ -3177,7 +3184,7 @@ function renderEvt() {
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
     if (typeof attSec === 'function') attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), L = usarLims();
-      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · 교정 전)`);
+      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
       kv(`기수 들기 VR (USAR 51(a)${isFinite(L.vr.v) ? ' ≥ ' + L.vr.v : ''})`, S.sig.pitch ? (isFinite(sp.vr) ? `${f(sp.vr, 1)} · ${fmtT(sp.tR)} (피치 +${c.vrPitch}°)` : '피치가 안 들려 못 찾음') : '피치각 열 없음', 'km/h');
       kv('이륙 순간 VLOF', f(sp.vlof, 1), 'km/h');
       kv(`이륙완료 높이 V15m (USAR 51(b)${isFinite(L.v15.v) ? ' ≥ ' + L.v15.v : ''})`, f(sp.v15, 1), 'km/h'); }
@@ -3203,6 +3210,9 @@ function renderEvt() {
     kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, `${f(e.sink, 2)}${sinkTag(e.sink)}`, 'm/s');
     if (S.sig.nz) kv('접지 하중 (접지 −0.5 ~ +1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
     kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
+    { const dy = typeof ldDyn === 'function' ? ldDyn(e) : null;          // USAR 75(c) (usar2.js, v0.52)
+      if (dy && dy.porp) kv(`퍼포이징 (피치 ±${dy.porp.amp}° 오르내림)`, `${dy.porp.swings}번 = ${dy.porp.cycles}주기, 최대 ${f(dy.porp.maxPP, 1)}°`);
+      if (dy && dy.gloop) kv('지상 루프 (기수 변화율 / 활주로 방향 차이 최대)', `${f(dy.gloop.rate, 1)} °/s / ${f(dy.gloop.dev, 1)}°`); }
     for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 접지`, e.wh[k] ? `${fmtT(e.wh[k].t)} (접지 +${f(e.wh[k].t - e.pts.D.t, 2)} s)` : '-');
     sec('착륙 지상활주');
     kv('끝 기준', `GS < ${c.stopGs} km/h`);
@@ -3216,7 +3226,7 @@ function renderEvt() {
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
     if (typeof attSec === 'function') attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), dc = dirCtl(e);
-      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · 교정 전)`);
+      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
       kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'km/h');
       kv('접지', f(sp.vtd, 1), 'km/h');
       if (dc) kv(`접지 ~ GS ${f(dc.gs50, 0)} km/h(50 %) 최대 중심선 편차 (USAR 233(b))`, isFinite(dc.max) ? `${dc.max >= 0 ? '우' : '좌'} ${f(Math.abs(dc.max), 1)}${dc.reached ? '' : ' (50 % 까지 못 줄음)'}` : '-', 'm'); }
