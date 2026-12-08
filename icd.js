@@ -305,6 +305,50 @@ function resFromIcd() {
   return { n: list.length, list, miss, one, conf, cols: seen.size };
 }
 function saveRes() { const m = loadLS('fta.mapping', {}); m.res = cleanRes(resTab()); saveLS('fta.mapping', m); }
+/* ---------- 분해능 표 CSV (v0.51): ESICD 를 한 번 정리한 표(MATLAB fta_esicd)나 직접 만든 표를 가져오고 내보냄 ----------
+ * 머리줄: 앞 30줄 중 이름 열(Field Name · 열 이름 …)과 분해능 열(Resolution · LSB · 분해능 …)이 둘 다 있는 첫 줄. 없으면 1열 = 이름, 2열 = 분해능.
+ * 같은 이름에 분해능이 다르면(메시지마다 다름) 넣지 않고 알림. 분해능 1 · 빈칸 · 0 은 뺌.
+ * 열려 있는 파일의 열 이름과 대소문자 · 괄호 단위 · 기호만 다르면 그 열 이름으로도 넣음. 넣은 값은 열 지정 저장값 → 기체 프로필에 같이 들어감 */
+const RES_ROLES = { name: ICD_ROLES.name, k: ICD_ROLES.k, unit: ICD_ROLES.unit, o: ICD_ROLES.o, msg: ICD_ROLES.msg };
+function resCsvSplit(l) {
+  const d = l.includes('\t') ? '\t' : l.split(';').length > l.split(',').length ? ';' : ',', out = []; let cur = '', q = false;
+  for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (ch === d && !q) { out.push(cur); cur = ''; } else cur += ch; }
+  out.push(cur); return out.map(x => x.trim());
+}
+function resTableParse(text) {
+  const L = String(text ?? '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).slice(0, 200000).map(resCsvSplit);
+  let h = -1, R = null;
+  for (let i = 0; i < Math.min(30, L.length); i++) { const r = icdAssign(L[i], RES_ROLES); if (r.name && r.k) { h = i; R = r; break; } }
+  const ci = R ? { name: L[h].indexOf(R.name), k: L[h].indexOf(R.k), o: R.o ? L[h].indexOf(R.o) : -1 } : { name: 0, k: 1, o: -1 };
+  const seen = new Map(), conf = new Set(); let one = 0, bad = 0, off = 0, rows = 0;
+  for (const r of L.slice(h + 1)) {
+    const nm = String(r[ci.name] ?? '').trim(), kt = String(r[ci.k] ?? '').trim(); if (!nm) continue; rows++;
+    const k = parseFloat(kt.replace(',', '.'));
+    if (!isFinite(k) || k === 0) { if (kt) bad++; continue; }
+    if (k === 1) { one++; continue; }
+    if (ci.o >= 0 && parseFloat(r[ci.o]) && isFinite(parseFloat(r[ci.o]))) off++;
+    if (seen.has(nm) && seen.get(nm) !== k) conf.add(nm); else seen.set(nm, k);
+  }
+  for (const nm of conf) seen.delete(nm);
+  if (!R && !seen.size) throw new Error('이름 열과 분해능 열을 찾지 못했습니다 (머리줄에 Field Name · Resolution 같은 이름이 필요).');
+  return { map: Object.fromEntries(seen), conf: [...conf], one, bad, off, rows, nameCol: R ? R.name : '1열', kCol: R ? R.k : '2열' };
+}
+function resImport(text) {
+  const P = resTableParse(text), T = resTab(), byKey = new Map();
+  for (const [nm, k] of Object.entries(P.map)) { T[nm] = k; const q = icdKey(nm); if (q) byKey.set(q, byKey.has(q) && byKey.get(q) !== k ? NaN : k); }
+  const hit = [];
+  for (const F of S.files || []) for (const h of F.headers || []) {
+    if (h === F.tcol) continue;
+    const k = h in P.map ? P.map[h] : byKey.get(icdKey(h));
+    if (isFinite(k)) { T[h] = k; if (!hit.includes(h)) hit.push(h); }
+  }
+  S.res = cleanRes(T); saveRes();
+  return Object.assign(P, { n: Object.keys(P.map).length, hit });
+}
+function resExportCsv() {
+  const E = Object.entries(resTab()).sort(([a], [b]) => a.localeCompare(b));
+  return '\uFEFFField Name,Resolution\n' + E.map(([h, k]) => `${csvCell(h)},${+k.toPrecision(12)}`).join('\n') + '\n';
+}
 function renderResList() {
   const el = $('#resList'); if (!el) return;
   const used = new Set([...Object.values(S.map), ...S.extras].map(r => unref(r)).filter(Boolean).map(u => u.h));

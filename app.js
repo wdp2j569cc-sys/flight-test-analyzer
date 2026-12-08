@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.50.0';
+const APP_VERSION = '0.51.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -1356,11 +1356,12 @@ function cfgFromUI() {
 }
 
 /* ---------- 기체 프로파일: 기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·칸 배치를 묶어 저장 ---------- */
-function currentProfile(name) {
+function currentProfile(name, bump = false) {
   if (S.files.length) readMapping();
   cfgFromUI();
   const cfg = Object.assign({}, S.cfg); delete cfg.enc;
-  return { type: 'flight-test-analyzer-profile', name, appVersion: APP_VERSION, saved: new Date().toISOString(),
+  const prev = profiles()[name], rev = prev ? (Number.isInteger(prev.rev) ? prev.rev : 0) + (bump ? 1 : 0) || 1 : bump ? 1 : null;       // v0.51: 판 번호 (같은 이름으로 저장할 때마다 +1) → 분석 기록에 남음
+  return { type: 'flight-test-analyzer-profile', name, rev, appVersion: APP_VERSION, saved: new Date().toISOString(),
     cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes, evtLay: S.evtLay, prAxes: S.prAxes };
 }
 function profiles() { return loadLS('fta.profiles', {}); }
@@ -1368,7 +1369,7 @@ function renderProfileUI() {
   const P = profiles(), cur = loadLS('fta.profileCur', '');
   $('#profSel').innerHTML = '<option value="">(선택)</option>' + Object.keys(P).sort().map(n => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
   $('#profName').value = cur;
-  $('#profInfo').textContent = cur && P[cur] ? `적용 중: ${cur} (저장 ${P[cur].saved ? P[cur].saved.slice(0, 16).replace('T', ' ') : '-'})` : '';
+  $('#profInfo').textContent = cur && P[cur] ? `적용 중: ${cur}${Number.isInteger(P[cur].rev) ? ` 판 ${P[cur].rev}` : ''} (저장 ${P[cur].saved ? P[cur].saved.slice(0, 16).replace('T', ' ') : '-'})` : '';
 }
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
@@ -4103,6 +4104,24 @@ function init() {
     const u = unref(S.map[b.dataset.resicd]), k = parseFloat(b.dataset.k); if (!u || !ICD.idx || !isFinite(k) || !(icdResAll(u.h) || []).some(x => x.k === k)) { renderMapping(); return; }
     resTab()[u.h] = k; saveRes(); renderMapping(); msg(`${u.h}: ICD 분해능 ×${+k.toPrecision(6)} 을 넣었습니다. "열 지정 적용 & 분석" 으로 다시 계산하세요.`, 'ok');
   });
+  $('#btnResImp').addEventListener('click', () => $('#resFile').click());
+  $('#resFile').addEventListener('change', async e => {
+    const fl = e.target.files[0]; if (!fl) return;
+    try {
+      const x = await xlRead(fl), sh = x.text ? null : x.sheets.find(q => xlSheetToCsv(q.rows).trim());
+      if (!x.text && !sh) throw new Error('자료가 있는 시트가 없습니다');
+      const R = resImport(x.text ? await fl.text() : xlSheetToCsv(sh.rows));
+      renderMapping();
+      msg(`분해능 표 "${fl.name}" (이름 열 ${R.nameCol} · 분해능 열 ${R.kCol}): ${R.n}개 이름의 분해능을 기억했습니다${S.files.length ? ` · 지금 파일의 열 ${R.hit.length}개에 적용${R.hit.length ? ` (${R.hit.slice(0, 5).join(', ')}${R.hit.length > 5 ? ' …' : ''})` : ''}` : ''}.`
+        + (R.one ? ` 분해능 1 은 ${R.one}개 뺌.` : '') + (R.conf.length ? ` 같은 이름에 분해능이 달라 넣지 않음 ${R.conf.length}개 (${R.conf.slice(0, 4).join(', ')}) — 줄에 직접 넣으세요.` : '')
+        + (R.off ? ` 오프셋이 있는 항목 ${R.off}개는 분해능만 넣었습니다.` : '') + (S.files.length ? ' "열 지정 적용 & 분석" 으로 다시 계산하세요.' : ''), R.conf.length || R.off ? 'warn' : 'ok');
+    } catch (er) { msg('분해능 표 오류: ' + er.message, 'err'); }
+    e.target.value = '';
+  });
+  $('#btnResExp').addEventListener('click', () => {
+    const n = Object.keys(resTab()).length; if (!n) return msg('기억한 분해능이 없습니다.', 'err');
+    download('resolution_table.csv', resExportCsv(), 'text/csv'); msg(`분해능 ${n}개를 resolution_table.csv 로 내보냈습니다.`, 'ok');
+  });
   $('#resIcdOn').addEventListener('change', e => { S.cfg.resIcd = e.target.checked; saveLS('fta.cfg', S.cfg); renderMapping(); });
   $('#btnResIcd').addEventListener('click', () => {
     const R = resFromIcd();
@@ -4218,8 +4237,8 @@ function init() {
   $('#profApply').addEventListener('click', () => { const n = $('#profSel').value, P = profiles(); if (!n || !P[n]) return msg('적용할 프로파일을 고르세요.', 'err'); applyProfile(P[n]); });
   $('#profSave').addEventListener('click', () => {
     const n = $('#profName').value.trim(); if (!n) return msg('프로파일 이름을 넣으세요(예: 기체 이름).', 'err');
-    const P = profiles(); P[n] = currentProfile(n); saveLS('fta.profiles', P); saveLS('fta.profileCur', n); renderProfileUI();
-    msg(`현재 설정을 프로파일 "${n}"으로 저장했습니다.`, 'ok');
+    const P = profiles(); P[n] = currentProfile(n, true); saveLS('fta.profiles', P); saveLS('fta.profileCur', n); renderProfileUI();
+    msg(`현재 설정을 프로파일 "${n}" (판 ${P[n].rev})으로 저장했습니다.`, 'ok');
   });
   $('#profDel').addEventListener('click', () => { const n = $('#profSel').value, P = profiles(); if (!n) return; delete P[n]; saveLS('fta.profiles', P); if (loadLS('fta.profileCur', '') === n) saveLS('fta.profileCur', ''); renderProfileUI(); msg(`프로파일 "${n}"을 지웠습니다.`, 'ok'); });
   $('#profExport').addEventListener('click', () => {

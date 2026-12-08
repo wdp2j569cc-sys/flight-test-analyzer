@@ -9,6 +9,7 @@ function ok = fta_selftest()
 %   4) 일괄 처리·그림이 오류 없이 돎
 %   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
 %   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭), 바람 AC 25-7D 구간 평균 · 돌풍 (fta_acwind)
+%   8) v0.50 이착륙 그림 (EOR ± 216 m · RALT · AGL · 바람 m/s · 제한선), v0.51 ESICD 정리 (fta_esicd) · 기체 프로필 (fta_profile)
 %   2b) Part 2 (USAR) 기준 속도 · 판정 다시 계산 (fta_usar_limits · fta_usar, 예제 usar_record.json)
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
@@ -233,6 +234,28 @@ same('v0.50 착륙 바람 범례: 대기속도 × 10 · RALT × 10 (두 칸 모�
 Iw = fta_draw_graph(fv, D, 'wind', 'to', 1);
 check('v0.50 이륙 바람: RALT × 10 없음 · 제한 0 이면 선 없음', [any(strcmp(Iw.legend{1}, 'RALT × 10 (m)')), numel(Iw.limits)], [0 0], 0);
 close(fv);
+
+% --- v0.51: ESICD → 분해능 표 (fta_esicd) · 기체 프로필 읽기 · 기록과 비교 (fta_profile)
+fi = fullfile(tmp, 'esicd.csv'); fid = fopen(fi, 'w', 'n', 'UTF-8');
+fprintf(fid, 'ESICD rev C\n\nMessage,Field Name,Resolution,Units,Offset,Min,Max\nM1,RAD_ALT,0.25,m,0,0,1000\nM1,EAS,1,km/h,0,0,500\nM2,PITCH,0.01,deg,0,-90,90\nM3,PITCH,0.02,deg,0,-90,90\nM4,"FUEL, L",0.5,kg,10,0,2000\nM5,RAD_ALT,0.25,m,0,0,1000\nM5,BAD,x,,,,\n');
+fclose(fid);
+fo = fullfile(tmp, 'resolution_table.csv');
+Te = fta_esicd(fi, fo);
+same('v0.51 ESICD: 제목 줄 건너 머리줄 · 이름 열 · 분해능 열', [Te.nameCol ' / ' Te.kCol], 'Field Name / Resolution');
+same('v0.51 ESICD: 분해능 표 = FUEL, L · RAD_ALT (중복은 한 줄, 분해능 1 · 글자 뺌)', strjoin(sort({Te.list.name}), '|'), 'FUEL, L|RAD_ALT');
+check('v0.51 ESICD: 분해능 값 · 오프셋 · 최대', [Te.list(strcmp({Te.list.name}, 'RAD_ALT')).res, Te.list(strcmp({Te.list.name}, 'FUEL, L')).offset, Te.list(strcmp({Te.list.name}, 'RAD_ALT')).max], [0.25 10 1000], 0);
+check('v0.51 ESICD: 메시지마다 다른 PITCH → 충돌 목록 · 뺀 줄 수 (1 · 글자)', [numel(Te.conflicts), Te.conflicts(1).res, Te.one, Te.bad], [1 0.01 0.02 1 1], 0);
+tx = fta_readtext(fo); tc = fta_readtext(fullfile(tmp, 'resolution_table_conflicts.csv'));
+same('v0.51 ESICD 저장: 머리줄 (HTML 분해능 표 가져오기와 같은 이름) · 따옴표 · 충돌 파일', iff(strncmp(tx, 'Field Name,Resolution,', 22) && ~isempty(strfind(tx, '"FUEL, L",0.5,kg,10')) && ~isempty(strfind(tc, 'PITCH,0.01/0.02,M2|M3')), 'ok', tx), 'ok');
+pj = fullfile(tmp, 'aircraft_profile.json'); fid = fopen(pj, 'w', 'n', 'UTF-8');
+fprintf(fid, '{"type":"flight-test-analyzer-profile","name":"시험기","rev":3,"saved":"2026-12-08T10:00:00Z","appVersion":"0.51.0","cfg":{"wlCross":8,"wlHead":15,"wlTail":5,"toHeight":15},"mapping":{"res":{"RAD_ALT":0.25,"rad_alt (m)":0.5,"Q\\"X":2}}}');
+fclose(fid);
+[Pf, Dp] = fta_profile(pj, D);
+same('v0.51 프로필: 이름 · 판', sprintf('%s 판 %d', Pf.name, Pf.rev), '시험기 판 3');
+same('v0.51 프로필: 분해능 표 (열 이름 그대로 · 따옴표 이스케이프)', strjoin(arrayfun(@(e) sprintf('%s=%g', e.name, e.res), Pf.res, 'UniformOutput', false), '|'), 'RAD_ALT=0.25|rad_alt (m)=0.5|Q"X=2');
+check('v0.51 프로필 ↔ 기록: 이름 · 판 다름 · 설정 차이 있음 · D.cfg 바뀜', [Pf.sameRev, size(Pf.diff, 1) > 0, Dp.cfg.wlCross], [0 1 8], 0);
+Iw = fta_draw_graph(figure('Visible', vis), Dp, 'wind', 'to', 1); close(gcf);
+check('v0.51 프로필 설정으로 그래프: 바람 제한 빨간 선 −8 −5 8 15', Iw.limits, [-8 -5 8 15], 0);
 
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end

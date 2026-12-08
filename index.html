@@ -467,11 +467,14 @@
           <label><input type="checkbox" id="mapShowAll"> 못 찾은 추가 항목도 보기</label>
           <label><input type="checkbox" id="mapShowTime"> 항목별 시간 열 보기</label>
           <label title="끄면(기본) 분해능은 직접 입력만 — 열 지정 표를 그릴 때 ICD 사전을 찾지 않아 가벼움"><input type="checkbox" data-cfg="resIcd" id="resIcdOn"> ICD 분해능 자동 조회</label>
+          <button class="btn sub" id="btnResImp" title="열 이름 · 분해능 표(CSV · Excel)를 가져와 분해능 칸에 넣음 — ESICD 를 MATLAB fta_esicd 로 정리한 표, 또는 직접 만든 표 (머리줄 예: Field Name, Resolution)">분해능 표 가져오기</button>
+          <button class="btn sub" id="btnResExp" title="지금 기억한 분해능 모두를 CSV(Field Name, Resolution)로 내보냄 — 다른 PC · 다른 기체 프로필에서 가져오기">분해능 표 내보내기</button>
+          <input type="file" id="resFile" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden>
           <button class="btn sub" id="btnResIcd" hidden title="쓰는 열 중 ICD 사전에 이름이 같은 항목의 LSB·분해능(resolution)을 분해능 칸에 넣음">ICD 사전에서 분해능 불러오기</button>
           <details class="help"><summary>도움말</summary><p class="hint">
             <b>판단</b> 색: <b style="color:#248a3d">높음</b> 이름이 확실 · <b style="color:#c93400">보통</b> 일반 이름 + 단위·값으로 추정(확인 필요) · <b style="color:#007aff">저장</b> 전에 직접 고른 열. 칩에 마우스를 올리면 근거가 나옵니다.<br>
             <b>단위</b>: 열 값의 단위(kt·ft·rad 등). 이름에서 찾으면 자동이고, 분석할 때 km/h·m·° 로 바꿔 계산합니다.<br>
-            <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고, ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
+            <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고(기체 프로필에도 같이 저장), <b>분해능 표 가져오기</b>로 ESICD 를 정리한 표(열 이름 · 분해능)를 한 번에 넣을 수 있습니다 — ESICD 원본은 MATLAB <code>fta_esicd</code> 로 한 번 정리하세요. ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
             <b>시간 열</b>: 기본은 그 파일의 시간 열. 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.</p></details>
         </div>
         <table id="mapTable" class="mapT"></table>
