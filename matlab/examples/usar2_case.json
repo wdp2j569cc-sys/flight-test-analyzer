@@ -6,6 +6,8 @@
     "points": 3601,
     "start": 7200,
     "columns": {
+      "lat": "위도[°]",
+      "lon": "경도[°]",
       "gs": "Ground Speed[km/h]",
       "mode": "비행조종방식",
       "brake": "브레이크 해제 신호",
@@ -38,15 +40,24 @@
     "gloopHdg": 20,
     "hdgVar": 0,
     "modeTable": "0x50 지상\n0x51 고속활주\n0x52 자동이륙\n0x54 복행\n0x55 진입\n0x58 이륙중지",
-    "accRule": "guard"
+    "accRule": "guard",
+    "accCross": 3,
+    "rwyWidth": 45,
+    "runways": [
+      {
+        "name": "시험",
+        "lat1": 37,
+        "lon1": 127,
+        "lat2": 37.02694934,
+        "lon2": 127
+      }
+    ]
   },
   "landing": {
     "touchdown": 3101,
     "stop": 3301,
     "end": 3601,
-    "bounces": 0,
-    "rwyHdg": 0,
-    "dir": 1
+    "bounces": 0
   },
   "html": {
     "rto": [
@@ -65,6 +76,10 @@
         "stopDist": 199.82,
         "tStop": 9.7,
         "decel": 4,
+        "runway": "시험 36/18",
+        "dir": 1,
+        "remain": 2300.18067,
+        "maxCross": 3.99624,
         "estimated": false
       }
     ],
@@ -80,7 +95,10 @@
         "gradient": 6.666667,
         "dist": 450,
         "tClimb": 7.5,
-        "vmin": 216
+        "vmin": 216,
+        "runway": "시험 36/18",
+        "along": 999.999805,
+        "cross": -6.000138
       },
       {
         "start": null,
@@ -93,10 +111,15 @@
         "gradient": 3.333333,
         "dist": 900,
         "tClimb": 15,
-        "vmin": 216
+        "vmin": 216,
+        "runway": "시험 36/18",
+        "along": 999.999805,
+        "cross": 2.000342
       }
     ],
     "dynamics": {
+      "runway": "시험 36/18",
+      "dir": 1,
       "porpoise": {
         "swings": 5,
         "cycles": 2,
@@ -113,6 +136,18 @@
         "ev": "이륙 포기 #1",
         "item": "가속-정지 거리",
         "value": 599.82,
+        "st": "부적합"
+      },
+      {
+        "ev": "이륙 포기 #1",
+        "item": "남은 활주로",
+        "value": 2300.18067,
+        "st": "적합"
+      },
+      {
+        "ev": "이륙 포기 #1",
+        "item": "최대 중심선 편차",
+        "value": 3.99624,
         "st": "부적합"
       },
       {

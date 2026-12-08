@@ -131,8 +131,14 @@ check('M5 손계산: 가속-정지 600 m · 정지 거리 200 m · 감속 4 m/s�
   [R5.rto(1).accelStop R5.rto(1).stopDist R5.rto(1).decel R5.ga(1).hMin R5.ga(1).gradient R5.dynamics.porpoise.cycles R5.dynamics.groundLoop.maxRate], [600 200 4 25 20/3 2 8], 0.5);
 C5 = jsondecode(fta_readtext(fullfile(ex, 'usar2_case.json'))); C5.cfg.accAsd = 700; C5.cfg.porpAmp = 4;
 f5 = [tempname '.json']; fid = fopen(f5, 'w', 'n', 'UTF-8'); fprintf(fid, '%s', jsonencode(C5)); fclose(fid);
-[s5b, ~, b5] = fta_usar2(f5, fullfile(ex, 'usar2_grid.csv'), true); delete(f5);
+[s5b, ~, b5] = fta_usar2(f5, fullfile(ex, 'usar2_grid.csv'), true);
 check('M5 설정이 다르면(가속-정지 기준 700 m · 퍼포이징 4°) HTML 결과와 다름을 알림', double(~s5b && numel(b5) >= 2), 1, 0);
+check('M5 활주로 손계산 (북쪽 3000 m): 남은 활주로 2300 m · 최대 중심선 편차 4 m · 복행 #1 시단 1000 m 편차 −6 m · #2 편차 2 m · 착륙 방위 차 30°', ...
+  [R5.rto(1).remain abs(R5.rto(1).maxCross) R5.ga(1).along R5.ga(1).cross R5.ga(2).cross R5.dynamics.groundLoop.maxDev], [2300 4 1000 -6 2 30], 0.3);
+C5 = jsondecode(fta_readtext(fullfile(ex, 'usar2_case.json'))); C5.cfg.runways.lat2 = C5.cfg.runways.lat2 + 50 / 111320;
+fid = fopen(f5, 'w', 'n', 'UTF-8'); fprintf(fid, '%s', jsonencode(C5)); fclose(fid);
+[s5c, R5c, b5c] = fta_usar2(f5, fullfile(ex, 'usar2_grid.csv'), true); delete(f5);
+check('M5 활주로 2번 끝을 50 m 더 멀리 입력하면 남은 활주로가 그만큼 바뀌고 다름을 알림', double(~s5c && any(cellfun(@(x) ~isempty(strfind(x, 'remain')), b5c)) && abs(R5c.rto(1).remain - 2350) < 0.3), 1, 0);
 T6 = fta_verdict_table(D, 'ld', 1); i6 = find(strcmp(T6(:, 1), '접지 강하율'));
 v6 = D.verdict(strcmp({D.verdict.ev}, '착륙 #1') & strncmp({D.verdict.item}, '접지 강하율', 6));
 same('M6 fta_verdict_table: 착륙 #1 표 (3열) · 접지 강하율 판정 = 판정 요약', sprintf('%d %s', size(T6, 2), T6{i6, 3}), sprintf('3 %s', v6(1).verdict));

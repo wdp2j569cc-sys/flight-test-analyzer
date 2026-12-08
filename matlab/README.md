@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 125 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 127 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -139,7 +139,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `fta_verdict_upper(값, U95, 기준, 규칙)` | 상한 기준 판정 (적합·판정 보류·부적합) |
 | `L = fta_usar_limits(ac)` | **Part 2 (USAR = STANAG 4671) 기준 속도** (기록 단위, v0.43 부터 km/h): `ac.engines` 'single'/'multi', `ac.VS0`·`VS1`·`VMC` → `L.vr`(51(a)) · `L.v15`(51(b)) · `L.vref`(73) · `L.xw`(233(a) 0.2 VS0) |
 | `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d), v0.39 중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액)을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |
-| `[same, R] = fta_usar2('examples/usar2_case.json', 'examples/usar2_grid.csv')` | v0.60 **v0.52 판정 독립 확인**: 이륙 포기(U1490(e) · U1492: 시작 · 결심 · 정지 · 가속-정지 거리 · 감속도) · 복행(U1490(f) · USAR 77: 최저 높이 · 상승 구배) · 착륙 퍼포이징 · 지상 루프(USAR 75(c))를 공통 시간축에서 **따로 다시 계산해 HTML 결과와 비교**. `R = fta_usar2(G, cfg, landing)` 은 계산만. 활주로 위치가 필요한 값(남은 활주로 · 중심선 편차)은 계산하지 않음 |
+| `[same, R] = fta_usar2('examples/usar2_case.json', 'examples/usar2_grid.csv')` | v0.60 **v0.52 판정 독립 확인**: 이륙 포기(U1490(e) · U1492: 시작 · 결심 · 정지 · 가속-정지 거리 · 감속도) · 복행(U1490(f) · USAR 77: 최저 높이 · 상승 구배) · 착륙 퍼포이징 · 지상 루프(USAR 75(c))를 공통 시간축에서 **따로 다시 계산해 HTML 결과와 비교**. `R = fta_usar2(G, cfg, landing)` 은 계산만. 활주로는 HTML 설정에 입력한 양 끝 위경도(`cfg.runways`)로 — 남은 활주로 · 최대 중심선 편차 · 복행 최저점 시단 거리 · 편차 · 착륙 활주로 방위 차까지 다시 계산 |
 | `S = fta_speeds(D, 'to', 1)` | v0.60 이착륙 속도: VR(피치가 활주 자세 + `vrPitch`° 를 넘는 점, HTML 과 같은 규칙) · VLOF · V15m · 가속도 / 착륙 접지 속도 · 감속도. `fta_recompute` · 그래프가 씀 |
 | `R = fta_verdict_table(D, 'ld', 1)` | v0.60 이착륙 하나의 성능 · 판정 표(창 [이착륙] 탭과 같음)를 창 없이 n×3 셀로 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
@@ -196,7 +196,7 @@ matlab/
     sample_grid.csv       같은 분석의 공통 시간축 CSV (50 Hz)
     sample_expected.json  Python 독립 구현(tests/reference.py)이 계산한 기대값
     usar2_case.json       v0.52 판정 예제: 설정 + HTML 결과 (이륙 포기 1 · 복행 2 · 퍼포이징 · 지상 루프)
-    usar2_grid.csv        같은 예제의 공통 시간축 (10 Hz, 손으로 만든 비행)
+    usar2_grid.csv        같은 예제의 공통 시간축 (10 Hz, 손으로 만든 비행, 북쪽 3000 m 활주로 위 위경도 포함)
   tests/
     reference.py          같은 계산의 Python 구현 (MATLAB 결과 검증용)
     link_e2e.js           HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → Octave 창)
@@ -207,7 +207,7 @@ matlab/
 
 ## 6. 검증 상태
 
-- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 125/125 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
+- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 127/127 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
 - **파일 없이 보내기**는 실제 브라우저(Chromium, `file://` 로 연 HTML)에서 Octave 창(`fta_app` 'HTML 에서 받기')으로 보내 목록·재계산 비교까지 확인했습니다(`tests/link_e2e.js`, 6/6). MATLAB 본체의 Java 로도 같은 함수(`javaObject`·`javaMethod`)를 쓰지만 아직 실행해 보지 않았습니다. 회사 PC 에서 한 번 해 보시고 안 되면 알려 주세요. 안 될 때는 클립보드(방법 2)를 쓰시면 됩니다.
 - **MATLAB 본체**: 사용자 PC 의 MATLAB 에서 `fta_selftest` 가 정상 동작함을 확인했습니다(2026-12-07). 그 과정에서 새 MATLAB 이 단추·표가 있는 창의 `print` 를 거부하는 문제를 찾아 `fta_app` 창 그림 저장을 `exportapp` 로 바꿨습니다. 다른 버전에서 실패 항목이 나오면 그 줄을 알려 주세요.
 - MATLAB 과 Octave 가 다른 곳은 코드에서 나눠 처리합니다: 표(table) 반환, 글자 인코딩(BOM), 숨긴 그림 저장, 한글 글자 수(Octave 는 바이트 단위).
