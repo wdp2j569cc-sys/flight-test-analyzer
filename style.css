@@ -304,3 +304,15 @@ details.axbox > summary { cursor:pointer; font-size:12px; font-weight:600; color
 details.axbox[open] > summary { margin-bottom:6px; }
 @media (max-width: 900px) { .flowbar { flex-wrap:wrap; } .flowbar #msg { flex-basis:100%; margin:0 14px 6px; } }
 @media print { .flow, .flowbar { display:none; } }
+
+/* v0.59 결과 보기: 이착륙 상세 판정 카드 (왼쪽 띠 = 판정 색, 숫자 · 글자는 글자색) · 결과 표 구획 제목 */
+#evtVd:empty { display:none; }
+#evtVd { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); }
+#evtVd .vtna { grid-column:1 / -1; margin:0; }
+.kpis div.vt { padding-left:17px; min-width:0; }
+.kpis div.vt::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c, var(--line2)); }
+.kpis b small { font-size:12px; font-weight:500; color:var(--mu); letter-spacing:0; }
+.kpis div.vt i { color:var(--text); opacity:.8; }
+table.kpi th[colspan] { position:static; background:none; color:var(--text); font-size:12.5px; padding:14px 8px 4px; border-bottom:1.5px solid var(--line2); }
+table.kpi tr:first-child th[colspan] { padding-top:4px; }
+table.kpi td { padding:3px 8px; }

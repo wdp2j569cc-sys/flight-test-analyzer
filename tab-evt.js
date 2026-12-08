@@ -8,7 +8,7 @@ function renderEvtSelect() {
 }
 function renderEvt() {
   const v = $('#evtSel').value;
-  if (!v) { $('#evtKpi').innerHTML = ''; return; }
+  if (!v) { $('#evtKpi').innerHTML = ''; $('#evtVd').innerHTML = ''; return; }
   const [ty, i] = v.split(':');
   const e = ty === 'to' ? S.ev.TO[+i] : S.ev.LD[+i];
   const c = S.cfg, g = S.grid, G = e.rwy;
@@ -107,6 +107,7 @@ function renderEvt() {
   if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
   rowsK.push(...evtUncRows(e));
   $('#evtKpi').innerHTML = rowsK.join('');
+  $('#evtVd').innerHTML = evtVdTiles(e);
   const cols = [['시각', p => fmtT(p.t)], ['위도', p => f(p.lat, 6)], ['경도', p => f(p.lon, 6)], ['GS', p => f(p.gs, 1)], ['EAS', p => f(p.eas, 1)],
     ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)],
     ...WHEELS.filter(([k]) => S.sig[k]).map(([k, nm]) => ['WOW ' + nm, p => f(p[k], 0)]),
@@ -159,6 +160,24 @@ function renderEvt() {
   renderEvtWind(e, i0, i1);
 }
 /* rwyTraces(): geo.js (공역 + 실제 폭 활주로) */
+/* v0.59: 이착륙 상세 맨 위 카드 — 이 이착륙의 판정 항목(값 · 기준 · 판정)과 판정 기준이 없는 핵심 숫자.
+ * 판정은 왼쪽 색 띠 + 기호 + 글자 (색만으로 구분하지 않음), 숫자는 글자색 */
+const VD_ICON = { ok: '✓', warn: '!', bad: '✕', hold: '?', na: '–' };
+function evtVdTiles(e) {
+  const idx = (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), ORD = { bad: 0, hold: 1, warn: 2, ok: 3 };
+  const all = verdictRows().filter(r => r.type === e.type && r.idx === idx && r.val !== null);
+  const R = all.filter(r => r.st in ORD).sort((x, y) => ORD[x.st] - ORD[y.st]), nNa = all.length - R.length;     // 확인할 것부터, 기준 없는 항목은 아래 표에
+  const card = (lab, val, sub, col) => `<div class="vt"${col ? ` style="--c:${col}"` : ''}><span>${lab}</span><b>${val}</b><i>${sub}</i></div>`;
+  const have = new Set(R.map(r => r.item.split(' (')[0]));
+  const key = (e.type === 'to'
+    ? [['지상활주 거리', e.rollGS, 'm', 0], ['총 이륙거리', e.totGS, 'm', 0], ['이륙 GS', e.pts.L && e.pts.L.gs, 'km/h', 1]]
+    : [['접지 GS', e.pts.D && e.pts.D.gs, 'km/h', 1], ['착륙 지상활주 거리', e.rollGS, 'm', 0], ['착륙거리 (기준높이~정지)', e.stop ? e.stop.totGS : NaN, 'm', 0]])
+    .filter(([lab, v]) => Number.isFinite(v) && !have.has(lab));
+  return R.map(r => { const [t, col] = VD_ST[r.st];
+    return card(esc(r.item), `${r.val}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}`, `${VD_ICON[r.st]} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, col); }).join('') +
+    key.map(([lab, v, u, d]) => card(lab, `${f(v, d)} <small>${u}</small>`, '측정값', '')).join('') +
+    (nNa ? `<p class="hint vtna">판정 기준이 없는 항목 ${nNa}개(기체 제원 · 합격 기준을 넣으면 판정)는 아래 결과 표에 있습니다.</p>` : '');
+}
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };
   for (const [k, nm] of WHEELS) {

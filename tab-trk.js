@@ -466,10 +466,10 @@ function renderEvtWind(e, i0, i1) {
   }
   const shapes = [], ann = [], xa = tx(AW.ta), xb = tx(AW.tb);
   shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
-  ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}`, showarrow: false, font: { size: 10, color: '#8944ab' }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
+  ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
   for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (st && isFinite(st.mean)) {
     shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: 2 } });
-    ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: '#8944ab' }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
+    ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
   }
   for (const m of eventMarks(e)) {
     shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, line: { color: m.color, width: 1.2, dash: 'dot' } });
@@ -479,7 +479,7 @@ function renderEvtWind(e, i0, i1) {
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']].filter(([v]) => isFinite(v) && v !== 0);
   for (const [v, ax, nm] of LIMS) {
     shapes.push({ type: 'line', xref: 'paper', yref: ax, x0: 0, x1: 1, y0: v, y1: v, line: { color: '#ff3b30', width: 2 } });
-    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} m/s`, showarrow: false, font: { size: 10.5, color: '#d70015' }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
+    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} m/s`, showarrow: false, font: { size: 10.5, color: FG() }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
   }
   windCursorSetup(div, e, WD, data.filter(d => !d._scaled), shapes, ann);
   const all = data.flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(10, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;

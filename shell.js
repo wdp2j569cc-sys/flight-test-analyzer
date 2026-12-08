@@ -3,7 +3,8 @@
 /* ================= 화면 (macOS 스타일): 테마 · 개요 · 타임라인 · 연동 커서 · 시험점 · 단축키 ================= */
 /* ---- 테마: 자동(시스템) / 라이트 / 다크. 그래프 색도 맞춤 ---- */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
-const FG = () => isDark() ? '#e8e8ed' : '#1d1d1f';   // 그래프 위 검은 표시는 테마에 맞춰
+const FG = () => isDark() ? '#e8e8ed' : '#1d1d1f';
+const MUT = () => isDark() ? '#aeaeb2' : '#6e6e73';      // v0.59: 그래프 위 보조 글씨(구간 이름 · 평균값) = 흐린 글자색   // 그래프 위 검은 표시는 테마에 맞춰
 function applyTheme() {
   const t = loadLS('fta.theme', 'auto');
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);

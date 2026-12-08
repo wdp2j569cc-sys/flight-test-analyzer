@@ -446,6 +446,27 @@ function renderCursor(div) {
     `<label class="hint">Δ 기준 <select data-curdelta><option value="prev"${first ? '' : ' selected'}>바로 앞 커서</option><option value="first"${first ? ' selected' : ''}>커서 A</option></select></label> ` +
     `<button class="btn sub" data-curcopy="${div.id}">표 복사</button> <span class="hint">커서 ${n}개 · 그래프를 누르면 ${curName(n)} 추가</span></div>`;
 }
+/* v0.59: 세로축 제목(세로 글씨)이 칸 높이보다 길면 ① 글씨를 10.5 → 9 px ② 이름들이 같은 머리말(예: 'WOW ')로 시작하면 머리말은 한 번만 앞에
+ * ③ 그래도 길면 이름마다 똑같이 줄여 '…'. 전체 이름은 그래프 위 축 칩과 마우스 올림 값에 그대로. 글자 폭은 한글 1 · 그 밖 0.57 글자 크기로 어림 */
+function axTitleFit(names, unit, room, glyph) {
+  for (const fs of [10.5, 9]) {
+    const tw = s => [...s].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x1100 ? fs : fs * 0.57), 0);
+    const fixed = tw(unit) + (names.length - 1) * tw(' · ') + (glyph ? names.length * fs * 1.4 : 0);
+    const fits = (N, fx = fixed) => fx + N.reduce((a, n) => a + tw(n), 0) <= room;
+    if (fits(names)) return { names, fs, pre: '' };
+    let N = names, pre = '', fx = fixed;
+    if (names.length > 1) {
+      const w0 = names[0].split(/(?<=\s)/); let k = 0;
+      while (k < w0.length - 1 && names.every(n => n.split(/(?<=\s)/)[k] === w0[k])) k++;
+      pre = w0.slice(0, k).join('');
+      if (pre) { N = names.map(n => n.slice(pre.length)); fx += tw(pre); }
+    }
+    if (fits(N, fx)) return { names: N, fs, pre };
+    if (fs > 9) continue;
+    const each = Math.max(3 * fs, (room - fx) / N.length);
+    return { names: N.map(n => { if (tw(n) <= each) return n; let s = ''; for (const ch of n) { if (tw(s + ch) > each - fs) break; s += ch; } return s + '…'; }), fs, pre };
+  }
+}
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
   clearNote(div);
@@ -480,8 +501,9 @@ function stackPlot(div, series, opt = {}) {
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
       // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
-      const ttl = sers.map(x => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[sers.indexOf(x) % 4]} ${esc(x.name)}</span>` : esc(x.name)).join(' · ') + unit;
-      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: 10.5, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
+      const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
+      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[j % 4]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
+      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
       if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
