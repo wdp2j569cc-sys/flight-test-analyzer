@@ -69,16 +69,7 @@ function evtUncRows(e) {
 function flightUnc() { const u = wowPeriod() / SQ12; return UNC_K * Math.SQRT2 * u; }
 
 /* ==================== ④ 기본값과 다른 판정 설정 ==================== */
-const CFG_LABEL = {
-  modeTable: '비행조종방식 이름표', sysTable: '체계모드 이름표', figPt: '그림 글자 크기(pt)', legendPos: '범례 위치', rwyAuto: '활주로 추정 표시',
-  tUnit: '숫자 시간 단위', tOffset: '시각 보정(초)', dayAlign: '자정 넘김 자동 맞춤', concatSame: '같은 열 구성 파일 이어 붙이기', tReverse: '시간 역순 샘플 정리',
-  gridHz: '공통 시간축(Hz, 0 = 자동)', maxGap: '보간 최대 공백(초)', posFill: '성긴 위경도 채우기', dedupe: '같은 값 반복 제외',
-  wowGround: 'WOW 접지 값', debounce: '상태 변화 유지시간(초)', rollGs: 'GS 기준값(km/h)', toRef: '이륙완료 높이 기준', toHeight: '이륙완료 높이(m)', ldHeight: '착륙 접근 기준 높이(m)',
-  stopGs: '착륙활주 끝 GS(km/h)', sinkWin: '접지 강하율 구간(초)', sinkCaution: '강하율 주의(m/s)', sinkWarn: '강하율 경고(m/s)', nzHard: '하드랜딩 의심 nz(g)', fullStopGs: '완전 정지 GS(km/h)', rollRef: '지상활주 시작 기준', brakeRel: '브레이크 해제 값', atoMode: '자동이륙 방식 값', tdRef: '접지 판정',
-  bounceWin: '바운스 확인 구간(초)', wowGlitch: 'WOW 떨림 무시(초)', bounceMinAir: '바운스 최소 공중시간(초)', gsBridge: 'GS 공백 보간 최대(초)', icdScale: 'ICD LSB·오프셋 적용',
-  accToRoll: '합격 기준: 이륙 지상활주 상한(m)', accLdRoll: '합격 기준: 착륙 지상활주 상한(m)', accCross: '합격 기준: 중심선 편차 상한(m)', accBounce: '합격 기준: 허용 바운스(회)', accXwind: '합격 기준: 측풍 상한(풍속 단위 설정)', accRule: '판정 규칙', windH: '바람: 풍속계 높이(m)', windAdsH: '바람: 기체 대기자료 센서 지상 높이(m)', gustSec: '바람: 돌풍 가운데 이동평균(s)',
-  uGs: 'GS 센서 정확도(km/h, 1σ)', uHt: '높이 센서 정확도(m, 1σ)', uPos: '위치 정확도(m, 1σ)',
-};
+// CFG_LABEL (설정 이름) 은 cfg.js 설정 표의 l (v0.57)
 function cfgDiff(c = S.cfg) {
   const show = v => typeof v === 'boolean' ? (v ? '켬' : '끔') : v === '' ? '(없음)' : String(v).replace(/\n/g, ' · ');
   return Object.keys(CFG_LABEL).filter(k => JSON.stringify(c[k]) !== JSON.stringify(DEF_CFG[k])).map(k => ({ k, name: CFG_LABEL[k], def: show(DEF_CFG[k]), cur: show(c[k]) }));

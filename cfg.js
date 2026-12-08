@@ -1,0 +1,208 @@
+'use strict';
+/* ==================== 설정 표 (v0.57, 구조 정리 안 C) ====================
+ * 설정 키마다 한 줄: d 기본값 · e 고를 수 있는 값 · r [최소, 최대] · n 글자 수 상한(기본 500) · l 이름(기본값과 다른 설정 목록 · 사용성 기록)
+ *   view 1 = 결과에 영향 없는 표시용 (분석 기록 비교에서 뺌) · live 1 = 바꾸면 다시 분석 없이 바로 반영 · vd 1 = 바꾸면 판정 요약 다시 그림
+ * 예전에 따로 있던 DEF_CFG · CFG_ENUM · CMP_SKIP · CFG_LABEL(valid.js) · cleanCfg 범위 줄 · modea.js 정규식 두 개를 모두 이 표에서 만든다.
+ * 새 설정은 여기 한 줄만 넣으면 됨 (화면 칸은 index.html 에 data-cfg="키"). 화면(DOM)을 안 건드림. */
+const WIND_HMIN = 1.524;     // 5 ft (AC 25-7D 3.1.5.2: 이보다 낮은 높이는 1/7 제곱 보정에 쓰지 않음)
+const CFG_SPEC = {
+  enc: { d: 'utf-8', e: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'], view: 1 },
+  headerRow: { d: 1 },
+  skipRows: { d: 0 },
+  tUnit: { d: 1, l: '숫자 시간 단위' },
+  timeDisp: { d: 'clock', e: ['clock', 'hms', 'elapsed'], view: 1 },
+  tOffset: { d: 0, l: '시각 보정(초)' },
+  dayAlign: { d: true, l: '자정 넘김 자동 맞춤' },
+  concatSame: { d: true, l: '같은 열 구성 파일 이어 붙이기' },
+  tReverse: { d: true, l: '시간 역순 샘플 정리' },
+  gridHz: { d: 0, l: '공통 시간축(Hz, 0 = 자동)' },
+  maxGap: { d: 0, l: '보간 최대 공백(초)' },
+  dedupe: { d: false, l: '같은 값 반복 제외' },
+  posFill: { d: 'auto', e: ['auto', 'off'], l: '성긴 위경도 채우기' },
+  wowGround: { d: 1, l: 'WOW 접지 값' },
+  debounce: { d: 1, l: '상태 변화 유지시간(초)' },
+  rollGs: { d: 30, l: 'GS 기준값(km/h)' },
+  toRef: { d: 'radalt', e: ['radalt', 'alt'], l: '이륙완료 높이 기준' },
+  toHeight: { d: 15, l: '이륙완료 높이(m)' },
+  ldHeight: { d: 15, l: '착륙 접근 기준 높이(m)' },
+  stopGs: { d: 30, l: '착륙활주 끝 GS(km/h)' },
+  sinkWin: { d: 1, l: '접지 강하율 구간(초)', vd: 1 },
+  sinkCaution: { d: 1.83, l: '강하율 주의(m/s)', vd: 1 },
+  sinkWarn: { d: 3.05, l: '강하율 경고(m/s)', vd: 1 },
+  nzHard: { d: 1.7, l: '하드랜딩 의심 nz(g)', vd: 1 },
+  fullStopGs: { d: 5, l: '완전 정지 GS(km/h)' },
+  winBefore: { d: 15 },
+  winAfter: { d: 15 },
+  rollRef: { d: 'brake', e: ['brake', 'mode', 'gs'], l: '지상활주 시작 기준' },
+  brakeRel: { d: 1, l: '브레이크 해제 값' },
+  gsAngle: { d: 3 },
+  gsAim: { d: 300, vd: 1 },
+  atoMode: { d: '', l: '자동이륙 방식 값' },
+  tdRef: { d: 'mainAny', e: ['mainAny', 'mainBoth', 'any'], l: '접지 판정' },
+  bounceWin: { d: 3, l: '바운스 확인 구간(초)' },
+  wowGlitch: { d: 0.1, l: 'WOW 떨림 무시(초)' },
+  bounceMinAir: { d: 0.1, l: '바운스 최소 공중시간(초)' },
+  gsBridge: { d: 10, l: 'GS 공백 보간 최대(초)' },
+  runways: { d: [] },
+  cfgVer: { d: 6, view: 1 },
+  icdScale: { d: false, l: 'ICD LSB·오프셋 적용' },
+  maSettle: { d: 10, view: 1 },
+  holdAlt: { d: 15, view: 1 },
+  holdSpd: { d: 5, view: 1 },
+  holdAng: { d: 5, view: 1 },
+  tdBoxAlong: { d: 150, view: 1, vd: 1 },
+  tdBoxCross: { d: 10, view: 1, vd: 1 },
+  linkGap: { d: 1, view: 1 },
+  gcsLat: { d: '', view: 1 },
+  gcsLon: { d: '', view: 1 },
+  mapBg: { d: 'on', e: ['on', 'off'], view: 1 },
+  mapOpacity: { d: 1, view: 1 },
+  rwyWidth: { d: 45, view: 1 },
+  rwyAuto: { d: true, l: '활주로 추정 표시', view: 1 },
+  legendPos: { d: 'tr', e: ['tr', 'tl', 'out'], l: '범례 위치', view: 1 },
+  yZero: { d: true, view: 1 },
+  airspaces: { d: [], view: 1 },
+  tileUrl: { d: TILE_PRESETS[0][1], view: 1 },
+  tileAttr: { d: '', view: 1 },
+  // 합격 기준 (0 = 기준 없음, v0.33)
+  accToRoll: { d: 0, l: '합격 기준: 이륙 지상활주 상한(m)', view: 1, live: 1, vd: 1 },
+  accLdRoll: { d: 0, l: '합격 기준: 착륙 지상활주 상한(m)', view: 1, live: 1, vd: 1 },
+  accCross: { d: 0, l: '합격 기준: 중심선 편차 상한(m)', view: 1, live: 1, vd: 1 },
+  accBounce: { d: 0, l: '합격 기준: 허용 바운스(회)', view: 1, live: 1, vd: 1 },
+  accXwind: { d: 0, l: '합격 기준: 측풍 상한(풍속 단위 설정)', view: 1, live: 1, vd: 1 },
+  accRule: { d: 'guard', e: ['guard', 'simple'], l: '판정 규칙', view: 1, live: 1, vd: 1 },
+  critSet: { d: 'usar', e: ['usar', 'faa'], view: 1, live: 1, vd: 1 },
+  acEng: { d: 'single', e: ['single', 'multi'], view: 1, live: 1, vd: 1 },
+  acMtow: { d: 0, view: 1, live: 1, vd: 1 },
+  acMlw: { d: 0, view: 1, live: 1, vd: 1 },
+  acWingS: { d: 0, view: 1, live: 1, vd: 1 },
+  acVs0: { d: 0, view: 1, live: 1, vd: 1 },
+  acVs1: { d: 0, view: 1, live: 1, vd: 1 },
+  acVmc: { d: 0, view: 1, live: 1, vd: 1 },
+  acVref: { d: 0, view: 1, live: 1, vd: 1 },
+  acDh: { d: 0, view: 1, live: 1, vd: 1 },
+  acBaseW: { d: 0, view: 1, live: 1, vd: 1 },
+  redRule: { d: '', n: 2000 },
+  valAct: { d: 'drop', e: ['drop', 'mark'] },
+  valOk: { d: '', n: 2000 },
+  frzSec: { d: 5 },
+  frzAct: { d: 'mark', e: ['mark', 'drop'] },
+  raMax: { d: 610, r: [0, 10000] },
+  wlCross: { d: 0, r: [0, 100] },
+  wlHead: { d: 0, r: [0, 100] },
+  wlTail: { d: 0, r: [0, 100] },
+  resIcd: { d: false },
+  // 풍속 표시·입력 단위 (kmh · ms) · 기체 제원 속도가 km/h 인 설정 표시 (v0.43, 없으면 예전 kt 값 → km/h 로 바꿈)
+  windUnit: { d: 'kmh', e: ['kmh', 'ms'], vd: 1 },
+  acSpdKmh: { d: true, live: 1, vd: 1 },
+  // 기수 방위 보정(자편각 °, 동 +) · 이착륙 자세 기준(°, 빈칸 = 없음) · 한계 초과 목록 (v0.42)
+  hdgVar: { d: 0, live: 1, vd: 1 },
+  loPitchMax: { d: '', live: 1, vd: 1 },
+  loRollMax: { d: '', live: 1, vd: 1 },
+  tdPitchMin: { d: '', live: 1, vd: 1 },
+  tdPitchMax: { d: '', live: 1, vd: 1 },
+  tdRollMax: { d: '', live: 1, vd: 1 },
+  tdCrabMax: { d: '', live: 1, vd: 1 },
+  excTable: { d: '', n: 4000, live: 1, vd: 1 },
+  // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41) · 기준 세트 · 기체 제원 (v0.38, 0 = 입력 안 함, 속도 km/h CAS — v0.43 부터)
+  sinkUsar: { d: 2.13, view: 1, live: 1, vd: 1 },
+  vrPitch: { d: 1, view: 1, live: 1, vd: 1 },
+  apprWin: { d: 5, view: 1, live: 1, vd: 1 },
+  // 대기속도 위치오차 교정 완료 (USAR 1323, v0.52) — 판정 근거 표시만
+  asCal: { d: true, live: 1, vd: 1 },
+  // 이륙 포기 · 복행 (U1490(e)(f) · U1492 · USAR 77, v0.52)
+  rtoMode: { d: '' },
+  rtoGs: { d: 60, r: [0, 10000] },
+  accAsd: { d: 0, r: [0, 10000], live: 1, vd: 1 },
+  gaMode: { d: '' },
+  gaMaxH: { d: 60, r: [0, 10000] },
+  gaClimb: { d: 30, r: [0, 10000] },
+  gaGrad: { d: 3.3, r: [0, 10000], live: 1, vd: 1 },
+  gaMinH: { d: 0, r: [0, 10000], live: 1, vd: 1 },
+  // 착륙 퍼포이징 · 지상 루프 (USAR 75(c), v0.52)          // USAR 473(d) 설계 제한 강하속도(m/s, 7 ft/s) · 기수 들기 = 활주 피치 + °· 접근 속도 최소를 보는 시간(s)
+  porpAmp: { d: 2, r: [0, 10000], live: 1, vd: 1 },
+  porpCyc: { d: 2, r: [0, 10000], live: 1, vd: 1 },
+  gloopRate: { d: 10, r: [0, 10000], live: 1, vd: 1 },
+  gloopHdg: { d: 15, r: [0, 10000], live: 1, vd: 1 },
+  // 바람 (AC 25-7D 9.5.2.3, v0.35): 풍속계 높이(m) · 기체 대기자료 센서의 지상 높이(m) · 돌풍 가운데 이동평균(s)
+  windH: { d: 10, r: [WIND_HMIN, 300], l: '바람: 풍속계 높이(m)', vd: 1 },
+  windAdsH: { d: 2, r: [0, 50], l: '바람: 기체 대기자료 센서 지상 높이(m)', vd: 1 },
+  gustSec: { d: 3, r: [1, 30], l: '바람: 돌풍 가운데 이동평균(s)', vd: 1 },
+  // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
+  uGs: { d: 0.36, l: 'GS 센서 정확도(km/h, 1σ)' },
+  uHt: { d: 0.15, l: '높이 센서 정확도(m, 1σ)' },
+  uPos: { d: 1.5, l: '위치 정확도(m, 1σ)' },
+  valUtime: { d: 0.05 },
+  valUdist: { d: 5 },
+  valUsink: { d: 0.1 },
+  valUdur: { d: 0.1 },
+  // 이름표 (줄마다 "값 이름") · 내보내는 그림 글자 크기(pt)
+  modeTable: { d: '0x10 점검\n0x20 노브\n0x30 점항법\n0x40 카메라 유도\n0x50 활주이동\n0x51 고속활주\n0x52 자동이륙\n0x53 자동착륙\n0x54 복행\n0x55 자동임무\n0x56 자동귀환\n0x57 활주중지\n0x58 이륙중지\n0x59 비행종료\n0x60 지상대기', l: '비행조종방식 이름표', view: 1 },
+  // 검증: 기존 방법 값의 불확도(95 %) 기본
+  sysTable: { d: '000 대기\n001 지상\n010 이륙\n011 임무\n100 착륙', l: '체계모드 이름표', view: 1 },
+  figPt: { d: 9, r: [6, 40], l: '그림 글자 크기(pt)', view: 1 },
+};
+const DEF_CFG = Object.fromEntries(Object.entries(CFG_SPEC).map(([k, s]) => [k, s.d]));
+const CFG_ENUM = Object.fromEntries(Object.entries(CFG_SPEC).filter(([, s]) => s.e).map(([k, s]) => [k, s.e]));
+const CFG_LABEL = Object.fromEntries(Object.entries(CFG_SPEC).filter(([, s]) => s.l).map(([k, s]) => [k, s.l]));
+const CMP_SKIP = [...Object.keys(CFG_SPEC).filter(k => CFG_SPEC[k].view), 'theme', 'maKeys'];     // 모드 분석 · 분산 · 끊김 화면 설정 (기록 결과에 안 들어감)
+const WIND_LIM = Object.fromEntries(['windH', 'windAdsH', 'gustSec'].map(k => [k, CFG_SPEC[k].r]));
+const cfgLive = k => !!(CFG_SPEC[k] && CFG_SPEC[k].live);     // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않음
+const cfgVd = k => !!(CFG_SPEC[k] && CFG_SPEC[k].vd);
+const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
+/* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
+ * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
+function cleanCfg(c0) {
+  const c = Object.assign({}, DEF_CFG, c0 && typeof c0 === 'object' ? c0 : {});
+  const name = v => String(v ?? '').replace(/[<>"&]/g, '').slice(0, 60), numTxt = v => String(v ?? '').replace(/[^0-9.+\-eE]/g, '').slice(0, 30);
+  const num = (v, d) => { const x = typeof v === 'string' && v.trim() === '' ? NaN : +v; return isFinite(x) ? x : d; };
+  for (const [k, d] of Object.entries(DEF_CFG)) {
+    if (typeof d === 'number') c[k] = num(c[k], d);
+    else if (typeof d === 'boolean') c[k] = !!c[k];
+    else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, CFG_SPEC[k].n || 500);
+  }
+  for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
+  for (const k of ['atoMode', 'rtoMode', 'gaMode']) { const am = String(c[k] ?? '').trim();      // 0x52 처럼 16진으로 넣어도 됨
+    c[k] = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
+  for (const [k, s] of Object.entries(CFG_SPEC)) if (s.r) c[k] = Math.min(s.r[1], Math.max(s.r[0], c[k]));     // 범위 (표의 r: 이륙 포기 · 복행 · 그림 글자 · 레이더 고도 상한 · 바람 제한치 · 바람 높이)
+  for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);
+  c.hdgVar = 0;                                   // 기수 방위는 진북 기준 (v0.44.1 칸 숨김, v0.44.3 예전 값도 0)
+  if (c0 && typeof c0 === 'object' && c0.acSpdKmh === undefined)        // v0.42 이전 설정: 기체 제원 속도가 kt → km/h
+    for (const k of ['acVs0', 'acVs1', 'acVmc', 'acVref']) if (c[k] > 0) c[k] = +(c[k] * 1.852).toFixed(1);
+  c.acSpdKmh = true;
+  for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
+  if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
+  c.tileAttr = name(c.tileAttr).slice(0, 200);
+  c.gcsLat = numTxt(c.gcsLat); c.gcsLon = numTxt(c.gcsLon);
+  if (c.maKeys !== undefined) c.maKeys = (Array.isArray(c.maKeys) ? c.maKeys : []).map(String).filter(k => /^[\w:.가-힣-]{1,80}$/.test(k)).slice(0, 30);
+  c.runways = (Array.isArray(c.runways) ? c.runways : []).filter(r => r && typeof r === 'object').slice(0, 50)
+    .map(r => ({ name: name(r.name), lat1: numTxt(r.lat1), lon1: numTxt(r.lon1), lat2: numTxt(r.lat2), lon2: numTxt(r.lon2), n1: name(r.n1), n2: name(r.n2), elev: numTxt(r.elev) }));
+  c.airspaces = (Array.isArray(c.airspaces) ? c.airspaces : []).map(cleanAirspace).filter(Boolean);
+  if (c.formulas !== undefined) c.formulas = (Array.isArray(c.formulas) ? c.formulas : []).filter(x => x && typeof x === 'object').slice(0, 200)
+    .map(x => ({ name: String(x.name ?? '').replace(/[^\w가-힣]/g, '_').slice(0, 40), unit: name(x.unit).slice(0, 20), expr: String(x.expr ?? '').slice(0, 1000), on: x.on !== false }));
+  if (c.corr !== undefined) c.corr = Object.fromEntries(Object.entries(c.corr && typeof c.corr === 'object' ? c.corr : {}).map(([k, v]) => [k, v === '' ? '' : num(v, '')]));
+  if (c.steady !== undefined) { const t = c.steady && typeof c.steady === 'object' ? c.steady : {};
+    c.steady = { crit: (Array.isArray(t.crit) ? t.crit : []).map(x => ({ k: String(x && x.k || ''), tol: num(x && x.tol, 0), on: !!(x && x.on) })), minDur: num(t.minDur, 10), air: t.air !== false, sameMode: !!t.sameMode,
+      out: (Array.isArray(t.out) ? t.out : []).map(String) }; }
+  if (c.trackPairs !== undefined) c.trackPairs = (Array.isArray(c.trackPairs) ? c.trackPairs : []).filter(x => x && typeof x === 'object')
+    .map(x => ({ cmd: String(x.cmd || ''), act: String(x.act || ''), band: num(x.band, 0), stepMin: x.stepMin === '' || x.stepMin === undefined ? '' : num(x.stepMin, ''), wrap: !!x.wrap, air: x.air !== false, mode: x.mode === '' || x.mode === undefined ? '' : String(num(x.mode, '')) }));
+  return c;
+}
+
+
+/* 예전 설정 고치기: 저장된 cfgVer 이 없으면 0 으로 보고 단계마다 한 번만. 시작할 때와 설정 묶음을 불러올 때 같이 씀 */
+function migrateCfg(c) {
+  c = Object.assign({}, c && typeof c === 'object' ? c : {});
+  const v = +c.cfgVer || 0;
+  if (v < 2) c.tReverse = true;
+  if (v < 3 && c.gridHz === 10) c.gridHz = 0;
+  if (v < 4) { if (c.rwy1Lat && !(Array.isArray(c.runways) && c.runways.length)) c.runways = [{ name: '', lat1: c.rwy1Lat, lon1: c.rwy1Lon, lat2: c.rwy2Lat, lon2: c.rwy2Lon, n1: c.rwy1Name || '', n2: c.rwy2Name || '' }];
+    for (const k of ['rwy1Lat', 'rwy1Lon', 'rwy2Lat', 'rwy2Lon', 'rwy1Name', 'rwy2Name']) delete c[k]; }
+  if (v < 5 && typeof c.modeTable === 'string') {
+    if (c.modeTable === OLD_MODE_TABLE) c.modeTable = DEF_CFG.modeTable;      // 0.21.0 기본표 → 0x10 점검 추가
+    else if (!/^\s*(0x0*10|16)[\s=:,]/im.test(c.modeTable)) c.modeTable = '0x10 점검\n' + c.modeTable;   // 직접 고친 표에도 한 번 넣음 (그 뒤 지우면 그대로)
+  }
+  if (v < 6 && +c.sinkWin === 2) c.sinkWin = 1;                         // 0.31.0: 접지 강하율 구간 2 s → 1 s (접지 직전 1 s 평균)
+  c.cfgVer = DEF_CFG.cfgVer;
+  return c;
+}

@@ -346,7 +346,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     S.cfg.windUnit = v; saveLS('fta.cfg', S.cfg); windUnitLabels();
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|asCal|critSet|sinkUsar|vrPitch|apprWin|gaGrad|gaMinH|porp|gloop|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable)/.test(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
+  if (cfgLive(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
     const v = e.target.value; S.cfg[k] = k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
     saveLS('fta.cfg', S.cfg);
@@ -357,7 +357,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     saveLS('fta.cfg', S.cfg);
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (/^(acc|ac[A-Z]|asCal|critSet|vrPitch|apprWin|gaGrad|gaMinH|porp|gloop|sink|nzHard|tdBox|gsAim|wind|gust|lo(Pitch|Roll)|td(Pitch|Roll|Crab)|hdgVar|excTable|windUnit)/.test(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
+  if (cfgVd(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const go = t.closest('[data-vdgo]');

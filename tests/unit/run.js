@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // modea.js 는 읽힐 때 화면 이벤트(document.addEventListener)를 걸어서, 읽는 동안만 빈 document 를 두고 바로 지움
 ctx.document = { addEventListener() {} };
-for (const f of ['core.js', 'events.js', 'params.js', 'modea.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 delete ctx.document;
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
@@ -107,6 +107,17 @@ section('usar2.js 착륙 퍼포이징 · 지상 루프 ldDynOn(e, D)');
   const d2 = X.ldDynOn(e, { grid: g, sig: { pitch: sig(tt, tt.map((_, i) => Math.max(0, 5 - i * 0.1))) }, cfg: cfg0, st: null });
   is('접지 뒤 기수 내림 한 번(5° → 0°)은 0번 · 기수 신호 없으면 지상 루프 없음', [d2.porp.swings, d2.gloop], [0, null]);
   is('착륙 아니면 null', X.ldDynOn({ type: 'to' }, { grid: g }), null);
+}
+
+section('cfg.js 설정 표 CFG_SPEC (v0.57) — 표 하나에서 기본값 · 고를 값 · 범위 · 정리');
+{
+  const SP = X.CFG_SPEC, K = Object.keys(SP);
+  is('키마다 기본값 있음 · 고를 값 목록에 기본값이 들어 있음 · 기본값이 범위 안', JSON.stringify([K.every(k => 'd' in SP[k]), K.filter(k => SP[k].e && !SP[k].e.includes(SP[k].d)), K.filter(k => SP[k].r && !(SP[k].d >= SP[k].r[0] && SP[k].d <= SP[k].r[1]))]), '[true,[],[]]');
+  is('DEF_CFG · CFG_ENUM · CFG_LABEL · CMP_SKIP 이 표에서 나옴', [Object.keys(X.DEF_CFG).length === K.length, X.CFG_ENUM.legendPos.join(), X.CFG_LABEL.rollGs, X.CMP_SKIP.includes('legendPos') && X.CMP_SKIP.includes('theme') && !X.CMP_SKIP.includes('rollGs')], [true, 'tr,tl,out', 'GS 기준값(km/h)', true]);
+  const c = X.cleanCfg({ figPt: 99, windH: 0.1, gustSec: 99, rtoGs: -3, legendPos: 'zz', rollGs: 'abc', atoMode: '0x52', excTable: 'x'.repeat(5000), tileUrl: 'javascript:alert(1)' });
+  is('cleanCfg: 범위(그림 글자 40 · 풍속계 높이 5 ft · 돌풍 30 s · 0 미만 → 0) · 모르는 값 → 기본 · 글자 → 기본 · 16진 → 10진 · 글자 수 · 주소', [c.figPt, c.windH, c.gustSec, c.rtoGs, c.legendPos, c.rollGs, c.atoMode, c.excTable.length, c.tileUrl], [40, 1.524, 30, 0, 'tr', 30, '82', 4000, X.DEF_CFG.tileUrl]);
+  is('바로 반영(live) · 판정 다시 그림(vd) 구분', [X.cfgLive('accToRoll'), X.cfgLive('rollGs'), X.cfgVd('sinkWarn'), X.cfgLive('sinkWarn'), X.cfgVd('nope')], [true, false, true, false, false]);
+  is('예전 설정 고치기: cfgVer 0 · 공통 시간축 10 Hz → 자동 · 강하율 구간 2 s → 1 s', (m => [m.gridHz, m.sinkWin, m.cfgVer])(X.migrateCfg({ gridHz: 10, sinkWin: 2 })), [0, 1, X.DEF_CFG.cfgVer]);
 }
 
 section('events.js 사건 찾기 computeEventsOn(D) — 손계산');
