@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.47.0';
+const APP_VERSION = '0.48.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -2857,56 +2857,69 @@ function evtFrame(e, i0, i1) {
   }
   return null;
 }
+/* 경로 · 높이 변화 그림 구간 (v0.48, 사용자 요청)
+ *   이륙: 브레이크 해제(자동이륙 방식의 해제 신호, 없으면 이륙시작) ~ 지면 위 15 m 처음 도달 (없으면 이륙완료 → 이륙)
+ *   착륙: 진입 쪽 활주로 끝(EOR, 시단 거리 0) 상공 통과 ~ 완전 정지 (없으면 착륙활주 끝)
+ *         활주로가 없거나 통과 지점을 못 찾으면 접지 전 지면 위 15 m 부터 */
+const PROF_H = 15;
+function profRange(e, i0, i1, F, hOf) {
+  const g = S.grid, lim = Math.round(120 / g.dt), lo = F.noPlan ? i0 : 0, hi = F.noPlan ? i1 : g.N - 1, cl = i => Math.min(hi, Math.max(lo, i));     // 위경도 좌표면 탭 시간 창 밖(정지 등)도 그림
+  if (e.type === 'to') {
+    const rb = e.pts && e.pts.r_brake, a = rb && rb.i >= 0 ? rb.i : e.R;
+    let b = -1; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { b = i; break; } }
+    return { a: cl(a), b: cl(b >= 0 ? b : e.C > 0 ? e.C : e.L), aName: rb ? '브레이크 해제' : '이륙시작', bName: b >= 0 ? `지면 위 ${PROF_H} m` : e.C > 0 ? '이륙완료' : '이륙' };
+  }
+  const b = e.stop ? e.stop.i : e.E > e.D ? e.E : e.D, bName = e.stop ? '정지' : e.rollTrunc ? '자료 끝 (정지 전)' : '착륙활주 끝';
+  if (e.rwy && isFinite(F.len)) {      // 접지에서 거꾸로: 시단 거리가 처음 0 아래로 내려가는 곳 = 활주로 끝 상공
+    for (let i = e.D; i > Math.max(lo + 1, e.D - lim); i--) { const q = F.pos(i), r = F.pos(i - 1); if (isFinite(q.along) && isFinite(r.along) && q.along >= 0 && r.along < 0) return { a: cl(i), b: cl(b), aName: '활주로 끝(EOR) 상공', bName }; }
+  }
+  let a = -1; for (let i = e.D - 1; i > Math.max(lo, e.D - lim); i--) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { a = i; break; } }
+  return { a: cl(a >= 0 ? a : e.A > 0 ? e.A : e.D), b: cl(b), aName: a >= 0 ? `지면 위 ${PROF_H} m (활주로 끝 통과 못 찾음)` : '접근 기준높이', bName };
+}
 function renderSideProfile(e, i0, i1) {
-  const div = $('#evtProf'), g = S.grid, V = g.v, G = e.rwy, c = S.cfg;
+  const div = $('#evtProf'), g = S.grid, V = g.v, c = S.cfg;
   const F = evtFrame(e, i0, i1);
   const hk = V.alt_msl ? 'alt_msl' : V.alt_wgs ? 'alt_wgs' : null;
   if (!F) { note(div, '위치(위도·경도) 또는 GS 열이 없습니다.'); return; }
   if (!V.radalt && !hk) { note(div, '높이(레이더 고도·고도) 열이 없습니다.'); return; }
   clearNote(div);
-  const idx = stepIdx(i0, i1, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
-  const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const gref = hk ? V[hk][e.type === 'to' ? e.L : e.D] - (V.radalt && isFinite(V.radalt[e.type === 'to' ? e.L : e.D]) ? V.radalt[e.type === 'to' ? e.L : e.D] : 0) : 0;   // 지면 고도 = 이륙(접지) 순간 고도 − RA
+  const hOf = i => V.radalt && isFinite(V.radalt[i]) ? V.radalt[i] : hk ? V[hk][i] - gref : NaN;
+  const PR = profRange(e, i0, i1, F, hOf); div._prof = PR;
+  const idx = stepIdx(PR.a, PR.b, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
+  const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const data = [], mk = [];
   if (!F.noPlan) data.push(...groupTraces(idx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: 3, xaxis: 'x', yaxis: 'y' }));
   if (V.radalt) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig.radalt.label} (RA)`, x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: '#007aff', width: 2 } });
+    xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[0], width: 2 } });
   if (hk) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: '#ff9500', width: 1.6, dash: 'dash' } });
+    xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[7], width: 1.6, dash: 'dash' } });
   const xs = idx.map(xOf).filter(isFinite); if (!xs.length) { note(div, '위치 값이 없습니다.'); return; }
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  const hh = e.type === 'to' ? c.toHeight : c.ldHeight;
-  data.push({ type: 'scatter', mode: 'lines', name: `기준높이 ${hh} m`, x: [x0, x1], y: [hh, hh], xaxis: 'x', yaxis: 'y2', line: { color: '#8e8e93', dash: 'dot', width: 1 }, hoverinfo: 'name' });
   const shapes = [];
   if (isFinite(F.len)) {
     const w = Math.max(+c.rwyWidth || 45, 1);
     if (!F.noPlan) shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: 'rgba(128,134,139,0.28)', line: { color: '#8e8e93', width: 1 } },
       { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: '#fff', width: 1, dash: 'dash' } });
-    data.push({ type: 'scatter', mode: 'lines', name: `${G ? '활주로 ' + (e.dir > 0 ? G.n1 : G.n2) : '활주로'} (${f(F.len, 0)} m)`, x: [0, F.len], y: [0, 0], xaxis: 'x', yaxis: 'y2', line: { color: '#8e8e93', width: 8 }, opacity: 0.5, hoverinfo: 'name' });
-  }
-  if (e.type === 'ld' && G) {
-    const hmax = Math.max(hh * 3, ...idx.map(i => V.radalt ? V.radalt[i] : V[hk][i] - gref).filter(isFinite)), tg = Math.tan(c.gsAngle * D2R), xa = c.gsAim - hmax / tg;
-    data.push({ type: 'scatter', mode: 'lines', name: `활공각 ${c.gsAngle}° (조준점 ${c.gsAim} m)`, x: [Math.max(xa, x0), c.gsAim], y: [(c.gsAim - Math.max(xa, x0)) * tg, 0], xaxis: 'x', yaxis: 'y2', line: { color: '#af52de', dash: 'dot', width: 1.5 }, hoverinfo: 'name' });
   }
   const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', '#34c759'], L: ['이륙', 'diamond', '#ff9500'], C: ['이륙완료', 'star', '#ffcc00'] }
     : { A: ['접근 기준높이', 'triangle-down', '#af52de'], D: ['접지', 'x', '#ff3b30'], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
-    const p = e.pts[k]; if (!p) continue;
+    const p = e.pts[k]; if (!p || F.noPlan || !(p.i >= PR.a && p.i <= PR.b)) continue;
     const q = F.pos(p.i), h = V.radalt && isFinite(p.radalt) ? p.radalt : hk ? p[hk] - gref : NaN;
     const ht = [`${nm}<br>${fmtT(p.t)}<br>거리 ${f(q.along, 1)} m${isFinite(q.cross) ? ` · 편차 ${f(q.cross, 1)} m` : ''} · 높이 ${f(h, 1)} m`];
     if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
-    mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, showlegend: !!F.noPlan, x: [q.along], y: [h], xaxis: 'x', yaxis: 'y2', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
   }
   data.push(...mk);
   const cr = idx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = Math.max(30, (+c.rwyWidth || 45) * 0.8, cr.length ? Math.max(...cr) * 1.15 : 0);
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
-    xaxis: { anchor: 'y2', range: [Math.min(x0, 0) - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
+    xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
     yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [-cm, cm], fixedrange: true, title: { text: '중심선 편차 (m, + 오른쪽)' }, zeroline: false, visible: !F.noPlan },
     yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '높이 (m)' } },
     annotations: [
       ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b> (${e.type === 'to' ? '이륙' : '착륙'} #${e.k}, 색 = 조종방식${isFinite(F.hdg) ? `, 진행 방위 ${f(F.hdg, 0)}°` : ''})`, font: { size: 12 } }]),
-      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? '레이더 고도' : '', hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')})`, font: { size: 12 } }] };
+      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? '레이더 고도' : '', hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}`, font: { size: 12 } }] };
   drawPlot(div, data, lay);
 }
 /* 이착륙 바람 (v0.26, v0.35 AC 25-7D 기준): 정풍(+ = 앞에서) · 측풍(+ = 오른쪽에서) 성분. 쓸 수 있는 것부터:
