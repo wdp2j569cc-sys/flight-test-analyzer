@@ -6,7 +6,9 @@
  * v0.54 (안 B): 자료를 인자로 받는 판(…On · …In · sampleAt)을 두고, 예전 이름은 S 를 넘기는 껍데기.
  *   자료 묶음 D = { grid, sig, cfg, st } (dataOf() 가 지금 S 에서 만듦) — 이것만 받는 함수는 브라우저 없이 Node 에서 시험된다 (tests/unit). */
 /* 지금 분석 자료 묶음 (판정 · 탐지 함수에 넘김) */
-function dataOf() { return { grid: S.grid, sig: S.sig, cfg: S.cfg, st: S.ev ? S.ev.st : null }; }
+function dataOf() { return { grid: S.grid, sig: S.sig, cfg: S.cfg, st: S.ev ? S.ev.st : null, at: sigAt }; }
+/* D 에서 신호 key 의 t 시각 값. D.at (지금 화면 자료 = sigAt, 위치 보강 포함) 이 있으면 그것, 없으면 원본 보간 */
+function atOn(D, key, t) { return D.at ? D.at(key, t) : sampleAt(D.sig[key], t, D.cfg, D.grid); }
 
 /* ---------- 글자 · 숫자 표시 ---------- */
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -102,10 +104,11 @@ function gsWalk(a, b, each) { return gsWalkOn(S.grid, S.cfg, a, b, each); }
 function distGS(a, b) { return distGSOn(S.grid, S.cfg, a, b); }
 function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
 
-function distGeo(a, b) {       // 위경도 직선거리 (m)
-  const { lat, lon } = S.grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;
+function distGeoOn(grid, a, b) {       // 위경도 직선거리 (m)
+  const { lat, lon } = grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;
   return hav(lat[a], lon[a], lat[b], lon[b]);
 }
+function distGeo(a, b) { return distGeoOn(S.grid, a, b); }
 function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
   const gs = S.grid.v.gs, out = new Float64Array(b - a + 1);
   if (!gs) return out.fill(NaN);
@@ -175,7 +178,6 @@ function pickRunwayIn(rws, lat, lon) {
   }
   return best;
 }
-function pickRunwayAt(lat, lon) { return pickRunwayIn(allRunways(), lat, lon); }
 /* dir +1: 1번 끝 → 2번 끝 방향으로 사용, -1: 반대. along = 사용 시단에서 진행방향 거리, cross = 중심선 편차(진행방향 오른쪽 +) */
 function rwyPos(G, lat, lon, dir) {
   if (!G || !isFinite(lat) || !isFinite(lon)) return { along: NaN, cross: NaN };
@@ -193,7 +195,6 @@ function rwyDirOn(grid, G, i0, i1) {
   const a = rwyPos(G, lat[p], lon[p], 1).along, b = rwyPos(G, lat[q], lon[q], 1).along;
   return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
 }
-function rwyDir(G, i0, i1) { return rwyDirOn(S.grid, G, i0, i1); }
 
 /* 원본 샘플 값(연속값=선형보간, 상태값=직전값) */
 function sampleAt(s, t, cfg, grid) {         // 신호 하나(s = S.sig[key])의 t 시각 값. 보간 안 하는 공백 = maxGap (없으면 샘플 간격 5배 · 시간축 2칸)
@@ -212,8 +213,8 @@ function sigAt(key, t) {
   return sampleAt(s, t, S.cfg, S.grid);
 }
 /* 원본 샘플에서 상태가 isNew 로 바뀐 시각들 (바뀐 뒤 첫 샘플 시각) */
-function rawEdges(key, t0, t1, isNew) {
-  const s = S.sig[key], out = []; if (!s) return out;
+function rawEdgesIn(s, t0, t1, isNew) {
+  const out = []; if (!s) return out;
   for (let j = Math.max(1, lowerBound(s.t, t0)); j < s.n && s.t[j] <= t1; j++) if (isNew(s.v[j]) && !isNew(s.v[j - 1])) out.push(s.t[j]);
   return out;
 }

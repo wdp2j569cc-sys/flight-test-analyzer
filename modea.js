@@ -116,8 +116,9 @@ const KMH_PER_KT = 1.852, FTS = 0.3048;
 function usarOn() { return S.cfg.critSet !== 'faa'; }
 function sinkLim() { return usarOn() ? +S.cfg.sinkUsar : +S.cfg.sinkWarn; }          // 부적합 강하율 (USAR 473(d) 설계 제한 강하속도 · FAA 25.473 10 ft/s)
 function asCalTxt() { return S.cfg.asCal ? '교정 완료 (USAR 1323)' : '교정 전'; }   // v0.52: 대기속도 위치오차 교정 여부 (설정)
-function asSrc() { return S.sig.cas ? 'cas' : S.sig.eas ? 'eas' : ''; }
-function asSpd(t) { const k = asSrc(); return k && isFinite(t) ? sigAt(k, t) : NaN; }         // km/h
+function asSrcIn(sig) { return sig.cas ? 'cas' : sig.eas ? 'eas' : ''; }
+function asSrc() { return asSrcIn(S.sig); }
+function asSpdOn(D, t) { const k = asSrcIn(D.sig); return k && isFinite(t) ? atOn(D, k, t) : NaN; }         // km/h
 /* 풍속 표시 단위 (설정 windUnit: km/h · m/s). 계산·기록은 km/h */
 function windU() { return S.cfg.windUnit === 'ms' ? { k: 1 / 3.6, u: 'm/s' } : { k: 1, u: 'km/h' }; }
 const wnd = v => isFinite(v) ? v * windU().k : NaN;
@@ -141,43 +142,45 @@ function vdLower(v, U, lim, rule = S.cfg.accRule) {          // 하한 기준 �
   return v - u >= lim ? 'ok' : v + u < lim ? 'bad' : 'hold';
 }
 /* 기수 들기(VR) 시점: 피치각 원본 샘플. 활주 앞쪽 절반의 중앙값 = 활주 자세, 이륙 순간에서 거꾸로 가며 활주 자세 + vrPitch° 를 처음 넘은 곳(직선 보간) */
-function rotationT(e) {
-  const p = S.sig.pitch; if (!p || !e.pts.R || !e.pts.L) return null;
+function rotationTOn(e, D) {      // v0.55: 자료 D 를 받는 판 (Node 시험)
+  const p = D.sig.pitch; if (!p || !e.pts.R || !e.pts.L) return null;
   const tR = e.pts.R.t, tL = e.pts.L.t, j0 = lowerBound(p.t, tR), j1 = Math.min(p.n - 1, lowerBound(p.t, tL));
   const base = []; for (let j = j0; j < p.n && p.t[j] <= tR + 0.5 * (tL - tR); j++) if (isFinite(p.v[j])) base.push(p.v[j]);
   if (base.length < 3 || j1 <= j0) return null;
-  base.sort((a, b) => a - b); const b0 = base[base.length >> 1], thr = b0 + (+S.cfg.vrPitch || 1);
+  base.sort((a, b) => a - b); const b0 = base[base.length >> 1], thr = b0 + (+D.cfg.vrPitch || 1);
   if (!(p.v[j1] > thr)) return null;                         // 이륙 순간에도 안 들림
   for (let j = j1; j > j0; j--) if (isFinite(p.v[j - 1]) && p.v[j - 1] <= thr && p.v[j] > thr)
     return { t: p.t[j - 1] + (thr - p.v[j - 1]) * (p.t[j] - p.t[j - 1]) / (p.v[j] - p.v[j - 1]), base: b0, thr };
   return null;
 }
 /* 이착륙 속도 (km/h CAS): VR · VLOF · V15m(이륙완료 높이) · 접근(기준높이 통과 직전 apprWin 초 최소) · 접지 */
-function evSpeeds(e) {
-  const o = { src: asSrc() };
+function evSpeedsOn(e, D) {
+  const o = { src: asSrcIn(D.sig) }, sp = t => asSpdOn(D, t);
   if (e.type === 'to') {
-    const rt = rotationT(e); o.tR = rt ? rt.t : NaN; o.vr = rt ? asSpd(rt.t) : NaN;
-    o.vlof = asSpd(e.pts.L && e.pts.L.t); o.v15 = asSpd(e.pts.C && e.pts.C.t);
+    const rt = rotationTOn(e, D); o.tR = rt ? rt.t : NaN; o.vr = rt ? sp(rt.t) : NaN;
+    o.vlof = sp(e.pts.L && e.pts.L.t); o.v15 = sp(e.pts.C && e.pts.C.t);
   } else {
-    const tA = e.pts.A && e.pts.A.t, w = Math.max(0, +S.cfg.apprWin || 0), s = S.sig[o.src];
-    o.vgate = asSpd(tA); o.vapp = o.vgate;
+    const tA = e.pts.A && e.pts.A.t, w = Math.max(0, +D.cfg.apprWin || 0), s = D.sig[o.src];
+    o.vgate = sp(tA); o.vapp = o.vgate;
     if (s && isFinite(tA)) for (let j = lowerBound(s.t, tA - w); j < s.n && s.t[j] < tA; j++) { const v = s.v[j]; if (isFinite(v) && !(v >= o.vapp)) o.vapp = v; }
-    o.vtd = asSpd(e.pts.D && e.pts.D.t);
+    o.vtd = sp(e.pts.D && e.pts.D.t);
   }
   return o;
 }
+function evSpeeds(e) { return evSpeedsOn(e, dataOf()); }
 /* USAR 233(b): 접지부터 GS 가 접지 GS 의 50 % 아래로 줄 때까지 최대 중심선 편차 (위치 튐 한두 샘플은 중앙값으로 무시) */
-function dirCtl(e) {
-  const g = S.grid, V = g && g.v, G = e.rwy; if (!V || !V.lat || !V.lon || !V.gs || !G || e.type !== 'ld') return null;
+function dirCtlOn(e, D) {
+  const g = D.grid, V = g && g.v, G = e.rwy; if (!V || !V.lat || !V.lon || !V.gs || !G || e.type !== 'ld') return null;
   const gs0 = e.pts.D && e.pts.D.gs; if (!(gs0 > 0)) return null;
   const cr = [], a = e.D; let b = a;
   while (b < g.N - 1 && !(isFinite(V.gs[b]) && V.gs[b] < 0.5 * gs0)) b++;
   for (let i = a; i <= b; i++) cr.push(rwyPos(G, V.lat[i], V.lon[i], e.dir).cross);
-  const hw = Math.max(2, Math.ceil(3 * ((S.sig.lat && S.sig.lat.mdt) || 0) / g.dt)); let mx = NaN;
+  const hw = Math.max(2, Math.ceil(3 * ((D.sig.lat && D.sig.lat.mdt) || 0) / g.dt)); let mx = NaN;
   for (let i = 0; i < cr.length; i++) { const w = cr.slice(Math.max(0, i - hw), i + hw + 1).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue;
     const x = w[w.length >> 1]; if (!(Math.abs(x) <= Math.abs(mx))) mx = x; }
   return { max: mx, gs0, gs50: 0.5 * gs0, t1: g.t[b], reached: isFinite(V.gs[b]) && V.gs[b] < 0.5 * gs0 };
 }
+function dirCtl(e) { return dirCtlOn(e, dataOf()); }
 function xwSpd(e) {              // 233(a) 측풍 실증: AC 25-7D 구간 평균 |측풍| (10 m) km/h
   if (typeof acWind !== 'function' || !S.grid) return NaN;
   try { const A = acWind(e); return A.cross && isFinite(A.cross.mean) ? Math.abs(A.cross.mean) : NaN; } catch (x) { return NaN; }
@@ -200,13 +203,14 @@ function spRec(e) {
 /* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
  * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
 const WT_PARTS = [['fuel_l', '연료 좌'], ['fuel_c', '연료 중앙'], ['fuel_r', '연료 우'], ['deice', '제빙액']];
-function wtParts() { const p = WT_PARTS.filter(([k]) => S.sig[k]); if (!p.some(([k]) => k !== 'deice') && S.sig.fuel) p.unshift(['fuel', '연료 전체']); return p; }
-function acWeightAt(t) {
-  const base = +S.cfg.acBaseW, P = wtParts(), parts = P.map(([k, n]) => ({ k, n, v: sigAt(k, t) }));
+function wtPartsIn(sig) { const p = WT_PARTS.filter(([k]) => sig[k]); if (!p.some(([k]) => k !== 'deice') && sig.fuel) p.unshift(['fuel', '연료 전체']); return p; }
+function acWeightAtOn(D, t) {
+  const base = +D.cfg.acBaseW, P = wtPartsIn(D.sig), parts = P.map(([k, n]) => ({ k, n, v: atOn(D, k, t) }));
   const fl = parts.reduce((a, x) => a + x.v, 0);
   return { base, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + fl : NaN,
     why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? '그 시각 연료·제빙액 값 없음' : '' };
 }
+function acWeightAt(t) { return acWeightAtOn(dataOf(), t); }
 function evWeight(e) { const P = e.type === 'to' ? e.pts.R : e.pts.D; return acWeightAt(P ? P.t : NaN); }   // 이륙 = 이륙 시작(브레이크 해제), 착륙 = 접지
 function wtTxt(W) { return W.parts.map(x => `${x.n} ${f(x.v, 1)}`).join(' + '); }
 function wtRow(R, nm, e) {

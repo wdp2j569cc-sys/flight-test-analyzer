@@ -11,34 +11,38 @@ const ang180 = d => isFinite(d) ? ((d % 360) + 540) % 360 - 180 : NaN;
 const ang360 = d => isFinite(d) ? ((d % 360) + 360) % 360 : NaN;
 const optNum = v => { const s = String(v ?? '').trim(); if (s === '') return NaN; const x = +s; return isFinite(x) ? x : NaN; };
 /* 지면 궤적 방향 (°, 진북) */
-function trackAt(t) {
-  if (S.sig.gs_n && S.sig.gs_e) { const n = sigAt('gs_n', t), e = sigAt('gs_e', t); if (isFinite(n) && isFinite(e) && Math.hypot(n, e) > 5) return ang360(Math.atan2(e, n) * 180 / Math.PI); }
-  if (!S.sig.lat || !S.sig.lon) return NaN;
-  const la0 = sigAt('lat', t - 1), lo0 = sigAt('lon', t - 1), la1 = sigAt('lat', t + 1), lo1 = sigAt('lon', t + 1);
+function trackAtOn(D, t) {      // v0.55: 자료 D 를 받는 판 (Node 시험)
+  const at = k => atOn(D, k, t);
+  if (D.sig.gs_n && D.sig.gs_e) { const n = at('gs_n'), e = at('gs_e'); if (isFinite(n) && isFinite(e) && Math.hypot(n, e) > 5) return ang360(Math.atan2(e, n) * 180 / Math.PI); }
+  if (!D.sig.lat || !D.sig.lon) return NaN;
+  const la0 = atOn(D, 'lat', t - 1), lo0 = atOn(D, 'lon', t - 1), la1 = atOn(D, 'lat', t + 1), lo1 = atOn(D, 'lon', t + 1);
   if (![la0, lo0, la1, lo1].every(isFinite)) return NaN;
   const dy = (la1 - la0) * 111320, dx = (lo1 - lo0) * 111320 * Math.cos((la0 + la1) / 2 * Math.PI / 180);
   return Math.hypot(dx, dy) > 5 ? ang360(Math.atan2(dx, dy) * 180 / Math.PI) : NaN;
 }
 /* 구간 [i0, i1] 공통 시간축에서 |값| 최대 (부호 그대로 돌려줌) */
-function gridAbsMax(key, i0, i1) {
-  const V = S.grid && S.grid.v[key]; if (!V || !(i1 >= i0) || i0 < 0) return { v: NaN, t: NaN };
-  let m = NaN, it = -1; for (let i = i0; i <= Math.min(i1, S.grid.N - 1); i++) { const y = V[i]; if (isFinite(y) && !(Math.abs(y) <= Math.abs(m))) { m = y; it = i; } }
-  return { v: m, t: it >= 0 ? S.grid.t[it] : NaN };
+function gridAbsMaxOn(grid, key, i0, i1) {
+  const V = grid && grid.v[key]; if (!V || !(i1 >= i0) || i0 < 0) return { v: NaN, t: NaN };
+  let m = NaN, it = -1; for (let i = i0; i <= Math.min(i1, grid.N - 1); i++) { const y = V[i]; if (isFinite(y) && !(Math.abs(y) <= Math.abs(m))) { m = y; it = i; } }
+  return { v: m, t: it >= 0 ? grid.t[it] : NaN };
+}
+function evAttitudeOn(e, D) {   // 이륙(부양)·착륙(접지) 순간 자세와 방향. 캐시 없음
+  const g = D.grid, P = e.type === 'to' ? e.pts.L : e.pts.D, t = P ? P.t : NaN, G = e.rwy;
+  const hdg = D.sig.hdg ? ang360(atOn(D, 'hdg', t) + (+D.cfg.hdgVar || 0)) : NaN, trk = trackAtOn(D, t);
+  const rwy = G && isFinite(G.hdg) ? ang360(e.dir === -1 ? G.hdg + 180 : G.hdg) : NaN;
+  const a = { g, var: D.cfg.hdgVar, t, pitch: D.sig.pitch ? atOn(D, 'pitch', t) : NaN, roll: D.sig.roll ? atOn(D, 'roll', t) : NaN, hdg, trk, rwy,
+    crab: ang180(hdg - trk), hdgRwy: ang180(hdg - rwy), trkRwy: ang180(trk - rwy) };
+  if (e.type === 'to') {
+    const c = e.C > 0 ? e.C : e.L + Math.round(5 / g.dt);
+    a.maxPitch = gridAbsMaxOn(g, 'pitch', e.L, c); a.maxRoll = gridAbsMaxOn(g, 'roll', e.R, c);
+  } else {
+    a.maxRoll = gridAbsMaxOn(g, 'roll', e.A > 0 ? e.A : Math.max(0, e.D - Math.round(10 / g.dt)), e.D);
+  }
+  return a;
 }
 function evAttitude(e) {
   if (e._att && e._att.g === S.grid && e._att.var === S.cfg.hdgVar) return e._att;
-  const P = e.type === 'to' ? e.pts.L : e.pts.D, t = P ? P.t : NaN, G = e.rwy;
-  const hdg = S.sig.hdg ? ang360(sigAt('hdg', t) + (+S.cfg.hdgVar || 0)) : NaN, trk = trackAt(t);
-  const rwy = G && isFinite(G.hdg) ? ang360(e.dir === -1 ? G.hdg + 180 : G.hdg) : NaN;
-  const a = { g: S.grid, var: S.cfg.hdgVar, t, pitch: S.sig.pitch ? sigAt('pitch', t) : NaN, roll: S.sig.roll ? sigAt('roll', t) : NaN, hdg, trk, rwy,
-    crab: ang180(hdg - trk), hdgRwy: ang180(hdg - rwy), trkRwy: ang180(trk - rwy) };
-  if (e.type === 'to') {
-    const c = e.C > 0 ? e.C : e.L + Math.round(5 / S.grid.dt);
-    a.maxPitch = gridAbsMax('pitch', e.L, c); a.maxRoll = gridAbsMax('roll', e.R, c);
-  } else {
-    a.maxRoll = gridAbsMax('roll', e.A > 0 ? e.A : Math.max(0, e.D - Math.round(10 / S.grid.dt)), e.D);
-  }
-  return (e._att = a);
+  return (e._att = evAttitudeOn(e, dataOf()));
 }
 const degTxt = v => isFinite(v) ? `${v > 0 ? '+' : ''}${f(v, 1)}°` : '-';
 /* 판정 요약 줄 (verdictRows 의 row) */
@@ -101,8 +105,8 @@ function excParse(txt = S.cfg.excTable) {
   });
   return out;
 }
-function excRun(L) {
-  const g = S.grid, V = g && g.v[L.key], st = S.ev && S.ev.st, eps = [];
+function excRunOn(L, grid, st) {   // 한계 한 줄 L 을 공통 시간축 grid 에 적용. st = 지상(1)/공중(0) 상태 (없으면 구간 무시)
+  const g = grid, V = g && g.v[L.key], eps = [];
   if (!V) return { n: 0, eps, none: true };
   let a = -1, side = '', pk = NaN;
   const close = i => { if (a < 0) return; const t0 = g.t[a], t1 = g.t[i - 1] + g.dt; if (t1 - t0 >= L.dur - 1e-9) eps.push({ t0, t1, side, peak: pk }); a = -1; };
@@ -115,9 +119,10 @@ function excRun(L) {
   close(g.N);
   return { n: eps.length, eps };
 }
+function excResultOn(D) { return D.grid ? excParse(D.cfg.excTable).map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRunOn(L, D.grid, D.st))) : []; }
 function excResult() {
   if (S._exc && S._exc.g === S.grid && S._exc.txt === S.cfg.excTable && S._exc.ev === S.ev) return S._exc.R;
-  const R = S.grid ? excParse().map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRun(L))) : [];
+  const R = excResultOn(dataOf());
   S._exc = { g: S.grid, txt: S.cfg.excTable, ev: S.ev, R };
   return R;
 }

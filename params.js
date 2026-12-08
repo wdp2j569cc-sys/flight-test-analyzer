@@ -398,3 +398,6 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
   return out;
 }
 const TIME_LIKE = /(^|[^a-z])(time|utc|tow|irig|stamp|timestamp|sec|msec|date)([^a-z]|$)|시간|시각|일시/i;
+/* 열 지정 항목 목록 · 키 → 항목 (v0.55 에 app.js 에서 옮김: limits.js 한계 초과 해석도 씀) */
+const FIELDS = PARAMS.map(p => ({ key: p.key, label: p.label, unit: p.qty ? UNITS[p.qty].base : '', kind: p.kind, qty: p.qty || null, group: p.group, defUnit: p.defUnit || '' }));
+const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));

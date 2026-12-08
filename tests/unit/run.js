@@ -1,11 +1,14 @@
 'use strict';
-/* 단위 시험 (v0.54, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
- * core.js · usar2.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
+/* 단위 시험 (v0.54, v0.55 에 사건 찾기 · 자세 · 한계 초과 · 판정 숫자 추가, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
+ * core.js · events.js · params.js · modea.js · limits.js · usar2.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
  * 시험하는 함수가 S 나 화면을 건드리면 ReferenceError 로 바로 드러난다 (docs/architecture-review.md 안 B). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
-for (const f of ['core.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+// modea.js 는 읽힐 때 화면 이벤트(document.addEventListener)를 걸어서, 읽는 동안만 빈 document 를 두고 바로 지움
+ctx.document = { addEventListener() {} };
+for (const f of ['core.js', 'events.js', 'params.js', 'modea.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+delete ctx.document;
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -104,6 +107,77 @@ section('usar2.js 착륙 퍼포이징 · 지상 루프 ldDynOn(e, D)');
   const d2 = X.ldDynOn(e, { grid: g, sig: { pitch: sig(tt, tt.map((_, i) => Math.max(0, 5 - i * 0.1))) }, cfg: cfg0, st: null });
   is('접지 뒤 기수 내림 한 번(5° → 0°)은 0번 · 기수 신호 없으면 지상 루프 없음', [d2.porp.swings, d2.gloop], [0, null]);
   is('착륙 아니면 null', X.ldDynOn({ type: 'to' }, { grid: g }), null);
+}
+
+section('events.js 사건 찾기 computeEventsOn(D) — 손계산');
+// 비행 하나: 10 s 브레이크 해제 → 2 m/s² 가속 → 30 s 이륙(40 m/s) → RALT 3 m/s 상승 → 70~100 s 3 m/s 강하 → 100 s 접지(시단 +600 m) → 2 m/s² 감속 → 120 s 정지
+// 착륙 활주 중 중심선 동쪽 5 m · 피치 25 s 부터 2 °/s · 대기속도(CAS) = GS × 1.1 · 연료 좌 100 + 우 150 kg
+const FL = (() => {
+  const gsF = x => x < 10 ? 0 : x < 30 ? 2 * (x - 10) : x < 100 ? 40 : x < 120 ? 40 - 2 * (x - 100) : 0;          // m/s
+  const sF = x => x < 10 ? 100 : x < 30 ? 100 + (x - 10) ** 2 : x < 70 ? 500 + 40 * (x - 30) : x < 100 ? 600 - 40 * (100 - x) : x < 120 ? 600 + 40 * (x - 100) - (x - 100) ** 2 : 1000;
+  const hF = x => x < 30 ? 0 : x < 60 ? 3 * (x - 30) : x < 70 ? 90 : x < 100 ? 3 * (100 - x) : 0;
+  const E5 = 5 / (111320 * Math.cos(LA * Math.PI / 180));
+  const g = grid(140, (t, v, N) => { for (const k of ['gs', 'lat', 'lon', 'radalt', 'wow_l', 'wow_r', 'brake', 'pitch', 'cas', 'fuel_l', 'fuel_r']) v[k] = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const x = t[i];
+      v.gs[i] = gsF(x) * 3.6; [v.lat[i], v.lon[i]] = at(sF(x)); if (x >= 100) v.lon[i] += E5; v.radalt[i] = hF(x);
+      v.wow_l[i] = v.wow_r[i] = x < 30 || x >= 100 ? 1 : 0; v.brake[i] = x >= 10 ? 1 : 0; v.pitch[i] = x < 25 ? 0 : x < 35 ? 2 * (x - 25) : 0;
+      v.cas[i] = v.gs[i] * 1.1; v.fuel_l[i] = 100; v.fuel_r[i] = 150; } });
+  const DISC = new Set(['wow_l', 'wow_r', 'brake']);
+  const S_ = Object.fromEntries(Object.keys(g.v).map(k => [k, sig(g.t, g.v[k], DISC.has(k) ? { kind: 'disc' } : {})]));
+  const cfg = Object.assign({}, cfg0, { wowGround: 1, tdRef: 'mainAny', wowGlitch: 0, debounce: 0.5, bounceWin: 3, bounceMinAir: 0, toRef: 'radalt', toHeight: 15.1, rollRef: 'brake', atoMode: '',
+    ldHeight: 15.1, sinkWin: 1, vrPitch: 3, apprWin: 3, acBaseW: 1000 });
+  return { g, D: { grid: g, sig: S_, cfg } };
+})();
+{
+  const { g, D } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0], T = i => +g.t[i].toFixed(2);
+  is('이륙 1 · 착륙 1', [ev.TO.length, ev.LD.length], [1, 1]);
+  is('이륙: 시작 브레이크 해제 10 s · 이륙 30 s · 이륙완료(RALT 15.1 m) 35.1 s', [TO.rollUsed, TO.pts.R.t, TO.pts.L.t, T(TO.C)], ['brake', 10, 30, 35.1], 1e-9);
+  is('이륙 지상활주 = ∫ 2(t−10) dt (10~30 s) = 400 m · 공중 = 40 m/s × 5.1 s = 204 m', [TO.rollGS, TO.airGS], [400, 204], 1e-6);
+  is('이륙 지점 시단 거리 500 m · 방향 +1 · 활주로 "시험 36/18"', [TO.pts.L.along, TO.dir, TO.rwy.label], [500, 1, '시험 36/18'], 1e-3);
+  is('착륙: 기준높이 통과 94.9 s · 접지 100 s · 강하율 3 m/s', [T(LD.A), LD.pts.D.t, LD.sink], [94.9, 100, 3], 1e-6);
+  is('착륙 활주 끝(GS ≤ 30 km/h) 115.9 s · 거리 40·15.9 − 15.9² = 383.19 m', [T(LD.E), LD.rollGS], [115.9, 383.19], 1e-6);
+  is('완전 정지(GS < 5 km/h 1 s) 119.4 s · 거리 40·19.4 − 19.4² = 399.64 m', [LD.stop.t, LD.stop.rollGS], [119.4, 399.64], 1e-6);
+  is('접지점 시단 600 m · 활주 중 최대 중심선 편차 5 m · 바운스 0', [LD.pts.D.along, Math.abs(LD.maxCross), LD.bounce.n], [600, 5, 0], 0.01);
+  is('지상/공중 상태: 0 s 지상 · 50 s 공중 · 130 s 지상', [ev.st[0], ev.st[500], ev.st[1300]], [1, 0, 1]);
+  const ev2 = X.computeEventsOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { wowGlitch: 0.5 }) }));
+  is('같은 자료 두 번 = 같은 결과 (전역 상태 없음)', [ev2.TO[0].rollGS, ev2.LD[0].rollGS], [400, 383.19], 1e-6);
+}
+
+section('limits.js 자세 · 한계 초과 (자료를 인자로)');
+{
+  const g = grid(60, (t, v, N) => { v.roll = new Float64Array(N); v.x = new Float64Array(N); for (let i = 0; i < N; i++) { v.roll[i] = i === 450 ? -7 : i === 470 ? 6 : 1; v.x[i] = t[i] >= 2 && t[i] < 3.5 ? 12 + (i === 25 ? 1 : 0) : t[i] >= 5 && t[i] < 5.5 ? 11 : 0; } });
+  const tt = new Float64Array([0, 60]), c2 = v => sig(tt, new Float64Array([v, v]));
+  const G = X.rwyGeomOf(RWY), e = { type: 'ld', pts: { D: { t: 50 } }, D: 500, A: 400, rwy: G, dir: 1 };
+  const D = { grid: g, sig: { hdg: c2(10), pitch: c2(3), roll: c2(1), gs_n: c2(100), gs_e: c2(0) }, cfg: Object.assign({}, cfg0, { hdgVar: 2 }) };
+  const a = X.evAttitudeOn(e, D);
+  is('기수 10 + 편차 2 = 12° · 항적(GS 북 100, 동 0) 0° · 크랩 12° · 활주로와 12°', [a.hdg, a.trk, a.crab, a.hdgRwy, a.trkRwy], [12, 0, 12, 12, 0], 1e-9);
+  is('접근(40~50 s) 최대 |롤| = −7° @ 45 s (부호 유지)', [a.maxRoll.v, a.maxRoll.t], [-7, 45], 1e-9);
+  const lon = s => LO + s / (111320 * Math.cos(LA * Math.PI / 180));
+  is('trackAtOn: GS 성분 없으면 위경도 ±1 s → 동쪽 이동 = 90°', X.trackAtOn({ grid: g, sig: { lat: c2(LA), lon: sig(tt, new Float64Array([lon(0), lon(600)])) }, cfg: cfg0 }, 30), 90, 1e-6);
+  is('gridAbsMaxOn: 범위가 거꾸로면 NaN', X.gridAbsMaxOn(g, 'roll', 10, 5).v, NaN);
+  const L = { key: 'x', lo: NaN, hi: 10, dur: 1, ph: 'all' }, r = X.excRunOn(L, g, null);
+  is('excRunOn: > 10 이 1.5 s (2~3.5 s, 최대 13) → 1건 · 0.5 s 짜리는 1 s 미만이라 뺌', [r.n, r.eps[0].t0, r.eps[0].t1, r.eps[0].peak, r.eps[0].side], [1, 2, 3.5, 13, 'hi'], 1e-9);
+  is('excRunOn: 공중만 보는데 내내 지상(st = 1) → 0건', X.excRunOn(Object.assign({}, L, { ph: 'air' }), g, new Int8Array(g.N).fill(1)).n, 0);
+  const P = X.excParse('gs, , 100, 1, 공중, 주의\n없는항목, 1, 2\n# 주석');
+  is('excParse: "gs,,100,1,공중,주의" → gs ≤ 100 · 1 s · 공중 · 주의 / 모르는 항목은 오류', [P.length, P[0].key, P[0].hi, P[0].dur, P[0].ph, P[0].lv, !!P[1].err], [2, 'gs', 100, 1, 'air', 'warn', true]);
+  const R = X.excResultOn({ grid: g, cfg: { excTable: 'roll, -5, 5, 0' }, st: null });
+  is('excResultOn: "roll, -5, 5" → 45 s −7° (아래) · 47 s 6° (위) 2건', [R.length, R[0].n, R[0].eps.map(x => x.side).join()], [1, 2, 'lo,hi']);
+}
+
+section('modea.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
+{
+  const { D } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0];
+  const rt = X.rotationTOn(TO, D);
+  is('VR 시점: 활주 자세 0° + 3° 를 넘는 곳 = 25 + 3/2 = 26.5 s', rt.t, 26.5, 1e-9);
+  const sT = X.evSpeedsOn(TO, D), sL = X.evSpeedsOn(LD, D), k = 3.6 * 1.1;
+  is('VR = 2·16.5 m/s × 3.96 = 130.68 · VLOF = V15m = 40 × 3.96 = 158.4 km/h (CAS)', [sT.src, sT.vr, sT.vlof, sT.v15], ['cas', 33 * k, 40 * k, 40 * k], 1e-6);
+  is('착륙: 기준높이 · 접근 최소 · 접지 = 158.4 km/h', [sL.vgate, sL.vapp, sL.vtd], [40 * k, 40 * k, 40 * k], 1e-6);
+  const dc = X.dirCtlOn(LD, D);
+  is('방향 조종: 접지 GS 144 → 50 % 72 km/h 는 110.1 s · 최대 편차 5 m', [dc.gs0, dc.gs50, +dc.t1.toFixed(2), dc.reached, Math.abs(dc.max)], [144, 72, 110.1, true, 5], 0.01);
+  const W = X.acWeightAtOn(D, 50);
+  is('중량 = 기준 1000 + 연료 좌 100 + 우 150 = 1250 kg', [W.w, W.parts.length], [1250, 2]);
+  const W2 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acBaseW: 0 }) }), 50);
+  is('기준중량 없으면 NaN · 이유 표시', [W2.w, W2.why], [NaN, '기준중량 입력 필요']);
 }
 
 section('전역 S · 화면 없이 돎');
