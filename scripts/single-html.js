@@ -14,7 +14,15 @@ html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
   if (!p.startsWith(ROOT + path.sep) || !/\.js$/.test(p)) throw new Error('알 수 없는 스크립트: ' + src);
   n++; return `<script>/* ${src} */\n${safe(fs.readFileSync(p, 'utf8'))}\n</script>`;
 });
+let nCss = 0;
+html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, href) => {         // 스타일 파일도 안에 (v0.53: style.css)
+  const p = path.join(ROOT, href);
+  if (!p.startsWith(ROOT + path.sep) || !/\.css$/.test(p)) throw new Error('알 수 없는 스타일: ' + href);
+  const css = fs.readFileSync(p, 'utf8'); if (/<\/style/i.test(css)) throw new Error('스타일 안에 </style: ' + href);
+  nCss++; return `<style>/* ${href} */\n${css}\n</style>`;
+});
 if (/<script[^>]*\ssrc=/i.test(html)) throw new Error('남은 외부 스크립트가 있습니다');
+if (/<link[^>]*rel="stylesheet"/i.test(html)) throw new Error('남은 외부 스타일이 있습니다');
 const lic = fs.readdirSync(path.join(ROOT, 'vendor')).filter(f => /LICENSE/i.test(f)).sort()
   .map(f => `==== vendor/${f} ====\n` + fs.readFileSync(path.join(ROOT, 'vendor', f), 'utf8')).join('\n');
 const end = html.lastIndexOf('</body>');                 // 마지막 </body> (스크립트 문자열 안의 </body> 말고)
@@ -22,4 +30,4 @@ if (end < 0) throw new Error('</body> 없음');
 html = html.slice(0, end) + `<script type="text/plain" id="third-party-licenses">\n${safe(lic)}\n</script>\n` + html.slice(end);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
-console.log(`단일 HTML: ${path.relative(process.cwd(), out)} (스크립트 ${n}개 포함, ${(html.length / 1048576).toFixed(1)} MB)`);
+console.log(`단일 HTML: ${path.relative(process.cwd(), out)} (스크립트 ${n}개 · 스타일 ${nCss}개 포함, ${(html.length / 1048576).toFixed(1)} MB)`);

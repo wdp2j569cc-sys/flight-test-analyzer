@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.52.0';
+const APP_VERSION = '0.53.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -128,8 +128,6 @@ const S = {
   tsSel: null, tsModeSel: null, tsRange: null,
 };
 
-function loadLS(k, d) { try { return JSON.parse(LS.getItem(k)) || d; } catch (e) { return d; } }
-function saveLS(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} }   // LS: vault.js (민감 항목은 암호화 보관)
 /* 잠금을 푼 뒤 저장된 설정을 다시 읽음 (처음 읽을 때는 잠겨 있어 기본값) */
 function loadState() {
   S.res = null;                                   // 열 분해능: 잠금 풀린 뒤 저장값에서 다시 읽음
@@ -137,8 +135,6 @@ function loadState() {
     panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null) });
 }
 function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.className = cls; if (cls === 'err') uxEv('err'); }
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function f(v, d = 1) { return (v === null || v === undefined || !isFinite(v)) ? '-' : Number(v).toFixed(d); }
 
 /* ---------- CSV ---------- */
 function splitQuoted(line, d) {
@@ -380,58 +376,6 @@ class Sha256 {
   }
 }
 
-/* ---------- 시간/숫자 ---------- */
-const NUM_RE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-/* 빠른 숫자: Number() 로 읽고, NUM_RE 와 다르게 받아들이는 것(빈칸·0x·0b·0o·Infinity·따옴표)은 NaN → 느린 길에서 다시 판단 */
-function fastNum(s) {
-  const x = +s;
-  if (Number.isNaN(x) || x === Infinity || x === -Infinity) return NaN;
-  let i = 0; while (i < s.length && s.charCodeAt(i) <= 32) i++;
-  if (i === s.length) return NaN;                                       // 빈칸뿐
-  const c = s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45 ? s.charCodeAt(i + 1) : s.charCodeAt(i), c2 = s.charCodeAt(i + (s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45 ? 2 : 1));
-  if (c === 48 && (c2 | 32) >= 98 && (c2 | 32) <= 120 && ((c2 | 32) === 98 || (c2 | 32) === 111 || (c2 | 32) === 120)) return NaN;   // 0b·0o·0x
-  return x;
-}
-/* HH:MM:SS(.s) 를 정규식 없이 (가장 흔한 시각 형식) — 다른 꼴이면 NaN */
-function clockSec(s) {
-  let i = 0, n = s.length; while (i < n && s.charCodeAt(i) <= 32) i++; while (n > i && s.charCodeAt(n - 1) <= 32) n--;
-  const hp = [0, 0, 0]; let k = 0, d = 0;
-  for (; i < n; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 48 && c <= 57) { hp[k] = hp[k] * 10 + c - 48; if (++d > 2) return NaN; }
-    else if (c === 58) { if (!d || k === 2) return NaN; k++; d = 0; }
-    else if ((c === 46 || c === 44) && k === 2 && d) { const fr = parseFloat('0.' + s.slice(i + 1, n)); if (Number.isNaN(fr) || !/^\d+$/.test(s.slice(i + 1, n))) return NaN; return hp[0] * 3600 + hp[1] * 60 + hp[2] + fr; }
-    else return NaN;
-  }
-  return k === 2 && d ? hp[0] * 3600 + hp[1] * 60 + hp[2] : NaN;
-}
-function parseTimeU(s, u) {
-  if (s === undefined) return NaN;
-  const x = fastNum(s); if (!Number.isNaN(x)) return x * u;
-  const c = clockSec(s); if (!Number.isNaN(c)) return c;
-  s = s.trim().replace(/"/g, '');
-  if (!s) return NaN;
-  if (NUM_RE.test(s)) return parseFloat(s) * u;
-  let m;
-  if ((m = s.match(/^(\d{1,3}):(\d{1,2}):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/)))   // DDD:HH:MM:SS(IRIG)
-    return ((+m[1]) * 24 + (+m[2])) * 3600 + (+m[3]) * 60 + parseFloat(m[4]);
-  if ((m = s.match(/^(\d{1,2}):(\d{1,2}):(\d{1,2}(?:[.,]\d+)?)$/)))
-    return (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3].replace(',', '.'));
-  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T]+(\d{1,2}):(\d{1,2}):(\d{1,2}(?:\.\d+)?)/)))
-    return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], 0) / 1000 + parseFloat(m[6]);
-  return NaN;
-}
-function parseTime(s) { return parseTimeU(s, S.cfg.tUnit); }
-function numU(s, commaDec) {
-  if (s === undefined) return NaN;
-  const x = fastNum(s); if (!Number.isNaN(x)) return x;
-  s = s.trim();
-  if (!s) return NaN;
-  if (s[0] === '"') s = s.replace(/"/g, '').trim();
-  if (commaDec && s.indexOf(',') > 0) s = s.replace(',', '.');           // 12,5 (유럽식 소수점, 구분자가 ; 나 탭일 때)
-  return NUM_RE.test(s) ? parseFloat(s) : NaN;
-}
-const num = numU;
 
 /* ---------- 한 파일 안 시간 열 맞춤 ----------
  * 신호마다 다른 시간 열을 쓰면(예: GPS_TIME = GPS 주 초·ms, TIME = 시각) 기본 시간 열 기준으로 바꿈.
@@ -621,40 +565,6 @@ function fillTrack() {
   }
   if (st.dr + st.hermite) S.posFill = st;
 }
-/* 위경도 지점 값: 위치를 채웠으면 공통 시간축 값(그린 궤적 위), 아니면 원본 */
-function posAt(key, t) {
-  const g = S.grid, x = g ? (t - g.t[0]) / g.dt : NaN, k = Math.floor(x);
-  if (!(k >= 0 && k < g.N - 1)) return NaN;
-  const A = g.v[key]; return A[k] + (A[k + 1] - A[k]) * (x - k);
-}
-/* ---------- 거리 ---------- */
-function hav(la1, lo1, la2, lo2) {
-  const R = 6371008.8, r = Math.PI / 180;
-  const a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
-/* GS 적분 (m). gsBridge 초 이하의 공백(GPS 끊김 등)은 앞뒤 값을 직선으로 이어 적분하고, 이은 시간을 gsGap(a, b) 로 알려 줌 */
-function gsWalk(a, b, each) {
-  const gs = S.grid.v.gs, dt = S.grid.dt, mx = Math.round((+S.cfg.gsBridge || 0) / dt);
-  let prev = -1, filled = 0, lost = 0;
-  for (let i = a; i <= b; i++) {
-    if (!isFinite(gs[i])) continue;
-    if (prev >= 0) {
-      const n = i - prev;
-      if (n === 1 || n <= mx) { each && each(prev, i, (gs[prev] + gs[i]) / 2 / 3.6 * dt * n); if (n > 1) filled += (n - 1) * dt; }
-      else { lost += (n - 1) * dt; each && each(prev, i, 0); }
-    } else if (i > a) lost += (i - a) * dt;
-    prev = i;
-  }
-  if (prev < 0) return { filled: 0, lost: (b - a) * dt, none: true };
-  if (prev < b) lost += (b - prev) * dt;
-  return { filled, lost };
-}
-function distGS(a, b) {
-  if (!S.grid.v.gs || a < 0 || b < 0) return NaN;
-  let d = 0; const r = gsWalk(a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;
-}
-function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
 /* 속도 단위 자동 확인: 이름에 단위가 없어 기본 단위로 읽은 GS(또는 북·동 성분)를 위경도 이동 속도와 비교.
  * 중앙값 비가 1 에서 20 % 넘게 벗어나고 다른 단위(km/h·kt·m/s·mph)와 15 % 안으로 맞으면 그 단위를 고름 */
 function speedUnitFix() {
@@ -677,121 +587,6 @@ function speedUnitFix() {
   const [to, fu] = Object.entries(UNITS.speed.list).map(([u, c]) => [u, c[0]]).sort((a, b) => Math.abs(Math.log(a[1] / target)) - Math.abs(Math.log(b[1] / target)))[0];
   if (to === from || Math.abs(fu / target - 1) > 0.15) return { keys, from, to: null, r };
   return { keys, from, to, r };
-}
-function distGeo(a, b) {       // 위경도 직선거리 (m)
-  const { lat, lon } = S.grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;
-  return hav(lat[a], lon[a], lat[b], lon[b]);
-}
-function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
-  const gs = S.grid.v.gs, out = new Float64Array(b - a + 1);
-  if (!gs) return out.fill(NaN);
-  let acc = 0, last = a;
-  gsWalk(a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = k <= i ? acc : acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
-  for (let k = last + 1; k <= b; k++) out[k - a] = acc;
-  return out;
-}
-
-/* ---------- 활주로 ---------- */
-function rwyGeomOf(r) {
-  const a = [r.lat1, r.lon1, r.lat2, r.lon2].map(parseFloat);
-  if (!a.every(isFinite)) return null;
-  const [la1, lo1, la2, lo2] = a, ky = 111320, kx = 111320 * Math.cos(la1 * Math.PI / 180);
-  const en = (la, lo) => [(lo - lo1) * kx, (la - la1) * ky];
-  const p2 = en(la2, lo2), len = Math.hypot(p2[0], p2[1]);
-  if (len < 10) return null;
-  const u = [p2[0] / len, p2[1] / len];
-  const hdg = (Math.atan2(u[0], u[1]) * 180 / Math.PI + 360) % 360;
-  const nm = h => String(Math.round(h / 10) % 36 || 36).padStart(2, '0');
-  const n1 = r.n1 || nm(hdg), n2 = r.n2 || nm((hdg + 180) % 360);
-  const ev = parseFloat(r.elev);
-  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, elev: isFinite(ev) ? ev : NaN, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
-}
-function allRunways() { return (S.cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
-/* 등록한 활주로가 없을 때: 이착륙 지상활주 경로(위경도)로 활주로를 추정 (그림 표시용, 판정에는 안 씀)
- * 활주 구간들을 4 km 안끼리 묶고, 주성분 방향의 직선 + 활주 범위 앞뒤 100 m */
-function estRunways() {
-  const ev = S.ev, V = S.grid && S.grid.v; if (!ev || !V || !V.lat || !V.lon) return [];
-  if (ev._estRwy) return ev._estRwy;
-  const rolls = [...ev.TO.map(e => [e.R, e.L]), ...ev.LD.map(e => [e.D, e.E])].filter(([a, b]) => b > a);
-  const cl = [];
-  for (const [a, b] of rolls) {
-    const st = Math.max(1, Math.floor((b - a) / 400)), P = [];
-    for (let i = a; i <= b; i += st) if (isFinite(V.lat[i]) && isFinite(V.lon[i])) P.push([V.lat[i], V.lon[i]]);
-    if (P.length < 5) continue;
-    const m = P[P.length >> 1], c = cl.find(x => hav(x.c[0], x.c[1], m[0], m[1]) < 4000);
-    if (c) c.P.push(...P); else cl.push({ c: m, P: P.slice() });
-  }
-  const out = [];
-  for (const { P } of cl) {
-    const la0 = P.reduce((s, p) => s + p[0], 0) / P.length, lo0 = P.reduce((s, p) => s + p[1], 0) / P.length, kx = 111320 * Math.cos(la0 * Math.PI / 180), ky = 111320;
-    const X = P.map(p => [(p[1] - lo0) * kx, (p[0] - la0) * ky]);
-    let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of X) { sxx += x * x; syy += y * y; sxy += x * y; }
-    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), u = [Math.cos(th), Math.sin(th)];
-    const al = X.map(([x, y]) => x * u[0] + y * u[1]), a0 = al.reduce((m, x) => x < m ? x : m, Infinity) - 100, a1 = al.reduce((m, x) => x > m ? x : m, -Infinity) + 100;
-    if (a1 - a0 < 350) continue;
-    const pt = a => [la0 + a * u[1] / ky, lo0 + a * u[0] / kx];
-    const [p1, p2] = [pt(a0), pt(a1)];
-    out.push({ name: '추정', lat1: p1[0], lon1: p1[1], lat2: p2[0], lon2: p2[1], n1: '', n2: '' });
-  }
-  return (ev._estRwy = out);
-}
-/* 그림에 그릴 활주로: 등록한 것, 없으면(설정이 켜져 있으면) 추정한 것 */
-function shownRunways() {
-  const A = allRunways(); if (A.length || !S.cfg.rwyAuto) return A;
-  return estRunways().map(r => { const G = rwyGeomOf(r); if (G) { G.est = true; G.label = `${G.n1}/${G.n2} (추정)`; } return G; }).filter(Boolean);
-}
-/* 이벤트 위치에서 가장 가까운 활주로 (중심선에서 300 m 이내, 활주로 앞뒤 1 km 이내) */
-function pickRunwayAt(lat, lon) {
-  let best = null, bx = 300;
-  for (const G of allRunways()) {
-    const p = rwyPos(G, lat, lon, 1);
-    if (!isFinite(p.along) || p.along < -1000 || p.along > G.len + 1000) continue;
-    if (Math.abs(p.cross) < bx) { bx = Math.abs(p.cross); best = G; }
-  }
-  return best;
-}
-/* dir +1: 1번 끝 → 2번 끝 방향으로 사용, -1: 반대. along = 사용 시단에서 진행방향 거리, cross = 중심선 편차(진행방향 오른쪽 +) */
-function rwyPos(G, lat, lon, dir) {
-  if (!G || !isFinite(lat) || !isFinite(lon)) return { along: NaN, cross: NaN };
-  const p = G.en(lat, lon), a = p[0] * G.u[0] + p[1] * G.u[1], x = p[0] * G.u[1] - p[1] * G.u[0];
-  return dir > 0 ? { along: a, cross: x } : { along: G.len - a, cross: -x };
-}
-function rwyDir(G, i0, i1) {
-  const { lat, lon } = S.grid.v;
-  if (!G || !lat || !lon || i0 < 0 || i1 < 0) return 1;
-  const N = S.grid.N, w = Math.round(10 / S.grid.dt);
-  const near = (i, d) => { for (let k = 0; k <= w; k++) { const j = i + d * k; if (j >= 0 && j < N && isFinite(lat[j]) && isFinite(lon[j])) return j; } return -1; };
-  if (i1 <= i0) i1 = Math.min(N - 1, i0 + Math.round(3 / S.grid.dt));
-  const p = near(i0, -1) >= 0 ? near(i0, -1) : near(i0, 1), q = near(i1, 1) >= 0 ? near(i1, 1) : near(i1, -1);
-  if (p < 0 || q < 0 || p === q) return 1;
-  const a = rwyPos(G, lat[p], lon[p], 1).along, b = rwyPos(G, lat[q], lon[q], 1).along;
-  return isFinite(a) && isFinite(b) && b < a ? -1 : 1;
-}
-
-/* 원본 샘플 값(연속값=선형보간, 상태값=직전값) */
-function sigAt(key, t) {
-  const s = S.sig[key]; if (!s || !s.n || !isFinite(t)) return NaN;
-  if (S.posFill && S.posFill.grid === S.grid && (key === 'lat' || key === 'lon')) { const p = posAt(key, t); if (isFinite(p)) return p; }
-  const j = lowerBound(s.t, t);
-  if (j < s.n && s.t[j] === t) return s.v[j];
-  if (s.kind === 'disc') return j > 0 ? s.v[j - 1] : NaN;
-  if (j === 0 || j >= s.n) return NaN;
-  const t0 = s.t[j - 1], t1 = s.t[j], gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s.mdt || 0), 2 * (S.grid ? S.grid.dt : 0.1));
-  if (t1 - t0 > gap && !(s.deduped && s.v[j - 1] === s.v[j])) return NaN;
-  return s.v[j - 1] + (s.v[j] - s.v[j - 1]) * (t - t0) / (t1 - t0);
-}
-/* 원본 샘플에서 상태가 isNew 로 바뀐 시각들 (바뀐 뒤 첫 샘플 시각) */
-function rawEdges(key, t0, t1, isNew) {
-  const s = S.sig[key], out = []; if (!s) return out;
-  for (let j = Math.max(1, lowerBound(s.t, t0)); j < s.n && s.t[j] <= t1; j++) if (isNew(s.v[j]) && !isNew(s.v[j - 1])) out.push(s.t[j]);
-  return out;
-}
-
-/* 지상 레이더고도: GS 가 느릴 때(<15 kt 정도) RA 의 하위 5 % 값, 0~3 m 범위만 인정 */
-function raGround(ra, gs) {
-  const x = []; for (let i = 0; i < ra.length; i += Math.max(1, ra.length >> 16)) if (isFinite(ra[i]) && (!gs || (isFinite(gs[i]) && gs[i] < 8))) x.push(ra[i]);
-  if (x.length < 10) return 0; x.sort((a, b) => a - b); const p = x[Math.floor(x.length * 0.05)];
-  return p > 0 && p < 3 ? p : 0;
 }
 /* ---------- 이착륙 ---------- */
 const WHEELS = [['wow_n', '전륜'], ['wow_l', '좌 주륜'], ['wow_r', '우 주륜']];
@@ -978,25 +773,6 @@ function computeEvents() {
 function sinkTag(v) {
   const c = S.cfg; if (!isFinite(v)) return '';
   return v >= sinkLim() ? ' <b style="color:var(--bad)">경고</b>' : v >= c.sinkCaution ? ' <b style="color:var(--warn,#ff9500)">주의</b>' : '';
-}
-/* ---------- 이름표: 줄마다 "값 이름" ----------
- * 값 = 10진 · 0x16진 · 000 같은 2진 글자. 자료에 어떤 꼴로 기록됐는지 몰라도 이름이 붙도록 그 값이 될 수 있는 숫자를 모두 등록
- * (0x20 → 32, 그리고 기록이 "20" 이면 20 / 010 → 2, 그리고 기록이 "010" 이면 10). 앞 줄이 우선 */
-function enumKeys(tok) {
-  if (/^0x[0-9a-f]+$/i.test(tok)) { const ks = [parseInt(tok, 16)]; if (/^0x[0-9]+$/i.test(tok)) ks.push(parseInt(tok.slice(2), 10)); return ks; }
-  if (/^[01]{2,}$/.test(tok)) return [parseInt(tok, 2), parseInt(tok, 10)];
-  return NUM_RE.test(tok) ? [parseFloat(tok)] : [];
-}
-const ENUM_CACHE = new Map();
-function enumTable(txt) {
-  txt = String(txt || ''); if (ENUM_CACHE.has(txt)) return ENUM_CACHE.get(txt);
-  const m = {};
-  for (const line of txt.split(/\r?\n|;/)) {
-    const mm = line.trim().match(/^([^\s=:,]+)\s*[=:,]?\s*(.+)$/); if (!mm) continue;
-    for (const k of enumKeys(mm[1])) if (!(k in m)) m[k] = mm[2].replace(/[<>&"]/g, '').trim();   // 이름은 HTML·그래프 눈금에 들어가므로 태그 문자 제거
-  }
-  if (ENUM_CACHE.size > 20) ENUM_CACHE.clear();
-  ENUM_CACHE.set(txt, m); return m;
 }
 
 /* ---------- 조종방식 ---------- */
@@ -1202,7 +978,6 @@ function guessMapping(fresh = false) {
   S.val2 = {}; for (const [k, h] of Object.entries(saved.mapv || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.val2[k] = r; }
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
 }
-function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
 function renderFiles() {
   renderFlow();
   $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
@@ -1517,7 +1292,6 @@ function renderQuality() {
 }
 
 /* ---------- 보고서: 분석 정보·품질·비행시간·이착륙 결과·조종방식 시간표·그림을 한 페이지로 (인쇄 → PDF) ---------- */
-const sleep = ms => new Promise(r => { setTimeout(r, ms); });
 async function snapPlot(id, w = 1000, h, inch = REPORT_IN) {
   const d = $(id); if (!d || !d.data || d.dataset.note) return null;
   return presImage(d, w, h || d._fullLayout?.height || 500, { placeIn: inch, keepTitle: true, scale: 1.5 });     // 글자 = 설정 pt (A4 본문 폭 기준)
@@ -1633,7 +1407,6 @@ function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/
   try { const A = acWind(e); return { from: A.W.aName, to: A.W.bName, i0: A.W.a, i1: A.W.b, t0: r(A.ta), t1: r(A.tb), found50ft: A.W.ok, heading: r(A.hd), headSrc: A.headSrc, crossSrc: A.crossSrc,
     head: r(A.head && A.head.mean), cross: r(A.cross && A.cross.mean), gust: r(A.cross && A.cross.gust), maxTail: r(A.head && A.head.min < 0 ? A.head.min : NaN), gustSec: S.cfg.gustSec }; } catch (x) { return null; }
 }
-function fmtClock(t) { return isFinite(t) ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
 /* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */
 function fieldConv(fd, r) {
   let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
@@ -1864,18 +1637,6 @@ function fromTx(x) {
   if (typeof x !== 'number') { let s = String(x).replace(' ', 'T'); if (s.length <= 10) s += 'T00:00:00'; ms = Date.parse(s + 'Z') - TX0; }
   return S.cfg.timeDisp === 'clock' ? ms / 1000 - S.cfg.tOffset : ms / 1000 + S.t0;
 }
-function hms(x, d = 2) {
-  if (!isFinite(x)) return '-';
-  const neg = x < 0; x = Math.abs(x);
-  const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x % 60;
-  return `${neg ? '-' : ''}${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
-}
-function fmtT(t) {
-  if (!isFinite(t)) return '-';
-  if (S.cfg.timeDisp === 'clock') return hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400);
-  if (S.cfg.timeDisp === 'hms') return '+' + hms(t - S.t0);
-  return f(t - S.t0, 2) + ' s';
-}
 function timeAxis(range) {
   const a = S.cfg.timeDisp === 'elapsed'
     ? { type: 'linear', title: { text: '경과시간 (s)' }, hoverformat: '.2f' }
@@ -1883,7 +1644,6 @@ function timeAxis(range) {
   if (range) a.range = range.map(tx);
   return a;
 }
-function lowerBound(T, x) { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] < x) lo = m + 1; else hi = m; } return lo; }
 function modeAtTimes(T) {        // 각 시각의 조종방식(직전값)
   const ms = S.sig.mode, out = new Float64Array(T.length).fill(NaN);
   if (!ms) return out;
@@ -2657,7 +2417,6 @@ function ptHover(i) {
   const g = S.grid, V = g.v, alt = V.alt_msl || V.alt_wgs;
   return `${fmtT(g.t[i])}<br>위도 ${f(V.lat?.[i], 6)} 경도 ${f(V.lon?.[i], 6)}<br>고도 ${f(alt?.[i], 1)} m · RA ${f(V.radalt?.[i], 1)} m<br>GS ${f(V.gs?.[i], 1)} · EAS ${f(V.eas?.[i], 1)} km/h<br><b>${esc(modeName(V.mode?.[i]))}</b> · ${PHASES[S.ev.ph[i]][1]}`;
 }
-function stepIdx(a, b, max) { const st = Math.max(1, Math.ceil((b - a + 1) / max)), idx = []; for (let i = a; i <= b; i += st) idx.push(i); return idx; }
 function trackTraces(a, b, colorBy, step = 1) {
   const V = S.grid.v;
   if (!V.lat || !V.lon) return [];
@@ -3352,7 +3111,6 @@ function renderModes() {
     yaxis2: { domain: [0.72, 1], title: { text: alt ? S.sig[alt].label + ' [m]' : '' }, fixedrange: true },
   });
 }
-function fmtDur(s) { if (!isFinite(s)) return '-'; s = Math.round(s * 10) / 10; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}시간 ${m}분 ${f(x, 0)}초` : m ? `${m}분 ${f(x, 1)}초` : `${f(x, 1)}초`; }
 /* ---------- 비행시간 · 조종방식 사용 시간표 ---------- */
 /* 비행 = 이륙(모든 바퀴 공중) ~ 접지. 시각은 원본 WOW 샘플 기준 */
 function flightList() {
@@ -3835,14 +3593,11 @@ function showTab(t, again) {
 }
 
 /* ---------- 내보내기 ---------- */
-const safeName = n => String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150);
 function download(name, text, type = 'text/csv') {
   saveBlob(name, new Blob([type === 'text/csv' ? '\uFEFF' + text : text], { type: type + ';charset=utf-8' }));      // 저장 위치 묻기 창이 떠도 실패하지 않게 (pptx.js saveBlob)
   uxEv('exp');
 }
 const base = () => (S.files[0]?.name || 'data').replace(/\.[^.]+$/, '');
-const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !isFinite(+s)) s = "'" + s;     // Excel 수식으로 읽히지 않게
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const gridHead = k => S.sig[k].label + (S.sig[k].unit ? `[${S.sig[k].unit}]` : '');   // 공통 시간축 CSV 열 이름 (분석 기록 grid.columns 와 같음)
 function exportGrid() {
   const g = S.grid, keys = Object.keys(g.v);
