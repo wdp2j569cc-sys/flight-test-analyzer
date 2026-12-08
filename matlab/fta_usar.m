@@ -97,4 +97,3 @@ end
 function v = num(x)
 if isempty(x) || ~isnumeric(x), v = NaN; else, v = double(x); end
 end
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

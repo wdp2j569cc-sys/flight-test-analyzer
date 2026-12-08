@@ -129,3 +129,17 @@ fta_read ─→ fta_read_grid · fta_receive · fta_readtext
 - **`+fta` 패키지로 바꾸기** (`fta.read(…)`) — 사용자 스크립트 · README · 예제의 호출이 다 바뀜. `private/` 로 같은 정리 효과를 얻음.
 - **MATLAB 이 이착륙 지점을 직접 찾게 하기** — 정본이 둘이 되어 '어느 쪽이 맞나' 문제가 생김. 지점 찾기 확인은 HTML 단위 시험(`tests/unit`)이 맡음.
 - **`fta_selftest` 를 MATLAB Unit Test 틀(`matlab.unittest`)로 옮기기** — Octave 에서 안 돌아 CI 가 깨짐. 파일을 항목별로 나누는 정도만.
+
+## 12. 진행 (MATLAB)
+
+| 단계 | 한 일 (v0.60.0) | 결과 |
+|---|---|---|
+| **M1** | `matlab/private/` 에 `iff` · `fstr` · `fnum` · `cfgv` · `cfg_default` · `vdoverall` · `evheight` · `nmovmean` · `cderiv` · `nrows` (+ M6 에서 `pmTxt` · `unitTxt` · `numTxt` · `clk`). 파일마다 있던 복사본을 지움 | 복사본 25곳 → 1곳. 그림 · 재계산 결과를 바꾸기 전후로 덤프해 비교 — 같음 |
+| **M2** | `scripts/matlab-defaults.js` 가 `cfg.js` `DEF_CFG` (124개) → `matlab/fta_defaults.json`. `cfgv(c, k)` 는 기록에 없는 키를 이 표에서. 단위 시험이 'JSON = DEF_CFG' 를 확인 | `gsBridge` 기본값 0 · 1 · 10 어긋남 없어짐. selftest: 기록에서 `gsBridge` 를 지워도 결과 같음 |
+| **M3** | `matlab/fta_contract.json`: MATLAB 이 이름으로 읽는 기록 필드 · 판정 항목. 회귀(사례 10 · 56 · 중량)가 `analysisRecord()` 에, 단위 시험이 HTML 판정 줄 코드에, selftest 가 예제 기록 3개에 그 이름이 다 있는지 봄 | HTML 쪽 이름이 바뀌면 시험이 알려 줌 |
+| **M4** | `fta_speeds.m`: VR(HTML `rotationTOn` 과 같은 규칙, 행 사이 보간) · VLOF · V15m · 가속도 / 접지 속도 · 감속도. 그림 · `fta_recompute` · `fta_compare`(VR · VLOF · V15m 줄, v0.43 전 기록은 kt → km/h) 가 씀 | `fta_draw_graph` 698 → 654줄. v0.44 기록 VR 133.2 · VLOF 144 · V15m 144 km/h = HTML, 손 계산 VR 1곳 |
+| **M5** | `fta_usar2.m` + Python `tests/usar2_check.py`: 이륙 포기 · 복행 · 퍼포이징 · 지상 루프 · 판정을 따로 다시 계산. 예제 `usar2_case.json` · `usar2_grid.csv` 는 `tests/make_usar2.js` 가 HTML `usar2.js` 로 만듦 (단위 시험 · CI 가 '지금 HTML 과 같은지' 확인) | 값 83개 세 구현 모두 같음. 활주로 위치가 필요한 값(남은 활주로 · 중심선 편차)은 빠짐 |
+| **M6** | `fta_verdict_table.m`: 이착륙 성능 · 판정 표 (`vdRow` · `findVerdict` · `rollRef` 옮김) | `fta_app` 519 → 431줄, 창 없이 표 시험 (selftest 2곳) |
+
+selftest 119 → 125 항목, 단위 시험 61 → 63 항목.
+

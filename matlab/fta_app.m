@@ -250,7 +250,7 @@ setappdata(fig, 'C', C);
 
 % 위 막대: 시험 정보
 ti = D.testInfo;
-s = sprintf('시험 %s  ·  %s  ·  %s  ·  %s  ·  목적: %s\n%s  ·  HTML v%s  ·  %s', g(ti, 'no'), g(ti, 'date'), g(ti, 'ac'), g(ti, 'site'), g(ti, 'purpose'), ...
+s = sprintf('시험 %s  ·  %s  ·  %s  ·  %s  ·  목적: %s\n%s  ·  HTML v%s  ·  %s', fstr(ti, 'no'), fstr(ti, 'date'), fstr(ti, 'ac'), fstr(ti, 'site'), fstr(ti, 'purpose'), ...
   shortName(D.file), D.appVersion, iff(isempty(D.grid), '공통 시간축 CSV 없음 (표만 보임)', sprintf('공통 시간축 %d Hz · %d 행', D.grid.hz, D.grid.N)));
 set(U.info, 'String', s);
 
@@ -263,10 +263,10 @@ setappdata(fig, 'EV', EV);
 if isempty(EV), set(U.list, 'String', {'(이착륙 없음)'}, 'Value', 1); else, set(U.list, 'String', EV(:, 4), 'Value', 1); end
 
 % 종합 판정
-[ov, n] = overall(D.verdict);
+[ov, n] = vdoverall(D.verdict);
 set(U.overall, 'String', ['종합 판정: ' ov], 'BackgroundColor', vdColor(ov), 'ForegroundColor', iff(strcmp(ov, '기준 없음'), [0 0 0], [1 1 1]));
 set(U.counts, 'String', sprintf('부적합 %d\n판정 보류 %d\n주의 %d\n적합 %d\n\n판정 규칙: %s', n(1), n(2), n(3), n(4), ...
-  iff(strcmp(cfg(D.cfg, 'accRule', 'guard'), 'simple'), '측정값만 비교', '불확도(95 %) 고려')));
+  iff(strcmp(cfgv(D.cfg, 'accRule'), 'simple'), '측정값만 비교', '불확도(95 %) 고려')));
 
 % 판정 요약 표
 V = D.verdict; T = cell(numel(V), 7);
@@ -303,37 +303,7 @@ set(U.list, 'Value', n);
 ty = EV{n, 1}; j = EV{n, 2};
 if strcmp(ty, 'to'), e = D.takeoffs(j); nm = sprintf('이륙 #%d', e.k); else, e = D.landings(j); nm = sprintf('착륙 #%d', e.k); end
 set(U.perfTitle, 'String', sprintf('%s 성능   (%s)', nm, rwy(e)));
-vd = @(prefix) findVerdict(D, nm, prefix);
-R = {};
-if strcmp(ty, 'to')
-  gsL = e.liftoff.gs;
-  R(end + 1, :) = {'이륙시작 기준', sprintf('%s  (%s)', rollRef(e.rollStartBy, D.cfg), clk(e.rollStart)), vd('이륙시작 기준')};
-  R(end + 1, :) = {'이륙 시각', clk(e.liftoff), ''};
-  R(end + 1, :) = {'지상활주 거리 (GS 적분)', pmTxt(e.rollGS, e.rollU, 'm', 1), vd('지상활주 거리')};
-  R(end + 1, :) = {'지상활주 시간', pmTxt(e.rollTime, e.tU, 's', 2), ''};
-  R(end + 1, :) = {'이륙 완료까지 거리', unitTxt(e.totalGS, 'm', 1), ''};
-  R(end + 1, :) = {'이륙 대지속도 (GS)', unitTxt(gsL, 'km/h', 1), ''};
-  R(end + 1, :) = {'이륙 대기속도 (EAS)', unitTxt(e.liftoff.eas, 'km/h', 1), ''};
-  R(end + 1, :) = {'평균 가속도 (이륙 GS / 시간)', unitTxt((gsL - e.rollStart.gs) / 3.6 / e.rollTime, 'm/s²', 2), ''};
-  R(end + 1, :) = {'이륙 지점 (시단 거리 / 편차)', sprintf('%s / %s m', numTxt(e.liftoff.along, 1), numTxt(e.liftoff.cross, 1)), ''};
-  R = vdRow(R, D, nm, '최대 중심선 편차', '지상활주 중 최대 중심선 편차');
-  R = vdRow(R, D, nm, '최대 측풍 (AC 25-7D 구간, 돌풍 포함)', {'최대 측풍', '지상활주 중 최대 측풍'});
-  if ~isempty(C), R(end + 1, :) = {'MATLAB 재계산 지상활주', unitTxt(C.takeoffs(j).rollGS, 'm', 2), C.takeoffs(j).verdict}; end
-else
-  R(end + 1, :) = {'접지 시각', clk(e.touchdown), ''};
-  R(end + 1, :) = {'접지 강하율', pmTxt(e.sink, e.sinkU, 'm/s', 2), vd('접지 강하율')};
-  R(end + 1, :) = {'접지 대지속도 (GS)', unitTxt(e.touchdown.gs, 'km/h', 1), ''};
-  R(end + 1, :) = {'접지 대기속도 (EAS)', unitTxt(e.touchdown.eas, 'km/h', 1), ''};
-  R(end + 1, :) = {'접지점 (시단 거리 / 편차)', sprintf('%s / %s m', numTxt(e.touchdown.along, 1), numTxt(e.touchdown.cross, 1)), vd('접지점')};
-  R(end + 1, :) = {'바운스', sprintf('%d 회', e.bounces), vd('바운스')};
-  R(end + 1, :) = {'착륙 지상활주 거리', pmTxt(e.rollGS, e.rollU, 'm', 1), vd('착륙 지상활주 거리')};
-  R(end + 1, :) = {'착륙 지상활주 시간', pmTxt(e.rollTime, e.tU, 's', 2), ''};
-  R(end + 1, :) = {'평균 감속도', unitTxt((e.touchdown.gs - e.rollEnd.gs) / 3.6 / e.rollTime, 'm/s²', 2), ''};
-  R(end + 1, :) = {'활주 끝까지 기록됨', iff(isequal(e.rollEnded, true) || isequal(e.rollEnded, 1), '예', '아니오 (자료 끝에서 끊김)'), ''};
-  R = vdRow(R, D, nm, '최대 중심선 편차', '지상활주 중 최대 중심선 편차');
-  R = vdRow(R, D, nm, '최대 측풍 (AC 25-7D 구간, 돌풍 포함)', {'최대 측풍', '지상활주 중 최대 측풍'});
-  if ~isempty(C), R(end + 1, :) = {'MATLAB 재계산 강하율', unitTxt(C.landings(j).sink, 'm/s', 3), C.landings(j).sinkVerdict}; end
-end
+R = fta_verdict_table(D, ty, j, C);
 for q = 1:size(R, 1), R{q, 3} = mark(R{q, 3}); end
 set(U.perfTable, 'Data', R);
 fta_draw_event(U.ax, D, ty, j);
@@ -429,33 +399,6 @@ s = struct('tab', getappdata(fig, 'tab'), 'events', {get(U.list, 'String')}, 'ov
 end
 
 % --- 도움 함수 ---------------------------------------------------------------
-function R = vdRow(R, D, ev, label, item)
-% 성능 표에 값이 없는 판정 항목(중심선 편차·측풍)은 판정 요약의 측정값·기준을 그대로
-[v, val] = findVerdict(D, ev, item);
-if isempty(v), return; end
-R(end + 1, :) = {label, val, v};
-end
-
-function [v, val] = findVerdict(D, ev, prefix)
-% prefix: 글자 또는 글자 셀 (버전마다 항목 이름이 다름: v0.35 '최대 측풍 (AC 25-7D …)', 예전 '지상활주 중 최대 측풍')
-v = ''; val = ''; if ischar(prefix), prefix = {prefix}; end
-for q = 1:numel(D.verdict)
-  r = D.verdict(q);
-  if strcmp(r.ev, ev) && any(cellfun(@(p) strncmp(r.item, p, numel(p)), prefix))
-    v = r.verdict;
-    if ischar(r.value), val = [r.value ' ' r.unit]; elseif ~isempty(r.value) && isfinite(r.value), val = strtrim(sprintf('%g %s  (기준 %s)', r.value, r.unit, r.limit)); end
-    return;
-  end
-end
-end
-
-function [o, n] = overall(V)
-ord = {'부적합', '판정 보류', '주의', '적합'};
-n = zeros(1, 4);
-for q = 1:4, n(q) = sum(strcmp({V.verdict}, ord{q})); end
-k = find(n, 1);
-if isempty(k), o = '기준 없음'; else, o = ord{k}; end
-end
 
 function c = vdColor(v)
 switch v
@@ -477,43 +420,12 @@ switch v
 end
 end
 
-function s = pmTxt(v, u, unit, d)
-if ~isfinite(v), s = '-'; return; end
-if isfinite(u) && u > 0, s = sprintf(['%.' num2str(d) 'f ± %.' num2str(d) 'f %s'], v, u, unit);
-else, s = sprintf(['%.' num2str(d) 'f %s'], v, unit);
-end
-end
-
-function s = unitTxt(v, unit, d)
-if ~isfinite(v), s = '-'; else, s = sprintf(['%.' num2str(d) 'f %s'], v, unit); end
-end
-
-function s = numTxt(v, d)
-if nargin < 2, d = 1; end
-if isempty(v) || ~isnumeric(v) || ~isfinite(v), s = ''; else, s = sprintf(['%.' num2str(d) 'f'], v); end
-end
-
 function s = valTxt(v)
 if ischar(v), s = v; elseif isempty(v) || ~isfinite(v), s = '-'; else, s = sprintf('%g', v); end
-end
-
-function s = clk(p)
-if isstruct(p) && ischar(p.clock) && ~isempty(p.clock), s = p.clock; elseif isstruct(p) && isfinite(p.t), s = sprintf('%.2f s', p.t); else, s = '-'; end
 end
 
 function s = rwy(e)
 if ischar(e.runway) && ~isempty(e.runway), s = ['활주로 ' e.runway]; else, s = '활주로 정보 없음'; end
 end
 
-function s = rollRef(v, c)
-switch v
-  case 'brake', s = '브레이크 해제';
-  case 'mode', s = '자동이륙 방식 진입';
-  case 'gs', s = sprintf('GS > %g km/h', cfg(c, 'rollGs', 30));
-  otherwise, s = '찾지 못함 (이륙 시점)';
-end
-end
 function s = shortName(f), [~, n, x] = fileparts(f); s = [n x]; end
-function v = g(s, f), if isstruct(s) && isfield(s, f) && ischar(s.(f)), v = s.(f); else, v = ''; end, end
-function v = cfg(c, k, d), if isstruct(c) && isfield(c, k) && ~isempty(c.(k)), v = c.(k); else, v = d; end, end
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

@@ -27,8 +27,8 @@ for f = 1:numel(L)
     continue;
   end
   files{end + 1} = fn; %#ok<AGROW>
-  ti = D.testInfo; ov = overall(D.verdict);
-  base = struct('file', L(f).name, 'testNo', g(ti, 'no'), 'date', g(ti, 'date'), 'aircraft', g(ti, 'ac'), 'site', g(ti, 'site'), 'sinkLim', fta_sink_limit(D.cfg), 'sinkCau', cfgNum(D.cfg, 'sinkCaution', 1.83));
+  ti = D.testInfo; ov = vdoverall(D.verdict);
+  base = struct('file', L(f).name, 'testNo', fstr(ti, 'no'), 'date', fstr(ti, 'date'), 'aircraft', fstr(ti, 'ac'), 'site', fstr(ti, 'site'), 'sinkLim', fta_sink_limit(D.cfg), 'sinkCau', cfgNum(D.cfg, 'sinkCaution', 1.83));
   for j = 1:numel(D.takeoffs)
     e = D.takeoffs(j);
     S(end + 1) = row(base, sprintf('이륙 #%d', e.k), 'to', e.k, e.runway, e.rollGS, e.rollU, e.rollTime, NaN, NaN, NaN, NaN, NaN, ov); %#ok<AGROW>
@@ -54,18 +54,6 @@ end
 
 function v = cfgNum(c, f, d)
 v = d; if isstruct(c) && isfield(c, f), x = c.(f); if ischar(x), x = str2double(x); end, if isnumeric(x) && isscalar(x) && isfinite(x) && x > 0, v = double(x); end, end
-end
-
-function v = g(s, f)
-if isstruct(s) && isfield(s, f) && ischar(s.(f)), v = s.(f); else, v = ''; end
-end
-
-function o = overall(V)
-ord = {'부적합', '판정 보류', '주의', '적합'};
-o = '기준 없음';
-for q = 1:numel(ord)
-  if any(strcmp({V.verdict}, ord{q})), o = ord{q}; return; end
-end
 end
 
 function plotTrend(S, png)

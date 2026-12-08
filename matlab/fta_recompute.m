@@ -8,14 +8,15 @@ function C = fta_recompute(D)
 %     이륙: rollGS (이륙시작~이륙 GS 적분), totalGS (이륙시작~이륙 완료), rollTime (공통 시간축 기준)
 %     착륙: rollGS (접지~활주 끝), rollTimeGrid (공통 시간축 기준), sink (접지 직전 sinkWin 초 평균 강하율)
 %     판정: 지상활주 거리·강하율 (fta_verdict_upper, HTML 판정 요약과 같은 규칙)
+%     속도 (v0.60, fta_speeds): 이륙 vr (기수 들기) · vlof · v15 [km/h]
 %
 %   결과를 HTML 값과 맞춰 보려면 fta_compare(D, C).
 if ~isstruct(D.grid) || isempty(D.grid)
   error('fta:nogrid', '공통 시간축 CSV 가 필요합니다: D = fta_read(기록, ''auto'') 또는 파일 이름을 주세요.');
 end
 G = D.grid; c = D.cfg; dt = G.dt;
-bridge = cfg(c, 'gsBridge', 0);
-rule = cfg(c, 'accRule', 'guard');
+bridge = cfgv(c, 'gsBridge');
+rule = cfgv(c, 'accRule');
 if ~isfield(G.v, 'gs'), error('fta:gs', '공통 시간축에 대지속도(gs)가 없습니다.'); end
 gs = fta_si(G, 'gs');
 
@@ -28,7 +29,8 @@ for j = 1:numel(D.takeoffs)
   r.rollGS = fta_gs_distance(gs, dt, a, b, bridge);
   if isfinite(z), r.totalGS = fta_gs_distance(gs, dt, a, z, bridge); else, r.totalGS = NaN; end
   if isfinite(a) && isfinite(b), r.rollTime = G.t(b) - G.t(a); else, r.rollTime = NaN; end
-  r.verdict = fta_verdict_upper(r.rollGS, e.rollU, cfg(c, 'accToRoll', 0), rule);
+  r.verdict = fta_verdict_upper(r.rollGS, e.rollU, cfgv(c, 'accToRoll'), rule);
+  Sp = fta_speeds(D, 'to', j); r.vr = Sp.vr; r.vlof = Sp.vlof; r.v15 = Sp.v15;   % v0.60: 속도 (HTML evSpeeds 와 같은 정의)
   C.takeoffs = addRow(C.takeoffs, r);
 end
 
@@ -41,7 +43,7 @@ elseif isfield(G.v, 'alt_wgs')
 else
   H = []; href = '';
 end
-kk = max(1, round(cfg(c, 'sinkWin', 1) / dt));
+kk = max(1, round(cfgv(c, 'sinkWin') / dt));
 for j = 1:numel(D.landings)
   e = D.landings(j);
   d = e.touchdown.i; z = e.rollEnd.i;
@@ -54,20 +56,16 @@ for j = 1:numel(D.landings)
     r.sink = (H(d - kk) - H(d)) / (kk * dt);      % 고도 차이만 쓰므로 해발 고도도 기준점 빼기가 필요 없음
   end
   st = fta_verdict_upper(r.sink, e.sinkU, fta_sink_limit(c), rule);   % Part 2 7 ft/s · FAA 10 ft/s (v0.38)
-  cau = cfg(c, 'sinkCaution', 1.83);
+  cau = cfgv(c, 'sinkCaution');
   if strcmp(st, '적합') && isfinite(r.sink) && cau > 0 && r.sink > cau, st = '주의'; end
   r.sinkVerdict = st;
   if isequal(e.rollEnded, false) || isequal(e.rollEnded, 0)
     r.rollVerdict = '주의';                         % 착륙활주가 자료 끝에서 끊김
   else
-    r.rollVerdict = fta_verdict_upper(r.rollGS, e.rollU, cfg(c, 'accLdRoll', 0), rule);
+    r.rollVerdict = fta_verdict_upper(r.rollGS, e.rollU, cfgv(c, 'accLdRoll'), rule);
   end
   C.landings = addRow(C.landings, r);
 end
-end
-
-function v = cfg(c, k, d)
-if isstruct(c) && isfield(c, k) && ~isempty(c.(k)), v = c.(k); else, v = d; end
 end
 
 function S = addRow(S, r)

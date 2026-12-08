@@ -8,11 +8,13 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     거리 [m]       |차이| ≤ 0.1 m + 0.1 %      ('TolDist', [0.1 0.001])
 %     시간 [s]       |차이| ≤ 2·dt + 0.01 s      (이륙시작·접지 시각은 원본 샘플로 다듬어 공통 시간축과 조금 다름)
 %     강하율 [m/s]   |차이| ≤ 0.005 m/s          ('TolSink', 0.005)
+%     속도 [km/h]    |차이| ≤ 2 km/h             ('TolSpeed', 2) — VR · VLOF · V15m (기록에 HTML 속도가 있을 때, v0.60)
+%                    HTML 은 원본 신호 · MATLAB 은 공통 시간축이라 조금 다름
 %     판정           글자가 같아야 함
 %
 %   ok = 모든 항목이 범위 안이면 true.
 %   T  = 항목별 구조체 배열 (event, item, html, matlab, diff, tol, pass). MATLAB 에서는 표(table).
-p = struct('Quiet', false, 'Csv', '', 'TolDist', [0.1 0.001], 'TolSink', 0.005);
+p = struct('Quiet', false, 'Csv', '', 'TolDist', [0.1 0.001], 'TolSink', 0.005, 'TolSpeed', 2);
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 dt = D.grid.dt;
 T = struct('event', {}, 'item', {}, 'html', {}, 'matlab', {}, 'diff', {}, 'tol', {}, 'pass', {});
@@ -23,6 +25,12 @@ for j = 1:numel(D.takeoffs)
   T = num(T, ev, '이륙 완료까지 거리 [m]', e.totalGS, r.totalGS, dtol(e.totalGS, p.TolDist));
   T = num(T, ev, '지상활주 시간 [s]', e.rollTime, r.rollTime, 2 * dt + 0.01);
   T = txt(T, ev, '지상활주 거리 판정', htmlVerdict(D, ev, '지상활주 거리 (GS 적분)'), r.verdict);
+  if isfield(e, 'speeds') && isstruct(e.speeds) && isfield(r, 'vr')         % v0.60: 속도 (fta_speeds)
+    ks = iff(oldKt(D.appVersion), 1.852, 1);                              % v0.43 전 기록은 속도가 kt
+    T = num(T, ev, '기수 들기 속도 VR [km/h]', spv(e.speeds, 'vr') * ks, r.vr, p.TolSpeed);
+    T = num(T, ev, '이륙 순간 속도 VLOF [km/h]', spv(e.speeds, 'vlof') * ks, r.vlof, p.TolSpeed);
+    T = num(T, ev, '이륙완료 속도 V15m [km/h]', spv(e.speeds, 'v15') * ks, r.v15, p.TolSpeed);
+  end
 end
 for j = 1:numel(D.landings)
   e = D.landings(j); r = C.landings(j); ev = sprintf('착륙 #%d', e.k);
@@ -52,6 +60,11 @@ if exist('struct2table') > 0, T = struct2table(T(:), 'AsArray', true); end %#ok<
 end
 
 function t = dtol(v, tol), t = tol(1) + tol(2) * abs(v); end
+function y = oldKt(ver)
+% v0.43.0 보다 앞 HTML 이 만든 기록인지 (그때는 이착륙 속도를 kt 로 기록)
+n = sscanf(ver, '%d.%d.%d')'; n(end + 1:3) = 0; y = ~isempty(ver) && (n(1) == 0 && n(2) < 43);
+end
+function v = spv(s, f), v = NaN; if isfield(s, f) && isnumeric(s.(f)) && ~isempty(s.(f)), v = double(s.(f)); end, end
 
 function T = num(T, ev, item, a, b, tol)
 d = b - a;

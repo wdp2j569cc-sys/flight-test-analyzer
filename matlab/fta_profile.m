@@ -22,12 +22,12 @@ end
 if ~(isfield(J, 'cfg') || isfield(J, 'mapping'))
   error('fta:type', '기체 프로필 파일이 아닙니다: %s', file);
 end
-P = struct('name', gets(J, 'name'), 'rev', getn(J, 'rev'), 'saved', gets(J, 'saved'), 'appVersion', gets(J, 'appVersion'), ...
+P = struct('name', fstr(J, 'name'), 'rev', getn(J, 'rev'), 'saved', fstr(J, 'saved'), 'appVersion', fstr(J, 'appVersion'), ...
   'cfg', struct(), 'res', resTable(t), 'raw', J);
 if isfield(J, 'cfg') && isstruct(J.cfg), P.cfg = J.cfg; end
 if nargin < 2, return; end
 rp = struct(); if isfield(D, 'record') && isstruct(D.record) && isfield(D.record, 'profile') && isstruct(D.record.profile), rp = D.record.profile; end
-P.recordName = gets(rp, 'name'); P.recordRev = getn(rp, 'rev');
+P.recordName = fstr(rp, 'name'); P.recordRev = getn(rp, 'rev');
 P.sameRev = strcmp(P.recordName, P.name) && isequal(P.recordRev, P.rev);
 P.diff = cfgDiff(D.cfg, P.cfg);
 P.resDiff = {};
@@ -67,5 +67,4 @@ for q = 1:numel(f)
 end
 end
 
-function s = gets(S, f), s = ''; if isstruct(S) && isfield(S, f) && ischar(S.(f)), s = S.(f); end, end
 function v = getn(S, f), v = NaN; if isstruct(S) && isfield(S, f) && isnumeric(S.(f)) && ~isempty(S.(f)), v = double(S.(f)); end, end

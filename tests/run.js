@@ -72,6 +72,25 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
   return out;
 }
 
+/* v0.60: MATLAB 패키지가 이름으로 읽는 기록 필드 · 판정 항목(matlab/fta_contract.json)이 기록에 다 있는지 — 빠진 이름 목록.
+ * when: 이 기록에서 확인할 묶음 ('always' 기본 · 'wind' 측풍 · 'usar' Part 2 · 'usarWind' · 'weight' 중량) */
+const CONTRACT = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'matlab', 'fta_contract.json'), 'utf8'));
+function contractMissing(rec, when) {
+  const C = CONTRACT, miss = [], has = (o, ks, p) => ks.forEach(k => { if (!o || !(k in o)) miss.push(p + k); });
+  has(rec, C.record, ''); has(rec.profile, C.profile, 'profile.'); has(rec.results, C.results, 'results.');
+  const R = rec.results || {};
+  for (const [L, ks, pts] of [[R.takeoffs, C.takeoff, ['rollStart', 'liftoff', 'complete']], [R.landings, C.landing, ['gate', 'touchdown', 'rollEnd']]]) {
+    for (const e of L || []) { has(e, ks, 'event.'); for (const p of pts) if (e[p]) has(e[p], C.point, p + '.'); }
+  }
+  for (const v of rec.verdict || []) { has(v, C.verdictRow, 'verdict.'); if (!C.verdictValues.includes(v.verdict)) miss.push('판정 값 ' + v.verdict); }
+  for (const it of C.verdictItems.filter(x => when.includes(x.when))) {
+    const evOk = v => it.ev === '*' || (it.ev === 'to' ? v.ev.startsWith(C.eventNames.to) : it.ev === 'ld' ? v.ev.startsWith(C.eventNames.ld) : v.ev === it.ev);
+    const itOk = v => it.match === 'prefix' ? v.item.startsWith(it.item) : v.item.includes(it.item);
+    if (!(rec.verdict || []).some(v => evOk(v) && itOk(v))) miss.push(`판정 항목 ${it.ev} '${it.item}'`);
+  }
+  return [...new Set(miss)];
+}
+
 /* 기본 판정 검사 (모든 사례 공통) */
 function checkCore(r, opt = {}) {
   is('JS 오류 없음', r.errs, []);
@@ -1724,6 +1743,7 @@ function checkCore(r, opt = {}) {
     const tmp = path.join(require('os').tmpdir(), 'fta_usar_rec.json'); fs.writeFileSync(tmp, r.recJson);
     let py = ''; try { py = require('child_process').execFileSync('python3', [path.join(__dirname, '..', 'matlab', 'tests', 'usar_check.py'), tmp], { encoding: 'utf-8' }); } catch (x) { py = String(x.stdout || x.message); }
     is('Python(usar_check.py) 재계산과 판정이 모두 같음', /모두 같음/.test(py), true);
+    is('MATLAB 이 읽는 Part 2 판정 항목 (fta_contract.json: VR · V15m · 접근 속도 · VREF) 모두 있음', contractMissing(JSON.parse(r.recJson), ['always', 'usar']), []);
     if (!/모두 같음/.test(py)) console.log(py);
     is('JS 오류 없음', pe, []); await pg.close();
   }
@@ -1782,6 +1802,7 @@ function checkCore(r, opt = {}) {
     const tmp = path.join(require('os').tmpdir(), 'fta_wt_rec.json'); fs.writeFileSync(tmp, r.recJson);
     let py = ''; try { py = require('child_process').execFileSync('python3', [path.join(__dirname, '..', 'matlab', 'tests', 'usar_check.py'), tmp], { encoding: 'utf-8' }); } catch (x) { py = String(x.stdout || x.message); }
     is('Python(usar_check.py): 중량 판정 포함 모두 같음', /모두 같음/.test(py) && /중량/.test(py), true);
+    is('MATLAB 이 읽는 중량 판정 항목 (fta_contract.json) 모두 있음', contractMissing(JSON.parse(r.recJson), ['weight']), []);
     if (!/모두 같음/.test(py)) console.log(py);
     is('JS 오류 없음', pe, []); await pg.close();
   }
@@ -2433,6 +2454,7 @@ function checkCore(r, opt = {}) {
   }
 
   cur = '10 분석 기록 재현 (기록 열기 → 같은 파일 → 결과 비교)';
+  is('MATLAB 이 이름으로 읽는 기록 필드 · 판정 항목 (matlab/fta_contract.json) 모두 있음', contractMissing(rec1, ['always']), []);
   r = await analyze(browser, main, { record: rec1 });
   is('재현 확인 일치', r.repro && r.repro.ok, true);
   if (r.repro && !r.repro.ok) console.log(r.repro.diff.slice(0, 10));

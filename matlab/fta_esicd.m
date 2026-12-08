@@ -223,4 +223,3 @@ function s = csvq(s)
 if ~isempty(s) && any(s(1) == '=+-@') && isnan(str2double(s)), s = ['''' s]; end      % Excel 수식으로 읽히지 않게
 if any(s == ',') || any(s == '"') || any(s == sprintf('\n')), s = ['"' strrep(s, '"', '""') '"']; end
 end
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

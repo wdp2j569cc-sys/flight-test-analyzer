@@ -9,7 +9,7 @@ function L = fta_usar_limits(ac)
 %   L.xw   USAR 233(a): 90° 측풍 실증 ≥ 0.2 VS0
 %   필요한 값이 없으면 NaN.  소수 둘째 자리로 반올림 (HTML 과 같음).
 g = @(f) getf(ac, f);
-multi = strcmp(gets(ac, 'engines'), 'multi');
+multi = strcmp(fstr(ac, 'engines'), 'multi');
 vs0 = g('VS0'); vs1 = g('VS1'); vmc = g('VMC');
 if multi
   L.vr = big([vmc vs1], [1.05 1.10]);
@@ -27,7 +27,4 @@ if all(x > 0), v = round(max(x .* k) * 100) / 100; else, v = NaN; end
 end
 function v = getf(s, f)
 if isfield(s, f) && ~isempty(s.(f)) && isnumeric(s.(f)), v = double(s.(f)); else, v = 0; end
-end
-function v = gets(s, f)
-if isfield(s, f) && ischar(s.(f)), v = s.(f); else, v = ''; end
 end

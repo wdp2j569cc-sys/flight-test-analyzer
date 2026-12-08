@@ -74,5 +74,3 @@ for q = 1:size(P, 1)
 end
 ylim(a, yl);
 end
-
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

@@ -46,5 +46,3 @@ for q = 1:size(J, 1)
   figs(end + 1) = f; info{end + 1} = in; %#ok<AGROW>
 end
 end
-
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

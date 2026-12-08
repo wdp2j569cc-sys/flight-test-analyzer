@@ -120,6 +120,20 @@ section('cfg.js 설정 표 CFG_SPEC (v0.57) — 표 하나에서 기본값 · �
   is('예전 설정 고치기: cfgVer 0 · 공통 시간축 10 Hz → 자동 · 강하율 구간 2 s → 1 s', (m => [m.gridHz, m.sinkWin, m.cfgVer])(X.migrateCfg({ gridHz: 10, sinkWin: 2 })), [0, 1, X.DEF_CFG.cfgVer]);
 }
 
+section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
+{
+  // MATLAB 은 기록에 없는 설정을 이 표에서 읽음 — cfg.js 를 바꾸면 node scripts/matlab-defaults.js 로 다시 만들어야 함
+  const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_defaults.json'), 'utf8')), D = JSON.parse(JSON.stringify(X.DEF_CFG));
+  const diff = [...new Set([...Object.keys(M), ...Object.keys(D)])].filter(k => JSON.stringify(M[k]) !== JSON.stringify(D[k]));
+  is('matlab/fta_defaults.json = cfg.js DEF_CFG (다른 키 없음)', diff, []);
+  // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
+  const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['modea.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);
+  // M5: usar2 예제(이륙 포기 · 복행 · 퍼포이징 · 지상 루프)가 지금 HTML 계산과 같음
+  const { execFileSync } = require('child_process'); let ok = true; try { execFileSync(process.execPath, [path.join(ROOT, 'matlab', 'tests', 'make_usar2.js'), '--check'], { stdio: 'pipe' }); } catch (x) { ok = false; }
+  is('matlab/examples/usar2_case.json · usar2_grid.csv = 지금 usar2.js 결과 (다르면 node matlab/tests/make_usar2.js)', ok, true);
+}
+
 section('events.js 사건 찾기 computeEventsOn(D) — 손계산');
 // 비행 하나: 10 s 브레이크 해제 → 2 m/s² 가속 → 30 s 이륙(40 m/s) → RALT 3 m/s 상승 → 70~100 s 3 m/s 강하 → 100 s 접지(시단 +600 m) → 2 m/s² 감속 → 120 s 정지
 // 착륙 활주 중 중심선 동쪽 5 m · 피치 25 s 부터 2 °/s · 대기속도(CAS) = GS × 1.1 · 연료 좌 100 + 우 150 kg

@@ -8,11 +8,13 @@ on:
     paths:
       - 'matlab/**'
       - 'mlink.js'
+      - 'usar2.js'
       - '.github/workflows/matlab.yml'
   pull_request:
     paths:
       - 'matlab/**'
       - 'mlink.js'
+      - 'usar2.js'
       - '.github/workflows/matlab.yml'
   workflow_dispatch:
 
@@ -38,6 +40,9 @@ jobs:
           python3 tests/usar_check.py examples/weight_record.json
           python3 tests/usar_check.py examples/red_record.json
           python3 tests/usar_check.py examples/v44_record.json
+      - name: Python 으로 v0.52 판정 (이륙 포기 · 복행 · 퍼포이징 · 지상 루프) 다시 계산 (usar2_check.py → HTML 결과와 같음)
+        working-directory: matlab
+        run: python3 tests/usar2_check.py examples/usar2_case.json examples/usar2_grid.csv
       - name: 자체 시험 (fta_selftest)
         working-directory: matlab
         run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"
@@ -46,5 +51,7 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      - name: usar2 예제가 지금 HTML 계산(usar2.js)과 같은지
+        run: node matlab/tests/make_usar2.js --check
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
         run: node matlab/tests/link_e2e.js

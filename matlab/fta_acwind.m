@@ -25,7 +25,7 @@ G = D.grid; c = D.cfg; N = G.N; dt = G.dt;
 FT50 = 15.24; HMIN = 1.524;
 k10 = @(H) (10 ./ max(HMIN, H)) .^ (1 / 7);
 if strcmpi(type, 'to'), e = D.takeoffs(k); else, e = D.landings(k); end
-h = height(D, e, type, c);
+h = evheight(D, e, type);
 lim = round(120 / dt);
 W = struct('i0', NaN, 'i1', NaN, 't0', NaN, 't1', NaN, 'from', '', 'to', '', 'found50ft', false, 'hdg', NaN, ...
   'head', NaN(N, 1), 'cross', NaN(N, 1), 'tg', NaN(N, 1), 'gustSeries', NaN(N, 1), ...
@@ -51,11 +51,11 @@ end
 W.i0 = a; W.i1 = b; W.t0 = G.t(a); W.t1 = G.t(b);
 W.hdg = fta_frame(D, type, k).hdg;
 % --- 성분 (10 m)
-hs = h; hs(~isfinite(hs)) = 0; kA = k10(max(0, hs) + getc(c, 'windAdsH', 2));
-gsec = min(30, max(1, getc(c, 'gustSec', 3))); W.gustSec = gsec;
+hs = h; hs(~isfinite(hs)) = 0; kA = k10(max(0, hs) + cfgv(c, 'windAdsH'));
+gsec = min(30, max(1, cfgv(c, 'gustSec'))); W.gustSec = gsec;
 kk = max(1, floor(gsec / dt / 2 + 0.5));
 r0 = max(1, a - kk); r1 = min(N, b + kk); rr = r0:r1;      % HTML 과 같은 계산 범위 (돌풍 끝 효과까지 같게)
-meas = comp(G, 'wspd', 'wdir', W.hdg, k10(getc(c, 'windH', 10)) * ones(N, 1));
+meas = comp(G, 'wspd', 'wdir', W.hdg, k10(cfgv(c, 'windH')) * ones(N, 1));
 est = comp(G, 'w_ws', 'w_wd', W.hdg, kA);
 W.tg = tasGs(G, kA, rr);
 has = @(X) ~isempty(X) && any(isfinite(X{1}(rr)));
@@ -85,23 +85,13 @@ if ~isfinite(E) || E <= Dd, b = Dd; end
 ended = ~isfield(e, 'rollEnded') || isempty(e.rollEnded) || isequal(e.rollEnded, true) || isequal(e.rollEnded, 1);
 if ~ended, name = '자료 끝 (정지 전)'; return; end
 if ~isfield(G.v, 'gs') || ~isfinite(E), return; end
-gs = fta_si(G, 'gs') * 3.6; lim = getc(c, 'fullStopGs', 5); hold = max(1, floor(1 / dt + 0.5));
+gs = fta_si(G, 'gs') * 3.6; lim = cfgv(c, 'fullStopGs'); hold = max(1, floor(1 / dt + 0.5));
 for i = Dd:min(N, E + floor(20 / dt + 0.5))
   w = i:min(N, i + hold - 1);
   if all(gs(w) < lim), b = i; name = '완전 정지'; return; end
 end
 end
 
-function h = height(D, e, type, c)
-% 지면 위 높이 (HTML evtHeight 와 같음): 레이더 고도 (이륙은 toRef 가 radalt 일 때), 아니면 고도 − 이륙·접지 순간 고도
-G = D.grid; ref = 'radalt'; if isfield(c, 'toRef') && ischar(c.toRef), ref = c.toRef; end
-if isfield(G.v, 'radalt') && (~strcmpi(type, 'to') || strcmp(ref, 'radalt')), h = fta_si(G, 'radalt'); return; end
-if strcmpi(type, 'to'), r = e.liftoff.i; else, r = e.touchdown.i; end
-for kk = {'alt_msl', 'alt_wgs'}
-  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h = x - x(r); return; end
-end
-h = NaN(G.N, 1);
-end
 
 function X = comp(G, ks, kd, hd, kf)
 X = {};
@@ -141,5 +131,3 @@ end
 m = NaN; if d > 0, m = s / d; end
 cover = d / max(dt, (b - a) * dt);
 end
-
-function v = getc(c, f, d), v = d; if isstruct(c) && isfield(c, f), x = c.(f); if ischar(x), x = str2double(x); end, if isnumeric(x) && isscalar(x) && isfinite(x), v = x; end, end, end

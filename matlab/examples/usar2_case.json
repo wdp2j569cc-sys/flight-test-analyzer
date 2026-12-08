@@ -1,0 +1,174 @@
+{
+  "about": "M5 v0.52 판정 독립 확인 예제 — matlab/tests/make_usar2.js 가 HTML usar2.js 로 만듦. 행 번호는 1부터, 속도 km/h, 높이 m.",
+  "grid": {
+    "hz": 10,
+    "dt": 0.1,
+    "points": 3601,
+    "start": 7200,
+    "columns": {
+      "gs": "Ground Speed[km/h]",
+      "mode": "비행조종방식",
+      "brake": "브레이크 해제 신호",
+      "radalt": "레이더 고도계[m]",
+      "pitch": "피치각[°]",
+      "hdg": "기수 방위[°]",
+      "cas": "대기속도 CAS[km/h]",
+      "st": "지상 상태 (1 = 지상)"
+    }
+  },
+  "cfg": {
+    "atoMode": "82",
+    "rtoMode": "",
+    "rtoGs": 60,
+    "brakeRel": 1,
+    "rollGs": 30,
+    "stopGs": 30,
+    "fullStopGs": 5,
+    "gsBridge": 10,
+    "gaMode": "",
+    "gaMaxH": 60,
+    "gaClimb": 30,
+    "gaGrad": 3.3,
+    "gaMinH": 0,
+    "acDh": 20,
+    "accAsd": 500,
+    "porpAmp": 2,
+    "porpCyc": 2,
+    "gloopRate": 5,
+    "gloopHdg": 20,
+    "hdgVar": 0,
+    "modeTable": "0x50 지상\n0x51 고속활주\n0x52 자동이륙\n0x54 복행\n0x55 진입\n0x58 이륙중지",
+    "accRule": "guard"
+  },
+  "landing": {
+    "touchdown": 3101,
+    "stop": 3301,
+    "end": 3601,
+    "bounces": 0,
+    "rwyHdg": 0,
+    "dir": 1
+  },
+  "html": {
+    "rto": [
+      {
+        "start": 101,
+        "startBy": "브레이크 해제",
+        "decision": 301,
+        "decisionBy": "이륙중지 방식 진입",
+        "stop": 398,
+        "stopBy": "정지",
+        "peak": 301,
+        "vmax": 144,
+        "vDecision": 144,
+        "asDecision": 144,
+        "accelStop": 599.82,
+        "stopDist": 199.82,
+        "tStop": 9.7,
+        "decel": 4,
+        "estimated": false
+      }
+    ],
+    "ga": [
+      {
+        "start": 1851,
+        "startBy": "복행 방식 진입",
+        "min": 1901,
+        "climbEnd": 1976,
+        "hStart": 30,
+        "hMin": 25,
+        "loss": 5,
+        "gradient": 6.666667,
+        "dist": 450,
+        "tClimb": 7.5,
+        "vmin": 216
+      },
+      {
+        "start": null,
+        "startBy": "높이로 찾음 (방식 신호 없음: 최저점 기준)",
+        "min": 2701,
+        "climbEnd": 2851,
+        "hStart": null,
+        "hMin": 30,
+        "loss": null,
+        "gradient": 3.333333,
+        "dist": 900,
+        "tClimb": 15,
+        "vmin": 216
+      }
+    ],
+    "dynamics": {
+      "porpoise": {
+        "swings": 5,
+        "cycles": 2,
+        "maxPP": 6,
+        "amp": 2
+      },
+      "groundLoop": {
+        "maxRate": 8,
+        "maxDev": 30
+      }
+    },
+    "verdict": [
+      {
+        "ev": "이륙 포기 #1",
+        "item": "가속-정지 거리",
+        "value": 599.82,
+        "st": "부적합"
+      },
+      {
+        "ev": "복행 #1",
+        "item": "복행 시작 높이",
+        "value": 30,
+        "st": "적합"
+      },
+      {
+        "ev": "복행 #1",
+        "item": "최저 높이",
+        "value": 25,
+        "st": "적합"
+      },
+      {
+        "ev": "복행 #1",
+        "item": "상승 구배",
+        "value": 6.666667,
+        "st": "적합"
+      },
+      {
+        "ev": "복행 #2",
+        "item": "복행 시작 높이",
+        "value": null,
+        "st": "기준 없음"
+      },
+      {
+        "ev": "복행 #2",
+        "item": "최저 높이",
+        "value": 30,
+        "st": "적합"
+      },
+      {
+        "ev": "복행 #2",
+        "item": "상승 구배",
+        "value": 3.333333,
+        "st": "적합"
+      },
+      {
+        "ev": "착륙 #1",
+        "item": "퍼포이징",
+        "value": 2,
+        "st": "주의"
+      },
+      {
+        "ev": "착륙 #1",
+        "item": "지상 루프 변화율",
+        "value": 8,
+        "st": "주의"
+      },
+      {
+        "ev": "착륙 #1",
+        "item": "지상 루프 방향 차이",
+        "value": 30,
+        "st": "주의"
+      }
+    ]
+  }
+}

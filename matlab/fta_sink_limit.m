@@ -7,13 +7,10 @@ function [lim, basis] = fta_sink_limit(c)
 %     critSet 이 없는 예전 기록(v0.37 까지)은 그때 규칙대로 sinkWarn
 if ~isstruct(c), c = struct(); end
 if ~isfield(c, 'critSet') || isempty(c.critSet)
-  lim = getc(c, 'sinkWarn', 3.05); basis = '14 CFR 25.473 (v0.37 까지 기록)';
+  lim = cfgv(c, 'sinkWarn'); basis = '14 CFR 25.473 (v0.37 까지 기록)';
 elseif strcmp(c.critSet, 'faa')
-  lim = getc(c, 'sinkWarn', 3.05); basis = '14 CFR 25.473';
+  lim = cfgv(c, 'sinkWarn'); basis = '14 CFR 25.473';
 else
-  lim = getc(c, 'sinkUsar', 2.13); basis = 'USAR 473(d)';
+  lim = cfgv(c, 'sinkUsar'); basis = 'USAR 473(d)';
 end
-end
-function v = getc(c, k, d)
-if isfield(c, k) && ~isempty(c.(k)) && isnumeric(c.(k)), v = double(c.(k)); else, v = d; end
 end

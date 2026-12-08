@@ -89,14 +89,14 @@ if isfield(e, 'runway') && (isempty(e.runway) || ~ischar(e.runway)), return; end
 L = D.cfg.runways; if isstruct(L), L = num2cell(L); end
 best = Inf; lab = ''; if isfield(e, 'runway') && ischar(e.runway), lab = e.runway; end
 for q = 1:numel(L)
-  r = L{q}; v = cellfun(@(f) num(r, f), {'lat1', 'lon1', 'lat2', 'lon2'});
+  r = L{q}; v = cellfun(@(f) fnum(r, f), {'lat1', 'lon1', 'lat2', 'lon2'});
   if ~all(isfinite(v)), continue; end
   ky = 111320; kx = ky * cosd(v(1)); d = [(v(4) - v(2)) * kx, (v(3) - v(1)) * ky]; len = hypot(d(1), d(2));
   if len < 10, continue; end
   hdg = mod(atan2(d(1), d(2)) * 180 / pi, 360);
-  n1 = str(r, 'n1'); if isempty(n1), n1 = rwNum(hdg); end
-  n2 = str(r, 'n2'); if isempty(n2), n2 = rwNum(mod(hdg + 180, 360)); end
-  nm = str(r, 'name'); if isempty(nm), label = [n1 '/' n2]; else, label = [nm ' ' n1 '/' n2]; end
+  n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwNum(hdg); end
+  n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwNum(mod(hdg + 180, 360)); end
+  nm = fstr(r, 'name'); if isempty(nm), label = [n1 '/' n2]; else, label = [nm ' ' n1 '/' n2]; end
   c = struct('la1', v(1), 'lo1', v(2), 'la2', v(3), 'lo2', v(4), 'n1', n1, 'n2', n2, 'label', label);
   if ~isempty(lab) && strcmp(lab, label), R = c; return; end
   % 이름이 안 맞으면: 기록 지점에서 활주로 선분까지 거리
@@ -120,6 +120,3 @@ end
 end
 
 function s = rwNum(h), n = mod(round(h / 10), 36); if n == 0, n = 36; end, s = sprintf('%02d', n); end
-function v = num(r, f), v = NaN; if isfield(r, f), x = r.(f); if ischar(x), x = str2double(x); end, if isnumeric(x) && ~isempty(x), v = double(x(1)); end, end, end
-function v = str(r, f), v = ''; if isfield(r, f) && ischar(r.(f)), v = r.(f); end, end
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

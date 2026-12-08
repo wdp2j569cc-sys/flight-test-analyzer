@@ -64,6 +64,12 @@ Co = fta_recompute(Do);
 check('예전 기록: 열 이름으로 GS·레이더 고도 찾아 같은 결과', [Co.takeoffs(1).rollGS, Co.landings(1).sink], [C.takeoffs(1).rollGS, C.landings(1).sink], 0.5);
 try, rmdir(tmp0, 's'); catch, end %#ok<NOCOM>
 
+% --- 2a) 설정 기본값 = HTML (v0.60: fta_defaults.json = cfg.js DEF_CFG, private/cfgv) ---------------
+check('설정 읽기: 글자 숫자 ''5'' → 5 · 없으면 HTML 기본값 gsBridge 10 · 숫자 아닌 값은 기본값', [cfgv(struct('gsBridge', '5'), 'gsBridge') cfgv(struct(), 'gsBridge') cfgv(struct('gsBridge', 'x'), 'gsBridge') cfgv(struct('gsBridge', 1), 'gsBridge', 3)], [5 10 10 1], 0);
+same('설정 읽기: 글자 설정 accRule 기본값 guard', cfgv(struct('accRule', 3), 'accRule'), 'guard');
+Dn = D; Dn.cfg = rmfield(D.cfg, 'gsBridge'); Cn = fta_recompute(Dn);
+check('기록에 gsBridge 가 없어도 HTML 기본값(10 s)으로 같은 결과 (예전엔 0 s 로 계산)', [Cn.takeoffs(1).rollGS Cn.landings(1).rollGS], [C.takeoffs(1).rollGS C.landings(1).rollGS], 1e-9);
+
 % --- 2b) Part 2 (USAR) 기준 속도 · 판정 (v0.38) ----------------------------------
 Ls = fta_usar_limits(struct('engines', 'single', 'VS0', 55, 'VS1', 60, 'VMC', 0));
 check('USAR 단발 VS1 60: VR ≥ 60 · V15m ≥ 72 · VREF ≥ 1.3×55 = 71.5 · 측풍 0.2×55 = 11', [Ls.vr Ls.v15 Ls.vref Ls.xw], [60 72 71.5 11], 1e-9);
@@ -98,6 +104,40 @@ check('이중 계통: 합친 EAS 150 s = #1 144 · 250 s = #2 147, 원본 #1·#2
 % --- 3c) v0.44 기록: 속도 km/h · 풍속 단위 m/s · 레이더 고도 원시 카운트 × 분해능 0.25 (공통 시간축 CSV 는 이미 곱한 값) ----
 D4 = fta_read(fullfile(ex, 'v44_record.json'), 'auto'); C4 = fta_recompute(D4);
 check('v0.44 기록: HTML 결과와 허용 범위 안', double(fta_compare(D4, C4, 'Quiet', true)), 1, 0);
+check('v0.44 기록: MATLAB 속도(fta_speeds) = HTML — VR 133.2 · VLOF 144 · V15m 144 km/h', [C4.takeoffs(1).vr C4.takeoffs(1).vlof C4.takeoffs(1).v15], [133.2 144 144], 0.5);
+% 손 계산 VR (v0.60, fta_speeds): CAS = 10·t m/s, 피치 0° → 10 s 부터 2 °/s, 이륙 15 s
+%   앞쪽 절반(0~7.5 s) 피치 중앙값 0 + vrPitch 1° = 1° 를 넘는 점 = 10.5 s (행 사이 보간) → VR = 105 m/s = 378 km/h
+th = (0:0.1:20)'; Gh = struct('N', numel(th), 'dt', 0.1, 't', th, 'hz', 10);
+Gh.v = struct('cas', th * 36, 'gs', th * 36, 'pitch', max(0, 2 * (th - 10))); Gh.unit = struct('cas', 'km/h', 'gs', 'km/h', 'pitch', 'deg');
+pt = @(i) struct('i', i, 't', th(i)); eh = struct('k', 1, 'rollStart', pt(1), 'liftoff', pt(151), 'complete', pt(171));
+Dh = struct('grid', Gh, 'cfg', struct(), 'takeoffs', eh, 'landings', struct([]));
+Sh = fta_speeds(Dh, 'to', 1);
+check('손 계산 VR: 10.5 s · 378 km/h · 기준 피치 1° · VLOF 540 · V15m 612 km/h', [Sh.tR Sh.vr Sh.thr Sh.vlof Sh.v15], [10.5 378 1 540 612], 1e-6);
+Dh.grid.v.pitch = min(Dh.grid.v.pitch, 0.5); Sh2 = fta_speeds(Dh, 'to', 1);
+check('피치가 이륙 순간에도 기준(중앙값 + 1°)을 안 넘으면 VR 없음 (HTML 과 같음)', double(isnan(Sh2.vr)), 1, 0);
+% --- v0.60 M3 · M5 · M6 ----------------------------------------------------------------
+K = jsondecode(fta_readtext(fullfile(here, 'fta_contract.json'))); miss = {};
+for f = {'sample_record.json', 'v44_record.json', 'usar_record.json'}
+  Rw = jsondecode(fta_readtext(fullfile(ex, f{1})));
+  miss = [miss, strcat(f{1}, ':', setdiff(K.record, fieldnames(Rw))'), strcat(f{1}, ':results.', setdiff(K.results, fieldnames(Rw.results))'), ...
+    strcat(f{1}, ':profile.', setdiff(K.profile, fieldnames(Rw.profile))')]; %#ok<AGROW>
+  if ~isempty(Rw.results.takeoffs), miss = [miss, strcat(f{1}, ':takeoff.', setdiff(K.takeoff, fieldnames(Rw.results.takeoffs(1)))')]; end %#ok<AGROW>
+  if ~isempty(Rw.results.landings), miss = [miss, strcat(f{1}, ':landing.', setdiff(K.landing, fieldnames(Rw.results.landings(1)))')]; end %#ok<AGROW>
+end
+same('M3 예제 기록 3개에 fta_contract.json 필드가 모두 있음', strjoin(miss, ' '), '');
+[s5, R5] = fta_usar2(fullfile(ex, 'usar2_case.json'), fullfile(ex, 'usar2_grid.csv'), true);
+check('M5 v0.52 판정 독립 확인 (fta_usar2): 이륙 포기 · 복행 · 퍼포이징 · 지상 루프 · 판정 = HTML', double(s5), 1, 0);
+check('M5 손계산: 가속-정지 600 m · 정지 거리 200 m · 감속 4 m/s² · 복행 #1 최저 25 m 구배 6.67 % · 퍼포이징 2주기 · 지상 루프 8 °/s', ...
+  [R5.rto(1).accelStop R5.rto(1).stopDist R5.rto(1).decel R5.ga(1).hMin R5.ga(1).gradient R5.dynamics.porpoise.cycles R5.dynamics.groundLoop.maxRate], [600 200 4 25 20/3 2 8], 0.5);
+C5 = jsondecode(fta_readtext(fullfile(ex, 'usar2_case.json'))); C5.cfg.accAsd = 700; C5.cfg.porpAmp = 4;
+f5 = [tempname '.json']; fid = fopen(f5, 'w', 'n', 'UTF-8'); fprintf(fid, '%s', jsonencode(C5)); fclose(fid);
+[s5b, ~, b5] = fta_usar2(f5, fullfile(ex, 'usar2_grid.csv'), true); delete(f5);
+check('M5 설정이 다르면(가속-정지 기준 700 m · 퍼포이징 4°) HTML 결과와 다름을 알림', double(~s5b && numel(b5) >= 2), 1, 0);
+T6 = fta_verdict_table(D, 'ld', 1); i6 = find(strcmp(T6(:, 1), '접지 강하율'));
+v6 = D.verdict(strcmp({D.verdict.ev}, '착륙 #1') & strncmp({D.verdict.item}, '접지 강하율', 6));
+same('M6 fta_verdict_table: 착륙 #1 표 (3열) · 접지 강하율 판정 = 판정 요약', sprintf('%d %s', size(T6, 2), T6{i6, 3}), sprintf('3 %s', v6(1).verdict));
+T6t = fta_verdict_table(D, 'to', 1);
+same('M6 fta_verdict_table: 이륙 #1 첫 줄 이륙시작 기준 · 지상활주 거리 판정', strjoin(T6t([1 3], 1)', '|'), '이륙시작 기준|지상활주 거리 (GS 적분)');
 check('v0.44 기록: USAR 판정 다시 계산이 같음 (km/h 제원)', double(fta_usar(fullfile(ex, 'v44_record.json'), true)), 1, 0);
 same('v0.44 기록: 속도 단위 · 풍속 단위', [D4.record.criteria.speedUnit ' ' D4.record.criteria.windUnit], 'km/h m/s');
 G4 = D4.grid; t4 = G4.t - G4.t(1);
@@ -324,4 +364,3 @@ z = javaObject('java.util.zip.DeflaterOutputStream', bo);
 z.write(typecast(b, 'int8')); z.close();
 s = sprintf('FTA1Z:%d:%s', numel(b), char(javaMethod('getEncoder', 'java.util.Base64').encodeToString(bo.toByteArray())));
 end
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end

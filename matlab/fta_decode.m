@@ -92,5 +92,3 @@ k = regexprep(k, '[^A-Za-z0-9_]', '_');
 if isempty(k) || ~isletter(k(1)), k = ['x' k]; end
 k = k(1:min(end, namelengthmax));
 end
-
-function v = iff(c, a, b), if c, v = a; else, v = b; end, end
