@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.48.0';
+const APP_VERSION = '0.49.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -37,7 +37,7 @@ const DEF_CFG = {
   mapBg: 'on', mapOpacity: 1, rwyWidth: 45, rwyAuto: true, legendPos: 'tr', yZero: true, airspaces: [], tileUrl: TILE_PRESETS[0][1], tileAttr: '',
   accToRoll: 0, accLdRoll: 0, accCross: 0, accBounce: 0, accXwind: 0, accRule: 'guard',   // 합격 기준 (0 = 기준 없음, v0.33)
   critSet: 'usar', acEng: 'single', acMtow: 0, acMlw: 0, acWingS: 0, acVs0: 0, acVs1: 0, acVmc: 0, acVref: 0, acDh: 0, acBaseW: 0, redRule: '',
-  valAct: 'drop', valOk: '', frzSec: 5, frzAct: 'mark',
+  valAct: 'drop', valOk: '', frzSec: 5, frzAct: 'mark', raMax: 610,
   windUnit: 'kmh', acSpdKmh: true,   // 풍속 표시·입력 단위 (kmh · ms) · 기체 제원 속도가 km/h 인 설정 표시 (v0.43, 없으면 예전 kt 값 → km/h 로 바꿈)
   hdgVar: 0, loPitchMax: '', loRollMax: '', tdPitchMin: '', tdPitchMax: '', tdRollMax: '', tdCrabMax: '', excTable: '',   // 기수 방위 보정(자편각 °, 동 +) · 이착륙 자세 기준(°, 빈칸 = 없음) · 한계 초과 목록 (v0.42)
     // 유효 비트 (무효 샘플 빼기/표시만, 유효 값 JSON) · 값 고정 (초, 0 = 끔; 표시만/빼기) (v0.41)
@@ -72,6 +72,7 @@ function cleanCfg(c0) {
     c.atoMode = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   c.figPt = Math.min(40, Math.max(6, c.figPt));
   for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);
+  c.raMax = Math.min(10000, Math.max(0, c.raMax));    // 레이더 고도계 측정 상한 m (0 = 끔)
   c.hdgVar = 0;                                   // 기수 방위는 진북 기준 (v0.44.1 칸 숨김, v0.44.3 예전 값도 0)
   if (c0 && typeof c0 === 'object' && c0.acSpdKmh === undefined)        // v0.42 이전 설정: 기체 제원 속도가 kt → km/h
     for (const k of ['acVs0', 'acVs1', 'acVmc', 'acVref']) if (c[k] > 0) c[k] = +(c[k] * 1.852).toFixed(1);
@@ -1794,6 +1795,7 @@ async function runAnalysis() {
     const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))] } : null; }).filter(Boolean);
     const noOv = used.filter(a => used.some(b => b !== a && (a.r[1] < b.r[0] || b.r[1] < a.r[0]))).map(a => ({ name: groupName(a.F) }));
     buildGrid();
+    if (typeof raGridMask === 'function') raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
     computeDerived();
     computeEvents();
     TOOL.steady = TOOL.track = null;

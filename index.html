@@ -486,6 +486,7 @@
           <label>유효 비트가 무효일 때 <select data-cfg="valAct"><option value="drop">계산에서 뺌</option><option value="mark">표시만</option></select></label>
           <label>값 고정: 움직이는 동안 <input type="number" data-cfg="frzSec" min="0" step="0.5" style="width:60px"> s 넘게 같은 값 (0 = 끔)</label>
           <label>값 고정일 때 <select data-cfg="frzAct"><option value="mark">표시만</option><option value="drop">계산에서 뺌</option></select></label>
+          <label title="레이더 고도계는 이 높이 위에서 참값이 아님 → 분석 자료에서 뺌 (#1 · #2 열 모두). 610 m = 2000 ft">레이더 고도계 측정 상한 <input type="number" data-cfg="raMax" min="0" step="10" style="width:70px"> m (넘으면 계산에서 뺌, 0 = 끔)</label>
         </div>
         <div id="vbBox"></div>
         <div class="hint">유효 비트 열은 신호 열과 같은 파일에서 VALID · VLD · SSM · FLAG · STATUS · 유효 낱말과 나머지 이름(ADS1_EAS_VALID, ADS1_VALID …)으로 찾습니다. 유효 값 기본 = 1 (SSM 이면 3 = Normal Operation). 여러 값이면 "1,3". 무효 구간을 빼면 그 시간은 공백이 되고, 이중 계통 자동 모드는 그동안 #2 를 씁니다. 품질 탭에 무효·값 고정 구간과 이착륙 중 발생이 나옵니다. 바꾼 뒤 [분석].</div>

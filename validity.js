@@ -77,7 +77,36 @@ function vbSegs(V, ok) {
 }
 const sigKeep = (s, keep) => { const T = [], Y = []; for (let i = 0; i < s.n; i++) if (keep(i)) { T.push(s.t[i]); Y.push(s.v[i]); } const Ty = s.v instanceof Float32Array ? Float32Array : Float64Array; return { t: Float64Array.from(T), v: Ty.from(Y), n: T.length }; };
 /* runAnalysis: 신호를 만든 뒤 (이중 계통 합치기 전) 유효 비트 · 값 고정 적용 */
+/* 레이더 고도계 측정 상한 (v0.49): raMax(기본 610 m = 2000 ft) 넘는 값은 참값이 아니므로 분석 자료에서 뺌 (#1 · #2 열도).
+ * 뺀 곳은 공백 — 공통 시간축에서도 그 구간은 보간하지 않고 비움(raGridMask). 0 = 끔 */
+const isRaKey = k => k.replace(/^c[12]:/, '') === 'radalt';
+function applyRaMax() {
+  S.raCut = {}; const lim = +S.cfg.raMax; if (!(lim > 0)) return;
+  for (const key of Object.keys(S.sig)) {
+    if (!isRaKey(key)) continue;
+    const s = S.sig[key], cut = new Uint8Array(s.n); let n = 0;
+    for (let i = 0; i < s.n; i++) if (s.v[i] > lim) { cut[i] = 1; n++; }
+    if (!n) continue;
+    const segs = []; let a = -1;
+    for (let i = 0; i <= s.n; i++) { if (i < s.n && cut[i]) { if (a < 0) a = i; continue; } if (a >= 0) { segs.push({ t0: s.t[a], t1: s.t[i - 1], i0: a, i1: i - 1 }); a = -1; } }
+    S.raCut[key] = { lim, dropped: n, total: s.n, segs, sec: segs.reduce((x, g) => x + (g.t1 - g.t0), 0), col: s.col };
+    S.sig[key] = Object.assign({}, s, sigKeep(s, i => !cut[i]), { raCut: true });
+  }
+}
+function raGridMask() {
+  const g = S.grid; if (!g || !S.raCut) return;
+  for (const [key, R] of Object.entries(S.raCut)) {
+    const A = g.v[key]; if (!A) continue; let n = 0;
+    for (const sg of R.segs) {        // 뺀 구간 (앞뒤 반 간격 포함) 은 보간하지 않고 비움
+      const a = Math.max(0, Math.ceil((sg.t0 - g.t[0]) / g.dt - 0.5)), b = Math.min(g.N - 1, Math.floor((sg.t1 - g.t[0]) / g.dt + 0.5));
+      for (let i = a; i <= b; i++) if (!isNaN(A[i])) { A[i] = NaN; n++; }
+    }
+    for (let i = 0; i < g.N; i++) if (A[i] > R.lim) { A[i] = NaN; n++; }
+    R.gridNaN = n;
+  }
+}
 function applyValidity() {
+  applyRaMax();
   S.vb = {}; S.frz = {};
   const drop = S.cfg.valAct !== 'mark';
   for (const [key, o] of Object.entries(S.vbOf || {})) {
@@ -150,6 +179,9 @@ const vbSegTxt = (L, n = 4) => L.slice(0, n).map(g => `${fmtT(g.t0)}~${fmtT(g.t1
 /* 품질 점검 줄 */
 function vbQuality(add) {
   const W = vbEvWins(), inEv = segs => W.map(w => ({ w, s: segs.filter(g => g.t1 >= w.a && g.t0 <= w.b) })).filter(x => x.s.length);
+  for (const [key, R] of Object.entries(S.raCut || {}))
+    add('레이더 고도 측정 상한', vbLab(key), `${R.lim} m 초과 ${fmtDur(R.sec)} (${R.segs.length}곳)`, '정상',
+      `${R.lim} m 넘는 레이더 고도는 참값이 아니어서 샘플 ${R.dropped.toLocaleString()}개(전체의 ${(100 * R.dropped / R.total).toFixed(1)} %)를 분석 자료에서 뺌 — 그 시간은 공백 (설정 '레이더 고도계 측정 상한')`);
   for (const [key, R] of Object.entries(S.vb || {})) {
     const lab = vbLab(key), okT = R.ok.join('·');
     if (R.none) { add('유효 비트', lab, '비트 값 없음', '주의', `${R.h} 열에서 값을 읽지 못해 적용하지 않았습니다.`); continue; }
@@ -166,9 +198,10 @@ function vbQuality(add) {
 }
 function vbRecord() {
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null, seg = L => L.slice(0, 50).map(g => ({ t0: r(g.t0), t1: r(g.t1), ...(g.v != null ? { v: r(g.v) } : {}) }));
-  const V = Object.entries(S.vb || {}), Z = Object.entries(S.frz || {});
-  if (!V.length && !Z.length) return null;
+  const V = Object.entries(S.vb || {}), Z = Object.entries(S.frz || {}), RA = Object.entries(S.raCut || {});
+  if (!V.length && !Z.length && !RA.length) return null;
   return { validAct: S.cfg.valAct, frozenSec: S.cfg.frzSec, frozenAct: S.cfg.frzAct,
+    radaltMax: RA.length ? Object.fromEntries(RA.map(([k, R]) => [k, { limit: R.lim, dropped: R.dropped, sec: r(R.sec), segs: seg(R.segs) }])) : null,
     valid: Object.fromEntries(V.map(([k, R]) => [k, { col: R.h, ok: R.ok, values: R.vals, applied: R.applied, skipped: R.flip ? 'mostly-invalid' : R.none ? 'no-data' : null, invalidSec: r(R.sec), dropped: R.dropped, segments: seg(R.segs) }])),
     frozen: Object.fromEntries(Z.map(([k, R]) => [k, { sec: r(R.sec), n: R.runs.length, dropped: R.dropped, runs: seg(R.runs) }])) };
 }
