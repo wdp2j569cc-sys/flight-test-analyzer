@@ -87,43 +87,11 @@ async function makeReport() {
 }
 
 /* ---------- 분석 기록: 무엇으로(파일 지문) 어떻게(버전·설정) 계산했는지 남기고, 다시 열어 같은 결과가 나오는지 확인 ---------- */
-function resultsSummary(miss = []) {          // miss: 계산하다 오류 난 항목 (recordOn 이 기록 missing 에 넣음, v0.69)
-  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
-  const P = p => p ? { i: Number.isInteger(p.i) ? p.i : null, t: r(p.t), clock: fmtClock(p.t), lat: r(p.lat), lon: r(p.lon), gs: r(p.gs), eas: r(p.eas), along: r(p.along), cross: r(p.cross) } : null;
-  return {
-    grid: { hz: S.grid.hz, dt: S.grid.dt, points: S.grid.N, start: r(S.grid.t[0]), columns: Object.fromEntries(Object.keys(S.grid.v).map(k => [k, gridHead(k)])) },   // i = 공통 시간축 CSV 의 행 번호(0부터)
-    signals: Object.fromEntries(Object.entries(S.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
-    positionFill: S.posFill ? { method: S.posFill.src ? (S.posFill.src === 'ne' ? '북·동 속도 적분' : 'GS × 방위 적분') + ' + 위치 맞춤' : '3차 에르미트', integrated: S.posFill.dr, hermite: S.posFill.hermite } : null,
-    takeoffs: S.ev.TO.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
-      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: recTry(miss, `results.takeoffs[${j}].wind`, () => acWindRec(e)), speeds: spRec(e), attitude: recTry(miss, `results.takeoffs[${j}].attitude`, () => attRec(e)),
-      takeoffInfo: (TI => TI && { from: TI.aName, t0: r(S.grid.t[TI.a]), mainOff: { t: r(TI.main.t), gs: r(TI.main.gs), geo: r(TI.main.geo), by: TI.main.src },
-        ralt15: TI.r15 && { t: r(TI.r15.t), gs: r(TI.r15.gs), geo: r(TI.r15.geo) }, holdToEor: TI.hold && { end: TI.hold.end, along: r(TI.hold.along), direct: r(TI.hold.direct), cross: r(TI.hold.cross) } })(toInfo(e)),
-      agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)), plotRange: recTry(miss, `results.takeoffs[${j}].plotRange`, () => plotRangeRec(e)) })),
-    landings: S.ev.LD.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: recTry(miss, `results.landings[${j}].wind`, () => acWindRec(e)), speeds: spRec(e), attitude: recTry(miss, `results.landings[${j}].attitude`, () => attRec(e)), agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)),
-      plotRange: recTry(miss, `results.landings[${j}].plotRange`, () => plotRangeRec(e)), dynamics: recTry(miss, `results.landings[${j}].dynamics`, () => ldDynRec(e)) })),
-    flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
-    modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
-    quality: S.quality ? S.quality.summary : null,
-    redundancy: recTry(miss, 'results.redundancy', () => redRecord()),
-    ...(vb => vb ? { dataValidity: vb } : {})(recTry(miss, 'results.dataValidity', () => vbRecord())),
-    ...(ex => ex ? { exceedances: ex } : {})(recTry(miss, 'results.exceedances', () => excRecord())),
-    ...((S.ev.RTO || []).length || (S.ev.GA || []).length ? { rejectGoAround: recTry(miss, 'results.rejectGoAround', () => rtoGaRec()) } : {}),
-  };
-}
-/* 이착륙 탭 그림 구간 (v0.65, 안 H): MATLAB fta_draw_graph 가 자기 구간과 대조 (다르면 경고). i0 · i1 = 공통 시간축 행 번호(0부터) */
-function plotRangeRec(e) {
-  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
-  {
-    const P = evtPlotRange(e), G = P.rwy;     // runway (v0.67, 검토 F3): 그림용 활주로로 그렸을 때만 — 판정 활주로(results.runway)와 다름. est = 자료에서 추정한 활주로
-    return { from: P.from, to: P.to, i0: P.i0, i1: P.i1, t0: r(S.grid.t[P.i0]), t1: r(S.grid.t[P.i1]),
-      runway: G ? { label: G.label, lat1: G.la1, lon1: G.lo1, lat2: G.la2, lon2: G.lo2, n1: G.n1, n2: G.n2, width: isFinite(G.width) ? G.width : null, est: !!G.est } : null };
-  }
-}
-function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
-  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
-  { const A = acWind(e); return { from: A.W.aName, to: A.W.bName, i0: A.W.a, i1: A.W.b, t0: r(A.ta), t1: r(A.tb), found50ft: A.W.ok, heading: r(A.hd), headSrc: A.headSrc, crossSrc: A.crossSrc,
-    head: r(A.head && A.head.mean), cross: r(A.cross && A.cross.mean), gust: r(A.cross && A.cross.gust), maxTail: r(A.head && A.head.min < 0 ? A.head.min : NaN), gustSec: S.cfg.gustSec }; }
+/* 기록 results (v0.71): 계산은 record.js resultsOn — 여기는 지금 자료 D 와 아직 S 를 읽는 계산 X 를 넘김 */
+function resultsSummary(miss = []) {
+  const D = Object.assign(evtDat(), { ev: S.ev, posFill: S.posFill, modes: S.modes, quality: S.quality });
+  const X = { unc: eventUnc, speeds: spRec, attitude: attRec, dynamics: ldDynRec, modeName, redundancy: redRecord, dataValidity: vbRecord, exceedances: excRecord, rejectGoAround: rtoGaRec };
+  return resultsOn(D, X, miss);
 }
 /* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */
 function fieldConv(fd, r) {

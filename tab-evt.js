@@ -236,12 +236,7 @@ function renderModes() {
 }
 /* ---------- 비행시간 · 조종방식 사용 시간표 ---------- */
 /* 비행 = 이륙(모든 바퀴 공중) ~ 접지. 시각은 원본 WOW 샘플 기준 */
-function flightList() {
-  return S.ev.TO.map(e => {
-    const ld = S.ev.LD.find(l => l.D > e.L);
-    return { k: e.k, t0: e.pts.L.t, t1: ld ? ld.pts.D.t : NaN, r0: e.pts.R.t, r1: ld ? ld.pts.E.t : NaN, end: !ld };
-  });
-}
+function flightList() { return flightListOn(S.ev); }     // 계산은 record.js (v0.71)
 /* 비행별 요약: 이륙~접지 동안 최대 고도·속도·상승/강하율과 이착륙 거리 (개요 카드·복사) */
 function flightSummary() {
   const g = S.grid, V = g.v, alt = V.alt_msl || V.alt_wgs, k = Math.max(1, Math.round(1 / g.dt));

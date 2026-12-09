@@ -287,6 +287,24 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
   is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부)', J(C.matlabUnknownNames(EX)), '{}');
 }
 
+section('record.js 결과 칸 resultsOn(D, X) — 자료만으로 (v0.71, 검토 §26 2단계)');
+{
+  const J = x => JSON.stringify(x), C = require('../contract'), { D: D0 } = FL;
+  const sigL = Object.fromEntries(Object.entries(D0.sig).map(([k, s]) => [k, Object.assign({}, s, { label: k.toUpperCase(), unit: k === 'gs' ? 'km/h' : '', col: k })]));
+  const ev = X.computeEventsOn(D0), D = Object.assign({}, D0, { sig: sigL, cfg: Object.assign({}, X.DEF_CFG, D0.cfg, { tOffset: 9 * 3600 }), ev, rws: [], posFill: null, modes: null, quality: null });
+  const Xs = { unc: () => ({ rollU: 1.23456, tU: 0.1, sinkU: 0.2 }), speeds: () => ({ source: 'cas' }), attitude: () => null, dynamics: () => undefined, modeName: v => '방식 ' + v,
+    redundancy: () => null, dataValidity: () => null, exceedances: () => null, rejectGoAround: () => [] };
+  const miss = [], R = X.resultsOn(D, Xs, miss), TO = ev.TO[0], LD = ev.LD[0];
+  is('이륙 1 · 착륙 1 · 비행 1 (이륙 ~ 접지 시간) · 계산 오류 없음', J([R.takeoffs.length, R.landings.length, R.flights.length, R.flights[0].duration, miss]), J([1, 1, 1, +(LD.pts.D.t - TO.pts.L.t).toFixed(4), []]));
+  is('지점: 이륙 시각 · 행 번호 · 시계 (tOffset 9 h) · X.unc 넷째 자리', J([R.takeoffs[0].liftoff.t, R.takeoffs[0].liftoff.i, R.takeoffs[0].liftoff.clock, R.takeoffs[0].rollU]), J([+TO.pts.L.t.toFixed(4), TO.pts.L.i, X.hms(TO.pts.L.t + 9 * 3600), 1.2346]));
+  is('공통 시간축 열 이름 = 신호 이름[단위] (MATLAB fta_read_grid)', [R.grid.columns.gs, R.grid.columns.lat, R.grid.points], ['GS[km/h]', 'LAT', D.grid.N]);
+  is('그림 구간 · 바람 · 이륙 정보는 D 만으로 (evtgeom)', J([R.takeoffs[0].plotRange.i0 < R.takeoffs[0].plotRange.i1, R.landings[0].plotRange.i0 < R.landings[0].plotRange.i1, typeof R.takeoffs[0].wind, 'takeoffInfo' in R.takeoffs[0]]), J([true, true, 'object', true]));
+  const rec = X.recordOn({ testInfo: () => ({ no: '', date: '', ac: '', site: '' }), profile: () => ({ cfg: {} }), results: m => X.resultsOn(D, Xs, m), verdict: () => [] }, { appVersion: '0.71.0', created: 'T' });
+  is('recordOn + resultsOn 기록: results 아래 MATLAB 약속 경로가 다 있음 (X 가 주는 speeds 속은 빼고)', C.fieldsMissing(rec).filter(p => p.startsWith('results.') && !/\.speeds\./.test(p)), []);
+  const m2 = [], R2 = X.resultsOn(D, Object.assign({}, Xs, { attitude: () => { throw new Error('자세 없음'); } }), m2);
+  is('X 계산 하나가 오류: 그 칸만 null · missing 에 이륙 · 착륙 경로', J([R2.takeoffs[0].attitude, R2.landings[0].attitude, m2.map(x => x.field)]), J([null, null, ['results.takeoffs[0].attitude', 'results.landings[0].attitude']]));
+}
+
 section('전역 S · 화면 없이 돎');
 throwsNoS('vm 안에 S 와 document 가 없음 (시험한 함수가 쓰지 않았다는 뜻)', () => { if (vm.runInContext('typeof S', ctx) !== 'undefined' || vm.runInContext('typeof document', ctx) !== 'undefined') throw new Error('S 있음'); });
 

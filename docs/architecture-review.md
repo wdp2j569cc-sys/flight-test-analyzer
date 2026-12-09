@@ -298,3 +298,9 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **1단계 동작 부분 완료** (결정 2 · 3 · 5 · 9). 구현하며 바꾼 것: 결정 2 의 "분석 때 설정 복사본" 을 설정에는 쓰지 않고 **`S.cfg` = 결과에 쓰인 설정** 이라는 규칙으로 바꿈. 까닭: `S.cfg` 는 판정 탭 기준 칸 · 자동이륙 방식 단추 · 불확도 칸 등 10곳 남짓에서 바로 바뀌어 곧바로 판정에 쓰이므로, 분석 때 복사본을 기록에 쓰면 반대로 기록이 옛 값이 됨. 화면 값을 `S.cfg` 에 넣는 곳을 [분석] · 바로 적용 칸(자기 영역만) 둘로 줄여 규칙을 지킴. 열 지정은 바꾸는 즉시 `S.map` 에 들어가므로 분석 때 복사본 `S.anaMap` 을 씀.
 - 남은 틈: 활주로 목록 가져오기 · 계산식 · 공역처럼 `S.cfg` 를 바로 바꾸지만 결과는 다시 분석해야 바뀌는 곳은 알림에 안 잡힘 (화면 = `S.cfg` 라서). 2단계 때 이 칸들을 '분석 때 적용' 으로 모으는 것을 검토.
 - 다음: 2단계 (결정 11) — `resultsOn(dat, ev)` → `flightList` · `testInfo` 계산 파일로 → `verdictRowsOn` → redund · validity · limits 기록 조각.
+
+### 26.5 진행 (v0.71.0) — 2단계 첫 조각
+
+- `resultsOn(D, X, miss)` (record.js): 결과 칸 계산이 전역 S 없이 돎 → Node 단위 시험 6항목. 아직 S 를 읽는 계산은 X 로 넘겨받음 (unc · speeds · attitude · dynamics · modeName · redundancy · dataValidity · exceedances · rejectGoAround) — 다음 조각에서 하나씩 D 를 받게 바꾸면 X 에서 빠짐.
+- `flightListOn(ev)` 를 계산 파일로 (결정 11 의 두 번째 조각 일부). `testInfo` 는 다음.
+- 다음 조각: `testInfo` 정리 → `verdictRowsOn` (+ `eventUnc` 계산) → redund · validity · limits 기록 조각.
