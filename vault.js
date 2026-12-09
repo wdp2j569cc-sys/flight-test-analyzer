@@ -159,7 +159,7 @@ const VAULT = (() => {
   function bindMeter(input, m) {
     const upd = () => { const r = pwCheck(input.value); m.querySelector('i').style.width = input.value ? (25 + r.level * 25) + '%' : '0';
       m.querySelector('i').style.background = ['#ff6b6b', '#f5c451', '#5fd38d', '#2ecc71'][r.level];
-      m.querySelector('span').textContent = input.value ? `강도: ${r.label}${r.msg ? ' — ' + r.msg : ''}` : '10자 이상, 영문·숫자·기호를 섞으면 강해집니다'; };
+      m.querySelector('span').textContent = input.value ? `강도: ${r.label}${r.msg ? ' (' + r.msg + ')' : ''}` : '10자 이상, 영문·숫자·기호를 섞으면 강해집니다'; };
     input.addEventListener('input', upd); upd();
   }
   function setInert(on) { for (const el of document.body.children) if (el.id !== 'lock' && el.id !== 'vdlg') { if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); } }
@@ -177,7 +177,7 @@ const VAULT = (() => {
   function done() { closeScreen(); unlocked = true; lastAct = Date.now(); if (onReady) { const f = onReady; onReady = null; f(); } }
   function showSetup() {
     const had = Object.keys(localStorage).some(secret);
-    const el = screen(`<h2>🔒 비행시험 분석기 — 앱 암호 설정</h2>
+    const el = screen(`<h2>비행시험 분석기 앱 암호 설정</h2>
       <p>설정·활주로·공역·프로파일·열 지정·ICD 사전을 이 암호로 암호화해 이 PC 에만 보관합니다.${had ? ' 지금까지 저장된 정보도 암호화로 옮깁니다.' : ''}<br><b style="color:#f5c451">암호를 잊으면 저장 정보를 복구할 수 없습니다.</b> (비행 자료 파일은 PC 에 그대로 있습니다)</p>
       <form id="lf"><input type="password" id="p1" autocomplete="new-password" placeholder="새 암호 (10자 이상)">${meterHtml('pm1')}
       <input type="password" id="p2" autocomplete="new-password" placeholder="암호 확인">
@@ -192,7 +192,7 @@ const VAULT = (() => {
     };
   }
   function showUnlock(relock) {
-    const el = screen(`<h2>🔒 비행시험 분석기</h2><p>${relock ? '잠겨 있습니다. 열어 둔 자료와 분석 결과는 그대로 있습니다. ' : ''}앱 암호를 입력하세요.</p>
+    const el = screen(`<h2>비행시험 분석기</h2><p>${relock ? '잠겨 있습니다. 열어 둔 자료와 분석 결과는 그대로 있습니다. ' : ''}앱 암호를 입력하세요.</p>
       <form id="lf"><input type="password" id="p1" autocomplete="current-password" placeholder="암호">
       <div class="err" id="le"></div><button id="lb">잠금 해제</button></form>
       ${relock ? '' : '<button class="link" id="lr">암호를 잊었어요 (저장 정보 초기화)</button>'}`);
@@ -224,7 +224,7 @@ const VAULT = (() => {
     };
   }
   function showUpgrade(oldPw) {
-    const el = screen(`<h2>🔐 암호를 강하게 바꿔 주세요</h2>
+    const el = screen(`<h2>암호를 강하게 바꿔 주세요</h2>
       <p>지금 암호(${[...oldPw].length}자)는 저장 정보를 빼낸 사람이 컴퓨터로 대입하면 짧은 시간에 풀릴 수 있습니다. <b style="color:#e6edf3">10자 이상, 영문·숫자·기호를 섞은 암호</b>를 권합니다.</p>
       <form id="uf"><input type="password" id="n1" autocomplete="new-password" placeholder="새 암호 (10자 이상)">${meterHtml('um1')}
       <input type="password" id="n2" autocomplete="new-password" placeholder="새 암호 확인">

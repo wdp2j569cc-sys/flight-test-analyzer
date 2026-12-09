@@ -76,7 +76,7 @@ if isfield(G.v, 'lat') && isfield(G.v, 'lon')
 else
   axis(a, 'off'); text(0.5, 0.5, '위도·경도 열이 없습니다', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
 end
-title(a, sprintf('비행경로 — %s (◆ 이륙, × 접지)', tiNo(D)));
+title(a, sprintf('비행경로 %s (◆ 이륙, × 접지)', tiNo(D)));
 % 고도
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
 for kk = {'alt_msl', 'alt_wgs', 'radalt'}
@@ -137,7 +137,7 @@ if ~F.noPlan
   ylim(a, [-40 40]);                               % v0.64: 중심선 편차 축 ± 40 m 고정 (HTML PLAN_Y)
 end
 ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
-title(a, sprintf('%s — 평면 경로 (0 = %s, 진행 방위 %s)', evTitle(D, type, k, ''), F.name, num2strNaN(F.hdg, '%.0f°')));
+title(a, sprintf('%s: 평면 경로 (0 = %s, 진행 방위 %s)', evTitle(D, type, k, ''), F.name, num2strNaN(F.hdg, '%.0f°')));
 % 높이: RALT · AGL 만
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 L = {}; H = []; hn = {};
@@ -343,7 +343,7 @@ end
 info.limits = sort(info.limits);
 xlim(ax(1), [x(1) x(end)]); xlim(ax(2), [x(1) x(end)]); info.xrange = [x(1) x(end)];
 xlabel(ax(2), sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙', '접지')));
-title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (m/s, 10 m 보정, 기준 방위 %s) — AC 25-7D 평균 측풍 %s, 돌풍 포함 %s', num2strNaN(W.hdg, '%.0f°'), ...
+title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (m/s, 10 m 보정, 기준 방위 %s). AC 25-7D 평균 측풍 %s, 돌풍 포함 %s', num2strNaN(W.hdg, '%.0f°'), ...
   num2strNaN(W.crossMean * K, '%.1f m/s'), num2strNaN(abs(W.gust) * K, '%.1f m/s'))));
 title(ax(2), sprintf('평균 구간 %s → %s (%.1f s)', W.from, W.to, W.t1 - W.t0));
 P = pts(e, type); info.wind = struct('point', {}, 'head', {}, 'cross', {});
@@ -569,7 +569,7 @@ if info.n
   end
 end
 xlabel(a, '활주로 시단부터 거리 [m]'); ylabel(a, '중심선 편차 [m] (오른쪽 +)');
-title(a, sprintf('접지점 분산 — %d 회, 목표 상자(조준점 %g ± %g m, ± %g m) 안 %s', info.n, aim, bl, bc, num2strNaN(info.inside, '%.0f %%')));
+title(a, sprintf('접지점 분산: %d 회, 목표 상자(조준점 %g ± %g m, ± %g m) 안 %s', info.n, aim, bl, bc, num2strNaN(info.inside, '%.0f %%')));
 end
 
 % =============================================================================
@@ -679,7 +679,7 @@ end
 % --- 작은 도움 ----------------------------------------------------------------
 function s = evTitle(D, type, k, what)
 s = sprintf('%s #%d', iff(strcmp(type, 'to'), '이륙', '착륙'), k);
-no = tiNo(D); if ~isempty(no), s = [s ' — ' no]; end
+no = tiNo(D); if ~isempty(no), s = [s ' · ' no]; end
 if ~isempty(what), s = [s '  ' what]; end
 end
 function s = tiNo(D), s = ''; if isfield(D, 'testInfo') && isstruct(D.testInfo) && isfield(D.testInfo, 'no'), s = D.testInfo.no; end, end

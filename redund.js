@@ -91,7 +91,7 @@ function redSegments(fam, s1, s2, sel) {
     let t = tmin, ch = chOf(sel.v[0]);
     for (let i = 1; i < sel.n; i++) { const c = chOf(sel.v[i]); if (c !== ch) { push(t, Math.max(t, sel.t[i]), ch); t = Math.max(t, sel.t[i]); ch = c; } }
     push(t, tmax + 1e-9, ch);
-    return { segs, src: `선택 신호 ${sel.col.replace(/^.*?: /, '')}${z ? ' (값 0 = #1, 1 = #2 로 봄 — 확인)' : ' (값 1 = #1, 2 = #2)'}` };
+    return { segs, src: `선택 신호 ${sel.col.replace(/^.*?: /, '')}${z ? ' (값 0 = #1, 1 = #2 로 봄, 확인 필요)' : ' (값 1 = #1, 2 = #2)'}` };
   }
   // 자동: #1 우선, #1 샘플이 끊긴 동안(신호 주기 5배 넘게, 설정 maxGap 이 있으면 그것)만 #2
   const gap = S.cfg.maxGap > 0 ? S.cfg.maxGap : Math.max(5 * (s1.mdt || 0), 0.05);
@@ -176,11 +176,11 @@ function redQuality(add) {
     const used = R.segs.every(g => g.ch === 1) ? '#1 만' : R.segs.every(g => g.ch === 2) ? '#2 만' : `#1·#2 (전환 ${R.sw.length}회, #2 ${fmtDur(R.t2)})`;
     add('이중 계통', lab, used, '정상', `${R.src}. #1 = ${R.col1.replace(/^.*?: /, '')}, #2 = ${R.col2.replace(/^.*?: /, '')}${R.sw.length ? '. 전환: ' + R.sw.map(x => `${fmtT(x.t)} #${x.from}→#${x.to}${isFinite(x.jump) ? ` (값 차 ${f(x.jump, 2)}${u})` : ''}`).join(', ') : ''}`);
     if (d.n) add('계통 간 차이', lab, `최대 ${f(Math.abs(d.max), 2)}${u} · RMS ${f(d.rms, 2)}${u}`, isFinite(d.tol) && d.over > 1 ? '주의' : '정상',
-      `두 계통이 같이 나온 ${d.n.toLocaleString()}개 샘플 비교 (#1 − #2, 최대는 ${fmtT(d.tMax)})${isFinite(d.tol) ? `. 허용 ${d.tol}${u} 넘은 시간 ${f(d.over, 1)} s${d.over > 1 ? ' — 한쪽 계통 이상 또는 보정 차이 확인' : ''}` : ''}`);
+      `두 계통이 같이 나온 ${d.n.toLocaleString()}개 샘플 비교 (#1 − #2, 최대는 ${fmtT(d.tMax)})${isFinite(d.tol) ? `. 허용 ${d.tol}${u} 넘은 시간 ${f(d.over, 1)} s${d.over > 1 ? '. 한쪽 계통 이상이나 보정 차이를 확인하세요' : ''}` : ''}`);
     if (S.ev) for (const e of [...S.ev.TO, ...S.ev.LD]) {
       const a = e.type === 'to' ? e.pts.R : e.pts.A || e.pts.D, b = e.type === 'to' ? e.pts.C || e.pts.L : e.pts.E;
       const hit = a && b && R.sw.filter(x => x.t >= a.t && x.t <= b.t);
-      if (hit && hit.length) add('이착륙 중 계통 전환', lab, `${e.type === 'to' ? '이륙' : '착륙'} #${e.k}`, '주의', `${hit.map(x => `${fmtT(x.t)} #${x.from}→#${x.to}`).join(', ')} — 이 구간 결과는 두 계통 값이 섞임. 전환 순간 값 차를 확인하세요.`);
+      if (hit && hit.length) add('이착륙 중 계통 전환', lab, `${e.type === 'to' ? '이륙' : '착륙'} #${e.k}`, '주의', `${hit.map(x => `${fmtT(x.t)} #${x.from}→#${x.to}`).join(', ')}. 이 구간 결과에는 두 계통 값이 섞여 있으니 전환 순간 값 차를 확인하세요.`);
     }
   }
 }

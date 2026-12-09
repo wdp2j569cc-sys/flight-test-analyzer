@@ -32,7 +32,7 @@
 
   <header class="toolbar">
     <h1 id="pageTitle">자료 · 열 지정</h1>
-    <label class="btn sub" title="CSV · Excel(.xls · .xlsx) 파일 열기 (Ctrl+O) — 여러 개를 섞어 골라도 됩니다"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>열기<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx,.xlsm,.accdb,.mdb" multiple hidden></label>
+    <label class="btn sub" title="CSV · Excel(.xls · .xlsx) 파일 열기 (Ctrl+O). 여러 개를 섞어 골라도 됩니다"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></svg>열기<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx,.xlsm,.accdb,.mdb" multiple hidden></label>
     <div class="menu" id="mOpen"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="pop">
         <button id="btnSample">샘플 데이터로 시험</button>
@@ -133,7 +133,7 @@
     <details id="tiBox" class="axbox"><summary>시험 정보 <span id="tiSum" class="hint"></span></summary><div id="testInfo" class="tinfo"></div></details>
     <div id="ovVerdict"></div></div>
   <div class="grid2">
-    <div class="card"><h2>비행경로 <span class="hint">— 오른쪽 그래프나 위 타임라인에 마우스를 올리면 그 시각의 위치가 ● 로 표시됩니다</span></h2><div id="ovMap" class="plot" style="height:460px"></div></div>
+    <div class="card"><h2>비행경로 <span class="hint">오른쪽 그래프나 위 타임라인에 마우스를 올리면 그 시각의 위치가 ● 로 표시됩니다</span></h2><div id="ovMap" class="plot" style="height:460px"></div></div>
     <div class="card"><h2>고도 · 속도 <span class="hint">(시간 = 가로축)</span></h2><div id="ovAxEd" class="axeds"></div><div id="ovAlt" class="plot" style="height:460px"></div></div>
   </div>
   <div class="card"><h2>비행별 요약 <span class="hint">(이륙 ~ 접지 동안 최대값 · 상승/강하율은 1 초 앞뒤 고도 차로)</span> <button class="btn sub" id="ovFlCopy" style="float:right">표 복사</button></h2><div id="ovFlights" style="overflow:auto"></div></div>
@@ -169,22 +169,22 @@
         <div class="mapopt">
           <label><input type="checkbox" id="mapShowAll"> 못 찾은 추가 항목도 보기</label>
           <label><input type="checkbox" id="mapShowTime"> 항목별 시간 열 보기</label>
-          <label title="끄면(기본) 분해능은 직접 입력만 — 열 지정 표를 그릴 때 ICD 사전을 찾지 않아 가벼움"><input type="checkbox" data-cfg="resIcd" id="resIcdOn"> ICD 분해능 자동 조회</label>
-          <button class="btn sub" id="btnResImp" title="ESICD Access 파일(.accdb · .mdb) 그대로, 또는 열 이름 · 분해능 표(CSV · Excel)를 가져와 분해능 칸에 넣음 — Access 는 이름 · 분해능 열이 있는 표만 읽음 (머리줄 예: Field Name, Resolution)">분해능 표 가져오기</button>
-          <button class="btn sub" id="btnResExp" title="지금 기억한 분해능 모두를 CSV(Field Name, Resolution)로 내보냄 — 다른 PC · 다른 기체 프로필에서 가져오기">분해능 표 내보내기</button>
+          <label title="끄면(기본) 분해능은 직접 입력만 받고, 열 지정 표를 그릴 때 ICD 사전을 찾지 않아 가벼움"><input type="checkbox" data-cfg="resIcd" id="resIcdOn"> ICD 분해능 자동 조회</label>
+          <button class="btn sub" id="btnResImp" title="ESICD Access 파일(.accdb · .mdb) 그대로, 또는 열 이름 · 분해능 표(CSV · Excel)를 가져와 분해능 칸에 넣음. Access 는 이름 · 분해능 열이 있는 표만 읽음 (머리줄 예: Field Name, Resolution)">분해능 표 가져오기</button>
+          <button class="btn sub" id="btnResExp" title="지금 기억한 분해능 모두를 CSV(Field Name, Resolution)로 내보냄 (다른 PC · 다른 기체 프로필에서 가져오기)">분해능 표 내보내기</button>
           <input type="file" id="resFile" accept=".accdb,.mdb,.csv,.txt,.tsv,.xlsx,.xls" hidden>
           <button class="btn sub" id="btnResIcd" hidden title="쓰는 열 중 ICD 사전에 이름이 같은 항목의 LSB·분해능(resolution)을 분해능 칸에 넣음">ICD 사전에서 분해능 불러오기</button>
           <details class="help"><summary>도움말</summary><p class="hint">
             <b>판단</b> 색: <b style="color:#248a3d">높음</b> 이름이 확실 · <b style="color:#c93400">보통</b> 일반 이름 + 단위·값으로 추정(확인 필요) · <b style="color:#007aff">저장</b> 전에 직접 고른 열. 칩에 마우스를 올리면 근거가 나옵니다.<br>
             <b>단위</b>: 열 값의 단위(kt·ft·rad 등). 이름에서 찾으면 자동이고, 분석할 때 km/h·m·° 로 바꿔 계산합니다.<br>
-            <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고(기체 프로필에도 같이 저장), <b>분해능 표 가져오기</b>로 ESICD Access 파일(.accdb · .mdb)이나 정리한 표(열 이름 · 분해능)를 한 번에 넣을 수 있습니다 — 한 번 넣은 뒤 <b>분해능 표 내보내기</b>로 작은 CSV 를 남기거나 기체 프로필에 저장하면 원본을 다시 읽지 않아도 됩니다. ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
+            <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고(기체 프로필에도 같이 저장), <b>분해능 표 가져오기</b>로 ESICD Access 파일(.accdb · .mdb)이나 정리한 표(열 이름 · 분해능)를 한 번에 넣을 수 있습니다. 한 번 넣은 뒤 <b>분해능 표 내보내기</b>로 작은 CSV 를 남기거나 기체 프로필에 저장하면 원본을 다시 읽지 않아도 됩니다. ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
             <b>시간 열</b>: 기본은 그 파일의 시간 열. 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.</p></details>
         </div>
         <table id="mapTable" class="mapT"></table>
         <div id="resList" class="hint" style="margin-top:4px"></div>
       </div>
       <div class="card">
-        <h2>이중 계통 (#1 · #2) <span class="hint">(같은 항목이 계통마다 열로 내려올 때 — 시간마다 쓸 계통 고르기)</span></h2>
+        <h2>이중 계통 (#1 · #2) <span class="hint">(같은 항목이 계통마다 열로 내려올 때 시간마다 쓸 계통 고르기)</span></h2>
         <div id="redBox"></div>
       </div>
       <div class="card">
@@ -277,7 +277,7 @@
           <label>복행 최저 높이 하한(m, 0 = 접지만 아니면 됨) <input type="number" data-cfg="gaMinH" min="0" step="0.5"></label>
           <div class="hint">이륙 포기 = 지상에서 GS 가 "최소 GS" 넘게 가속했다가 이륙하지 않고 "착륙활주 끝" GS 아래로 멈춘 것. 방식 신호가 있으면 자동이륙 · 이륙중지 방식을 거친 것만 (고속활주 시험은 뺌).
             복행 = 공중에서 최저 높이 상한 아래로 15 m 넘게 내려왔다가 땅에 닿지 않고 재상승 높이만큼 다시 올라간 것, 또는 복행 방식 진입. 방식 값을 비우면 조종방식 이름표에서 "이륙중지" · "복행" 이름을 찾습니다.
-            상승 구배는 최저점부터 재상승 높이까지의 높이 ÷ GS 적분 수평거리(바람 영향 포함). 3.3 % 는 예시 — USAR 77 원문 값으로 바꾸세요.</div>
+            상승 구배는 최저점부터 재상승 높이까지의 높이 ÷ GS 적분 수평거리(바람 영향 포함). 3.3 % 는 예시이니 USAR 77 원문 값으로 바꾸세요.</div>
         </details>
         <details class="fs" data-fs="착륙 판정" open><summary>착륙 판정</summary>
           <label>접근 기준 높이(m) <input type="number" data-cfg="ldHeight" min="0" step="0.5"></label>
@@ -291,7 +291,7 @@
           <label>지상 루프: 활주로 방향 차이 상한(°, 0 = 없음) <input type="number" data-cfg="gloopHdg" min="0" step="0.5"></label>
           <label>하드랜딩 의심 nz(g) <input type="number" data-cfg="nzHard" min="1" step="0.05"></label>
           <label>완전 정지: GS 미만(km/h) <input type="number" data-cfg="fullStopGs" min="0" step="0.5"></label>
-          <div class="hint">강하율 주의 1.83 m/s(6 ft/s, AC 25-7 시험 평균 상한) · 경고 3.05 m/s(10 ft/s, 14 CFR 25.473 구조 설계값 — 기준 세트가 FAA 일 때. Part 2 이면 "기준 세트 · 기체 제원"의 설계 제한 강하속도) · nz 1.7 g 이상이면 하드랜딩 의심. 착륙거리는 기준높이부터 완전 정지까지(14 CFR 25.125 방식).</div>
+          <div class="hint">강하율 주의 1.83 m/s(6 ft/s, AC 25-7 시험 평균 상한) · 경고 3.05 m/s(10 ft/s, 14 CFR 25.473 구조 설계값, 기준 세트가 FAA 일 때. Part 2 이면 "기준 세트 · 기체 제원"의 설계 제한 강하속도) · nz 1.7 g 이상이면 하드랜딩 의심. 착륙거리는 기준높이부터 완전 정지까지(14 CFR 25.125 방식).</div>
           <label>측면 프로필 활공각(°) <input type="number" data-cfg="gsAngle" min="0" step="0.1"></label>
           <label>활공 조준점(시단에서 m) <input type="number" data-cfg="gsAim" min="0" step="10"></label>
         </details>
@@ -322,8 +322,8 @@
             USAR 51(a) VR ≥ VS1(단발) · max(1.05 VMC, 1.10 VS1)(다발), 51(b) 15 m 속도 ≥ 1.20 VS1 · max(1.10 VMC, 1.20 VS1),
             73 VREF ≥ max(VMC, 1.3 VS0), 75(a) 15 m 까지 접근 속도 ≥ VREF, 233(a) 90° 측풍 ≥ 0.2 VS0 실증, 233(b) 접지부터 접지 속도 50 % 까지 방향 유지,
             473(d) 접지 강하율 ≤ 설계 제한 강하속도 (기본 2.13 m/s = 7 ft/s).
-            중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액 (자료 열, kg; 탱크별 열이 없으면 연료량 전체 열) — 이륙 시작 중량 ≤ 최대이륙중량(USAR 25), 접지 중량 ≤ 설계착륙중량(USAR 473(b), 넘으면 주의: 과중량 착륙).
-            기준중량이 USAR 29 기본 중량처럼 사용불가 연료를 포함하면, 연료 측정값이 사용불가 연료를 빼고 나오는지 확인하세요. 속도는 대기속도 CAS/IAS 열(없으면 EAS)을 씀 — 위치오차 교정이 끝난 값이면 "교정 완료"를 켜 두세요 (판정 근거에 표시).</div>
+            중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액 (자료 열, kg; 탱크별 열이 없으면 연료량 전체 열). 이륙 시작 중량 ≤ 최대이륙중량(USAR 25), 접지 중량 ≤ 설계착륙중량(USAR 473(b), 넘으면 주의: 과중량 착륙).
+            기준중량이 USAR 29 기본 중량처럼 사용불가 연료를 포함하면, 연료 측정값이 사용불가 연료를 빼고 나오는지 확인하세요. 속도는 대기속도 CAS/IAS 열(없으면 EAS)을 씁니다. 위치오차 교정이 끝난 값이면 "교정 완료"를 켜 두세요 (판정 근거에 표시).</div>
         </details>
         <details class="fs" data-fs="합격 기준 (판정 요약)" id="accBox"><summary>합격 기준 (판정 요약)</summary>
           <div class="hint">개요 탭 맨 위 "시험 판정 요약"과 보고서 첫 쪽에 쓰입니다. 0 = 그 항목 기준 없음(값만 보임). 강하율·하드랜딩은 위 "착륙 판정" 값을 씁니다.</div>
@@ -342,7 +342,7 @@
           <label hidden title="진북 기준 자료라 쓰지 않음 (v0.44.1 부터 숨김, 값 0)">기수 방위 보정(°, 자편각 동쪽 +, 자북 기준 방위를 진북으로) <input type="number" data-cfg="hdgVar" min="-180" max="180" step="0.1" style="width:70px"></label>
           <label style="display:block">한계 초과 목록 (한 줄 = 항목, 최소, 최대, 지속 s, 구간 전체/공중/지상, 판정 부적합/주의)<br><textarea data-cfg="excTable" rows="5" style="width:100%;font-family:monospace" placeholder="# 예시 (단위: km/h · m · ° · g · m/s, # 뒤는 설명)&#10;대기속도 EAS, , 350, 1, 공중&#10;nz, -1, 3.8&#10;롤각, -60, 60, 0.5, 공중, 주의&#10;레이더 고도, 0, , , 공중"></textarea></label>
           <div class="hint">자세 기준은 빈칸이면 판정하지 않고 값만 보입니다. 크랩각 = 기수 방위 − 지면 궤적 방향(GS 북·동 성분, 없으면 위경도 이동), 오른쪽 +. 한계 초과는 공통 시간축 값으로 보고, 최소·최대 중 하나만 써도 됩니다.</div>
-          <div class="hint">불확도 고려: 측정값 + 불확도(95 %)가 기준 안이면 적합, 측정값 − 불확도가 기준 밖이면 부적합, 그 사이는 <b>판정 보류</b>(측정으로 가를 수 없음 — ISO 14253-1 방식). 접지점 목표 상자는 이착륙 탭 "접지점 분산"에서 바꿉니다.</div>
+          <div class="hint">불확도 고려: 측정값 + 불확도(95 %)가 기준 안이면 적합, 측정값 − 불확도가 기준 밖이면 부적합, 그 사이는 <b>판정 보류</b>(측정으로 가를 수 없음, ISO 14253-1 방식). 접지점 목표 상자는 이착륙 탭 "접지점 분산"에서 바꿉니다.</div>
         </details>
         <details class="fs" data-fs="결과 불확도 (센서 정확도, 1σ)"><summary>결과 불확도 (센서 정확도, 1σ)</summary>
           <label>GS (km/h) <input type="number" data-cfg="uGs" min="0" step="0.01"></label>
@@ -353,9 +353,9 @@
         <details class="fs" data-fs="활주로" open><summary>활주로 (양 끝 시단 좌표, WGS-84 도)</summary>
           <div id="rwyList"></div>
           <button class="btn sub" id="rwyAdd" style="margin-top:4px">활주로 추가</button>
-          <label class="btn sub" style="margin-top:4px" title="CSV(머리줄 name,lat1,lon1,lat2,lon2,n1,n2,elev) 또는 JSON — 같은 이름 · 방향 이름이면 바꾸고 아니면 더함">활주로 파일 가져오기<input type="file" id="rwyFile" accept=".csv,.txt,.json" hidden></label>
+          <label class="btn sub" style="margin-top:4px" title="CSV(머리줄 name,lat1,lon1,lat2,lon2,n1,n2,elev) 또는 JSON. 같은 이름 · 방향 이름이면 바꾸고 아니면 더함">활주로 파일 가져오기<input type="file" id="rwyFile" accept=".csv,.txt,.json" hidden></label>
           <button class="btn sub" id="rwyExport" style="margin-top:4px">활주로 내보내기 (CSV)</button>
-          <button class="btn sub" id="rwyPreset" style="margin-top:4px" title="포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L (공개 자료, 좌표 약 ±10 m — 측량값으로 고치세요). 같은 이름 · 방향 이름이면 바꿈">논산 · 포천 활주로 넣기</button>
+          <button class="btn sub" id="rwyPreset" style="margin-top:4px" title="포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L (공개 자료, 좌표 약 ±10 m, 측량값으로 고치세요). 같은 이름 · 방향 이름이면 바꿈">논산 · 포천 활주로 넣기</button>
           <div class="hint">여러 개를 등록하면 이착륙마다 위치가 가장 가까운 활주로(중심선 300 m 이내)를 자동으로 씁니다. "1→2 방향 이름" = 1번 끝에서 2번 끝 쪽으로 쓸 때의 이름(비우면 진북 방위로 자동). 사용 방향은 이동 방향으로 판단하고, 시단부터 거리와 중심선 좌우 편차(진행방향 오른쪽 +)를 계산합니다.</div>
         </details>
         <details class="fs" data-fs="이름표 · 그림 글자"><summary>이름표 · 그림 글자</summary>
@@ -453,7 +453,7 @@
         <div class="card fill"><div id="trkPlot" class="plot" style="height:600px"></div></div>
         <div class="card fill"><div id="trk3d" class="plot" style="height:600px"></div></div>
       </div>
-      <div class="card"><div id="prAxEd" class="axeds" title="고도 프로필에 함께 그릴 신호 — 왼쪽 = 고도와 같은 눈금, 오른쪽 = 따로 눈금"></div><div id="trkProf" class="plot" style="height:380px"></div></div>
+      <div class="card"><div id="prAxEd" class="axeds" title="고도 프로필에 함께 그릴 신호 (왼쪽 = 고도와 같은 눈금, 오른쪽 = 따로 눈금)"></div><div id="trkProf" class="plot" style="height:380px"></div></div>
     </div>
   </div>
 </section>
@@ -499,7 +499,7 @@
     <!-- v0.32: 긴 결과 표 옆에 측면 프로필 · 바람 · 위치 지도를 차례로 쌓음 (오른쪽 빈 칸 없앰) -->
     <div class="fill col">
       <div class="card"><div id="evtProf" class="plot" style="height:600px"></div></div>
-      <div class="card"><h2>이착륙 바람 — 정풍 · 측풍 성분 (m/s) <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
+      <div class="card"><h2>이착륙 바람: 정풍 · 측풍 성분 (m/s) <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
         <div class="row" style="gap:12px;flex-wrap:wrap;font-size:12px;margin:0 0 4px">
           <span class="hint">풍속 제한치 (그래프에 빨간 선, 0 = 없음):</span>
           <label>측풍 ± <input type="number" data-cfg="wlCross" min="0" step="0.5" style="width:60px"> m/s</label>
@@ -512,7 +512,7 @@
   </div>
   <div class="card"><div id="evtAxEd" class="axeds"></div><div id="evtCursor" style="margin-bottom:6px"></div><div id="evtTs" class="plot"></div></div>
   <div class="card">
-    <h2>접지점 분산 <span class="hint">(모든 착륙의 시단 거리·중심선 편차 — 평균·σ·2σ·목표 상자 안 비율)</span> <button class="btn sub" id="tdCopy" style="float:right">표 복사</button></h2>
+    <h2>접지점 분산 <span class="hint">(모든 착륙의 시단 거리·중심선 편차, 평균·σ·2σ·목표 상자 안 비율)</span> <button class="btn sub" id="tdCopy" style="float:right">표 복사</button></h2>
     <div><div style="min-width:0"><div id="tdBox" style="overflow:auto"></div>
       <div class="hint" style="margin-top:6px">목표 상자: 조준점 ± <input type="number" data-cfg="tdBoxAlong" min="0" step="10" style="width:60px"> m, 중심선 ± <input type="number" data-cfg="tdBoxCross" min="0" step="1" style="width:50px"> m (조준점 = 1번 탭 "활공 조준점")</div></div>
     <div style="max-width:900px"><div id="tdPlot" class="plot" style="height:360px"></div></div></div>
@@ -544,7 +544,7 @@
     <div id="modeGantt" class="plot"></div>
   </div>
   <div class="card">
-    <h2>자료 끊김 · 데이터링크 <span class="hint">(신호별 끊긴 시각·길이와 그때의 지상국 거리·고도 — 통신 범위·지형 가림 확인)</span> <button class="btn sub" id="lkCopy" style="float:right">표 복사</button></h2>
+    <h2>자료 끊김 · 데이터링크 <span class="hint">(신호별 끊긴 시각·길이와 그때의 지상국 거리·고도. 통신 범위·지형 가림 확인용)</span> <button class="btn sub" id="lkCopy" style="float:right">표 복사</button></h2>
     <div class="hint" style="margin-bottom:6px">지상국 위도 <input type="text" data-cfg="gcsLat" style="width:90px" placeholder="비우면 이륙 시작점"> 경도 <input type="text" data-cfg="gcsLon" style="width:90px"> · 끊김 기준 <input type="number" data-cfg="linkGap" min="0.1" step="0.5" style="width:56px"> s · 수신 세기(RSSI·링크 품질) 열이 있으면 거리와 같이 그립니다</div>
     <div class="row"><div class="fill" style="min-width:0"><div id="lkBox"></div></div><div class="fill" style="min-width:0"><div id="lkPlot" class="plot" style="height:340px"></div></div></div>
   </div>

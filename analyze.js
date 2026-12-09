@@ -78,7 +78,7 @@ async function runAnalysis() {
         const rel = (((F._st - anchor.F._st) % 86400) + 86400) % 86400, k = Math.round((anchor.F._st + rel - F._st) / 86400);
         if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); if (Math.abs(k) > 1) bigDay = true; }
       }
-      if (moved.length) dayNote += ` · ${bigDay ? '날짜 맞춤(자정 넘김·GPS 주 초·날짜가 든 시간)' : '자정 넘김 맞춤'}: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서가 애매해 파일 순서로 맞춤 — 확인하세요)' : ''}`;
+      if (moved.length) dayNote += ` · ${bigDay ? '날짜 맞춤(자정 넘김·GPS 주 초·날짜가 든 시간)' : '자정 넘김 맞춤'}: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서를 정할 수 없어 파일 순서로 맞춤. 확인하세요)' : ''}`;
     }
     { // 날짜가 든 시간 → 첫 자료 날 0시 기준 시각 (화면·보고서는 시각으로 보이므로 결과는 같음)
       let s0 = Infinity; for (const F of S.files) if (isFinite(F._st)) s0 = Math.min(s0, F._st + F.dayShift);
@@ -91,7 +91,7 @@ async function runAnalysis() {
     S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
     if (typeof applyValidity === 'function') applyValidity();       // 무효·값 고정 샘플 빼기 → 이중 계통 자동 모드는 그동안 #2
     if (typeof applyRedundancy === 'function') applyRedundancy();
-    for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}) — 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
+    for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}): 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
     if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
       const N = S.sig.gs_n, E = S.sig.gs_e;
       const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
@@ -134,16 +134,16 @@ async function runAnalysis() {
     $('#btnExpMode').disabled = !S.modes;
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
     msg(`분석 완료 (${f((performance.now() - t0) / 1000, 1)}초): 자료 ${fmtDur(dur)}, 신호 ${Object.keys(S.sig).length}개, 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점, 이륙 ${n}회 · 접지 ${l}회 (판정: ${S.ev.wowSrc})`
-      + (WHEELS.some(([k]) => S.sig[k]) ? '' : ' — WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
+      + (WHEELS.some(([k]) => S.sig[k]) ? '' : '. WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
       + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '') + (S.posFill ? ` · 성긴 위경도 ${S.posFill.dr + S.posFill.hermite}구간을 ${S.posFill.dr ? '속도 적분으로' : '곡선으로'} 채움` : '')
       + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
     if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
     const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
-    if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')} → 그 항목의 시간 열을 확인하세요.`, 'err');
+    if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')}. 그 항목의 시간 열을 확인하세요.`, 'err');
     if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
     if (S.pendingRecord) {
       S.repro = compareRecord(S.pendingRecord); S.pendingRecord = null;
-      msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개 → 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
+      msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개. 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
     }
     $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
     S.view = null; S.curT = NaN; $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';

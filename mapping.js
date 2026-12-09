@@ -68,7 +68,7 @@ function renderFiles() {
       <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
-      <div>또는 위 <b>열기</b>(Ctrl+O) — 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
+      <div>또는 위 <b>열기</b>(Ctrl+O)로 고르세요. 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
       <div style="margin-top:12px"><button class="btn" onclick="$('#file').click()">CSV · Excel 파일 열기</button> <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 먼저 써 보기</button></div>
       <div class="hint" style="margin-top:10px">자료는 이 PC 안에서만 처리되고 밖으로 나가지 않습니다.</div></div></td></tr>`;
   $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
@@ -109,7 +109,7 @@ function renderMapping() {
   }
   $('#mapTable').innerHTML = `<tr><th>항목</th><th>열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>단위</th><th title="값 × 분해능 (원시 카운트일 때, 비우면 그대로)">분해능</th><th>판단</th><th class="tcol">시간 열</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
-    `<tr><th colspan="7">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음 — 그래프·X-Y·보고서에 씀)</span></th></tr>` +
+    `<tr><th colspan="7">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음, 그래프·X-Y·보고서에 씀)</span></th></tr>` +
     FIELDS.filter(fd => fd.group === 'extra').map(row).join('');
   mapView();
   renderReady();
@@ -221,9 +221,9 @@ function pendingChanges() {
 }
 function pendingTxt(p) {
   const L = [...p.keys.map(k => CFG_LABEL[k] || k), ...(p.map ? ['열 지정'] : [])];
-  return `화면 설정이 분석 때와 다릅니다 — 다시 분석해야 결과 · 기록에 들어감 (${L.length}개: ${L.slice(0, 5).join(', ')}${L.length > 5 ? ' …' : ''})`;
+  return `화면 설정이 분석 때와 다릅니다. 다시 분석해야 결과·기록에 들어갑니다 (${L.length}개: ${L.slice(0, 5).join(', ')}${L.length > 5 ? ' …' : ''})`;
 }
-function pendingWarn() { const p = pendingChanges(), m = $('#msg').textContent; if (p) msg((m ? m + ' — ' : '') + '⚠ 기록은 마지막 분석 기준: ' + pendingTxt(p)); }     // 기록 저장 · MATLAB 보내기 뒤 알림에 덧붙임
+function pendingWarn() { const p = pendingChanges(), m = $('#msg').textContent; if (p) msg((m ? m + ' · ' : '') + '⚠ 기록은 마지막 분석 기준: ' + pendingTxt(p)); }     // 기록 저장 · MATLAB 보내기 뒤 알림에 덧붙임
 function pendingNote() { const el = $('#pendNote'); if (!el) return; const p = pendingChanges(); el.textContent = p ? '⚠ ' + pendingTxt(p) : ''; el.hidden = !p; }
 
 /* ---------- 기체 프로파일: 기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·칸 배치를 묶어 저장 ---------- */

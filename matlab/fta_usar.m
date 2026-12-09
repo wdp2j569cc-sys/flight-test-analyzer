@@ -14,7 +14,7 @@ if ischar(rec), rec = jsondecode(fta_readtext(rec)); end
 if isfield(rec, 'record'), rec = rec.record; end
 T = cell(0, 7); same = true; L = struct();
 if ~isfield(rec, 'criteria') || ~strcmp(rec.criteria.set, 'USAR')
-  if ~quiet, disp('기준 세트가 USAR 가 아님 — 확인할 것 없음'); end
+  if ~quiet, disp('기준 세트가 USAR 가 아니라 확인할 것 없음'); end
   return;
 end
 C = rec.criteria; L = fta_usar_limits(C.aircraft);
@@ -64,7 +64,7 @@ if ~quiet
   for i = 1:size(T, 1)
     fprintf('%s %-10s %-22s %8.2f  기준 %7.2f  HTML %-6s 다시 %-6s\n', iff(strcmp(T{i, 5}, T{i, 6}), '  ', '✗ '), T{i, 1}, T{i, 2}, T{i, 3}, T{i, 4}, T{i, 5}, T{i, 6});
   end
-  fprintf('USAR 판정 %d개 다시 계산 — %s\n', size(T, 1), iff(same, '모두 같음', '다른 것 있음'));
+  fprintf('USAR 판정 %d개 다시 계산: %s\n', size(T, 1), iff(same, '모두 같음', '다른 것 있음'));
 end
 
   function add(ev, item, v, lim, a, b)

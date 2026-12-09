@@ -12,7 +12,7 @@ function verdictHtml(R = verdictRows(), { report = false } = {}) {
   const iss = n.bad + n.hold + n.warn;
   const pre = report ? '' : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목">전체 <b>${R.length}</b></button>${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
   const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${pre}${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
-    <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 — 기준과 겹치면 판정 보류'}</span></div>`;
+    <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 (기준과 겹치면 판정 보류)'}</span></div>`;
   let last = '';
   const rows = R.map(r => { const [t, col] = VD_ST[r.st], first = r.ev !== last; last = r.ev;
     const stc = report ? `<td style="color:${col};font-weight:700;white-space:nowrap">${r.st === 'ok' ? '✔ ' : r.st === 'na' ? '' : '● '}${t}</td>`
@@ -33,7 +33,7 @@ function renderTestInfo() {
 }
 function tiSumTxt() {             // v0.56: 접은 시험 정보 칸 요약 (번호 · 일자 · 채운 칸 수)
   const T = testInfo(), sm = $('#tiSum'); if (!sm) return; const n = TI_FIELDS.filter(([k]) => T[k]).length;
-  sm.textContent = n ? [T.no, T.date, `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음 — 눌러서 입력 (보고서 · 분석 기록에 들어감)';
+  sm.textContent = n ? [T.no, T.date, `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음. 눌러서 넣으면 보고서와 분석 기록에 들어갑니다';
 }
 // 판정 거르기 (화면만): 고른 판정이 0개가 되면 전체로
 function vdFilt(n) { const F = S.vdF || 'all'; if (F === 'all') return F; if (F === 'issue') return n.bad + n.hold + n.warn ? F : 'all'; return n[F] ? F : 'all'; }

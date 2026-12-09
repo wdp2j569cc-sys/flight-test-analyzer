@@ -38,8 +38,8 @@ function eventUncOn(D, e) {
   const a = isTO ? e.R : e.D, b = isTO ? e.L : e.E;
   const gp = gsGapOn(D.grid, c, a, b);
   if (gp.none) notes.push('GS 가 없어 GS 적분 거리를 계산하지 못했습니다');
-  else if (gp.lost) notes.push(`GS 공백 ${f(gp.lost, 1)} s 가 거리에서 빠짐 — 이 불확도로는 설명되지 않습니다`);
-  else if (gp.filled) notes.push(`GS 공백 ${f(gp.filled, 1)} s 를 직선 보간 — 보간 오차는 불확도에 넣지 않음`);
+  else if (gp.lost) notes.push(`GS 공백 ${f(gp.lost, 1)} s 가 거리에서 빠짐. 이 불확도에는 들어 있지 않습니다`);
+  else if (gp.filled) notes.push(`GS 공백 ${f(gp.filled, 1)} s 를 직선 보간 (보간 오차는 불확도에 넣지 않음)`);
   const rollU = comb(roll);
   const t = [[`WOW 기록 주기 ${f(Pw, 3)} s (균등 분포)`, Pw / SQ12]];
   const tU = comb(t);
@@ -51,7 +51,7 @@ function eventUncOn(D, e) {
     const geoU = UNC_K * Math.sqrt(2 * c.uPos * c.uPos + ((P0 || dt) * v0 / SQ12) ** 2 + ((P1 || dt) * v1 / SQ12) ** 2);
     const lim = Math.hypot(rollU, geoU), d = e.rollGS - e.rollGeo;
     chk = { d, lim, geoU, ok: Math.abs(d) <= lim };
-    if (!chk.ok) notes.push(`GS 적분과 직선거리 차이 ${f(d, 1)} m 가 두 불확도 합 ${f(lim, 1)} m 보다 큼 — 활주 경로가 휘었거나 GS·위치 오류를 확인하세요`);
+    if (!chk.ok) notes.push(`GS 적분과 직선거리 차이 ${f(d, 1)} m 가 두 불확도 합 ${f(lim, 1)} m 보다 큼. 활주 경로가 휘었거나 GS·위치 오류를 확인하세요`);
   }
   return { roll, rollU, t, tU, sink, sinkU, chk, notes };
 }
@@ -60,7 +60,7 @@ const uncTxt = (U, d = 1) => isFinite(U) ? ` ± ${f(U, d)}` : '';
 function evtUncRows(e) {
   const u = eventUnc(e), R = [];
   const row = (k, v) => R.push(`<tr><td>${k}</td><td class="num">${v}</td></tr>`);
-  R.push(`<tr><th colspan="2">불확도 (95 %, k = ${UNC_K}) <span class="hint">— 센서 정확도는 1번 탭 분석 설정</span></th></tr>`);
+  R.push(`<tr><th colspan="2">불확도 (95 %, k = ${UNC_K}) <span class="hint">센서 정확도는 1번 탭 분석 설정에서</span></th></tr>`);
   row('지상활주 거리 (GS 적분)', `${f(e.rollGS, 1)} ± ${f(u.rollU, 1)} m`);
   for (const [n, x] of u.roll) row(`<span class="hint">└ ${esc(n)}</span>`, `<span class="hint">${f(x, 2)} m</span>`);
   row(e.type === 'to' ? '이륙 시각' : '접지 시각', `${fmtT(e.type === 'to' ? e.pts.L.t : e.pts.D.t)} ± ${f(u.tU, 3)} s`);
@@ -79,7 +79,7 @@ function cfgDiff(c = S.cfg) {
 }
 function cfgDiffHtml() {
   const d = cfgDiff();
-  return `<div style="margin-top:8px"><b>기본값과 다른 판정 설정 ${d.length}개</b> <span class="hint">— 결과가 예상과 다르면 여기부터 보세요 (1번 탭 분석 설정)</span>${d.length
+  return `<div style="margin-top:8px"><b>기본값과 다른 판정 설정 ${d.length}개</b> <span class="hint">결과가 예상과 다르면 여기부터 보세요 (1번 탭 분석 설정)</span>${d.length
     ? `<table>${d.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${esc(x.cur)}</td><td class="hint">기본 ${esc(x.def)}</td></tr>`).join('')}</table>` : '<div class="hint">모두 기본값입니다.</div>'}</div>`;
 }
 
@@ -154,7 +154,7 @@ function renderValid() {
   if (VAL.files !== files) { VAL.files = files; VAL.ref = {}; }
   const rows = valRows(), st = valStats(rows), H = valHistRows(), c = S.cfg;
   const cell = (r, x, d) => isFinite(x) ? f(x, d) : '-';
-  $('#tool-valid').innerHTML = `<div class="card"><h2>검증 — 기존 방법과 비교 <span class="hint">수작업·다른 도구로 구한 값을 넣으면 이 프로그램 값과의 차이를 불확도와 견주어 판정합니다 (En = |차이| ÷ √(U프로그램² + U기존²), 1 이하면 합격).</span></h2>
+  $('#tool-valid').innerHTML = `<div class="card"><h2>검증: 기존 방법과 비교 <span class="hint">수작업·다른 도구로 구한 값을 넣으면 이 프로그램 값과의 차이를 불확도와 견주어 판정합니다 (En = |차이| ÷ √(U프로그램² + U기존²), 1 이하면 합격).</span></h2>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <label>기존 방법 <input type="text" id="valMethod" value="${esc(VAL.method)}" placeholder="예: 수작업(엑셀), 기존 도구" style="width:200px"></label>
       <span class="hint">기존 값 불확도 기본(95 %):</span>
@@ -245,7 +245,7 @@ function renderUx() {
       <label>과업 <select id="uxTask"${cur ? ' disabled' : ''}>${UX_TASKS.map(t => `<option${cur && cur.task === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
     <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${cur
       ? `<b>진행 중</b> <span id="uxTimer" style="font-variant-numeric:tabular-nums;font-size:18px">${mmss((Date.now() - cur.t0) / 1000)}</span> <span class="hint">${esc(cur.task)} · ${esc(cur.method)}</span>
-         <button class="btn" data-uxend="성공">끝 — 성공</button><button class="btn sub" data-uxend="도움 받고 성공">끝 — 도움 받고 성공</button><button class="btn sub" data-uxend="실패">끝 — 실패·포기</button><button class="btn sub" id="uxCancel">취소</button>`
+         <button class="btn" data-uxend="성공">끝 (성공)</button><button class="btn sub" data-uxend="도움 받고 성공">끝 (도움 받고 성공)</button><button class="btn sub" data-uxend="실패">끝 (실패·포기)</button><button class="btn sub" id="uxCancel">취소</button>`
       : `<button class="btn" id="uxStart">과업 시작 (시간 재기)</button>
          <span class="hint">기존 방법으로 한 과업은 시간을 직접 넣으세요 →</span><input type="text" id="uxManSec" placeholder="걸린 시간 분:초" style="width:100px">
          <select id="uxManRes"><option>성공</option><option>도움 받고 성공</option><option>실패</option></select><input type="number" id="uxManErr" placeholder="실수 수" min="0" style="width:70px"><button class="btn sub" id="uxManAdd">직접 기록</button>`}</div>
@@ -279,7 +279,7 @@ function uxBadge() {
     bd.addEventListener('click', () => { TOOL.sub = 'ux'; showTab('tool'); renderTool(); });
     document.body.appendChild(bd);
   }
-  const tick = () => { if (!UX.cur) return uxBadge(); const t = mmss((Date.now() - UX.cur.t0) / 1000); bd.textContent = `⏱ 과업 ${UX.cur.task.slice(0, 2)} ${t} — 끝내기`; const el = $('#uxTimer'); if (el) el.textContent = t; };
+  const tick = () => { if (!UX.cur) return uxBadge(); const t = mmss((Date.now() - UX.cur.t0) / 1000); bd.textContent = `⏱ 과업 ${UX.cur.task.slice(0, 2)} ${t} · 끝내기`; const el = $('#uxTimer'); if (el) el.textContent = t; };
   tick(); if (!UX.timer) UX.timer = setInterval(tick, 1000);
 }
 function uxCsv(d = uxLoad()) {

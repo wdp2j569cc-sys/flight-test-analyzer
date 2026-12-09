@@ -31,7 +31,7 @@ module.exports = {
       const p2 = pendingChanges(); rec = analysisRecord();
       o.map = [!!sel, p2 && p2.map, rec.profile.mapping.map.eas === mapEas, mappingOf().map.eas, /열 지정/.test($('#pendNote').textContent)];
       // 기록 저장 뒤 알림에 덧붙임
-      msg('기록 저장함'); pendingWarn(); o.warn = /기록 저장함 — ⚠ 기록은 마지막 분석 기준/.test($('#msg').textContent);
+      msg('기록 저장함'); pendingWarn(); o.warn = /기록 저장함 · ⚠ 기록은 마지막 분석 기준/.test($('#msg').textContent);
       // 다시 분석 → 알림 없어지고 기록에 새 값
       await runAnalysis(); rec = analysisRecord();
       o.after = [pendingChanges(), $('#pendNote').hidden, rec.profile.cfg.frzSec === fz + 7, rec.profile.mapping.map.eas];

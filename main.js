@@ -135,7 +135,7 @@ async function loadFiles(list) {
   }
   filesChanged();
   if (leftSample) notes.unshift('샘플 자료와 샘플 설정(활주로·시각 보정 등)을 치웠습니다');
-  if (errs.length) msg('열지 못한 파일 — ' + errs.join(' · '), 'err');
+  if (errs.length) msg('열지 못한 파일: ' + errs.join(' · '), 'err');
   else if (notes.length) msg($('#msg').textContent + ' · ' + notes.join(' · '), 'ok');
 }
 /* 분석 기록·프로파일 파일 암호 (보안 · 잠금 설정에서 켬). 결과: 저장할 글 또는 null(취소) */
@@ -234,7 +234,7 @@ function init() {
       const R = resImport(src);
       renderMapping();
       msg(`분해능 표 "${fl.name}" (${R.tables.length ? `표 ${R.tables.join(', ')}` : `이름 열 ${R.nameCol} · 분해능 열 ${R.kCol}`}): ${R.n}개 이름의 분해능을 기억했습니다${S.files.length ? ` · 지금 파일의 열 ${R.hit.length}개에 적용${R.hit.length ? ` (${R.hit.slice(0, 5).join(', ')}${R.hit.length > 5 ? ' …' : ''})` : ''}` : ''}.`
-        + (R.one ? ` 분해능 1 은 ${R.one}개 뺌.` : '') + (R.conf.length ? ` 같은 이름에 분해능이 달라 넣지 않음 ${R.conf.length}개 (${R.conf.slice(0, 4).join(', ')}) — 줄에 직접 넣으세요.` : '')
+        + (R.one ? ` 분해능 1 은 ${R.one}개 뺌.` : '') + (R.conf.length ? ` 같은 이름에 분해능이 달라 넣지 않음 ${R.conf.length}개 (${R.conf.slice(0, 4).join(', ')}). 줄에 직접 넣으세요.` : '')
         + (R.off ? ` 오프셋이 있는 항목 ${R.off}개는 분해능만 넣었습니다.` : '') + (S.files.length ? ' "열 지정 적용 & 분석" 으로 다시 계산하세요.' : '') + (typeof src !== 'string' ? ' 다음에는 "분해능 표 내보내기" 로 저장한 작은 CSV 나 기체 프로필을 쓰면 원본을 다시 읽지 않아도 됩니다.' : ''), R.conf.length || R.off ? 'warn' : 'ok');
     } catch (er) { msg('분해능 표 오류: ' + er.message, 'err'); }
     e.target.value = '';
@@ -249,7 +249,7 @@ function init() {
     if (R.noDict) { msg('ICD 사전이 없습니다. 왼쪽 "ICD 사전" 에서 먼저 가져오세요.', 'err'); return; }
     saveRes(); renderMapping();
     const P = (ICD.dict.tables || []).filter(t => t.use === 'param' && t.roles), nmCol = [...new Set(P.map(t => t.roles.name || t.roles.id).filter(Boolean))].join('·') || '없음', kCol = [...new Set(P.map(t => t.roles.k).filter(Boolean))].join('·') || '없음';
-    const why = `CSV 열 ${R.cols}개 중 ICD 이름과 같은 열 ${R.cols - R.miss.length}개 (ICD 이름 열: ${nmCol}, 분해능 열: ${kCol})${R.one.length ? ` · 분해능이 없거나 1 인 열 ${R.one.length}개` : ''}${R.conf.length ? ` · 메시지마다 분해능이 달라 넣지 않은 열 ${R.conf.length}개 (${R.conf.slice(0, 3).join(', ')} — 줄의 ICD 단추로 고르세요)` : ''}${R.miss.length ? ` · ICD 에 없는 열 ${R.miss.length}개 (예: ${R.miss.slice(0, 4).join(', ')})` : ''}`;
+    const why = `CSV 열 ${R.cols}개 중 ICD 이름과 같은 열 ${R.cols - R.miss.length}개 (ICD 이름 열: ${nmCol}, 분해능 열: ${kCol})${R.one.length ? ` · 분해능이 없거나 1 인 열 ${R.one.length}개` : ''}${R.conf.length ? ` · 메시지마다 분해능이 달라 넣지 않은 열 ${R.conf.length}개 (${R.conf.slice(0, 3).join(', ')}. 줄의 ICD 단추로 고르세요)` : ''}${R.miss.length ? ` · ICD 에 없는 열 ${R.miss.length}개 (예: ${R.miss.slice(0, 4).join(', ')})` : ''}`;
     msg(R.n ? `ICD 사전에서 분해능 ${R.n}개 열에 넣음: ${R.list.slice(0, 6).join(', ')}${R.n > 6 ? ' …' : ''}. ${why}. "열 지정 적용 & 분석" 으로 다시 계산하세요.` : `분해능을 넣은 열이 없습니다. ${why}. ICD 이름 열·분해능 열이 틀리면 왼쪽 'ICD 사전 → 표 구성 → 열 바꾸기' 에서 고치세요.`, R.n ? 'ok' : 'warn');
   });
   $('#resList').addEventListener('click', e => {

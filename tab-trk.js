@@ -290,7 +290,7 @@ function renderSideProfile(e, i0, i1) {
         marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: 1 } } });
     }
   }
-  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음 — ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '1번 탭에서 활주로를 넣으세요'}</span>`;
+  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '1번 탭에서 활주로를 넣으세요'}</span>`;
   const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
     : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
@@ -301,7 +301,7 @@ function renderSideProfile(e, i0, i1) {
   }
   data.push(...mk);
   const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = PLAN_Y, cmx = cr.length ? Math.max(...cr) : 0;      // v0.64: 중심선 편차 축 ± 40 m 고정 (사용자 요청)
-  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m — ± ${cm} m 밖은 잘림`, font: { size: 11, color: EVC().D } });
+  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m (± ${cm} m 밖은 잘림)`, font: { size: 11, color: EVC().D } });
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
     xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
@@ -399,7 +399,7 @@ function windTableHtml(e, AW, WD, j0) {
     `평균 구간 = AC 25-7D Chg 1 9.5.2.3.5 (이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 평균 = ∫V dt / 유효 자료 시간 (9.5.2.3.7)` +
     `${AW.cross && AW.cross.cover < 0.95 ? `, 유효 자료 ${f(AW.cross.cover * 100, 0)} % (${fmtT(AW.cross.t0)} ~ ${fmtT(AW.cross.t1)})` : ''}${AW.W.ok ? '' : ' · <b>50 ft 지점을 찾지 못해 다른 지점으로 대신함</b>'}. ` +
     `기준 방위 ${isFinite(WD.hd) ? f(WD.hd, 0) + '°' : '없음 (측풍 계산 안 됨)'} (${WD.F && WD.F.name ? esc(WD.F.name) + ' 방향' : ''}) · 측풍: ${AW.crossSrc ? WIND_SRC[AW.crossSrc] : '없음'} · 정풍: ${AW.headSrc ? WIND_SRC[AW.headSrc] : '없음'}` +
-    `${AW.crossSrc === 'est' ? ' — AC 9.5.2.3.3·4: 상용 관성·GPS 장비의 바람 출력은 부적합, TAS−GS 를 기수방위·항적·옆미끄럼으로 나눈 계산은 허용 (옆미끄럼각 열이 있으면 반영), TAS > 60 km/h 에서만' : ''}</div>`;
+    `${AW.crossSrc === 'est' ? '. AC 9.5.2.3.3·4 는 상용 관성·GPS 장비의 바람 출력을 인정하지 않고 TAS−GS 를 기수방위·항적·옆미끄럼으로 나눈 계산은 인정함 (옆미끄럼각 열이 있으면 반영, TAS > 60 km/h 에서만)' : ''}</div>`;
 }
 function acStatOf(AW, WD, j0) { return acStatOn(S.grid, AW, WD, j0); }
 function g0t(i) { return S.grid.t[Math.max(0, Math.min(S.grid.N - 1, i))]; }

@@ -14,7 +14,7 @@ no = ''; if isfield(D.testInfo, 'no'), no = D.testInfo.no; end
 fig = figure('Name', ttl, 'Color', 'w', 'Visible', p.Visible, 'Position', [100 100 760 760]);
 ax = [subplot(3, 1, 1), subplot(3, 1, 2), subplot(3, 1, 3)];
 fta_draw_event(ax, D, type, k, 'Before', p.Before, 'After', p.After);
-title(ax(1), sprintf('%s — %s', ttl, no));
+title(ax(1), sprintf('%s · %s', ttl, no));
 try, linkaxes(ax(1:2), 'x'); catch, end %#ok<NOCOM>
 if ~isempty(p.Png), print(fig, p.Png, '-dpng', '-r150'); end
 end

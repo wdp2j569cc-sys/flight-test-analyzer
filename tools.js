@@ -430,7 +430,7 @@ function renderTrackPerf() {
       <td><select data-tpm="${i}"><option value="">모두</option>${modes.map(v => `<option value="${v}"${String(x.mode) === String(v) ? ' selected' : ''}>${esc(modeName(v))}</option>`).join('')}</select></td>
       <td><button class="btn sub" data-tprun="${i}">계산</button> <button class="lnk" data-tpdel="${i}">✕</button></td></tr>`).join('')}</table>
     <button class="lnk" id="tpAdd">＋ 짝 추가</button>
-    ${cand.length ? `<p class="hint">불러오지 않은 명령 열 후보: ${esc(cand.slice(0, 20).join(', '))} → 자료 탭 "추가 신호"에서 체크하고 다시 분석하세요.</p>` : ''}
+    ${cand.length ? `<p class="hint">불러오지 않은 명령 열 후보: ${esc(cand.slice(0, 20).join(', '))}. 자료 탭 "추가 신호"에서 체크하고 다시 분석하세요.</p>` : ''}
     ${!P.length && !cand.length ? '<p class="hint">명령 신호(이름에 CMD·REF·SEL·명령 등)가 없습니다. 자료 탭 추가 신호에서 명령 열을 체크하거나, 계산 채널로 만든 뒤 짝을 추가하세요.</p>' : ''}</div>
     ${R ? trackResultHtml(R) : ''}`;
   if (R) drawTrackPlot(R);
@@ -462,7 +462,7 @@ function renderCorr() {
   TOOL.corr = evs.map(correctEvent);
   const inp = (k, lab, unit, step = 'any', w = 70) => `<label class="chk">${lab} <input type="number" data-corr="${k}" value="${esc(c[k])}" step="${step}" style="width:${w}px"> <span class="hint">${unit}</span></label>`;
   $('#tool-corr').innerHTML = `<div class="row"><div class="card cfg" style="width:330px;flex:none"><h2>보정 조건</h2>
-    <fieldset><legend>바람</legend><div class="hint">기본: <b>AC 25-7D 9.5.2.3 구간 평균</b>(이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 10 m 높이 보정. 정풍·옆바람 = 풍속·풍향 열 → 기체 계산 바람 → TAS − GS(정풍만) 순서로 쓸 수 있는 것${tas ? ` (TAS: ${esc(tas)})` : ' — 대기속도 열이 없어 기체 계산 불가'}. 이착륙 탭 바람 그래프와 같은 값.</div>
+    <fieldset><legend>바람</legend><div class="hint">기본: <b>AC 25-7D 9.5.2.3 구간 평균</b>(이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 10 m 높이 보정. 정풍·옆바람 = 풍속·풍향 열 → 기체 계산 바람 → TAS − GS(정풍만) 순서로 쓸 수 있는 것${tas ? ` (TAS: ${esc(tas)})` : ' (대기속도 열이 없어 기체 계산 불가)'}. 이착륙 탭 바람 그래프와 같은 값.</div>
       ${inp('windMan', '정풍 직접 입력 (+정풍)', 'km/h, 비우면 추정값')}</fieldset>
     <fieldset><legend>중량</legend>${inp('wT', '시험 중량 (비우면 자료: 기준중량 + 연료 + 제빙액)', 'kg')}${inp('wS', '환산(표준) 중량', 'kg')}</fieldset>
     <fieldset><legend>기준 대기</legend>${inp('paS', '기준 기압고도', 'm')}${inp('tS', '기준 기온', '°C, 비우면 표준대기')}<div class="hint">시험 밀도: 활주 중 평균 고도${V.oat ? '·외기온도' : '(표준 기온)'}로 계산</div></fieldset>
@@ -475,7 +475,7 @@ function renderCorr() {
       ${TOOL.corr.map(r => `<tr><td>${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}</td><td class="num">${f(r.S0, 1)}</td><td class="num">${f(r.Vg, 1)}</td><td class="num">${f(r.Vw, 1)}</td><td class="hint">${esc(r.windSrc)}</td>
         <td class="num">${r.wind && isFinite(r.wind.cross) ? f(r.wind.cross, 1) + (r.wind.cross > 0 ? ' (오른쪽에서)' : ' (왼쪽에서)') : '-'}</td><td class="num">${f(r.kWind, 4)}</td><td class="num">${f(r.kSlope, 4)}</td>
         <td class="num">${f(r.sigT, 4)} / ${f(r.sigS, 4)}</td><td class="num">${f(r.kRho, 4)}</td><td class="num" title="${esc(r.wTsrc)}">${f(r.wT, 1)}</td><td class="num">${f(r.kWt, 4)}</td><td class="num"><b>${f(r.Sc, 1)}</b></td><td class="num">${f((r.Sc / r.S0 - 1) * 100, 1)} %</td></tr>`).join('')}</table></div>
-      <p class="hint">${V['w:ws'] ? '풍속·풍향(추정) 채널이 시간 그래프 신호 목록에 있습니다.' : '기수방위 열이 있으면 풍속·풍향 채널도 만듭니다.'} 보정 모델은 단순 모델입니다 — 판정 기준서 10d 참고.</p></div>
+      <p class="hint">${V['w:ws'] ? '풍속·풍향(추정) 채널이 시간 그래프 신호 목록에 있습니다.' : '기수방위 열이 있으면 풍속·풍향 채널도 만듭니다.'} 보정 모델은 단순 모델입니다(판정 기준서 10d 참고).</p></div>
       <div class="card"><div id="corrPlot" class="plot" style="height:360px"></div></div></div></div>`;
   drawCorrPlot();
 }
@@ -584,7 +584,7 @@ function readCalc() {
 function applyFx() {
   saveLS('fta.cfg', S.cfg); computeDerived(); renderCalc();
   const er = Object.entries(TOOL.fxErr || {});
-  msg(er.length ? `수식 오류: ${er.map(([n, m]) => `${n} — ${m}`).join(' / ')}` : `계산 채널 ${(S.cfg.formulas || []).filter(x => x.on !== false && x.expr).length}개를 만들었습니다. 시간 그래프·X-Y 의 신호 목록에 있습니다.`, er.length ? 'err' : 'ok');
+  msg(er.length ? `수식 오류: ${er.map(([n, m]) => `${n}: ${m}`).join(' / ')}` : `계산 채널 ${(S.cfg.formulas || []).filter(x => x.on !== false && x.expr).length}개를 만들었습니다. 시간 그래프·X-Y 의 신호 목록에 있습니다.`, er.length ? 'err' : 'ok');
 }
 function readSteady() {
   const c = steadyCfg();

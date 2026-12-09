@@ -22,9 +22,9 @@ function tsSegOptions() {
   if (!S.modes || !S.grid) { el.innerHTML = '<option value="">조종방식 열 없음</option>'; el.disabled = true; return; }
   el.disabled = false;
   const g = S.grid, segs = S.modes.segs;
-  const byMode = S.modes.values.map(v => { const ss = segs.filter(sg => sg.val === v); return `<option value="m:${v}">■ ${esc(modeName(v))} — 모든 구간 (${ss.length}개, ${hms(ss.reduce((a, sg) => a + sg.dur, 0), 0)})</option>`; }).join('');
+  const byMode = S.modes.values.map(v => { const ss = segs.filter(sg => sg.val === v); return `<option value="m:${v}">■ ${esc(modeName(v))}: 모든 구간 (${ss.length}개, ${hms(ss.reduce((a, sg) => a + sg.dur, 0), 0)})</option>`; }).join('');
   const one = segs.slice(0, 500).map((sg, i) => `<option value="s:${i}">${esc(modeName(sg.val))} · ${fmtT(g.t[sg.s])} ~ ${fmtT(g.t[sg.e])} (${hms(sg.dur, 0)})</option>`).join('');
-  el.innerHTML = '<option value="">— 방식이나 구간을 고르면 그 시간으로 —</option><optgroup label="방식별 (처음 ~ 끝)">' + byMode + '</optgroup><optgroup label="구간 하나씩' + (segs.length > 500 ? ' (처음 500개)' : '') + '">' + one + '</optgroup>';
+  el.innerHTML = '<option value="">방식이나 구간을 고르면 그 시간으로</option><optgroup label="방식별 (처음 ~ 끝)">' + byMode + '</optgroup><optgroup label="구간 하나씩' + (segs.length > 500 ? ' (처음 500개)' : '') + '">' + one + '</optgroup>';
 }
 function tsPickSeg(val) {
   const g = S.grid; if (!g || !S.modes || !val) return;

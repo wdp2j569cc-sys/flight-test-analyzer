@@ -101,7 +101,7 @@ function excParse(txt = S.cfg.excTable) {
     const p = s.split(/[,\t;]/).map(x => x.trim());
     const k0 = excKey(p[0]), key = typeof k0 === 'string' ? k0 : '', lo = optNum(p[1]), hi = optNum(p[2]), dur = Math.max(0, optNum(p[3]) || 0), ph = EXC_PH[p[4] || '전체'], lv = /주의|warn/i.test(p[5] || '') ? 'warn' : 'bad';
     out.push({ key, lo, hi, dur, ph: ph || 'all', lv, line: n + 1, src: s,
-      err: !key ? (k0 && k0.many ? `항목 "${p[0]}" 이 여러 개와 맞음 (${k0.many.slice(0, 4).join(' · ')}) — 더 정확히 쓰거나 키(eas, alt_msl …)로` : `항목 "${p[0]}" 을 모름 (열 지정 항목 이름 또는 키)`) : !isFinite(lo) && !isFinite(hi) ? '최소·최대가 모두 비어 있음' : isFinite(lo) && isFinite(hi) && lo > hi ? '최소 > 최대' : p[4] && !ph ? `구간 "${p[4]}" 을 모름 (전체·공중·지상)` : '' });
+      err: !key ? (k0 && k0.many ? `항목 "${p[0]}" 이 여러 개와 맞음 (${k0.many.slice(0, 4).join(' · ')}). 더 정확히 쓰거나 키(eas, alt_msl …)로 쓰세요` : `항목 "${p[0]}" 을 모름 (열 지정 항목 이름 또는 키)`) : !isFinite(lo) && !isFinite(hi) ? '최소·최대가 모두 비어 있음' : isFinite(lo) && isFinite(hi) && lo > hi ? '최소 > 최대' : p[4] && !ph ? `구간 "${p[4]}" 을 모름 (전체·공중·지상)` : '' });
   });
   return out;
 }
@@ -132,7 +132,7 @@ function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return 
 function excRows(R) {
   for (const L of excResult()) {
     const fd = FIELD[L.key], lab = fd ? fd.label : L.src.split(/[,\t;]/)[0];
-    if (L.err) { R.push({ ev: '한계 초과', type: '', idx: -1, item: `${L.line}번째 줄: ${L.src}`, val: null, U: null, unit: '', lim: '-', st: 'hold', basis: `설정 글 오류 — ${L.err}` }); continue; }
+    if (L.err) { R.push({ ev: '한계 초과', type: '', idx: -1, item: `${L.line}번째 줄: ${L.src}`, val: null, U: null, unit: '', lim: '-', st: 'hold', basis: `설정 글 오류: ${L.err}` }); continue; }
     if (L.none) { R.push({ ev: '한계 초과', type: '', idx: -1, item: lab, val: null, U: null, unit: '', lim: excLimTxt(L), st: 'na', basis: '이 항목의 열이 지정되지 않음' }); continue; }
     const w = L.eps.reduce((m, x) => !m || Math.abs(x.peak - (x.side === 'hi' ? L.hi : L.lo)) > Math.abs(m.peak - (m.side === 'hi' ? L.hi : L.lo)) ? x : m, null);
     const tot = L.eps.reduce((s, x) => s + x.t1 - x.t0, 0);

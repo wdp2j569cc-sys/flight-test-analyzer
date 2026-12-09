@@ -20,7 +20,7 @@ function tdReportHtml() { const D = tdDispersion(); return D.pts.length ? `<h3>�
 function renderTdDisp() {
   const box = $('#tdBox'); if (!box) return;
   const D = tdDispersion();
-  if (!D.pts.length) { box.innerHTML = '<div class="hint">활주로 기준 접지점이 없습니다 (착륙이 없거나 활주로가 없음 — 비행경로 탭에서 활주로를 등록하거나 추정을 켜세요).</div>'; Plotly.purge($('#tdPlot')); return; }
+  if (!D.pts.length) { box.innerHTML = '<div class="hint">활주로 기준 접지점이 없습니다 (착륙이 없거나 활주로가 없음). 비행경로 탭에서 활주로를 등록하거나 추정을 켜세요.</div>'; Plotly.purge($('#tdPlot')); return; }
   box.innerHTML = tdHtml(D);
   const data = [{ type: 'scatter', mode: 'markers+text', name: '접지점', x: D.pts.map(p => p.along), y: D.pts.map(p => p.cross), text: D.pts.map(p => '#' + p.k), textposition: 'top center',
     marker: { size: 10, color: D.pts.map(p => p.inside ? '#34c759' : '#ff3b30'), symbol: 'x' } }];
@@ -28,7 +28,7 @@ function renderTdDisp() {
   const shapes = [{ type: 'rect', x0: D.aim - D.bl, x1: D.aim + D.bl, y0: -D.bc, y1: D.bc, line: { color: '#34c759', dash: 'dash' }, fillcolor: 'rgba(24,128,56,0.06)' },
     { type: 'line', x0: Math.min(0, D.aim - 2 * D.bl), x1: D.aim + 2 * D.bl, y0: 0, y1: 0, line: { color: '#888', width: 1 } }];
   if (D.pts.length > 2 && isFinite(D.A.sd)) shapes.push({ type: 'circle', x0: D.A.m - 2 * D.A.sd, x1: D.A.m + 2 * D.A.sd, y0: D.X.m - 2 * D.X.sd, y1: D.X.m + 2 * D.X.sd, line: { color: '#007aff', dash: 'dot' } });
-  drawPlot($('#tdPlot'), data, { margin: { l: 70, r: 20, t: 30, b: 50 }, shapes, showlegend: false, title: { text: '접지점 분산 — 초록 점선 = 목표 상자, 파란 점선 = 2σ 타원', font: { size: 13 } },
+  drawPlot($('#tdPlot'), data, { margin: { l: 70, r: 20, t: 30, b: 50 }, shapes, showlegend: false, title: { text: '접지점 분산 (초록 점선 = 목표 상자, 파란 점선 = 2σ 타원)', font: { size: 13 } },
     xaxis: { title: { text: '활주로 시단부터 거리 (m)' } }, yaxis: { title: { text: '중심선 편차 (m, 오른쪽 +)' }, zeroline: true } });
 }
 

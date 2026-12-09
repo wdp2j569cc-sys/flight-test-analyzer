@@ -19,7 +19,7 @@ for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 if strcmp(kind, 'all'), [fig, info] = plotAll(D, p); return; end
 sz = struct('overview', [1400 820], 'side', [1100 760], 'wind', [1000 640], 'perf', [1500 880], 'time', [800 800], 'dispersion', [900 600]);
 if isfield(sz, kind), wh = sz.(kind); else, wh = [1200 800]; end
-fig = figure('Name', ['비행시험 — ' kind], 'Color', 'w', 'Visible', p.Visible, 'Position', [60 60 wh]);
+fig = figure('Name', ['비행시험: ' kind], 'Color', 'w', 'Visible', p.Visible, 'Position', [60 60 wh]);
 info = fta_draw_graph(fig, D, kind, type, k);
 if ~isempty(p.Png), savePng(fig, p.Png); end
 end

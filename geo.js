@@ -394,7 +394,7 @@ function renderGeoUI() {
     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">
       <button class="btn sub" id="geoFetch" title="평면 경로 그래프에 지금 보이는 범위를 지도 서버에서 받아 한 장으로 만듭니다(인터넷 또는 내부 지도 서버 필요)">보이는 범위 지도 받기</button>
       <label class="btn sub" title="지도 파일(.json), 위성사진(PNG/JPG + 범위 또는 월드 파일 .pgw/.jgw), KML(GroundOverlay·공역), GeoJSON·CSV(공역)">가져오기<input type="file" id="geoFile" multiple hidden accept=".json,.geojson,.kml,.png,.jpg,.jpeg,.webp,.pgw,.jgw,.pngw,.jpgw,.wld,.tfw,.csv,.txt"></label>
-      <button class="btn sub" id="geoSave" title="받은 지도 그림과 공역을 한 파일로 — 인터넷이 안 되는 PC 에서 가져오기">지도 파일로 저장</button>
+      <button class="btn sub" id="geoSave" title="받은 지도 그림과 공역을 한 파일로 저장 (인터넷이 안 되는 PC 에서 가져오기)">지도 파일로 저장</button>
     </div>
     <p class="hint">폐쇄망 PC: 인터넷 되는 PC 에서 "지도 받기 → 지도 파일로 저장" 후 그 파일을 가져오세요. 지도 그림은 이 PC 에 저장되어 다음에도 씁니다.</p>
     <h2 style="margin-top:8px">활주로</h2>
@@ -405,7 +405,7 @@ function renderGeoUI() {
     ${A.length ? A.map(a => cleanAirspace(a) || cleanAirspace({})).map((a, i) => `<div class="asrow" style="border-left:4px solid ${esc(asColor(a, i))}">
       <label><input type="checkbox" data-ason="${i}"${a.on !== false ? ' checked' : ''}> <b>${esc(a.name || `공역 ${i + 1}`)}</b></label>
       <span class="hint">${esc(a.kind === 'circle' ? `원 ${a.r} ${a.ru}` : a.kind === 'line' ? `선 ${a.pts.length}점 (표시만)` : `${a.pts.length}점`)}${a.floor !== '' || a.ceil !== '' ? esc(` · ${a.floor === '' ? '-' : a.floor}~${a.ceil === '' ? '-' : a.ceil} ${a.unit}`) : ''}${a.check ? ' · 이탈 점검' : ''}</span>
-      <span style="float:right"><button class="lnk" data-asedit="${i}">편집</button> <button class="lnk" data-asdel="${i}">✕</button></span></div>`).join('') : '<div class="hint">공역 없음 — ＋ 추가 또는 KML·GeoJSON 가져오기</div>'}
+      <span style="float:right"><button class="lnk" data-asedit="${i}">편집</button> <button class="lnk" data-asdel="${i}">✕</button></span></div>`).join('') : '<div class="hint">공역 없음. ＋ 추가를 누르거나 KML·GeoJSON 을 가져오세요</div>'}
     <div id="asEd"></div>
     <div id="asCheck"></div>`;
   renderAsEditor(); renderAsCheck();
@@ -422,9 +422,9 @@ function renderAsEditor() {
       <select id="asUnit"><option${a.unit !== 'm' ? ' selected' : ''}>ft</option><option${a.unit === 'm' ? ' selected' : ''}>m</option></select> <span class="hint">해발</span></label>
     <label class="chk" id="asRadBox" style="${a.kind === 'circle' ? '' : 'display:none'}">반경 <input type="number" id="asR" value="${esc(a.r ?? '')}" step="0.1" style="width:70px">
       <select id="asRu">${['NM', 'km', 'm'].map(u => `<option${(a.ru || 'NM') === u ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
-    <div class="hint">${a.kind === 'circle' ? '중심 좌표 한 줄' : '꼭짓점 좌표 한 줄에 하나'} — 37.5012, 127.0321 / 37°30'15"N 127°05'10"E / 373015N 1270510E / N37 30 15 E127 05 10</div>
+    <div class="hint">${a.kind === 'circle' ? '중심 좌표 한 줄' : '꼭짓점 좌표 한 줄에 하나'}. 예: 37.5012, 127.0321 / 37°30'15"N 127°05'10"E / 373015N 1270510E / N37 30 15 E127 05 10</div>
     <textarea id="asPts" rows="6" style="width:100%;font-family:monospace;font-size:11.5px">${esc(ptsText)}</textarea>
-    <label class="chk"><input type="checkbox" id="asCheckOn"${a.check ? ' checked' : ''}> 시험 공역 — 벗어나면 품질 점검에 표시</label>
+    <label class="chk"><input type="checkbox" id="asCheckOn"${a.check ? ' checked' : ''}> 시험 공역 (벗어나면 품질 점검에 표시)</label>
     <button class="btn" id="asOk">저장</button> <button class="btn sub" id="asCancel">닫기</button> <span id="asErr" class="hint"></span></div>`;
 }
 function renderAsCheck() {

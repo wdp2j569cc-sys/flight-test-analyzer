@@ -362,7 +362,7 @@ if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp
 close all;
 try, rmdir(tmp, 's'); catch, end %#ok<NOCOM>
 
-fprintf('\n자체 시험: %d 항목 중 %d 통과%s\n', n, n - bad, iff(bad == 0, ' — 모두 통과', ''));
+fprintf('\n자체 시험: %d 항목 중 %d 통과%s\n', n, n - bad, iff(bad == 0, ', 모두 통과', ''));
 ok = bad == 0;
 
   function check(name, got, want, tol)

@@ -36,7 +36,7 @@ function saveBlob(name, blob) {
   a.href = url; a.download = nm; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a);
   try { a.click(); } catch (e) { if (typeof msg === 'function') msg(`저장하지 못했습니다: ${e.message}`, 'err'); return; }
   setTimeout(() => a.remove(), 2000); setTimeout(() => URL.revokeObjectURL(url), 600000);
-  if (typeof msg === 'function') msg(`저장: ${nm} (${blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB'}) — 브라우저 다운로드 목록(Ctrl+J)에서 확인하세요.`, 'ok');
+  if (typeof msg === 'function') msg(`저장: ${nm} (${blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB'}). 브라우저 다운로드 목록(Ctrl+J)에서 확인하세요.`, 'ok');
 }
 
 /* ---------- PowerPoint ---------- */
@@ -338,7 +338,7 @@ async function makeDeck(kind = 'pptx') {
       const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];
       const rows = V.map(r => [r.ev, r.item, r.val === null ? '-' : `${r.val}${r.U !== null ? ' ± ' + r.U : ''}${r.unit ? ' ' + r.unit : ''}`, r.lim, VD_ST[r.st][0]]);
       if (rows.length) add({ title: '시험 판정 요약',
-        sub: `종합 ${o} — 부적합 ${n.bad} · 판정 보류 ${n.hold} · 주의 ${n.warn} · 적합 ${n.ok} (${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도 95 % 고려'})`,
+        sub: `종합 ${o}: 부적합 ${n.bad} · 판정 보류 ${n.hold} · 주의 ${n.warn} · 적합 ${n.ok} (${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도 95 % 고려'})`,
         table: { head: ['구분', '항목', '측정값 (± 95 %)', '기준', '판정'], rows, num: [0, 0, 1, 0, 0], widths: [0.12, 0.3, 0.22, 0.24, 0.12] } }, 'verdict');
     }
     if (sel.summary) {

@@ -338,7 +338,7 @@ function buildGrid() {
   const dur = Math.max(te - ts, 1);
   if (dur > 3 * 86400) {
     const by = {}; for (const s of Object.values(S.sig)) if (s.n) by[s.tcol] = Math.min(by[s.tcol] ?? Infinity, s.t[0]);
-    throw new Error(`자료 길이가 ${f(dur / 3600, 0)}시간입니다. 시간 열·시각 보정이 맞는지 확인하세요. (시간 열별 첫 값: ${Object.entries(by).map(([k, v]) => `${k} ${fmtSec(Math.abs(v))}`).join(', ')} — 서로 다른 시간 기준이면 항목 표에서 시간 열을 하나로 고르세요)`);
+    throw new Error(`자료 길이가 ${f(dur / 3600, 0)}시간입니다. 시간 열·시각 보정이 맞는지 확인하세요. (시간 열별 첫 값: ${Object.entries(by).map(([k, v]) => `${k} ${fmtSec(Math.abs(v))}`).join(', ')}. 서로 다른 시간 기준이면 항목 표에서 시간 열을 하나로 고르세요)`);
   }
   // 0 = 자동: 가장 빠른 신호 주기(최대 50 Hz), 단 긴 시험은 점 수 제한. 이착륙 시각은 원본 WOW 샘플로 따로 다듬음
   let hz = +S.cfg.gridHz;
@@ -515,7 +515,7 @@ function sysModeHtml(maxRows = 300, bars = true) {
   const fs = TO.length ? TO[0].pts.L.t : NaN, fe = LD.length ? LD[LD.length - 1].pts.D.t : NaN;
   const el = t => isFinite(fs) ? `T${t < fs ? '−' : '+'}${hms(Math.abs(t - fs), 0)}` : '-';
   const where = g => !isFinite(fs) ? '' : g.t1 <= fs ? 'pre' : isFinite(fe) && g.t0 >= fe ? 'post' : 'fl';
-  const evs = [...TO.map(e => ({ t: e.pts.L.t, txt: `▲ 이륙 #${e.k}${e === TO[0] ? ' — 비행 시작' : ''}`, c: EVC().L })), ...LD.map(e => ({ t: e.pts.D.t, txt: `▼ 접지 #${e.k}${e === LD[LD.length - 1] ? ' — 비행 종료' : ''}`, c: EVC().D }))].sort((a, b) => a.t - b.t);
+  const evs = [...TO.map(e => ({ t: e.pts.L.t, txt: `▲ 이륙 #${e.k}${e === TO[0] ? ' (비행 시작)' : ''}`, c: EVC().L })), ...LD.map(e => ({ t: e.pts.D.t, txt: `▼ 접지 #${e.k}${e === LD[LD.length - 1] ? ' (비행 종료)' : ''}`, c: EVC().D }))].sort((a, b) => a.t - b.t);
   const seq = []; let ei = 0;       // 이벤트 행은 그 시각이 든 모드 구간 바로 뒤
   while (ei < evs.length && rows.length && evs[ei].t < rows[0].t0) seq.push({ ev: evs[ei++] });
   rows.forEach((g, i) => { seq.push({ g, i }); const nx = rows[i + 1] ? rows[i + 1].t0 : Infinity; while (ei < evs.length && evs[ei].t < nx) seq.push({ ev: evs[ei++] }); });

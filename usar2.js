@@ -180,7 +180,7 @@ function rtoGaRows(row, R) {
     row(nm, null, '복행 시작 높이', a.hIni, NaN, 'm', dh > 0 ? `≥ 결심 고도 ${dh} m` : '-', dh > 0 && isFinite(a.hIni) ? (a.hIni >= dh ? 'ok' : 'warn') : 'na', `${bs} · ${when}`, 1);
     row(nm, null, '최저 높이 (땅에 닿지 않음)', a.hMin, NaN, 'm', +c.gaMinH > 0 ? `≥ ${c.gaMinH} m` : '> 0 m (접지 없음)', +c.gaMinH > 0 ? (a.hMin >= +c.gaMinH ? 'ok' : 'bad') : 'ok', `${bs} · 높이 손실 ${f(a.loss, 1)} m${isFinite(a.vmin) ? ` · 최소 대기속도 ${f(a.vmin, 1)} km/h` : ''}`, 1);
     row(nm, null, `상승 구배 (최저점 → +${+c.gaClimb || 30} m, 지면 기준)`, a.grad, NaN, '%', +c.gaGrad > 0 ? `≥ ${c.gaGrad} %` : '-', isFinite(a.grad) ? vdLower(a.grad, NaN, +c.gaGrad) : 'hold',
-      isFinite(a.grad) ? `${us ? 'USAR 77 보크랜딩 상승 구배 (기준값은 설정 — 원문 확인)' : '상승 구배'} · 수평 ${f(a.dist, 0)} m · ${f(a.tClimb, 1)} s · GS 기준이라 바람 영향 포함` : `+${+c.gaClimb || 30} m 까지 올라가지 않음 (자료 끝)`, 2);
+      isFinite(a.grad) ? `${us ? 'USAR 77 보크랜딩 상승 구배 (기준값은 설정 값이니 원문과 대조)' : '상승 구배'} · 수평 ${f(a.dist, 0)} m · ${f(a.tClimb, 1)} s · GS 기준이라 바람 영향 포함` : `+${+c.gaClimb || 30} m 까지 올라가지 않음 (자료 끝)`, 2);
   }
 }
 /* 분석 기록 */

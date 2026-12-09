@@ -53,7 +53,7 @@ if ~p.Quiet
       fprintf(' %-8s %-24s %14.4f %14.4f %10.4f %8.4f  %s\n', t.event, t.item, t.html, t.matlab, t.diff, t.tol, okTxt(t.pass));
     end
   end
-  fprintf(' => %d 항목 중 %d 통과%s\n\n', numel(T), sum([T.pass]), ifelse(ok, ' (모두 일치)', ' — 불일치 있음, 위 표 확인'));
+  fprintf(' => %d 항목 중 %d 통과%s\n\n', numel(T), sum([T.pass]), ifelse(ok, ' (모두 일치)', ', 불일치 있음. 위 표를 확인하세요'));
 end
 if ~isempty(p.Csv), writeCsv(p.Csv, T); end
 if exist('struct2table') > 0, T = struct2table(T(:), 'AsArray', true); end %#ok<EXIST>

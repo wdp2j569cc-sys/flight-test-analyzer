@@ -292,7 +292,7 @@ else
     end
   end
   set(U.cmpTable, 'Data', T);
-  set(U.cmpText, 'String', sprintf('%d 항목 중 %d 통과%s', numel(R), sum([R.pass]), iff(ok, ' — HTML 결과와 MATLAB 재계산이 허용 범위 안에서 같음', ' — 불일치 있음')), ...
+  set(U.cmpText, 'String', sprintf('%d 항목 중 %d 통과%s', numel(R), sum([R.pass]), iff(ok, '. HTML 결과와 MATLAB 재계산이 허용 범위 안에서 같음', '. 불일치 있음')), ...
     'ForegroundColor', iff(ok, [0 0.45 0.2], [0.8 0 0]));
 end
 if ~isempty(EV), selectEvent(fig, 1); end
@@ -309,7 +309,7 @@ R = fta_verdict_table(D, ty, j, C);
 for q = 1:size(R, 1), R{q, 3} = mark(R{q, 3}); end
 set(U.perfTable, 'Data', R);
 fta_draw_event(U.ax, D, ty, j);
-title(U.ax(1), sprintf('%s — 대지속도·높이 (기준 지점부터 초)', nm));
+title(U.ax(1), sprintf('%s: 대지속도·높이 (기준 지점부터 초)', nm));
 title(U.ax(3), '대지속도 – 거리');
 setappdata(fig, 'sel', n);
 drawGraph(fig);
@@ -330,7 +330,7 @@ for q = 1:numel(S)
   T(q, :) = {iff(isempty(S(q).testNo), S(q).file, S(q).testNo), S(q).event, numTxt(S(q).rollGS, 1), numTxt(S(q).rollU, 1), numTxt(S(q).sink, 2), S(q).overall};
 end
 set(U.batchTable, 'Data', T);
-set(U.batchText, 'String', sprintf('%s — 분석 기록 %d개, 이착륙 %d건 (요약 CSV: fta_batch_summary.csv)', folder, numel(files), numel(S)));
+set(U.batchText, 'String', sprintf('%s: 분석 기록 %d개, 이착륙 %d건 (요약 CSV: fta_batch_summary.csv)', folder, numel(files), numel(S)));
 for a = U.bax, cla(a); hold(a, 'on'); grid(a, 'on'); end
 if isempty(S), return; end
 uf = {}; rid = zeros(1, numel(S));
@@ -389,7 +389,7 @@ if exist('exportapp', 'file') > 0 || exist('exportapp', 'builtin') > 0
 end
 try, F = getframe(fig); imwrite(F.cdata, file); return; catch e, msgs{end + 1} = ['getframe: ' e.message]; end
 try, set(fig, 'PaperPositionMode', 'auto'); print(fig, file, '-dpng', '-r120'); return; catch e, msgs{end + 1} = ['print: ' e.message]; end
-error('fta:snap', '화면 그림을 저장하지 못했습니다 — %s', strjoin(msgs, ' / '));
+error('fta:snap', '화면 그림을 저장하지 못했습니다: %s', strjoin(msgs, ' / '));
 end
 
 function s = getState(fig)

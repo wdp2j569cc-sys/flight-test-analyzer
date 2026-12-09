@@ -177,7 +177,7 @@ function ensureToolbar(div, cursor = false) {
   if (div._tb) return;
   const tb = document.createElement('div'); tb.className = 'ptool';
   const isMap = ['trkPlot', 'ovMap', 'evtTrk'].includes(div.id);
-  tb.innerHTML = `<button class="btn sub" data-copy title="흰 바탕 그림을 클립보드로 — PowerPoint·한글에 바로 붙여넣기">복사</button>` +
+  tb.innerHTML = `<button class="btn sub" data-copy title="흰 바탕 그림을 클립보드로 복사 (PowerPoint·한글에 바로 붙여넣기)">복사</button>` +
     `<select data-pres title="흰 바탕·큰 글자·슬라이드 크기로 저장 (2배 해상도)"><option value="">발표용 PNG…</option>${Object.entries(PRES_SIZES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>` +
     `<button class="btn sub" data-img="png" title="화면 그대로 고해상도 그림(2배), 글자는 설정한 크기 하나로">PNG</button><button class="btn sub" data-img="svg" title="확대해도 깨지지 않는 그림(보고서·한글·파워포인트)">SVG</button>` +
     (isMap ? `<button class="btn sub" data-getmap title="지금 보이는 범위의 위성지도를 받아 바탕에 깝니다 (인터넷 또는 내부 지도 서버)">이 범위 지도 받기</button>` : '') +
@@ -338,7 +338,7 @@ function watchDraw(div) {
   if (div.offsetParent === null || div._is3d || div.dataset.note) return;
   if (linesMissing(div) <= 0) { div._wd = 0; return; }
   div._wd = (div._wd || 0) + 1;
-  if (div._wd > 2) { DIAG.failed++; div._wd = 0; msg('그림 일부가 그려지지 않았습니다 — 그림 위 도구줄의 ↻ 다시 그리기를 누르세요.', 'err'); return; }
+  if (div._wd > 2) { DIAG.failed++; div._wd = 0; msg('그림 일부가 그려지지 않았습니다. 그림 위 도구줄의 ↻ 다시 그리기를 누르세요.', 'err'); return; }
   DIAG.retried++;
   plotOp(div, 'fig', () => Plotly.redraw(div));
 }
@@ -427,7 +427,7 @@ function seriesAt(s, t) {
 function renderCursor(div) {
   const B = curBase(div), el = B && B.el; if (!el) return;
   const ts = curList(div._cur), n = ts.length;
-  if (!n) { el.innerHTML = S.clickMode === 'cursor' ? '<span class="hint">📍 그래프를 누를 때마다 커서 A, B, C, D … 가 더해집니다. 모든 커서 시각의 신호 값과 차이(Δ)를 여기 표로 보여 줍니다 (커서마다 ✕ 로 빼기).</span>' : ''; return; }
+  if (!n) { el.innerHTML = S.clickMode === 'cursor' ? '<span class="hint">그래프를 누를 때마다 커서 A, B, C, D … 가 더해집니다. 모든 커서 시각의 신호 값과 차이(Δ)를 여기 표로 보여 줍니다 (커서마다 ✕ 로 빼기).</span>' : ''; return; }
   const first = S.curDelta === 'first', refK = k => first ? 0 : k - 1, dn = k => `${curName(k)} − ${curName(refK(k))}`;
   const fv = (s, v) => discLabel(s.key, v) !== null ? esc(discLabel(s.key, v)) : s.disc ? f(v, 0) : f(v, Math.abs(v) >= 1000 ? 1 : 3);
   const ks = ts.map((_, k) => k), dk = ks.slice(1);
@@ -660,7 +660,7 @@ function panelAxisEd(el, rows, cb, o = {}) {
   const chip = (ri, sd, k) => { const c = o.color && o.color(k);
     return `<span class="chip"${c ? ` style="box-shadow:inset 3px 0 0 ${c}"` : ''} title="${esc(S.sig[k].col || k)}">${esc(S.sig[k].label)}<button data-rm="${ri}|${sd}|${esc(k)}" title="빼기">×</button></span>`; };
   const side = (r, ri, sd) => `<div class="axed"><span class="axlab">${sd === 'L' ? '◧ 왼쪽 세로축' : '◨ 오른쪽 세로축'}</span>` + r[sd].filter(k => S.sig[k]).map(k => chip(ri, sd, k)).join('') +
-    `<select data-add="${ri}|${sd}" title="${sd === 'L' ? '왼쪽' : '오른쪽'} 세로축에 신호 넣기 — 고르면 바로 그립니다"><option value="">＋ 추가</option>${opt([...r.L, ...r.R])}</select></div>`;
+    `<select data-add="${ri}|${sd}" title="${sd === 'L' ? '왼쪽' : '오른쪽'} 세로축에 신호 넣기 (고르면 바로 그립니다)"><option value="">＋ 추가</option>${opt([...r.L, ...r.R])}</select></div>`;
   el.innerHTML = rows.map((r, ri) => `<div class="axrow">${r.title ? `<span class="axno">${esc(r.title)}</span>` : ''}<div class="axsides">${side(r, ri, 'L')}${side(r, ri, 'R')}</div></div>`).join('') +
     (cb.addRow ? `<div class="axed"><span class="axlab">＋ 새 칸</span><select data-addrow="1" title="아래에 새 칸을 만들고 그 왼쪽 세로축에 넣기"><option value="">신호 고르기</option>${opt([])}</select></div>` : '');
   el.onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [ri, sd, k] = b.dataset.rm.split('|'); cb.rm(+ri, sd, k); };

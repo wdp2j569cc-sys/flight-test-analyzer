@@ -181,18 +181,18 @@ function vbQuality(add) {
   const W = vbEvWins(), inEv = segs => W.map(w => ({ w, s: segs.filter(g => g.t1 >= w.a && g.t0 <= w.b) })).filter(x => x.s.length);
   for (const [key, R] of Object.entries(S.raCut || {}))
     add('레이더 고도 측정 상한', vbLab(key), `${R.lim} m 초과 ${fmtDur(R.sec)} (${R.segs.length}곳)`, '정상',
-      `${R.lim} m 넘는 레이더 고도는 참값이 아니어서 샘플 ${R.dropped.toLocaleString()}개(전체의 ${(100 * R.dropped / R.total).toFixed(1)} %)를 분석 자료에서 뺌 — 그 시간은 공백 (설정 '레이더 고도계 측정 상한')`);
+      `${R.lim} m 넘는 레이더 고도는 참값이 아니어서 샘플 ${R.dropped.toLocaleString()}개(전체의 ${(100 * R.dropped / R.total).toFixed(1)} %)를 분석 자료에서 뺐고 그 시간은 공백으로 둠 (설정 '레이더 고도계 측정 상한')`);
   for (const [key, R] of Object.entries(S.vb || {})) {
     const lab = vbLab(key), okT = R.ok.join('·');
     if (R.none) { add('유효 비트', lab, '비트 값 없음', '주의', `${R.h} 열에서 값을 읽지 못해 적용하지 않았습니다.`); continue; }
-    if (R.flip) { add('유효 비트', lab, '거의 모두 무효 — 적용 안 함', '경고', `${R.h} 값(${R.vals.join(', ')})이 유효 값 ${okT} 와 95 % 넘게 다릅니다. 유효 값이 반대(예: 0 = 정상)일 수 있어 적용하지 않았습니다. 자료 탭 '유효 비트' 칸에서 유효 값을 확인하세요.`); continue; }
+    if (R.flip) { add('유효 비트', lab, '거의 모두 무효라 적용 안 함', '경고', `${R.h} 값(${R.vals.join(', ')})이 유효 값 ${okT} 와 95 % 넘게 다릅니다. 유효 값이 반대(예: 0 = 정상)일 수 있어 적용하지 않았습니다. 자료 탭 '유효 비트' 칸에서 유효 값을 확인하세요.`); continue; }
     add('유효 비트', lab, R.segs.length ? `무효 ${fmtDur(R.sec)} (${R.segs.length}곳)` : '모두 유효', R.segs.length ? '주의' : '정상',
-      `${R.h} (유효 값 ${okT}, 자료 값 ${R.vals.join(', ')})${R.segs.length ? `. 무효: ${vbSegTxt(R.segs)} — ${R.applied ? `샘플 ${R.dropped.toLocaleString()}개를 계산에서 뺌` : R.act === 'mark' ? '표시만 함 (계산에 그대로 씀)' : '그 시간 샘플 없음'}` : ''}`);
-    for (const x of inEv(R.segs)) add('이착륙 중 무효', lab, x.w.nm, '경고', `${vbSegTxt(x.s)} 동안 ${R.h} 무효${R.applied ? ' — 이 구간 결과는 무효 샘플을 뺀 값(공백 잇기·이중 계통 #2)으로 계산' : ' — 계산에는 그대로 씀'}. 결과를 확인하세요.`);
+      `${R.h} (유효 값 ${okT}, 자료 값 ${R.vals.join(', ')})${R.segs.length ? `. 무효: ${vbSegTxt(R.segs)}, ${R.applied ? `샘플 ${R.dropped.toLocaleString()}개를 계산에서 뺌` : R.act === 'mark' ? '표시만 함 (계산에 그대로 씀)' : '그 시간 샘플 없음'}` : ''}`);
+    for (const x of inEv(R.segs)) add('이착륙 중 무효', lab, x.w.nm, '경고', `${vbSegTxt(x.s)} 동안 ${R.h} 무효${R.applied ? '. 이 구간 결과는 무효 샘플을 빼고(공백 잇기·이중 계통 #2) 계산했습니다' : '. 계산에는 그대로 썼습니다'}. 결과를 확인하세요.`);
   }
   for (const [key, R] of Object.entries(S.frz || {})) {
     const lab = vbLab(key);
-    add('값 고정', lab, `${R.runs.length}곳 · ${fmtDur(R.sec)}`, '주의', `움직이는 동안 ${S.cfg.frzSec} s 넘게 같은 값: ${R.runs.slice(0, 4).map(g => `${fmtT(g.t0)}~${fmtT(g.t1)} (${+(+g.v).toPrecision(6)})`).join(', ')}${R.runs.length > 4 ? ` 외 ${R.runs.length - 4}곳` : ''} — ${R.act === 'drop' ? `첫 샘플 뒤 ${R.dropped.toLocaleString()}개를 계산에서 뺌` : '표시만 함 (센서 멈춤·자료 갱신 끊김 의심, 설정에서 빼기로 바꿀 수 있음)'}`);
+    add('값 고정', lab, `${R.runs.length}곳 · ${fmtDur(R.sec)}`, '주의', `움직이는 동안 ${S.cfg.frzSec} s 넘게 같은 값: ${R.runs.slice(0, 4).map(g => `${fmtT(g.t0)}~${fmtT(g.t1)} (${+(+g.v).toPrecision(6)})`).join(', ')}${R.runs.length > 4 ? ` 외 ${R.runs.length - 4}곳` : ''}. ${R.act === 'drop' ? `첫 샘플 뒤 ${R.dropped.toLocaleString()}개를 계산에서 뺌` : '표시만 함 (센서 멈춤·자료 갱신 끊김 의심, 설정에서 빼기로 바꿀 수 있음)'}`);
     for (const x of inEv(R.runs)) add('이착륙 중 값 고정', lab, x.w.nm, '경고', `${vbSegTxt(x.s)} 동안 값이 멈춤. 이 구간 결과를 확인하세요.`);
   }
 }

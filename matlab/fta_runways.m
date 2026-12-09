@@ -115,7 +115,7 @@ for k = 1:numel(R)
   r = R(k);
   fprintf('%-22s %-6s %12.6f %12.6f %12.6f %12.6f %8.0f %7.1f\n', r.label, r.src, r.lat1, r.lon1, r.lat2, r.lon2, r.len, r.hdg);
 end
-if isempty(R), fprintf('(활주로 없음 — HTML 설정 > 활주로에 넣고 다시 분석 · 보내기)\n'); end
+if isempty(R), fprintf('(활주로 없음. HTML 설정 > 활주로에 넣고 다시 분석한 뒤 보내세요)\n'); end
 for k = 1:numel(T)
   t = T(k);
   if isempty(t.builtin), fprintf('  %s: 내장 활주로와 맞는 것 없음\n', t.label);

@@ -131,12 +131,12 @@ function wtRow(R, nm, e) {
   const st = !isFinite(W.w) || !(lim > 0) ? 'na' : W.w <= lim ? 'ok' : to ? 'bad' : 'warn';
   R.push({ ev: nm, type: e.type, idx, item: `${to ? '이륙 중량 (이륙 시작)' : '착륙 중량 (접지)'}`, val: isFinite(W.w) ? +W.w.toFixed(1) : null, U: null, unit: 'kg',
     lim: lim > 0 ? `≤ ${lim} (${to ? '최대이륙중량' : '설계착륙중량'})` : `${to ? '최대이륙중량' : '설계착륙중량'} 입력 필요`, st,
-    basis: (W.why ? W.why + ' · ' : `기준중량 ${f(W.base, 1)} + ${wtTxt(W)} · `) + (to ? 'USAR 25 최대중량' : st === 'warn' ? 'USAR 473(b) 설계착륙중량 초과 — 과중량 착륙(구조 점검 대상)' : 'USAR 473(b) 설계착륙중량') });
+    basis: (W.why ? W.why + ' · ' : `기준중량 ${f(W.base, 1)} + ${wtTxt(W)} · `) + (to ? 'USAR 25 최대중량' : st === 'warn' ? 'USAR 473(b) 설계착륙중량 초과: 과중량 착륙(구조 점검 대상)' : 'USAR 473(b) 설계착륙중량') });
 }
 function usarRows(row, R) {        // 기체 제원 점검 (한 번): USAR 73
   const c = S.cfg, L = usarLims(), vref = +c.acVref;
   R.push({ ev: '기체 제원', type: '', idx: -1, item: `기준 착륙접근속도 VREF (${c.acEng === 'multi' ? '다발' : '단발'})`, val: vref > 0 ? vref : null, U: null, unit: 'km/h',
-    lim: isFinite(L.vref.v) ? `≥ ${L.vref.v} (${L.vref.txt})` : L.vref.need, st: !(vref > 0) ? 'na' : isFinite(L.vref.v) ? (vref >= L.vref.v ? 'ok' : 'bad') : 'na', basis: 'USAR 73 — 기체 제원 설정 값 점검' });
+    lim: isFinite(L.vref.v) ? `≥ ${L.vref.v} (${L.vref.txt})` : L.vref.need, st: !(vref > 0) ? 'na' : isFinite(L.vref.v) ? (vref >= L.vref.v ? 'ok' : 'bad') : 'na', basis: 'USAR 73 기체 제원 설정 값 점검' });
 }
 function verdictRows() {
   if (!S.ev) return [];
@@ -157,7 +157,7 @@ function verdictRows() {
         const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · ${asCalTxt()}` : '대기속도 열 없음';
         const spd = (item, v, L, basis, extra = '') => row(nm, e, item, v, NaN, 'km/h', isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, isFinite(L.v) ? vdLower(v, NaN, L.v) : 'na', `${basis} · ${src}${extra}`);
         if (S.sig.pitch) spd('기수 들기 속도 VR', sp.vr, ULim.vr, `USAR 51(a)(${c.acEng === 'multi' ? 1 : 2})`, isFinite(sp.vr) ? ` · 피치 +${c.vrPitch}° 시점` : ' · 피치가 안 들려 시점 못 찾음');
-        else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'km/h', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음 — 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고`);
+        else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'km/h', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음. 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고`);
         spd(`15 m 높이 속도 V15m (${e.href} ${c.toHeight} m)`, sp.v15, ULim.v15, `USAR 51(b)(${c.acEng === 'multi' ? 1 : 2})`, +c.toHeight === 15 ? '' : ` · 이륙완료 높이 설정이 ${c.toHeight} m (15 m 아님)`);
       }
     } else {
@@ -194,7 +194,7 @@ function verdictRows() {
     if (us) { const xk = xwSpd(e);
       if (isFinite(xk)) R.push({ ev: nm, type: e.type, idx: (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), item: '90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)', val: +wnd(xk).toFixed(1), U: null, unit: WU.u,
         lim: isFinite(ULim.xw.v) ? `≥ ${+wnd(ULim.xw.v).toFixed(2)} (${ULim.xw.txt}${WU.u === 'km/h' ? '' : ` = ${ULim.xw.v} km/h`})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',
-        basis: isFinite(ULim.xw.v) ? (xk >= ULim.xw.v ? 'USAR 233(a) — 이 시험으로 0.2 VS0 측풍 실증' : 'USAR 233(a) — 측풍이 0.2 VS0 보다 약해 실증 자료로는 못 씀 (부적합 아님)') : 'USAR 233(a)' }); }
+        basis: isFinite(ULim.xw.v) ? (xk >= ULim.xw.v ? 'USAR 233(a) 이 시험으로 0.2 VS0 측풍 실증' : 'USAR 233(a) 측풍이 0.2 VS0 보다 약해 실증 자료로는 못 씀 (부적합 아님)') : 'USAR 233(a)' }); }
   }
   if (typeof excRows === 'function') excRows(R);                    // 한계 초과 (limits.js)
   const Q = S.quality;
