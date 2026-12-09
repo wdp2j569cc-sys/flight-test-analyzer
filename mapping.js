@@ -202,7 +202,7 @@ function cfgToUI() {
   renderProfileUI();
   if (typeof windUnitLabels === 'function') windUnitLabels();
 }
-const RWY_F = [['name', '메모(비행장)', '포천'], ['lat1', '1번 끝 위도', '37.8638'], ['lon1', '1번 끝 경도', '127.1760'], ['lat2', '2번 끝 위도', ''], ['lon2', '2번 끝 경도', ''], ['n1', '1→2 방향 이름', '자동'], ['n2', '2→1 방향 이름', '자동'], ['elev', '중앙점 WGS84 고도(m)', '측량값 (AGL 기준)']];
+const RWY_F = [['name', '메모(비행장)', '포천'], ['lat1', '1번 끝 위도', '37.8638'], ['lon1', '1번 끝 경도', '127.1760'], ['lat2', '2번 끝 위도', ''], ['lon2', '2번 끝 경도', ''], ['n1', '1→2 방향 이름', '자동'], ['n2', '2→1 방향 이름', '자동'], ['elev', '중앙점 WGS84 고도(m)', '측량값 (AGL 기준)'], ['width', '활주로 폭(m)', '비우면 설정값']];
 function renderRunwayUI() {
   const rs = S.cfg.runways || [];
   $('#rwyList').innerHTML = rs.map((r, i) => `<div class="rwy"><b>활주로 ${i + 1}</b> <button class="btn sub" data-rwydel="${i}" style="float:right;padding:2px 8px">삭제</button>` +

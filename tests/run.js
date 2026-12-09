@@ -2239,7 +2239,7 @@ function checkCore(r, opt = {}) {
       // 이륙 정보
       const TI = toInfo(e), mains = ['wow_l', 'wow_r'].map(k => e.wh[k].t);
       o.info = [TI.aName, TI.main.t === Math.max(...mains), Math.abs(TI.main.gs - distGS(TI.a, TI.main.i)) < 1e-9, V.radalt[TI.r15.i] >= 15 && V.radalt[TI.r15.i - 1] < 15,
-        Math.abs(TI.hold.along - rwyPos(e.rwy, V.lat[TI.a], V.lon[TI.a], e.dir).along) < 1e-9, /이륙 정보/.test($('#tab-evt').innerText), /이륙대기점 ↔ 활주로 EOR/.test($('#tab-evt').innerText)];
+        Math.abs(TI.hold.along - rwyPos(e.rwy, V.lat[TI.a], V.lon[TI.a], e.dir).along) < 1e-9, /이륙 정보/.test($('#tab-evt').innerText), /기준점 \(자동이륙 시작\) ↔ 활주로 EOR/.test($('#tab-evt').innerText)];
       const R = analysisRecord().results.takeoffs[0];
       o.rec = [!!R.takeoffInfo.mainOff, !!R.takeoffInfo.ralt15, !!R.takeoffInfo.holdToEor, R.agl.elev, R.agl.src];
       // 바람 그래프: m/s · 대기속도 ÷ 10 (두 칸, 범례 하나) · 제한 빨간 선 4개
@@ -2262,7 +2262,7 @@ function checkCore(r, opt = {}) {
     is('AGL 기준: 비우면 자료 추정(약 175 m) · 활주로 설정 170.5 입력하면 그 값', r.agl, ['자료 추정 (지상 활주 WGS84 − RALT)', true, 170.5, '활주로 설정', 170.5]);
     is('이륙 경로: 자동이륙 시작 (v0.63, 예전 이륙대기) → 반대쪽 EOR + 216 m 처음 넘는 점 · 높이 칸 RALT · AGL · 이름에 중앙 고도', r.to, ['자동이륙 시작', '반대쪽 EOR + 216 m', true, true, true, 'RALT|AGL', true]);
     is('AGL = WGS84 고도 − 활주로 중앙 170.5 m', r.aglVal, true);
-    is('이륙 정보: 대기점 · 주륜 좌·우 모두 떨어진 시각 · GS 적분 거리 · RALT 15 m 첫 점 · 대기점 ↔ EOR 거리 · 화면 표시', r.info, ['브레이크 해제', true, true, true, true, true, true]);
+    is('이륙 정보: 기준점 (v0.64 자동이륙 시작, 예전 브레이크 해제) · 주륜 좌·우 모두 떨어진 시각 · GS 적분 거리 · RALT 15 m 첫 점 · 기준점 ↔ EOR 거리 · 화면 표시', r.info, ['자동이륙 시작', true, true, true, true, true, true]);
     is('분석 기록: 이륙 정보 · AGL 기준', r.rec, [true, true, true, 170.5, '활주로 설정']);
     is('바람 그래프: m/s · 대기속도 × 10 두 칸(범례 1) · 빨간 선 −8,−5,8,15 · 이륙은 RALT 없음', r.wind, [true, true, 2, 1, '-8,-5,8,15', false]);
     is('착륙: 진입 EOR − 216 m 넘는 점부터 · 정지(없으면 활주 끝)까지 · RALT × 10 · 대기속도 × 10 각 두 칸', r.ld, ['진입 EOR − 216 m', true, true, true, 2, 2]);
@@ -2510,7 +2510,7 @@ function checkCore(r, opt = {}) {
       const gl = dat().find(t => /^활공각/.test(t.name)) || null, box = lay().shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 150);
       o.ld = [gl, !!box && [box.x1, box.y0, box.y1], lay().xaxis.range[1] >= 2400];
       showTab('ov'); await new Promise(res => setTimeout(res, 300));
-      const sl = $('#ovAlt').data.filter(t => /^체계모드 /.test(t.name)), SM = sysModeStats();
+      const sl = $('#ovAlt').data.filter(t => t.legendrank >= 2000), SM = sysModeStats();
       o.ov = [sl.map(t => t.name), sl.map(t => t.marker.color).join() === SM.values.map(sysColor).join(), $('#ovAlt').layout.showlegend];
       return o;
     });
@@ -2520,7 +2520,48 @@ function checkCore(r, opt = {}) {
     is('판정 활주로가 없어도 가까운 활주로를 그림용으로 그림 · 제목에 표시', r.disp, [true, true]);
     is('활주로가 하나도 없으면 제목에 "활주로 없음"', r.none, true);
     is('착륙: 활공각 선은 그대로 없음 (v0.50 사용자 결정) · 목표 상자 150~450 m ±10 m · 활주로 끝까지 보임', r.ld, [null, [450, -10, 10], true]);
-    is('개요 고도 · 속도: 체계모드 범례 3칸 · 배경색과 같은 색', r.ov, [['체계모드 지상', '체계모드 임무', '체계모드 착륙'], true, true]);
+    is('개요 고도 · 속도: 체계모드 범례 3칸 (v0.64 이름 = 지상모드 …) · 배경색과 같은 색', r.ov, [['지상모드', '임무모드', '착륙모드'], true, true]);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
+  cur = '73 v0.64: 활주로 폭 · 이착륙 탭 모든 그래프 = 그림 구간 · 중심선 편차 ± 40 m';
+  {
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async () => {
+      (localStorage.clear(), VAULT._testClear()); const o = {}, smp = makeSample(), wait = ms => new Promise(res => setTimeout(res, ms));
+      S.files = []; resetMapping(); await addFile('fcc.csv', new Blob([smp.fcc])); await addFile('gps.csv', new Blob([smp.gps]));
+      S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
+      Object.assign(S.cfg, { runways: [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21', elev: '' }], atoMode: '2', rwyWidth: 45, timeDisp: 'elapsed' });
+      cfgToUI(); renderRunwayUI();
+      const inp = $('[data-rwy="0:width"]'); o.ui = [!!inp, inp && inp.placeholder]; inp.value = '30'; cfgFromUI(); o.saved = [S.cfg.runways[0].width, loadLS('fta.cfg', {}).runways[0].width];
+      o.geo = [runwaysOf(S.cfg)[0].width, rwyWidthOf(runwaysOf(S.cfg)[0], S.cfg), rwyWidthOf(rwyGeomOf(Object.assign({}, S.cfg.runways[0], { width: '' })), S.cfg)];
+      o.csv = [runwaysToCsv(S.cfg.runways).split('\n')[2], runwaysFromText(runwaysToCsv(S.cfg.runways)).list[0].width];
+      filesChanged(); await runAnalysis(); showTab('evt');
+      const range = sel => { const L = $(sel).layout; return L.xaxis.range; };
+      for (const [k, ty] of [['to:0', 'to'], ['ld:0', 'ld']]) {
+        $('#evtSel').value = k; renderEvt(); await wait(400);
+        const e = ty === 'to' ? S.ev.TO[0] : S.ev.LD[0], PR = $('#evtProf')._prof, t0 = S.grid.t[PR.a], t1 = S.grid.t[PR.b], L = $('#evtProf').layout;
+        const rect = L.shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 0);
+        const ts = $('#evtTs').layout.xaxis.range.map(x => +x), w = $('#evtWind').data.filter(d => d.x && d.x.length).map(d => [d.x[0], d.x[d.x.length - 1]]);
+        const near = (a, b) => Math.abs(a - b) < 0.05;
+        o[ty] = [PR.aName, rect ? rect.y1 - rect.y0 : null, L.yaxis.range, L.yaxis.fixedrange,
+          near(ts[0], tx(t0)) && near(ts[1], tx(t1)),
+          w.every(([a, b]) => near(+a, tx(t0)) && near(+b, tx(t1))),
+          $('#evtTrk').data.filter(d => /이륙시작|이륙\(WOW\)|접지/.test(d.name)).every(d => true),
+          (S.ev.TO[0].pts.R.t < t0) === ($('#evtTrk').data.every(d => d.name !== '이륙시작'))];
+        if (ty === 'to') o.toInfo = [toInfo(e).aName, toInfo(e).a === atoSeg(e).a, /기준점 \(자동이륙 시작\)/.test($('#evtKpi').textContent)];
+      }
+      S.cfg.runways[0].width = ''; S.cfg.rwyWidth = 50; cfgToUI(); renderRunwayUI(); await runAnalysis(); showTab('evt'); $('#evtSel').value = 'to:0'; renderEvt(); await wait(300);
+      const r2 = $('#evtProf').layout.shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 0); o.def = r2.y1 - r2.y0;
+      return o;
+    });
+    is('활주로 칸에 폭 입력 → 설정 · 저장', [r.ui, r.saved], [[true, '비우면 설정값'], ['30', '30']]);
+    is('활주로 폭: 입력 30 m · 비우면 설정 rwyWidth 45 m', r.geo, [30, 30, 45]);
+    is('활주로 CSV 에 width 열 · 다시 읽으면 30', r.csv, ['샘플,' + r.csv[0].split(',').slice(1, 5).join(',') + ',03,21,,30', '30']);
+    is('이륙: 자동이륙 시작 · 활주로 폭 30 m 로 그림 · 편차 축 ± 40 고정 · 시간 그래프 · 바람 그래프 = 같은 구간 · 구간 밖 지점(이륙시작) 위치도에서 뺌', r.to, ['자동이륙 시작', 30, [-40, 40], true, true, true, true, true]);
+    is('착륙: 진입 EOR − 216 m · 활주로 폭 30 m · 편차 축 ± 40 · 시간 · 바람 그래프 = 같은 구간', r.ld, ['진입 EOR − 216 m', 30, [-40, 40], true, true, true, true, true]);
+    is('이륙 정보 기준점 = 자동이륙 시작 (활주이동 제외) · 화면 이름', r.toInfo, ['자동이륙 시작', true, true]);
+    is('폭을 비우면 설정 활주로 폭 50 m', r.def, 50);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 

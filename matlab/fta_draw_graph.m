@@ -130,7 +130,7 @@ x = F.along(idx);
 ax = mkAxes(parent, 2, 1);
 % 평면 경로
 a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
-w = cfgv(c, 'rwyWidth');
+w = cfgv(c, 'rwyWidth'); if isfield(F, 'width') && F.width > 0, w = F.width; end     % v0.64: 활주로마다 폭
 if isfinite(F.len)
   patch([0 F.len F.len 0], [-w -w w w] / 2, [0.78 0.79 0.8], 'Parent', a, 'EdgeColor', [0.5 0.52 0.55]);
   plot(a, [0 F.len], [0 0], 'w--');
@@ -144,8 +144,7 @@ if ~F.noPlan
   if ~isempty(AT), pIdx = idx(idx >= AT(1) & idx <= AT(2)); end
   plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.5, 'Color', [0.1 0.45 0.91]);
   ptMarks(a, e, type, F, [], i0, i1);
-  cr = abs(F.cross(pIdx)); cm = max([30, w * 0.8, max([0; cr(isfinite(cr))]) * 1.15]);
-  ylim(a, [-cm cm]);
+  ylim(a, [-40 40]);                               % v0.64: 중심선 편차 축 ± 40 m 고정 (HTML PLAN_Y)
 end
 ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
 title(a, sprintf('%s — 평면 경로 (0 = %s, 진행 방위 %s)', evTitle(D, type, k, ''), F.name, num2strNaN(F.hdg, '%.0f°')));
@@ -179,7 +178,7 @@ end
 legend(a, H, L, 'Location', bestLoc(), 'FontSize', 8);
 xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '높이 [m]');
 title(a, sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName));
-info.frame = F.check; info.len = F.len; info.hdg = F.hdg;
+info.frame = F.check; info.len = F.len; info.hdg = F.hdg; info.width = w; info.planY = ylim(ax(1));
 info.range = struct('i0', i0, 'i1', i1, 'from', aName, 'to', bName, 'x0', F.along(i0), 'x1', F.along(i1));
 info.agl = rmfield(A, 'h');
 end

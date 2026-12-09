@@ -129,8 +129,9 @@ function distToPoly(la, lo, P) {
 /* ---------- 그래프에 올릴 것 ---------- */
 /* 활주로: 실제 폭의 띠 + 가운데 선 + 시단 이름 */
 function rwyPolyTraces() {
-  const w = Math.max(1, +S.cfg.rwyWidth || 45), out = [];
+  const out = [];
   for (const G of shownRunways()) {
+    const w = rwyWidthOf(G, S.cfg);         // v0.64: 활주로마다 폭
     const k = Math.cos(G.la1 * Math.PI / 180);
     const ex = (G.lo2 - G.lo1) * k * M_PER_DEG, ny = (G.la2 - G.la1) * M_PER_DEG, L = Math.hypot(ex, ny) || 1;
     const px = -ny / L * w / 2, py = ex / L * w / 2;                 // 폭 방향 (m)

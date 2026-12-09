@@ -95,7 +95,11 @@ def rwy_geom(r):
     hdg = (math.degrees(math.atan2(u[0], u[1])) + 360) % 360
     nm = lambda h: f'{(round(h / 10) % 36) or 36:02d}'
     n1, n2_ = r.get('n1') or nm(hdg), r.get('n2') or nm((hdg + 180) % 360)
-    return {'en': en, 'len': ln, 'u': u, 'hdg': hdg, 'label': f"{r['name']} {n1}/{n2_}" if r.get('name') else f'{n1}/{n2_}'}
+    try:
+        wd = float(r.get('width') or 'nan')
+    except (TypeError, ValueError):
+        wd = math.nan
+    return {'en': en, 'len': ln, 'u': u, 'hdg': hdg, 'width': wd if 0 < wd < 1000 else math.nan, 'label': f"{r['name']} {n1}/{n2_}" if r.get('name') else f'{n1}/{n2_}'}
 
 
 def rwy_pos(R, lat, lon, d):
@@ -378,7 +382,9 @@ def verdicts(R, A, Y, c):
     V = []
     for k, r in enumerate(R, 1):
         nm = f'이륙 포기 #{k}'
-        lim = c['accCross'] if c['accCross'] > 0 else c['rwyWidth'] / 2 if r['runway'] and c['rwyWidth'] > 0 else 0
+        rw = next((g['width'] for g in c.get('_rws', []) if g['label'] == r['runway']), math.nan) if r['runway'] else math.nan
+        w = (rw if rw > 0 else c['rwyWidth']) if r['runway'] else 0
+        lim = c['accCross'] if c['accCross'] > 0 else w / 2 if w > 0 else 0
         V.append({'ev': nm, 'item': '가속-정지 거리', 'value': r['accelStop'], 'st': upper(r['accelStop'], c['accAsd'])})
         V.append({'ev': nm, 'item': '남은 활주로', 'value': r['remain'],
                   'st': '기준 없음' if not r['runway'] or not fin(r['remain']) else '적합' if r['remain'] >= 0 else '부적합'})
@@ -447,7 +453,7 @@ def main(case_path, grid_path):
     for part in ('porpoise', 'groundLoop'):
         cmp(part, [Y[part]], [H['dynamics'][part]])
     cmp('착륙 활주로', [{k: Y[k] for k in ('runway', 'dir')}], [{k: H['dynamics'][k] for k in ('runway', 'dir')}])
-    V = verdicts(R, A, Y, c)
+    V = verdicts(R, A, Y, dict(c, _rws=G['rws']))
     cmp('판정', V, H['verdict'])
     n = sum(len(x) for x in H['rto'] + H['ga']) + 2 + sum(len(H['dynamics'][p]) for p in ('porpoise', 'groundLoop')) + 4 * len(H['verdict'])
     print(f'usar2 확인: 이륙 포기 {len(R)} · 복행 {len(A)} · 퍼포이징 {Y["porpoise"]["cycles"]}주기 · 지상 루프 {Y["groundLoop"]["maxRate"]:.3g} °/s · 값 {n}개 비교')

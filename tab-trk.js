@@ -286,14 +286,14 @@ function aglOf(e) { const el = rwyElev(e), A = S.grid.v.alt_wgs; return el ? { f
  *   이륙: 이륙대기점(브레이크 해제, 없으면 이륙시작) ~ 반대쪽 활주로 끝(EOR) + 216 m
  *   착륙: 진입 쪽 활주로 끝(EOR) 216 m 앞 ~ 완전 정지 (없으면 착륙활주 끝)
  *   활주로가 없거나 그 지점을 못 찾으면: 이륙 ~ 높이 15 m, 착륙 = 접지 전 높이 15 m 부터 */
-const PROF_H = 15, PROF_EOR = 216;
+const PROF_H = 15, PROF_EOR = 216, PLAN_Y = 40;      // PLAN_Y: 평면 경로 중심선 편차 축 ± m (v0.64)
 /* 이륙 정보 (v0.50, 사용자 요청) — 모두 이륙대기점(브레이크 해제, 없으면 이륙시작)부터
  *   지상활주 거리: → 좌 · 우 주륜 WOW 가 모두 떨어진 순간 (주륜 열이 없으면 모든 바퀴 이륙)
  *   RALT 15 m 거리: → 레이더 고도가 처음 15 m 이상
  *   이륙대기점 ↔ 활주로 EOR: 시작 쪽 활주로 끝에서 활주로 방향 거리 · 직선 거리 · 중심선 편차 */
 function toInfo(e) {
   if (!e || e.type !== 'to') return null;
-  const g = S.grid, V = g.v, rb = e.pts.r_brake, a = rb && rb.i >= 0 ? rb.i : e.R;
+  const g = S.grid, V = g.v, rb = e.pts.r_brake, AT = atoSeg(e), a = AT ? AT.a : rb && rb.i >= 0 ? rb.i : e.R;     // v0.64: 자동이륙 방식이 있으면 그 시작이 기준 (활주이동 제외)
   const ws = ['wow_l', 'wow_r'].map(k => e.wh && e.wh[k]).filter(Boolean), m = ws.length ? ws.reduce((x, y) => (y.t > x.t ? y : x)) : null;
   const mi = m ? m.i : e.L, d = (i, j) => ({ i: j, t: g.t[j], gs: distGS(i, j), geo: distGeo(i, j) });
   let r15 = -1; if (V.radalt) for (let i = a, n = Math.min(g.N - 1, e.L + Math.round(300 / g.dt)); i <= n; i++) if (V.radalt[i] >= PROF_H && i >= e.L - Math.round(2 / g.dt)) { r15 = i; break; }
@@ -302,7 +302,7 @@ function toInfo(e) {
     const q = rwyPos(G, V.lat[a], V.lon[a], e.dir), [la, lo] = e.dir > 0 ? [G.la1, G.lo1] : [G.la2, G.lo2];
     hold = { along: q.along, cross: q.cross, direct: hav(V.lat[a], V.lon[a], la, lo), end: e.dir > 0 ? G.n1 : G.n2 };
   }
-  return { a, aName: rb ? '브레이크 해제' : '이륙시작', main: Object.assign(d(a, mi), { src: ws.length === 2 ? '좌 · 우 주륜 모두' : ws.length ? `${ws.length === 1 && e.wh.wow_l ? '좌' : '우'} 주륜만 있음` : '주륜 WOW 없음 → 모든 바퀴 이륙' }),
+  return { a, aName: AT ? '자동이륙 시작' : rb ? '브레이크 해제' : '이륙시작', main: Object.assign(d(a, mi), { src: ws.length === 2 ? '좌 · 우 주륜 모두' : ws.length ? `${ws.length === 1 && e.wh.wow_l ? '좌' : '우'} 주륜만 있음` : '주륜 WOW 없음 → 모든 바퀴 이륙' }),
     r15: r15 >= 0 ? d(a, r15) : null, hold };
 }
 /* 자동이륙 방식 구간 (v0.63, 사용자 요청): 이륙(WOW) 순간 또는 그 앞에서 가장 가까운 자동이륙 방식 연속 구간 [a, b]. 방식 열·자동이륙 값이 없으면 null */
@@ -331,17 +331,24 @@ function profRange(e, i0, i1, F, hOf) {
   let a = -1; for (let i = e.D - 1; i > Math.max(lo, e.D - lim); i--) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { a = i; break; } }
   return { a: cl(a >= 0 ? a : e.A > 0 ? e.A : e.D), b: cl(b), aName: a >= 0 ? `높이 ${PROF_H} m (EOR − 216 m 지점 못 찾음)` : '접근 기준높이', bName };
 }
-function renderSideProfile(e, i0, i1) {
-  const div = $('#evtProf'), g = S.grid, V = g.v, c = S.cfg;
-  const F = evtFrame(e, i0, i1);
+/* 이착륙 그림 틀 (v0.64): 좌표(F) · 높이 함수(hOf) · 그림 구간(PR). 이착륙 탭의 모든 그래프(경로 · 높이 · 바람 · 위치도 · 시간 그래프)가 이 구간(PR)을 같이 씀 */
+function profCtx(e, i0, i1) {
+  const g = S.grid, V = g.v, F = evtFrame(e, i0, i1);
   const hk = V.alt_msl ? 'alt_msl' : V.alt_wgs ? 'alt_wgs' : null;
-  if (!F) { note(div, '위치(위도·경도) 또는 GS 열이 없습니다.'); return; }
-  if (!V.radalt && !hk) { note(div, '높이(레이더 고도·고도) 열이 없습니다.'); return; }
-  clearNote(div);
-  const gref = hk ? V[hk][e.type === 'to' ? e.L : e.D] - (V.radalt && isFinite(V.radalt[e.type === 'to' ? e.L : e.D]) ? V.radalt[e.type === 'to' ? e.L : e.D] : 0) : 0;   // (WGS84 고도가 없을 때만) 지면 고도 = 이륙(접지) 순간 고도 − RA
+  if (!F) return { err: '위치(위도·경도) 또는 GS 열이 없습니다.' };
+  if (!V.radalt && !hk) return { err: '높이(레이더 고도·고도) 열이 없습니다.' };
+  const r = e.type === 'to' ? e.L : e.D;
+  const gref = hk ? V[hk][r] - (V.radalt && isFinite(V.radalt[r]) ? V.radalt[r] : 0) : 0;   // (WGS84 고도가 없을 때만) 지면 고도 = 이륙(접지) 순간 고도 − RA
   const AG = aglOf(e);                // v0.50: AGL = WGS84 고도 − 활주로 중앙점 WGS84 고도
   const hOf = i => V.radalt && isFinite(V.radalt[i]) ? V.radalt[i] : AG ? AG.f(i) : hk ? V[hk][i] - gref : NaN;
-  const PR = profRange(e, i0, i1, F, hOf); div._prof = PR;
+  return { F, hk, gref, AG, hOf, PR: profRange(e, i0, i1, F, hOf) };
+}
+function renderSideProfile(e, i0, i1) {
+  const div = $('#evtProf'), g = S.grid, V = g.v, c = S.cfg;
+  const PC = profCtx(e, i0, i1);
+  if (PC.err) { note(div, PC.err); return; }
+  clearNote(div);
+  const { F, hk, gref, AG, PR } = PC; div._prof = PR;
   const idx = stepIdx(PR.a, PR.b, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
   const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const data = [], mk = [];
@@ -357,7 +364,7 @@ function renderSideProfile(e, i0, i1) {
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
   const shapes = [], rAnn = [];
   if (isFinite(F.len)) {
-    const w = Math.max(+c.rwyWidth || 45, 1);
+    const w = rwyWidthOf(F.G, c);         // v0.64: 활주로 설정의 폭 (비우면 설정 rwyWidth)
     if (!F.noPlan) {           // v0.63: 활주로 전체가 보이게 (착륙은 정지 뒤 남은 활주로까지) · 양 끝 번호 · 범례
       x0 = Math.min(x0, 0); x1 = Math.max(x1, F.len);
       shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: 1.2 } },
@@ -387,7 +394,8 @@ function renderSideProfile(e, i0, i1) {
     if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
   }
   data.push(...mk);
-  const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = Math.max(30, (+c.rwyWidth || 45) * 0.8, cr.length ? Math.max(...cr) * 1.15 : 0);
+  const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = PLAN_Y, cmx = cr.length ? Math.max(...cr) : 0;      // v0.64: 중심선 편차 축 ± 40 m 고정 (사용자 요청)
+  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m — ± ${cm} m 밖은 잘림`, font: { size: 11, color: EVC().D } });
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
     xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
@@ -481,7 +489,7 @@ const EVT_WU = { k: 1 / 3.6, u: 'm/s' };
 function evtAirKey() { const V = S.grid.v; return ['cas', 'eas', 'tas'].find(k => V[k]) || null; }
 function renderEvtWind(e, i0, i1) {
   const div = $('#evtWind'), tb = $('#evtWindTbl'); if (!div) return;
-  const AW = acWind(e), j0 = Math.min(i0, AW.W.a), j1 = Math.max(i1, AW.W.b);
+  const AW = acWind(e), j0 = i0, j1 = i1, T0 = S.grid.t[i0], T1 = S.grid.t[i1];      // v0.64: 그림 = 이착륙 그림 구간만 (AC 25-7D 평균 · 돌풍 값은 그 기준 구간으로 계산 그대로)
   const WD = evtWind(e, j0, j1);
   if (!WD.meas && !WD.est && !WD.tg) {
     note(div, '바람 성분을 구할 자료가 없습니다: 풍속·풍향 열, 또는 대기속도(EAS·TAS)·GS(+ 측풍은 기수방위·위치)가 필요합니다.'); tb.innerHTML = ''; return;
@@ -502,14 +510,16 @@ function renderEvtWind(e, i0, i1) {
     const G = WD.T.map((t, j) => { const i = j0 + j; return i >= AW.W.a && i <= AW.W.b ? AW.cross.cma[i - AW.i0] : NaN; });
     add(G, `측풍 ${f(S.cfg.gustSec, 1)} s 가운데 이동평균 (돌풍)`, 'y2', seriesPal()[2], 'dash', 2);
   }
-  const shapes = [], ann = [], xa = tx(AW.ta), xb = tx(AW.tb);
-  shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
-  ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
-  for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (st && isFinite(st.mean)) {
+  const shapes = [], ann = [], bOn = AW.tb > T0 && AW.ta < T1, xa = tx(Math.max(AW.ta, T0)), xb = tx(Math.min(AW.tb, T1));
+  if (bOn) {
+    shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
+    ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}${AW.ta < T0 || AW.tb > T1 ? ' (그림 구간 밖은 잘림)' : ''}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
+  }
+  for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (bOn && st && isFinite(st.mean)) {
     shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: 2 } });
     ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
   }
-  for (const m of eventMarks(e)) {
+  for (const m of eventMarks(e).filter(x => x.t >= T0 && x.t <= T1)) {
     shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, line: { color: m.color, width: 1.2, dash: 'dot' } });
     ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
   }
@@ -528,7 +538,8 @@ function renderEvtWind(e, i0, i1) {
     yaxis: yax([0.54, 1], `정풍 ${WU.u} (10 m, − = 배풍)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (10 m, +우)`) });
   div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
   renderCursor(div);
-  tb.innerHTML = windTableHtml(e, AW, WD, j0);
+  { const k0 = Math.min(i0, AW.W.a), k1 = Math.max(i1, AW.W.b);      // 표 값(지점 · AC 구간 평균)은 그림 구간과 상관없이 기준 구간 전체 자료로
+    tb.innerHTML = windTableHtml(e, AW, k0 === j0 && k1 === j1 ? WD : evtWind(e, k0, k1), k0); }
 }
 /* 바람 그래프 커서: 이벤트가 바뀌면 비움. 표의 신호 = 그린 선(정풍·측풍·돌풍) */
 function windCursorSetup(div, e, WD, data, shapes, ann) {

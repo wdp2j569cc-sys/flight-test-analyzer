@@ -16,7 +16,7 @@ G = D.grid;
 if strcmpi(type, 'to'), e = D.takeoffs(k); p = e.rollStart.i; q = e.liftoff.i; P = {e.rollStart, e.liftoff, e.complete};
 else, e = D.landings(k); p = e.touchdown.i; q = e.rollEnd.i; if ~isfinite(q) || q <= p, q = min(G.N, p + round(5 / G.dt)); end, P = {e.gate, e.touchdown, e.rollEnd};
 end
-F = struct('along', NaN(G.N, 1), 'cross', NaN(G.N, 1), 'len', NaN, 'hdg', NaN, 'name', '', 'noPlan', false, 'check', NaN, 'runway', '');
+F = struct('along', NaN(G.N, 1), 'cross', NaN(G.N, 1), 'len', NaN, 'hdg', NaN, 'name', '', 'noPlan', false, 'check', NaN, 'runway', '', 'width', NaN);
 hasLL = isfield(G.v, 'lat') && isfield(G.v, 'lon');
 R = pickRunway(D, e, hasLL);
 if hasLL && ~isempty(R)
@@ -31,7 +31,7 @@ if hasLL && ~isempty(R)
   else
     F.along = len - a; F.cross = -x; F.hdg = mod(hdg + 180, 360); F.name = sprintf('활주로 %s 시단', R.n2);
   end
-  F.len = len; F.runway = R.label;
+  F.len = len; F.runway = R.label; F.width = R.width;        % v0.64: 활주로마다 폭 (없으면 NaN → 설정 rwyWidth)
 elseif hasLL && all(isfinite([G.v.lat([p q]); G.v.lon([p q])]))
   ky = 111320; kx = ky * cosd(G.v.lat(p));
   E = (G.v.lon - G.v.lon(p)) * kx; N = (G.v.lat - G.v.lat(p)) * ky;
@@ -97,7 +97,8 @@ for q = 1:numel(L)
   n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwNum(hdg); end
   n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwNum(mod(hdg + 180, 360)); end
   nm = fstr(r, 'name'); if isempty(nm), label = [n1 '/' n2]; else, label = [nm ' ' n1 '/' n2]; end
-  c = struct('la1', v(1), 'lo1', v(2), 'la2', v(3), 'lo2', v(4), 'n1', n1, 'n2', n2, 'label', label);
+  wd = fnum(r, 'width'); if ~(wd > 0 && wd < 1000), wd = NaN; end
+  c = struct('la1', v(1), 'lo1', v(2), 'la2', v(3), 'lo2', v(4), 'n1', n1, 'n2', n2, 'label', label, 'width', wd);
   if ~isempty(lab) && strcmp(lab, label), R = c; return; end
   % 이름이 안 맞으면: 기록 지점에서 활주로 선분까지 거리
   pt = pointOf(e);

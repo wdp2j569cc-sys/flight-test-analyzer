@@ -68,7 +68,7 @@ end
 R.rto = detectRto(G, c);
 R.ga = detectGa(G, c);
 R.dynamics = ldDyn(G, c, L);
-R.verdict = verdicts(R, c);
+R.rws = G.rws; R.verdict = verdicts(R, c); R = rmfield(R, 'rws');
 end
 
 function S = modeSet(v, pat, table)
@@ -297,7 +297,7 @@ for k = 1:numel(R.rto)
   V(end + 1) = row(nm, '가속-정지 거리', r.accelStop, fta_verdict_upper(r.accelStop, NaN, cfgv(c, 'accAsd'), 'simple')); %#ok<AGROW>
   s = '기준 없음'; if ~isempty(r.runway) && isfinite(r.remain), s = iff(r.remain >= 0, '적합', '부적합'); end
   V(end + 1) = row(nm, '남은 활주로', r.remain, s); %#ok<AGROW>
-  lim = cfgv(c, 'accCross'); if ~(lim > 0), lim = 0; if ~isempty(r.runway) && cfgv(c, 'rwyWidth') > 0, lim = cfgv(c, 'rwyWidth') / 2; end, end
+  lim = cfgv(c, 'accCross'); if ~(lim > 0), lim = 0; if ~isempty(r.runway), w = NaN; for q = 1:numel(R.rws), if strcmp(R.rws{q}.label, r.runway), w = R.rws{q}.width; break; end, end, if ~(w > 0), w = cfgv(c, 'rwyWidth'); end, if w > 0, lim = w / 2; end, end, end   % v0.64: 활주로마다 폭
   V(end + 1) = row(nm, '최대 중심선 편차', abs(r.maxCross), fta_verdict_upper(abs(r.maxCross), NaN, lim, 'simple')); %#ok<AGROW>
 end
 dh = cfgv(c, 'acDh'); mh = cfgv(c, 'gaMinH'); gg = cfgv(c, 'gaGrad');
@@ -335,7 +335,8 @@ u = p2 / len; hdg = mod(atan2(u(1), u(2)) * 180 / pi + 360, 360);
 n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwyNo(hdg); end
 n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwyNo(mod(hdg + 180, 360)); end
 lab = [n1 '/' n2]; if ~isempty(fstr(r, 'name')), lab = [fstr(r, 'name') ' ' lab]; end
-g = struct('la1', a(1), 'lo1', a(2), 'kx', kx, 'ky', ky, 'len', len, 'u', u, 'hdg', hdg, 'label', lab);
+wd = fnum(r, 'width'); if ~(wd > 0 && wd < 1000), wd = NaN; end
+g = struct('la1', a(1), 'lo1', a(2), 'kx', kx, 'ky', ky, 'len', len, 'u', u, 'hdg', hdg, 'label', lab, 'width', wd);
 end
 
 function s = rwyNo(h)

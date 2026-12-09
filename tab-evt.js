@@ -23,10 +23,10 @@ function renderEvt() {
     const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
     { const TI = toInfo(e), dd = x => `<b>${f(x.gs, 1)}</b> / ${f(x.geo, 1)}`;
       sec(`이륙 정보 (${TI.aName} 기준, GS 적분 / 위경도 직선, m)`);
-      kv(`이륙대기점 (${TI.aName}) 시각`, fmtT(g.t[TI.a]));
+      kv(`기준점 (${TI.aName}) 시각`, fmtT(g.t[TI.a]));
       kv(`지상활주 거리: → ${TI.main.src} 떨어짐 (${fmtT(TI.main.t)})`, dd(TI.main), 'm');
       kv(`RALT ${PROF_H} m 도달 거리${TI.r15 ? ` (${fmtT(TI.r15.t)})` : ''}`, TI.r15 ? dd(TI.r15) : S.sig.radalt ? `RALT ${PROF_H} m 못 찾음` : '레이더 고도 열 없음', TI.r15 ? 'm' : '');
-      kv('이륙대기점 ↔ 활주로 EOR', TI.hold ? `${TI.hold.end} 끝에서 활주로 방향 <b>${f(TI.hold.along, 1)}</b> m · 직선 ${f(TI.hold.direct, 1)} m · 중심선 ${TI.hold.cross >= 0 ? '우' : '좌'} ${f(Math.abs(TI.hold.cross), 1)} m` : '활주로 좌표 필요 (설정 → 활주로)'); }
+      kv(`기준점 (${TI.aName}) ↔ 활주로 EOR`, TI.hold ? `${TI.hold.end} 끝에서 활주로 방향 <b>${f(TI.hold.along, 1)}</b> m · 직선 ${f(TI.hold.direct, 1)} m · 중심선 ${TI.hold.cross >= 0 ? '우' : '좌'} ${f(Math.abs(TI.hold.cross), 1)} m` : '활주로 좌표 필요 (설정 → 활주로)'); }
     sec('지상활주');
     kv('이륙 시작 기준 (사용)', RN[e.rollUsed] || '찾지 못함(이륙 시점 사용)');
     if (S.sig.brake) kv('브레이크 해제 값', e.brakeAuto ? `${e.brakeRel} (설정 ${c.brakeRel} 과 달라 이륙 순간 값으로 자동)` : `${e.brakeRel}`);
@@ -117,13 +117,16 @@ function renderEvt() {
   $('#evtPts').innerHTML = `<tr><th>지점</th>${names.map(n => `<th>${n}</th>`).join('')}</tr>` +
     cols.map(([cn, fn]) => `<tr><td>${cn}</td>${keys.map(k => `<td class="num">${e.pts[k] ? fn(e.pts[k]) : '-'}</td>`).join('')}</tr>`).join('');
   // 창 범위
-  const i0 = Math.max(0, a - Math.round(c.winBefore / g.dt)), i1 = Math.min(g.N - 1, b + Math.round(c.winAfter / g.dt));
+  // v0.64 (사용자 요청): 이착륙 탭의 모든 그래프 = 경로 · 높이 그림 구간 (이륙: 자동이륙 시작 → 반대쪽 EOR + 216 m, 착륙: 진입 EOR − 216 m → 정지)
+  const w0 = Math.max(0, a - Math.round(c.winBefore / g.dt)), w1 = Math.min(g.N - 1, b + Math.round(c.winAfter / g.dt)), PC = profCtx(e, w0, w1);
+  const i0 = PC.PR && PC.PR.b > PC.PR.a ? PC.PR.a : w0, i1 = PC.PR && PC.PR.b > PC.PR.a ? PC.PR.b : w1;
   const range = [g.t[i0], g.t[i1]];
   // 위치도
   const tr = trackTraces(i0, i1, 'phase', Math.max(1, Math.ceil((i1 - i0 + 1) / PATH_PTS)));
   if (tr.length) {
     tr.unshift(...rwyTraces());
-    tr.push(...eventPointTraces([e]), ...wheelPointTraces(e));
+    { const inR = p => p && p.t >= g.t[i0] && p.t <= g.t[i1], eR = Object.assign({}, e, { pts: Object.fromEntries(Object.entries(e.pts).filter(([, p]) => inR(p))), wh: Object.fromEntries(Object.entries(e.wh || {}).filter(([, p]) => inR(p))) });
+      tr.push(...eventPointTraces([eR]), ...wheelPointTraces(eR)); }      // v0.64: 그림 구간 밖 지점(활주이동 중 이륙시작 등)은 빼고
     const lat0 = g.v.lat[e.type === 'to' ? e.L : e.D];
     const lay = Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: 12 } }, margin: { l: 70, r: 20, t: 40, b: 50 } });
     const lo = [], la = [];   // 활주로가 있어도 구간 위주로 확대
@@ -131,7 +134,7 @@ function renderEvt() {
     { const p = e.pts[e.type === 'to' ? 'L' : 'D'];        // 그 이착륙에 쓴 활주로(가까운 것)도 다 보이게
       for (const R of shownRunways()) if (R === e.rwy || (p && isFinite(p.lat) && Math.min(hav(p.lat, p.lon, R.la1, R.lo1), hav(p.lat, p.lon, R.la2, R.lo2)) < R.len + 2000)) { lo.push(R.lo1, R.lo2); la.push(R.la1, R.la2); } }
     if (lo.length) {        // 앞뒤 8 % + 활주로 폭, 최소 300 m (직선 활주만 있으면 가로 범위가 0 에 가까워 활주로가 잘림)
-      const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), wm = Math.max(+S.cfg.rwyWidth || 45, 0);
+      const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45);
       const pad = (x, y, k) => { const c = (x + y) / 2, h = Math.max((y - x) * 0.58, (wm + 40) / k, 150 / k); return [c - h, c + h]; };
       lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo), kx); lay.yaxis.range = pad(Math.min(...la), Math.max(...la), ky); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
     mapImages(lay);
@@ -152,7 +155,7 @@ function renderEvt() {
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
   $('#evtTs')._cur = { pts: [] };
-  stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
+  stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e).filter(m => m.t >= range[0] && m.t <= range[1]), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
     layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(16, p), ax]; }, del: k => { delete edit()[k]; } },
       () => { saveLS('fta.evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }

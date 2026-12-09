@@ -629,7 +629,8 @@ function topDummy(data, sp) {
 /* 체계모드 배경색 범례 (v0.63, 사용자 요청): 모드마다 보이지 않는 점 하나 = 범례 칸 (색 상자 + 이름) */
 function bandLegend(data, sp) {
   const M = sp.opt.sysBands && sp.opt.legend ? sysModeStats() : null; if (!M) return;
-  M.values.forEach((v, k) => data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], yaxis: sp.topY, hoverinfo: 'skip', name: `체계모드 ${sysModeName(v)}`, legendrank: 2000 + k,
+  M.values.forEach((v, k) => data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], yaxis: sp.topY, hoverinfo: 'skip', name: /모드$/.test(sysModeName(v)) ? sysModeName(v) : `${sysModeName(v)}모드`,      // v0.64: '지상모드 · 이륙모드 …' (사용자 요청)
+    legendrank: 2000 + k,
     marker: { symbol: 'square', size: 13, color: sysColor(v), opacity: 0.45, line: { color: sysColor(v), width: 1 } } }));
 }
 /* 선택 구간 통계 (시험점 정상상태 평균 등): 그려진 신호마다 원본 샘플로 */

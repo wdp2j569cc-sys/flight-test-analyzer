@@ -171,7 +171,7 @@ function rtoGaRows(row, R) {
     row(nm, null, `결심 속도 (GS · 대기속도) · 최대 GS ${f(r.vmax, 1)} km/h`, r.vDec, NaN, 'km/h', '-', 'na', `${bs} · ${info}${isFinite(r.asDec) ? ` · 대기속도 ${f(r.asDec, 1)} km/h` : ''}`, 1);
     row(nm, null, '가속-정지 거리 (이륙 시작 → 정지, GS 적분)', r.asd, NaN, 'm', +c.accAsd > 0 ? `≤ ${c.accAsd} m` : '-', vdUpper(r.asd, NaN, +c.accAsd), `${bs} · 정지 거리(결심 → 정지) ${f(r.stopDist, 0)} m · 평균 감속도 ${f(r.decel, 2)} m/s² (${f(r.tStop, 1)} s)`);
     row(nm, null, '정지점 → 진행 방향 활주로 끝 (남은 활주로)', r.remain, NaN, 'm', r.rwy ? '≥ 0 m (활주로 안에서 정지)' : '활주로 없음', !r.rwy || !isFinite(r.remain) ? 'na' : r.remain >= 0 ? 'ok' : 'bad', `${bs}${r.rwy ? ` · ${r.rwy.label}` : ''}`);
-    const lim = +c.accCross > 0 ? +c.accCross : r.rwy && +c.rwyWidth > 0 ? +c.rwyWidth / 2 : 0;
+    const lim = +c.accCross > 0 ? +c.accCross : r.rwy ? (r.rwy.width > 0 ? r.rwy.width : +c.rwyWidth > 0 ? +c.rwyWidth : 0) / 2 : 0;      // v0.64: 활주로마다 폭
     row(nm, null, '최대 중심선 편차 (이륙 시작 → 정지)', isFinite(r.maxCross) ? Math.abs(r.maxCross) : NaN, NaN, 'm', lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-', vdUpper(Math.abs(r.maxCross), NaN, lim), `${bs} · 방향 유지`);
   }
   for (const a of S.ev.GA || []) {

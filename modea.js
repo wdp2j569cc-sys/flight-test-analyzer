@@ -258,7 +258,7 @@ function verdictRows() {
         const sp = evSpeeds(e), src = sp.src ? `${S.sig[sp.src].label} · ${asCalTxt()}` : '대기속도 열 없음';
         row(nm, e, `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, sp.vapp, NaN, 'km/h', isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
           +c.acVref > 0 ? vdLower(sp.vapp, NaN, +c.acVref) : 'na', `USAR 75(a) · ${src}${+c.ldHeight === 15 ? '' : ` · 접근 기준 높이 설정이 ${c.ldHeight} m (15 m 아님)`}`);
-        const dc = dirCtl(e), lim = +c.accCross > 0 ? +c.accCross : e.rwy && +c.rwyWidth > 0 ? +c.rwyWidth / 2 : 0;
+        const dc = dirCtl(e), lim = +c.accCross > 0 ? +c.accCross : e.rwy ? (e.rwy.width > 0 ? e.rwy.width : +c.rwyWidth > 0 ? +c.rwyWidth : 0) / 2 : 0;
         if (dc) row(nm, e, `방향 조종: 접지 ~ GS 50 % (${f(dc.gs50, 0)} km/h) 최대 중심선 편차`, Math.abs(dc.max), NaN, 'm', lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-',
           !dc.reached ? 'warn' : vdUpper(Math.abs(dc.max), NaN, lim), dc.reached ? 'USAR 233(b)' : 'USAR 233(b) · 자료 안에서 GS 가 접지 속도의 50 % 아래로 줄지 않음');
       }

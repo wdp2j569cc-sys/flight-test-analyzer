@@ -130,14 +130,16 @@ function rwyGeomOf(r) {
   const hdg = (Math.atan2(u[0], u[1]) * 180 / Math.PI + 360) % 360;
   const nm = h => String(Math.round(h / 10) % 36 || 36).padStart(2, '0');
   const n1 = r.n1 || nm(hdg), n2 = r.n2 || nm((hdg + 180) % 360);
-  const ev = parseFloat(r.elev);
-  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, elev: isFinite(ev) ? ev : NaN, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
+  const ev = parseFloat(r.elev), wd = parseFloat(r.width);
+  return { la1, lo1, la2, lo2, en, len, u, hdg, n1, n2, elev: isFinite(ev) ? ev : NaN, width: wd > 0 && wd < 1000 ? wd : NaN, label: r.name ? `${r.name} ${n1}/${n2}` : `${n1}/${n2}` };
 }
+/* 활주로 폭 (v0.64, 사용자 요청): 활주로마다 넣은 폭, 비우면 설정 rwyWidth (기본 45 m) */
+function rwyWidthOf(G, cfg) { return G && G.width > 0 ? G.width : Math.max(1, +(cfg && cfg.rwyWidth) || 45); }
 function runwaysOf(cfg) { return (cfg.runways || []).map(rwyGeomOf).filter(Boolean); }
 /* 활주로 목록 파일 (v0.61, 사용자 요청: 시험 비행장 활주로를 파일로 넣기). 비행장 좌표는 코드에 넣지 않고 파일 → 설정(localStorage · 프로필)에만.
  * CSV: 머리줄 name,lat1,lon1,lat2,lon2,n1,n2,elev (순서 · 대소문자 상관없음, lat1 · lon1 · lat2 · lon2 는 꼭), '#' 로 시작하는 줄은 메모.
  * JSON: 배열 · { runways: [...] } · 프로필({ cfg: { runways } }). 좌표가 범위 밖이거나 두 끝이 10 m 안이면 그 줄은 뺌(bad). */
-const RWY_KEYS = ['name', 'lat1', 'lon1', 'lat2', 'lon2', 'n1', 'n2', 'elev'];
+const RWY_KEYS = ['name', 'lat1', 'lon1', 'lat2', 'lon2', 'n1', 'n2', 'elev', 'width'];      // width = 활주로 폭 m (v0.64, 비우면 설정 rwyWidth)
 function runwaysFromText(text) {
   const t = String(text ?? '').replace(/^\uFEFF/, '').trim(); let rows = [];
   if (/^[[{]/.test(t)) {
@@ -164,9 +166,9 @@ function runwaysFromText(text) {
  * 출처: OurAirports 공개 자료 (2026-12-08). 좌표는 소수 넷째 자리(약 ±10 m) — 중심선 편차 · 남은 활주로 판정 전에 측량값으로 고칠 것.
  * 좌표로 잰 길이(공표): 포천 04/22 1082 m (1109 m), 논산 11L/29R 1199 m (1200 m), 11R/29L 475 m (450 m). elev(중앙점 WGS84 고도)는 공개 자료에 없어 비움(자료로 추정). */
 const RWY_PRESET = [
-  { name: '포천 G-217', lat1: '37.8625', lon1: '127.1710', lat2: '37.8705', lon2: '127.1780', n1: '04', n2: '22', elev: '' },
-  { name: '논산 G-536', lat1: '36.2707', lon1: '127.1070', lat2: '36.2682', lon2: '127.1200', n1: '11L', n2: '29R', elev: '' },
-  { name: '논산 G-536', lat1: '36.2693', lon1: '127.1080', lat2: '36.2679', lon2: '127.1130', n1: '11R', n2: '29L', elev: '' },
+  { name: '포천 G-217', lat1: '37.8625', lon1: '127.1710', lat2: '37.8705', lon2: '127.1780', n1: '04', n2: '22', elev: '', width: '' },
+  { name: '논산 G-536', lat1: '36.2707', lon1: '127.1070', lat2: '36.2682', lon2: '127.1200', n1: '11L', n2: '29R', elev: '', width: '' },
+  { name: '논산 G-536', lat1: '36.2693', lon1: '127.1080', lat2: '36.2679', lon2: '127.1130', n1: '11R', n2: '29L', elev: '', width: '' },
 ];
 function mergeRunways(cur, add) {          // 같은 이름 · 방향 이름(또는 같은 두 끝 좌표)이면 바꿈, 아니면 뒤에 붙임 (최대 50개)
   const key = r => `${String(r.name || '').trim().toLowerCase()}|${String(r.n1 || '').trim().toLowerCase()}|${String(r.n2 || '').trim().toLowerCase()}`;
@@ -180,7 +182,7 @@ function mergeRunways(cur, add) {          // 같은 이름 · 방향 이름(또
 }
 function runwaysToCsv(rs) {
   const q = v => { const x = String(v ?? ''); return /[",;\t\n]/.test(x) ? `"${x.replace(/"/g, '')}"` : x; };
-  return '# 활주로 목록 (비행시험 분석기 설정 > 활주로). 위경도 = WGS-84 도 (1번 끝 → 2번 끝), n1 = 1→2 방향 이름, elev = 중앙점 WGS84 고도(m), 빈칸 = 자동\n'
+  return '# 활주로 목록 (비행시험 분석기 설정 > 활주로). 위경도 = WGS-84 도 (1번 끝 → 2번 끝), n1 = 1→2 방향 이름, elev = 중앙점 WGS84 고도(m), width = 활주로 폭(m), 빈칸 = 자동\n'
     + RWY_KEYS.join(',') + '\n' + (rs || []).map(r => RWY_KEYS.map(k => q(r[k])).join(',')).join('\n') + '\n';
 }
 function allRunways() { return runwaysOf(S.cfg); }
