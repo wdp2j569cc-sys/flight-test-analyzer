@@ -302,6 +302,11 @@ check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >=
 Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
 Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);
 check('v0.50 바람 제한 빨간 선: −8 −5 8 15 m/s', Iw.limits, [-8 -5 8 15], 0);
+check('v0.66 착륙 바람 그림 구간 = 경로 · 높이 그림 구간 (진입 EOR − 216 m → 끝) · HTML plotRange 대조 통과', [Iw.range.i0 Iw.range.i1 double(isequal(Iw.rangeMatch, true))], [Is.range.i0 Is.range.i1 1], 0);
+check('v0.66 착륙 바람 그림 가로 범위 = 그 구간 (접지 기준 s)', Iw.xrange, D.grid.t([Is.range.i0 Is.range.i1])' - D.grid.t(D.landings(1).touchdown.i), 1e-9);
+fw = figure('Visible', vis); Iwt = fta_draw_graph(fw, D, 'wind', 'to', 1); Ist = fta_draw_graph(figure('Visible', vis), D, 'side', 'to', 1); close all;
+check('v0.66 이륙 바람 그림 구간 = 자동이륙 시작 → 반대쪽 EOR + 216 m (경로 그림과 같음)', [Iwt.range.i0 Iwt.range.i1 double(isequal(Iwt.rangeMatch, true))], [Ist.range.i0 Ist.range.i1 1], 0);
+fv = figure('Visible', vis);
 same('v0.50 착륙 바람 범례: 대기속도 × 10 · RALT × 10 (두 칸 모두)', strjoin([Iw.legend{1}(end - 1:end), Iw.legend{2}(end - 1:end)], '|'), ...
   '대기속도 × 10 (EAS, km/h)|RALT × 10 (m)|대기속도 × 10 (EAS, km/h)|RALT × 10 (m)');
 Iw = fta_draw_graph(fv, D, 'wind', 'to', 1);

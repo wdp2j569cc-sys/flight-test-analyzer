@@ -114,17 +114,7 @@ end
 %   높이  RALT (레이더 고도) 와 AGL (WGS84 고도 − 활주로 중앙점 WGS84 고도, fta_agl) 만
 function info = drawSide(parent, D, type, k, info)
 G = D.grid; c = D.cfg; e = ev(D, type, k);
-F = fta_frame(D, type, k);
-A = fta_agl(D, type, k);
-if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); else, ra = []; end
-hk = ''; if isempty(A.h), for kk = {'alt_msl', 'alt_wgs'}, if isfield(G.v, kk{1}), hk = kk{1}; break; end, end, end
-if ~isempty(hk)                                    % WGS84 고도가 없을 때만: 고도 − 지면 (이륙·접지 순간 고도 − RA)
-  r0 = refIdx(e, type); al = fta_si(G, hk); g0 = al(r0); if ~isempty(ra) && isfinite(ra(r0)), g0 = g0 - ra(r0); end
-  hx = al - g0;
-elseif ~isempty(A.h), hx = A.h; else, hx = NaN(G.N, 1);
-end
-hOf = hx; if ~isempty(ra), m = isfinite(ra); hOf(m) = ra(m); end
-[i0, i1, aName, bName] = profRange(D, e, type, k, F, hOf);
+[F, A, ra, hk, hx, hOf, i0, i1, aName, bName] = sideCtx(D, type, k);
 idx = (i0:i1)';
 x = F.along(idx);
 ax = mkAxes(parent, 2, 1);
@@ -182,6 +172,22 @@ info.frame = F.check; info.len = F.len; info.hdg = F.hdg; info.width = w; info.p
 info.range = struct('i0', i0, 'i1', i1, 'from', aName, 'to', bName, 'x0', F.along(i0), 'x1', F.along(i1));
 info.rangeMatch = rangeCheck(G, e, type, k, info.range);
 info.agl = rmfield(A, 'h');
+end
+
+function [F, A, ra, hk, hx, hOf, i0, i1, aName, bName] = sideCtx(D, type, k)
+% 이착륙 그림 틀 (HTML profCtxOn): 좌표 F · AGL · 높이 hOf · 그림 구간 [i0, i1] — 측면 그림과 바람 그림이 같이 씀 (v0.66, 검토 F2)
+G = D.grid; e = ev(D, type, k);
+F = fta_frame(D, type, k);
+A = fta_agl(D, type, k);
+if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); else, ra = []; end
+hk = ''; if isempty(A.h), for kk = {'alt_msl', 'alt_wgs'}, if isfield(G.v, kk{1}), hk = kk{1}; break; end, end, end
+if ~isempty(hk)                                    % WGS84 고도가 없을 때만: 고도 − 지면 (이륙·접지 순간 고도 − RA)
+  r0 = refIdx(e, type); al = fta_si(G, hk); g0 = al(r0); if ~isempty(ra) && isfinite(ra(r0)), g0 = g0 - ra(r0); end
+  hx = al - g0;
+elseif ~isempty(A.h), hx = A.h; else, hx = NaN(G.N, 1);
+end
+hOf = hx; if ~isempty(ra), m = isfinite(ra); hOf(m) = ra(m); end
+[i0, i1, aName, bName] = profRange(D, e, type, k, F, hOf);
 end
 
 function ok = rangeCheck(G, e, type, k, R)
@@ -277,8 +283,12 @@ end
 %   착륙은 RALT ÷ 10 (범례 "RALT × 10", m) 도 · 분석 설정의 바람 제한치(wlHead · wlTail · wlCross, m/s, 0 = 없음) 빨간 선
 %   info.wind · info.ac 값은 예전처럼 km/h (분석 기록과 비교)
 function info = drawWind(parent, D, type, k, info)
-G = D.grid; c = D.cfg; e = ev(D, type, k); [i0, i1] = win(G, e, type);
-W = fta_acwind(D, type, k); i0 = min(i0, W.i0); i1 = max(i1, W.i1);
+G = D.grid; c = D.cfg; e = ev(D, type, k);
+[~, ~, ~, ~, ~, ~, i0, i1, aName, bName] = sideCtx(D, type, k);   % v0.66 (검토 F2): HTML 처럼 경로 · 높이 그림과 같은 구간
+if ~(i1 > i0), [i0, i1] = win(G, e, type); aName = '이벤트 창 시작'; bName = '이벤트 창 끝'; end
+info.range = struct('i0', i0, 'i1', i1, 'from', aName, 'to', bName);
+info.rangeMatch = rangeCheck(G, e, type, k, info.range);
+W = fta_acwind(D, type, k);
 idx = (i0:i1)'; t0 = G.t(refIdx(e, type)); x = G.t(idx) - t0;
 ax = mkAxes(parent, 2, 1);
 K = 1 / 3.6;                                                 % km/h → m/s
@@ -320,8 +330,8 @@ for q = 1:2
     nm = LIM{r, 3}; if isempty(nm), nm = '측풍 제한'; end
     text(x(end), v, sprintf('%s %+g m/s ', nm, v), 'Parent', a, 'Color', [1 0.23 0.19], 'FontSize', 8, 'HorizontalAlignment', 'right', 'VerticalAlignment', iff(v > 0, 'bottom', 'top'));
   end
-  acBand(a, W, G, t0, M(q) * K, D, 'm/s');
-  tMarks(a, e, type, t0);
+  acBand(a, W, G, t0, M(q) * K, D, 'm/s', [x(1) x(end)]);
+  tMarks(a, e, type, t0, [x(1) x(end)]);
   ylabel(a, lab{q});
   if isempty(H)
     text(0.5, 0.5, '바람을 구할 자료가 없습니다 (풍속·풍향 열, 또는 TAS·GS·기수방위)', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
@@ -331,6 +341,7 @@ for q = 1:2
   info.legend{q} = L;
 end
 info.limits = sort(info.limits);
+xlim(ax(1), [x(1) x(end)]); xlim(ax(2), [x(1) x(end)]); info.xrange = [x(1) x(end)];
 xlabel(ax(2), sprintf('%s 기준 시간 [s]', iff(strcmp(type, 'to'), '이륙', '접지')));
 title(ax(1), evTitle(D, type, k, sprintf('바람 성분 (m/s, 10 m 보정, 기준 방위 %s) — AC 25-7D 평균 측풍 %s, 돌풍 포함 %s', num2strNaN(W.hdg, '%.0f°'), ...
   num2strNaN(W.crossMean * K, '%.1f m/s'), num2strNaN(abs(W.gust) * K, '%.1f m/s'))));
@@ -343,10 +354,11 @@ end
 info.ac = rmfield(W, {'head', 'cross', 'tg', 'gustSeries'});
 end
 
-function acBand(a, W, G, t0, m, D, unit)
-% AC 25-7D 평균 구간 띠 · 평균 선 (unit = 'm/s' 면 m 은 이미 m/s)
+function acBand(a, W, G, t0, m, D, unit, xr)
+% AC 25-7D 평균 구간 띠 · 평균 선 (unit = 'm/s' 면 m 은 이미 m/s, xr = 그림 가로 범위면 그 안으로 자름 — HTML 과 같음)
 if nargin < 7, unit = ''; end
 yl = ylim(a); xa = G.t(W.i0) - t0; xb = G.t(W.i1) - t0;
+if nargin >= 8, xa = max(xa, xr(1)); xb = min(xb, xr(2)); if ~(xb > xa), return; end, end
 patch([xa xb xb xa], [yl(1) yl(1) yl(2) yl(2)], [0.63 0.26 0.96], 'FaceAlpha', 0.07, 'EdgeColor', 'none', 'Parent', a, 'HandleVisibility', 'off');
 if isfinite(m)
   plot(a, [xa xb], [m m], '-', 'Color', [0.48 0.12 0.64], 'LineWidth', 2, 'HandleVisibility', 'off');
@@ -610,10 +622,12 @@ else
 end
 end
 
-function tMarks(a, e, type, t0)
+function tMarks(a, e, type, t0, xr)
+% 지점 세로 선. xr = 그림 가로 범위면 그 밖 지점은 뺌 (v0.66, HTML 과 같음)
 P = pts(e, type); yl = ylim(a);
 for q = 1:size(P, 1)
   p = P{q, 1}; if ~isstruct(p) || ~isfinite(p.t), continue; end
+  if nargin >= 5 && (p.t - t0 < xr(1) || p.t - t0 > xr(2)), continue; end
   plot(a, [p.t p.t] - t0, yl, ':', 'Color', P{q, 4});
   text(p.t - t0, yl(2), [' ' P{q, 2}], 'Parent', a, 'FontSize', 8, 'VerticalAlignment', 'top', 'Color', P{q, 4});
 end

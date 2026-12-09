@@ -19,8 +19,9 @@ function evtRwyOn(dat, e) {
   const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
   return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, p, q), disp: true } : null);
 }
-function evtFrameOn(dat, e, i0, i1) {
-  const g = dat.grid, V = g.v, RW = evtRwyOn(dat, e), G = RW && RW.G, dir = RW && RW.dir;
+/* judge = true (v0.66, 검토 F1): 바람 · 판정용 — 판정에 쓴 활주로(e.rwy)만, 없으면 활주 방향. 그림용 활주로(등록 · 추정)는 그림에만 */
+function evtFrameOn(dat, e, i0, i1, judge) {
+  const g = dat.grid, V = g.v, RW = judge ? (e.rwy ? { G: e.rwy, dir: e.dir, disp: false } : null) : evtRwyOn(dat, e), G = RW && RW.G, dir = RW && RW.dir;
   if (G && V.lat && V.lon) return { pos: i => rwyPos(G, V.lat[i], V.lon[i], dir), x0: 0, len: G.len, name: `활주로 ${dir > 0 ? G.n1 : G.n2} 시단`, hdg: dir > 0 ? G.hdg : (G.hdg + 180) % 360,
     G, dir, disp: RW.disp, ends: dir > 0 ? [G.n1, G.n2] : [G.n2, G.n1] };
   if (V.lat && V.lon) {           // 활주로 없음: 활주 구간의 처음 → 끝 방향
@@ -125,7 +126,7 @@ function evtPlotRangeOn(dat, e) {
 /* ---------- 이착륙 바람 (v0.26, v0.35 AC 25-7D 기준) ----------
  * 정풍(+ = 앞에서) · 측풍(+ = 오른쪽에서) 성분. 쓸 수 있는 것부터:
  *  ① 풍속·풍향 열 (측정, 지상 기상대 등)  ② 공중 바람 추정 (GS·항적 − TAS·기수방위, TAS > 60 km/h)  ③ 정풍만: TAS − GS (활주 중, 대기속도 > 40 km/h)
- * 기준 방위 = 쓴 활주로 방위 (없으면 활주 방향)
+ * 기준 방위 = 판정에 쓴 활주로 방위 (없으면 활주 방향 — 그림용 · 추정 활주로는 쓰지 않음, v0.66)
  * 모든 값은 10 m 높이로 보정 (AC 25-7D 3.1.5 · 9.5.2.3.5, 14 CFR 25.21(f)): V10 = V × (10 / H)^(1/7)
  *   ① H = 풍속계 높이(설정 windH)  ②③ H = 기체 높이 + 대기자료 센서의 지상 높이(windAdsH). H 는 5 ft 이상만 씀 */
 const windK10 = H => Math.pow(10 / Math.max(WIND_HMIN, H), 1 / 7);
@@ -135,7 +136,7 @@ function evtHeightOn(dat, e) {      // 지면 위 높이 (이착륙 탐지와 �
   return V.radalt ? (i => V.radalt[i]) : alt ? (i => alt[i] - alt[e.D]) : null;
 }
 function evtWindOn(dat, e, i0, i1) {
-  const g = dat.grid, V = g.v, c = dat.cfg, F = evtFrameOn(dat, e, i0, i1), hd = F && isFinite(F.hdg) ? F.hdg : NaN;
+  const g = dat.grid, V = g.v, c = dat.cfg, F = evtFrameOn(dat, e, i0, i1, true), hd = F && isFinite(F.hdg) ? F.hdg : NaN;
   const T = [], src = { meas: [[], []], est: [[], []], tg: [] };
   const tas = V.tas || V['w:tas'], E = V.eas || V.cas || tas, k1 = Math.max(1, Math.round(0.5 / g.dt));
   const h = evtHeightOn(dat, e), kM = windK10(+c.windH), kA = i => { const x = h ? h(i) : NaN; return windK10((isFinite(x) ? Math.max(0, x) : 0) + (+c.windAdsH)); };

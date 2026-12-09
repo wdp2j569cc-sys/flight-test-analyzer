@@ -249,6 +249,11 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   const e2 = { type: 'to', R: 100, L: 300, C: 351, pts: { r_brake: { i: 100 } }, rwy: null, dir: 0 };
   const RW = X.evtRwyOn(dat, e2);
   is('evtRwyOn: 판정 활주로 없으면 dat.rws(없으면 설정 활주로)에서 그림용 활주로 · 방향 +1', [RW.G.label, RW.dir, RW.disp], ['시험 36/18', 1, true]);
+  // v0.66 (검토 F1): 판정 활주로가 없을 때 그림용 활주로(10° 돌아간 활주로)는 그림 좌표에만 — 바람 기준 방위 · 측풍은 활주 방향(0°) 그대로
+  const R10 = X.rwyGeomOf({ name: '돈', lat1: LA, lon1: LO, lat2: LA + 3000 * Math.cos(10 * Math.PI / 180) / 111320, lon2: LO + 3000 * Math.sin(10 * Math.PI / 180) / (111320 * Math.cos(LA * Math.PI / 180)) });
+  const mk = rws => Object.assign({}, dat, { rws }), e3 = () => ({ type: 'to', R: 100, L: 300, C: 351, pts: { r_brake: { i: 100 } }, rwy: null, dir: 0 });
+  const Fd = X.evtFrameOn(mk([R10]), e3(), 100, 400), W10 = X.acWindOn(mk([R10]), e3()), W0 = X.acWindOn(mk([]), e3());
+  is('F1: 그림 좌표는 그림용 활주로 10° · 바람 기준 방위는 활주 방향 0° · 측풍 평균 10 (그림용 활주로가 있든 없든 같음)', [Math.round(Fd.hdg), Math.round(W10.hd), W10.cross.mean, W0.cross.mean], [10, 0, 10, 10], 1e-6);
   // 착륙: 시단 −600 m 에서 40 m/s 로 진입 · 20 s 접지(시단 200 m) · RALT 3 m/s 강하 · 30 s 정지
   const lF = x => x < 20 ? -600 + 40 * x : x < 30 ? 200 + 40 * (x - 20) - 2 * (x - 20) ** 2 : 400;
   const gl = grid(40, (t, v, N) => { for (const k of ['gs', 'lat', 'lon', 'radalt']) v[k] = new Float64Array(N);
