@@ -138,7 +138,7 @@ function recordParts() {
   return {
     files: () => S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
       sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, timeAlign: F.tshift && Object.keys(F.tshift).length ? Object.fromEntries(Object.entries(F.tshift).map(([ci, x]) => [F.headers[ci], x])) : undefined, group: groupName(F), used: !!F.range, source: F.src || undefined })),
-    profile: () => currentProfile(loadLS('fta.profileCur', '') || '(저장 안 한 설정)'), results: miss => resultsSummary(miss), marks: () => S.marks, testInfo: () => testInfo(), verdict: () => verdictRows().map(r => ({ ev: r.ev, item: r.item, value: r.val, u95: r.U, unit: r.unit, limit: r.lim, verdict: VD_ST[r.st][0] })),
+    profile: () => recordProfile(), results: miss => resultsSummary(miss), marks: () => S.marks, testInfo: () => testInfo(), verdict: () => verdictRows().map(r => ({ ev: r.ev, item: r.item, value: r.val, u95: r.U, unit: r.unit, limit: r.lim, verdict: VD_ST[r.st][0] })),
     criteria: () => critRec(), traces: () => eventTraces(), validation: () => valRecord(),
     corr: () => [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt, wT: isFinite(r.wT) ? +(+r.wT).toFixed(1) : null })),
     steady: () => TOOL.steady ? TOOL.steady.rows.map(r => ({ t0: r.t0, t1: r.t1, mode: r.mode, mean: Object.fromEntries(TOOL.steady.out.map((k, j) => [k, r.st[j].mean])) })) : null,

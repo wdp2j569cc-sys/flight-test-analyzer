@@ -121,12 +121,14 @@ async function runAnalysis() {
     TOOL.steady = TOOL.track = null;
     computeModes();
     computeQuality();
+    S.anaMap = JSON.parse(JSON.stringify(loadLS('fta.mapping', {})));     // v0.70: 이 분석에 쓴 열 지정 → 기록 profile.mapping · 다시 분석 알림
     if (!S.tsSel) S.tsSel = TS_TEMPLATES['기본'].sel.filter(k => S.sig[k]);
     S.tsSel = S.tsSel.filter(k => S.sig[k]);
     if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
     S.tsModeSel = S.modes ? S.modes.values.slice() : null;
     S.tsRange = null;
     renderMapping();
+    pendingNote();
     for (const b of $$('#tabs button')) b.disabled = false;
     for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = false;
     $('#btnExpMode').disabled = !S.modes;

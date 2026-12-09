@@ -70,6 +70,6 @@ async function mlCopy() {
 
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.id) return;
-  if (t.id === 'btnMlSend') { const m = t.closest('.menu'); if (m) m.classList.remove('on'); mlSend(); }
-  else if (t.id === 'btnMlCopy') { const m = t.closest('.menu'); if (m) m.classList.remove('on'); mlCopy(); }
+  if (t.id === 'btnMlSend') { const m = t.closest('.menu'); if (m) m.classList.remove('on'); Promise.resolve(mlSend()).then(pendingWarn); }
+  else if (t.id === 'btnMlCopy') { const m = t.closest('.menu'); if (m) m.classList.remove('on'); Promise.resolve(mlCopy()).then(pendingWarn); }
 });

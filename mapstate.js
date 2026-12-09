@@ -17,10 +17,11 @@ function unref(r) {
 }
 function findRef(h) { const fi = S.files.findIndex(F => isRep(F) && F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
 /* 지금 열 지정(S.map · S.tmap · S.umap · S.extras · S.red2 · S.val2 · 파일 시간 열)을 열 이름으로 저장 (화면 readMapping 이 읽은 뒤 부름) */
-function saveMapping() {
+/* 지금 열 지정을 저장 꼴로 (v0.70: 저장 안 하고 값만 — 기록 · 다시 분석 알림이 씀) */
+function mappingOf() {
   const name = r => unref(r)?.h || '';
   const prev = loadLS('fta.mapping', {});
-  saveLS('fta.mapping', {
+  return {
     map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
     tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
     units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
@@ -30,5 +31,6 @@ function saveMapping() {
     mapv: Object.fromEntries(Object.entries(S.val2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
     ftime: [...new Set([...S.files.map(F => F.tcol).filter(Boolean), ...(prev.ftime || [])])].slice(0, 20),
     foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
-  });
+  };
 }
+function saveMapping() { saveLS('fta.mapping', mappingOf()); }

@@ -334,7 +334,7 @@ function init() {
   $('#btnExpGrid').addEventListener('click', exportGrid);
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
-  $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); });
+  $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); pendingWarn(); });
   $('#btnReport').addEventListener('click', () => { S._reported = true; renderFlow(); return makeReport(); });
   $('#ovKpis').addEventListener('click', e => { if (e.target.closest('[data-flow]')) flowGo('res'); });
   $('#flow').addEventListener('click', e => { const b = e.target.closest('[data-flow]'); if (b && b.getAttribute('aria-disabled') !== 'true') flowGo(b.dataset.flow); });
@@ -378,7 +378,8 @@ function init() {
     } catch (er) { msg('프로파일 파일 오류: ' + er.message, 'err'); }
     e.target.value = '';
   });
-  for (const el of $$('#tab-evt [data-cfg], #tab-info [data-cfg]')) el.addEventListener('change', () => { cfgFromUI(); if (S.grid) showTab(curTab); });   // 화면 설정: 바로 다시 계산
+  for (const el of $$('#tab-evt [data-cfg], #tab-info [data-cfg]')) el.addEventListener('change', () => { cfgFromUI('#tab-evt, #tab-info'); if (S.grid) showTab(curTab); });   // v0.70: 자기 칸만 (데이터 탭 칸은 [분석] 때)
+  for (const ev of ['change', 'input']) $('#tab-map').addEventListener(ev, () => { clearTimeout(S._pendT); S._pendT = setTimeout(pendingNote, 150); });   // v0.70: 다시 분석 알림   // 화면 설정: 바로 다시 계산
   $('#lkBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-lkt]'); if (!tr) return; const t = +tr.dataset.lkt; S.tsRange = [t - 30, t + 30]; showTab('ts'); });
   $('#evtWindCopy').onclick = () => copyTables(['#evtWindTable']);
   $('[data-cfg=yZero]').addEventListener('change', e => { S.cfg.yZero = e.target.checked; saveLS('fta.cfg', S.cfg); if (S.grid) showTab(curTab); });

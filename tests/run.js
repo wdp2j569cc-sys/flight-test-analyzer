@@ -63,7 +63,7 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
       units: S.umap, gsLabel: S.sig.gs && S.sig.gs.label,
       quality: S.quality.summary, qrows: S.quality.rows.filter(r => r.status !== '정상').map(r => r.status + ' ' + r.sig + ': ' + r.note),
       repro: S.repro ? { ok: S.repro.ok, n: S.repro.n, diff: S.repro.rows.filter(r => !r[4]).map(r => r.join(' ')) } : null,
-      record: analysisRecord(),
+      record: analysisRecord(), pend: pendingChanges(),
       map: Object.fromEntries(Object.entries(S.map).filter(([, x]) => x).map(([k, x]) => [k, unref(x).h])), conf: Object.fromEntries(Object.entries(S.guess || {}).map(([k, g]) => [k, g.conf])),
       asc: airspaceCheck().map(x => ({ name: x.a.name, tOut: x.tOut, segs: x.segs, maxLat: x.maxLat, maxUp: x.maxUp })),
       fileNames: S.files.map(F => F.name), fileSrc: S.files.map(F => F.src && F.src.kind), msgAll: $('#msg').textContent,
@@ -84,6 +84,7 @@ const { contractMissing } = require('./contract');
 function checkCore(r, opt = {}) {
   is('JS 오류 없음', r.errs, []);
   if (r.error) { is('분석 성공', r.error, ''); return; }
+  is('분석 직후 화면 설정 = 결과에 쓰인 설정 (다시 분석 알림 없음, v0.70)', r.pend, null);
   is('이륙·접지 횟수', [r.nTO, r.nLD], [1, 1]);
   if (!opt.noBrake) near('활주 시작(브레이크 해제) s', r.rollStart, X.rollStart, 0.11);
   near('이륙 시각 s', r.liftoff, X.liftoff, opt.liftTol || 0.03);
@@ -106,7 +107,7 @@ function checkCore(r, opt = {}) {
 
 
 /* 사례 순서 (예전 한 파일의 순서 그대로 — 10 분석 기록 재현은 1 의 기록을 써서 맨 끝) */
-const ORDER = ["1","2","3","4","5","6","7","8","9","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","51","49","52","53","50","54","55","56","57","58","59","60","61","62","63","64","65","66","67","68","69","70","71","72","73","10"];
+const ORDER = ["1","2","3","4","5","6","7","8","9","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","51","49","52","53","50","54","55","56","57","58","59","60","61","62","63","64","65","66","67","68","69","70","71","72","73","74","10"];
 const CASES = Object.fromEntries(ORDER.map(id => [id, require(`./regress/${id.padStart(2, '0')}.js`)]));
 function pick(argv) {
   const want = argv.filter(a => !a.startsWith('-'));

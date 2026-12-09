@@ -184,33 +184,64 @@ function renderRunwayUI() {
     RWY_F.map(([k, nm, ph]) => `<label>${nm} <input type="text" data-rwy="${i}:${k}" value="${esc(r[k] || '')}" placeholder="${ph}" style="width:110px"></label>`).join('') + '</div>').join('')
     || '<div class="hint">등록된 활주로 없음</div>';
 }
-function readRunwayUI() {
+function runwaysReadUI() {
   const rs = (S.cfg.runways || []).map(r => Object.assign({}, r));
   for (const el of $$('[data-rwy]')) { const [i, k] = el.dataset.rwy.split(':'); if (rs[+i]) rs[+i][k] = el.value.trim(); }
-  S.cfg.runways = rs;
+  return rs;
 }
-function cfgFromUI() {
-  for (const el of $$('[data-cfg]')) {
+function readRunwayUI() { S.cfg.runways = runwaysReadUI(); }
+/* v0.70 (검토 §26 결정 3 · 9): 화면 설정 칸 → 설정 값 (S 는 안 바꿈). scope = 칸을 찾을 영역 (CSS, 예: '#tab-evt, #tab-info') — 없으면 전부 + 활주로 */
+function cfgReadUI(scope) {
+  const c = {}, els = scope ? $$(scope.split(',').map(x => x.trim() + ' [data-cfg]').join(', ')) : $$('[data-cfg]');
+  for (const el of els) {
     const k = el.dataset.cfg;
-    if (el.type === 'checkbox') S.cfg[k] = el.checked;
-    else if (typeof DEF_CFG[k] === 'number') S.cfg[k] = parseFloat(el.value) || 0;
-    else S.cfg[k] = el.value;
+    if (el.type === 'checkbox') c[k] = el.checked;
+    else if (typeof DEF_CFG[k] === 'number') c[k] = parseFloat(el.value) || 0;
+    else c[k] = el.value;
   }
-  if (!(S.cfg.gridHz >= 0)) S.cfg.gridHz = 0;
-  for (const k of ['atoMode', 'rtoMode', 'gaMode']) { const am = String(S.cfg[k]).trim(); if (/^0x[0-9a-f]+$/i.test(am)) S.cfg[k] = String(parseInt(am, 16)); }   // 0x52 → 82
-  readRunwayUI();
-  if (S.cfg.headerRow < 1) S.cfg.headerRow = 1;
+  if ('gridHz' in c && !(c.gridHz >= 0)) c.gridHz = 0;
+  for (const k of ['atoMode', 'rtoMode', 'gaMode']) if (k in c) { const am = String(c[k]).trim(); if (/^0x[0-9a-f]+$/i.test(am)) c[k] = String(parseInt(am, 16)); }   // 0x52 → 82
+  if ('headerRow' in c && c.headerRow < 1) c.headerRow = 1;
+  if (!scope) c.runways = runwaysReadUI();
+  return c;
+}
+/* 화면 설정을 적용 (S.cfg = 결과에 쓰인 설정). 데이터 탭 칸은 [분석] 때만 — 바로 적용하는 칸은 scope 로 자기 영역만 (v0.70) */
+function cfgFromUI(scope) {
+  Object.assign(S.cfg, cfgReadUI(scope));
   saveLS('fta.cfg', S.cfg);
 }
+/* v0.70 (결정 9): 화면 값이 결과에 쓰인 값과 다른 것 — 설정 키(표시용 제외) · 열 지정(분석 때 S.anaMap 과 비교). 분석 전이면 null */
+const MAP_CORE = ['map', 'tmap', 'units', 'extras', 'map2', 'mapv'];
+function pendingChanges() {
+  if (!S.ev) return null;
+  const ui = cfgReadUI(), keys = Object.keys(ui).filter(k => !CMP_SKIP.includes(k) && JSON.stringify(ui[k]) !== JSON.stringify(S.cfg[k]));
+  const core = m => JSON.stringify(MAP_CORE.map(k => (m || {})[k] || null));
+  const map = !!(S.anaMap && S.files.length && core(mappingOf()) !== core(S.anaMap));
+  return keys.length || map ? { keys, map } : null;
+}
+function pendingTxt(p) {
+  const L = [...p.keys.map(k => CFG_LABEL[k] || k), ...(p.map ? ['열 지정'] : [])];
+  return `화면 설정이 분석 때와 다릅니다 — 다시 분석해야 결과 · 기록에 들어감 (${L.length}개: ${L.slice(0, 5).join(', ')}${L.length > 5 ? ' …' : ''})`;
+}
+function pendingWarn() { const p = pendingChanges(), m = $('#msg').textContent; if (p) msg((m ? m + ' — ' : '') + '⚠ 기록은 마지막 분석 기준: ' + pendingTxt(p)); }     // 기록 저장 · MATLAB 보내기 뒤 알림에 덧붙임
+function pendingNote() { const el = $('#pendNote'); if (!el) return; const p = pendingChanges(); el.textContent = p ? '⚠ ' + pendingTxt(p) : ''; el.hidden = !p; }
 
 /* ---------- 기체 프로파일: 기체(기종)마다 판정 기준·활주로·열 이름·조종방식 이름·칸 배치를 묶어 저장 ---------- */
+/* 프로파일 저장 · 내보내기: 지금 화면 값 (v0.70: 읽기만 — S.cfg · S.map 은 안 바꿈) */
 function currentProfile(name, bump = false) {
-  if (S.files.length) readMapping();
-  cfgFromUI();
-  const cfg = Object.assign({}, S.cfg); delete cfg.enc;
+  return profileOf(name, Object.assign({}, S.cfg, cfgReadUI()), S.files.length ? mappingOf() : loadLS('fta.mapping', {}), bump);
+}
+/* 분석 기록의 profile (v0.70, 결정 2 · 5): 결과에 쓰인 설정 S.cfg + 표시용 설정(CMP_SKIP)만 지금 화면 값 · 열 지정은 분석 때 (S.anaMap) */
+function recordProfile() {
+  const ui = cfgReadUI(), cfg = Object.assign({}, S.cfg);
+  for (const k of CMP_SKIP) if (k in ui) cfg[k] = ui[k];
+  return profileOf(loadLS('fta.profileCur', '') || '(저장 안 한 설정)', cfg, S.anaMap || loadLS('fta.mapping', {}));
+}
+function profileOf(name, cfg0, mapping, bump = false) {
+  const cfg = Object.assign({}, cfg0); delete cfg.enc;
   const prev = profiles()[name], rev = prev ? (Number.isInteger(prev.rev) ? prev.rev : 0) + (bump ? 1 : 0) || 1 : bump ? 1 : null;       // v0.51: 판 번호 (같은 이름으로 저장할 때마다 +1) → 분석 기록에 남음
   return { type: 'flight-test-analyzer-profile', name, rev, appVersion: APP_VERSION, saved: new Date().toISOString(),
-    cfg, mapping: loadLS('fta.mapping', {}), modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes, evtLay: S.evtLay, prAxes: S.prAxes };
+    cfg, mapping, modeNames: S.modeNames, panels: S.panels, axes: S.axes, xTop: S.xTop, ovAxes: S.ovAxes, xyAxes: S.xyAxes, evtLay: S.evtLay, prAxes: S.prAxes };
 }
 function profiles() { return loadLS('fta.profiles', {}); }
 function renderProfileUI() {

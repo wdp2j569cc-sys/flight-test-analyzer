@@ -316,3 +316,5 @@ details.axbox[open] > summary { margin-bottom:6px; }
 table.kpi th[colspan] { position:static; background:none; color:var(--text); font-size:12.5px; padding:14px 8px 4px; border-bottom:1.5px solid var(--line2); }
 table.kpi tr:first-child th[colspan] { padding-top:4px; }
 table.kpi td { padding:3px 8px; }
+/* v0.70: 화면 설정이 분석 때와 다름 (다시 분석 알림) */
+#pendNote { margin:5px 0 0; font-size:12px; line-height:1.4; color:var(--warn); }
