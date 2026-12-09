@@ -17,7 +17,7 @@ function renderEvt() {
   const kv = (k, val, u = '') => rowsK.push(`<tr><td>${k}</td><td class="num">${val}${u ? ' ' + u : ''}</td></tr>`);
   const rwyName = G ? (e.dir > 0 ? G.n1 : G.n2) : '';
   const rp = p => p && isFinite(p.along) ? `${f(p.along, 1)} m / ${p.cross >= 0 ? '우' : '좌'} ${f(Math.abs(p.cross), 1)} m` : '-';
-  let keys, names, a, b;
+  let keys, names;
   if (e.type === 'to') {
     $('#evtTitle').textContent = `이륙 #${e.k} 결과`;
     const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
@@ -59,7 +59,6 @@ function renderEvt() {
       kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
     }
     keys = ['R', 'L', 'C']; names = ['이륙시작', '이륙', '이륙완료'];
-    a = e.R; b = e.C > 0 ? e.C : e.L;
   } else {
     $('#evtTitle').textContent = `착륙 #${e.k} 결과`;
     sec('접근');
@@ -102,7 +101,6 @@ function renderEvt() {
       kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
     }
     keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝'];
-    a = e.A > 0 ? e.A : e.D; b = e.E;
   }
   if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
   rowsK.push(...evtUncRows(e));
@@ -118,8 +116,7 @@ function renderEvt() {
     cols.map(([cn, fn]) => `<tr><td>${cn}</td>${keys.map(k => `<td class="num">${e.pts[k] ? fn(e.pts[k]) : '-'}</td>`).join('')}</tr>`).join('');
   // 창 범위
   // v0.64 (사용자 요청): 이착륙 탭의 모든 그래프 = 경로 · 높이 그림 구간 (이륙: 자동이륙 시작 → 반대쪽 EOR + 216 m, 착륙: 진입 EOR − 216 m → 정지)
-  const w0 = Math.max(0, a - Math.round(c.winBefore / g.dt)), w1 = Math.min(g.N - 1, b + Math.round(c.winAfter / g.dt)), PC = profCtx(e, w0, w1);
-  const i0 = PC.PR && PC.PR.b > PC.PR.a ? PC.PR.a : w0, i1 = PC.PR && PC.PR.b > PC.PR.a ? PC.PR.b : w1;
+  const { i0, i1 } = evtPlotRange(e);      // v0.65: evtgeom.js evtPlotRangeOn — 분석 기록 plotRange 와 같은 함수
   const range = [g.t[i0], g.t[i1]];
   // 위치도
   const tr = trackTraces(i0, i1, 'phase', Math.max(1, Math.ceil((i1 - i0 + 1) / PATH_PTS)));

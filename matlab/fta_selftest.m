@@ -137,6 +137,8 @@ for f = {'sample_record.json', 'v44_record.json', 'usar_record.json'}
   if ~isempty(Rw.results.landings), miss = [miss, strcat(f{1}, ':landing.', setdiff(K.landing, fieldnames(Rw.results.landings(1)))')]; end %#ok<AGROW>
 end
 same('M3 예제 기록 3개에 fta_contract.json 필드가 모두 있음', strjoin(miss, ' '), '');
+Rw = jsondecode(fta_readtext(fullfile(ex, 'sample_record.json')));
+same('v0.65 예제 기록 이착륙마다 plotRange (fta_contract.json plotRange 필드)', strjoin([setdiff(K.plotRange, fieldnames(Rw.results.takeoffs(1).plotRange))', setdiff(K.plotRange, fieldnames(Rw.results.landings(1).plotRange))'], ' '), '');
 [s5, R5] = fta_usar2(fullfile(ex, 'usar2_case.json'), fullfile(ex, 'usar2_grid.csv'), true);
 check('M5 v0.52 판정 독립 확인 (fta_usar2): 이륙 포기 · 복행 · 퍼포이징 · 지상 루프 · 판정 = HTML', double(s5), 1, 0);
 check('M5 손계산: 가속-정지 600 m · 정지 거리 200 m · 감속 4 m/s² · 복행 #1 최저 25 m 구배 6.67 % · 퍼포이징 2주기 · 지상 루프 8 °/s', ...
@@ -283,12 +285,19 @@ check('v0.64 평면 경로 중심선 편차 축 ± 40 m 고정 · 활주로 폭 
 Dw = D; rw = Dw.cfg.runways; if iscell(rw), for q = 1:numel(rw), rw{q}.width = '30'; end, else, for q = 1:numel(rw), rw(q).width = '30'; end, end, Dw.cfg.runways = rw;
 fw = figure('Visible', vis); Iw = fta_draw_graph(fw, Dw, 'side', 'to', 1); close(fw);
 check('v0.64 활주로마다 폭 30 m → 그림 활주로 폭 30 m', Iw.width, 30, 0);
+check('v0.65 이륙 그림 구간 = HTML 분석 기록 plotRange (이름 · 시각 대조 통과)', double(isequal(Is.rangeMatch, true)), 1, 0);
+Do = D; Do.takeoffs = rmfield(Do.takeoffs, 'plotRange'); fo = figure('Visible', vis); Io = fta_draw_graph(fo, Do, 'side', 'to', 1); close(fo);
+check('v0.65 옛 기록 (plotRange 없음) → 대조 안 함 (빈 값)', double(isempty(Io.rangeMatch)), 1, 0);
+Do = D; Do.takeoffs(1).plotRange.t1 = Do.takeoffs(1).plotRange.t1 + 5; fo = figure('Visible', vis); lastwarn('');
+Io = fta_draw_graph(fo, Do, 'side', 'to', 1); close(fo); [~, wid] = lastwarn();
+check('v0.65 HTML 구간과 5 s 다르면 경고 (fta:plotRange) · rangeMatch = false', double(isequal(Io.rangeMatch, false) && strcmp(wid, 'fta:plotRange')), 1, 0);
 check('v0.50 이륙 끝 = 활주로 길이 + 216 m 를 처음 넘는 점', double(Is.range.x1 >= Is.len + 216 && Is.range.x1 < Is.len + 216 + 5), 1, 0);
 check('v0.50 AGL 기준 고도: 자료 추정 ≈ 175 m (HTML 174.91)', Is.agl.elev, 174.91, 0.05);
 Da = D; Da.takeoffs(1).agl = struct('elev', 170.5, 'src', '활주로 설정'); Aa = fta_agl(Da, 'to', 1);
 check('v0.50 AGL: 기록의 활주로 중앙 고도 170.5 m → AGL = WGS84 − 170.5', max(abs(Aa.h - (fta_si(D.grid, 'alt_wgs') - 170.5))), 0, 1e-9);
 Is = fta_draw_graph(fv, D, 'side', 'ld', 1);
 same('v0.50 착륙 그림 구간: 진입 EOR − 216 m 부터', Is.range.from, '진입 EOR − 216 m');
+check('v0.65 착륙 그림 구간 = HTML 분석 기록 plotRange', double(isequal(Is.rangeMatch, true)), 1, 0);
 check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >= -216 && Is.range.x0 < -211), 1, 0);
 Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
 Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);

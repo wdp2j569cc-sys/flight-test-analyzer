@@ -180,8 +180,25 @@ xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)
 title(a, sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName));
 info.frame = F.check; info.len = F.len; info.hdg = F.hdg; info.width = w; info.planY = ylim(ax(1));
 info.range = struct('i0', i0, 'i1', i1, 'from', aName, 'to', bName, 'x0', F.along(i0), 'x1', F.along(i1));
+info.rangeMatch = rangeCheck(G, e, type, k, info.range);
 info.agl = rmfield(A, 'h');
 end
+
+function ok = rangeCheck(G, e, type, k, R)
+% v0.65 (안 H): HTML 이 분석 기록에 남긴 그림 구간 plotRange 와 이 그림의 구간을 대조. 다르면 경고, 옛 기록(plotRange 없음)은 [] (대조 안 함)
+ok = [];
+if ~isfield(e, 'plotRange') || ~isstruct(e.plotRange) || ~isfield(e.plotRange, 't0'), return; end
+P = e.plotRange; tol = 1.5 * G.dt; d = [];
+t0 = numOr(P.t0); t1 = numOr(P.t1);
+if ~strcmp(P.from, R.from), d{end + 1} = sprintf('시작 "%s" ≠ HTML "%s"', R.from, P.from); end
+if ~strcmp(P.to, R.to), d{end + 1} = sprintf('끝 "%s" ≠ HTML "%s"', R.to, P.to); end
+if ~(abs(G.t(R.i0) - t0) <= tol), d{end + 1} = sprintf('시작 %.2f s ≠ HTML %.2f s', G.t(R.i0), t0); end
+if ~(abs(G.t(R.i1) - t1) <= tol), d{end + 1} = sprintf('끝 %.2f s ≠ HTML %.2f s', G.t(R.i1), t1); end
+ok = isempty(d);
+if ~ok, warning('fta:plotRange', '%s #%d 그림 구간이 HTML 과 다릅니다: %s', iff(strcmp(type, 'to'), '이륙', '착륙'), k, strjoin(d, ' · ')); end
+end
+
+function v = numOr(x), if isnumeric(x) && ~isempty(x), v = double(x); else, v = NaN; end, end
 
 function [a, b, aName, bName] = profRange(D, e, type, k, F, hOf)
 % HTML profRange 와 같음 (EOR ± 216 m, 없으면 높이 15 m, 300 s 안에서 찾음)

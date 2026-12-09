@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // modea.js 는 읽힐 때 화면 이벤트(document.addEventListener)를 걸어서, 읽는 동안만 빈 document 를 두고 바로 지움
 ctx.document = { addEventListener() {} };
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'limits.js', 'usar2.js', 'evtgeom.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 delete ctx.document;
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
@@ -222,6 +222,40 @@ section('modea.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   is('중량 = 기준 1000 + 연료 좌 100 + 우 150 = 1250 kg', [W.w, W.parts.length], [1250, 2]);
   const W2 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acBaseW: 0 }) }), 50);
   is('기준중량 없으면 NaN · 이유 표시', [W2.w, W2.why], [NaN, '기준중량 입력 필요']);
+}
+
+section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, 안 G) — 손계산');
+{
+  // 이륙: 10 s 브레이크 해제 → 2 m/s² 가속 → 30 s 이륙(40 m/s, 시단 500 m) → RALT 3 m/s. 방식 0 → 15 s 부터 자동이륙(82). 바람 동쪽에서 10 (풍속계 10 m)
+  const sF = x => x < 10 ? 100 : x < 30 ? 100 + (x - 10) ** 2 : 500 + 40 * (x - 30);
+  const g = grid(120, (t, v, N) => { for (const k of ['gs', 'lat', 'lon', 'radalt', 'mode', 'wspd', 'wdir']) v[k] = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const x = t[i]; v.gs[i] = (x < 10 ? 0 : x < 30 ? 2 * (x - 10) : 40) * 3.6; [v.lat[i], v.lon[i]] = at(sF(x)); v.radalt[i] = x < 30 ? 0 : 3 * (x - 30);
+      v.mode[i] = x < 15 ? 0 : 82; v.wspd[i] = 10; v.wdir[i] = 90; } });
+  const G = X.rwyGeomOf(RWY), T = i => +g.t[i].toFixed(2);
+  const cfg = Object.assign({}, cfg0, { winBefore: 30, winAfter: 30, toRef: 'radalt', windH: 10, windAdsH: 0, gustSec: 3, gsBridge: 10 });
+  const dat = { grid: g, sig: {}, cfg }, e = { type: 'to', R: 100, L: 300, C: 351, pts: { r_brake: { i: 100 } }, rwy: G, dir: 1 };
+  const A = X.atoSegOn(dat, e);
+  is('atoSegOn: 자동이륙(82) 구간 = 15 s ~ 자료 끝', [T(A.a), A.b], [15, g.N - 1]);
+  const P = X.evtPlotRangeOn(dat, e);
+  is('evtPlotRangeOn 이륙: 자동이륙 시작 15 s → 반대쪽 EOR + 216 m (시단 3216 m = 97.9 s)', [P.from, P.to, T(P.i0), T(P.i1)], ['자동이륙 시작', '반대쪽 EOR + 216 m', 15, 97.9], 0.11);
+  const TI = X.toInfoOn(dat, e);
+  is('toInfoOn: 기준점 자동이륙 시작 · 지상활주 ∫2(t−10) (15~30 s) = 375 m · RALT 15 m(35 s) 까지 575 m · 기준점 시단 125 m', [TI.aName, TI.main.gs, T(TI.r15.i), TI.r15.gs, TI.hold.along], ['자동이륙 시작', 375, 35, 575, 125], 1e-3);
+  const P2 = X.evtPlotRangeOn({ grid: g, sig: {}, cfg: Object.assign({}, cfg, { atoMode: '' }) }, Object.assign({}, e));
+  is('자동이륙 값 없으면 이륙대기(브레이크 해제 10 s)부터', [P2.from, T(P2.i0)], ['이륙대기', 10]);
+  const W = X.acWinOn(dat, e);
+  is('acWinOn 이륙: 브레이크 해제 10 s → 50 ft(RALT 15.24 m = 35.1 s 칸)', [W.aName, T(W.a), W.bName, T(W.b)], ['브레이크 해제 (이륙시작)', 10, '50 ft', 35.1]);
+  const AW = X.acWindOn(dat, e);
+  is('acWindOn: 동쪽 바람 10 · 활주로 0° → 측풍 평균 +10 · 정풍 평균 0 (풍속계 10 m = 보정 없음)', [AW.crossSrc, AW.cross.mean, AW.head.mean, AW.hd], ['meas', 10, 0, 0], 1e-9);
+  const e2 = { type: 'to', R: 100, L: 300, C: 351, pts: { r_brake: { i: 100 } }, rwy: null, dir: 0 };
+  const RW = X.evtRwyOn(dat, e2);
+  is('evtRwyOn: 판정 활주로 없으면 dat.rws(없으면 설정 활주로)에서 그림용 활주로 · 방향 +1', [RW.G.label, RW.dir, RW.disp], ['시험 36/18', 1, true]);
+  // 착륙: 시단 −600 m 에서 40 m/s 로 진입 · 20 s 접지(시단 200 m) · RALT 3 m/s 강하 · 30 s 정지
+  const lF = x => x < 20 ? -600 + 40 * x : x < 30 ? 200 + 40 * (x - 20) - 2 * (x - 20) ** 2 : 400;
+  const gl = grid(40, (t, v, N) => { for (const k of ['gs', 'lat', 'lon', 'radalt']) v[k] = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const x = t[i]; v.gs[i] = (x < 20 ? 40 : x < 30 ? 40 - 4 * (x - 20) : 0) * 3.6; [v.lat[i], v.lon[i]] = at(lF(x)); v.radalt[i] = x < 20 ? 3 * (20 - x) : 0; } });
+  const el = { type: 'ld', A: 150, D: 200, E: 290, stop: { i: 300 }, pts: {}, rwy: G, dir: 1 };
+  const PL = X.evtPlotRangeOn({ grid: gl, sig: {}, cfg }, el), Tl = i => +gl.t[i].toFixed(2);
+  is('evtPlotRangeOn 착륙: 진입 EOR − 216 m (시단 −216 m = 9.6 s) → 정지 30 s', [PL.from, PL.to, Tl(PL.i0), Tl(PL.i1)], ['진입 EOR − 216 m', '정지', 9.6, 30], 0.11);
 }
 
 section('전역 S · 화면 없이 돎');

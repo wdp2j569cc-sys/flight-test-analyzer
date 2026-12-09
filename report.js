@@ -98,10 +98,10 @@ function resultsSummary() {
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null,
       takeoffInfo: (TI => TI && { from: TI.aName, t0: r(S.grid.t[TI.a]), mainOff: { t: r(TI.main.t), gs: r(TI.main.gs), geo: r(TI.main.geo), by: TI.main.src },
         ralt15: TI.r15 && { t: r(TI.r15.t), gs: r(TI.r15.gs), geo: r(TI.r15.geo) }, holdToEor: TI.hold && { end: TI.hold.end, along: r(TI.hold.along), direct: r(TI.hold.direct), cross: r(TI.hold.cross) } })(toInfo(e)),
-      agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)) })),
+      agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)), plotRange: plotRangeRec(e) })),
     landings: S.ev.LD.map(e => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
       sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(eventUnc(e).rollU), tU: r(eventUnc(e).tU), sinkU: r(eventUnc(e).sinkU), wind: acWindRec(e), speeds: spRec(e), attitude: typeof attRec === 'function' ? attRec(e) : null, agl: (A => A && { elev: r(A.v), src: A.src })(rwyElev(e)),
-      ...(typeof ldDynRec === 'function' ? { dynamics: ldDynRec(e) } : {}) })),
+      plotRange: plotRangeRec(e), ...(typeof ldDynRec === 'function' ? { dynamics: ldDynRec(e) } : {}) })),
     flights: flightList().map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: S.modes ? Object.fromEntries(S.modes.values.map(v => [String(v), { name: modeName(v), seconds: r(S.modes.stat[v].tot), segments: S.modes.stat[v].n }])) : null,
     quality: S.quality ? S.quality.summary : null,
@@ -110,6 +110,11 @@ function resultsSummary() {
     ...(typeof excRecord === 'function' && excRecord() ? { exceedances: excRecord() } : {}),
     ...(typeof rtoGaRec === 'function' && S.ev && ((S.ev.RTO || []).length || (S.ev.GA || []).length) ? { rejectGoAround: rtoGaRec() } : {}),
   };
+}
+/* 이착륙 탭 그림 구간 (v0.65, 안 H): MATLAB fta_draw_graph 가 자기 구간과 대조 (다르면 경고). i0 · i1 = 공통 시간축 행 번호(0부터) */
+function plotRangeRec(e) {
+  const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
+  try { const P = evtPlotRange(e); return { from: P.from, to: P.to, i0: P.i0, i1: P.i1, t0: r(S.grid.t[P.i0]), t1: r(S.grid.t[P.i1]) }; } catch (x) { return null; }
 }
 function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null;

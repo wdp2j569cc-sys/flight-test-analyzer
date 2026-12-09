@@ -109,14 +109,15 @@ function distGeoOn(grid, a, b) {       // 위경도 직선거리 (m)
   return hav(lat[a], lon[a], lat[b], lon[b]);
 }
 function distGeo(a, b) { return distGeoOn(S.grid, a, b); }
-function cumDist(a, b) {       // a부터 누적 거리 배열 (GS 적분)
-  const gs = S.grid.v.gs, out = new Float64Array(b - a + 1);
+function cumDistOn(grid, cfg, a, b) {       // a부터 누적 거리 배열 (GS 적분)
+  const gs = grid.v.gs, out = new Float64Array(b - a + 1);
   if (!gs) return out.fill(NaN);
   let acc = 0, last = a;
-  gsWalk(a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = k <= i ? acc : acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
+  gsWalkOn(grid, cfg, a, b, (i, j, x) => { for (let k = last + 1; k < j; k++) out[k - a] = k <= i ? acc : acc + x * (k - i) / (j - i); acc += x; out[j - a] = acc; last = j; });
   for (let k = last + 1; k <= b; k++) out[k - a] = acc;
   return out;
 }
+function cumDist(a, b) { return cumDistOn(S.grid, S.cfg, a, b); }
 
 /* ---------- 활주로 ---------- */
 function rwyGeomOf(r) {

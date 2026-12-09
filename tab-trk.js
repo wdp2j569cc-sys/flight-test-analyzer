@@ -238,111 +238,17 @@ function renderXY3d(xk, zk, colorBy, mode, r) {
     scene: { aspectmode: 'cube', xaxis: { title: { text: lab(xk) } }, yaxis: { title: { text: ys.map(lab).join(' · ') } }, zaxis: { title: { text: lab(zk) } } } });
 }
 /* ---------- 이착륙 측면 프로필: 높이 vs 활주로 거리, 기준높이·활공각 ---------- */
-/* 이착륙 경로 (v0.26): 진행 방향이 왼쪽 → 오른쪽이 되도록 활주로(또는 활주 방향) 기준으로 돌려 그림.
- * 위 = 평면 경로 (가로 = 진행 거리, 세로 = 중심선 편차, + = 오른쪽), 아래 = 높이 (레이더 고도 · 고도 − 지면). 두 칸은 가로축을 같이 씀.
- * 가로 0 = 쓴 활주로의 시단 (활주로가 없으면 이륙은 이륙 시작, 착륙은 접지) */
-/* 그림용 활주로 (v0.63): 판정에 쓴 활주로, 없으면 그림에 그리는 활주로(등록 · 추정) 중 이륙(접지) 근처 위치에서 가까운 것 — 그림 · 표시에만 씀 */
-function evtRwy(e) {
-  if (e.rwy) return { G: e.rwy, dir: e.dir, disp: false };
-  if (e._dispRwy !== undefined) return e._dispRwy;
-  const g = S.grid, V = g.v, P = e.type === 'to' ? e.L : e.D, w = Math.round(10 / g.dt);
-  let G = null;
-  if (V.lat && V.lon) for (let k = 0; k <= w && !G; k++) for (const j of [P - k, P + k]) if (j >= 0 && j < g.N && isFinite(V.lat[j]) && isFinite(V.lon[j])) { G = pickRunwayIn(shownRunways(), V.lat[j], V.lon[j]); break; }
-  const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
-  return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, p, q), disp: true } : null);
-}
-function evtFrame(e, i0, i1) {
-  const g = S.grid, V = g.v, RW = evtRwy(e), G = RW && RW.G, dir = RW && RW.dir;
-  if (G && V.lat && V.lon) return { pos: i => rwyPos(G, V.lat[i], V.lon[i], dir), x0: 0, len: G.len, name: `활주로 ${dir > 0 ? G.n1 : G.n2} 시단`, hdg: dir > 0 ? G.hdg : (G.hdg + 180) % 360,
-    G, dir, disp: RW.disp, ends: dir > 0 ? [G.n1, G.n2] : [G.n2, G.n1] };
-  if (V.lat && V.lon) {           // 활주로 없음: 활주 구간의 처음 → 끝 방향
-    const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : Math.min(g.N - 1, e.D + Math.round(5 / g.dt))];
-    const ok = i => isFinite(V.lat[i]) && isFinite(V.lon[i]);
-    if (ok(p) && ok(q) && hav(V.lat[p], V.lon[p], V.lat[q], V.lon[q]) > 20) {
-      const ky = 111320, kx = ky * Math.cos(V.lat[p] * D2R), en = i => [(V.lon[i] - V.lon[p]) * kx, (V.lat[i] - V.lat[p]) * ky];
-      const d = en(q), L = Math.hypot(d[0], d[1]), u = [d[0] / L, d[1] / L];
-      return { pos: i => { if (!ok(i)) return { along: NaN, cross: NaN }; const a = en(i); return { along: a[0] * u[0] + a[1] * u[1], cross: a[0] * u[1] - a[1] * u[0] }; },
-        x0: 0, len: NaN, name: e.type === 'to' ? '이륙 시작' : '접지', hdg: (Math.atan2(u[0], u[1]) * R2D + 360) % 360 };
-    }
-  }
-  if (V.gs) {
-    const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
-    return { pos: i => ({ along: cd[Math.min(i1, Math.max(i0, i)) - i0] - off, cross: NaN }), x0: 0, len: NaN, name: `${e.type === 'to' ? '이륙 시작' : '접지'} (GS 적분)`, hdg: NaN, noPlan: true };
-  }
-  return null;
-}
-/* AGL (v0.50, 사용자 정의): 이착륙 높이 = 지금 WGS84 고도 − 활주로 중앙점 WGS84 고도
- *   중앙점 고도는 활주로 설정의 '중앙점 WGS84 고도' (측량값). 비어 있으면 자료에서 추정: 활주(지상) 중 WGS84 고도 − 레이더 고도의 중앙값 */
-function rwyElev(e) {
-  const g = S.grid, V = g.v; if (!V.alt_wgs) return null;
-  if (e.rwy && isFinite(e.rwy.elev)) return { v: e.rwy.elev, src: '활주로 설정' };
-  const [a, b] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : Math.min(g.N - 1, e.D + Math.round(5 / g.dt))];
-  const xs = []; for (let i = Math.max(0, a); i <= Math.min(g.N - 1, b); i++) { const h = V.alt_wgs[i], r = V.radalt ? V.radalt[i] : 0; if (isFinite(h) && isFinite(r)) xs.push(h - r); }
-  if (!xs.length) return null; xs.sort((x, y) => x - y);
-  return { v: xs[xs.length >> 1], src: '자료 추정 (지상 활주 WGS84 − RALT)' };
-}
-function aglOf(e) { const el = rwyElev(e), A = S.grid.v.alt_wgs; return el ? { f: i => A[i] - el.v, el } : null; }
-/* 경로 · 높이 변화 그림 구간 (v0.50, 사용자 요청)
- *   이륙: 이륙대기점(브레이크 해제, 없으면 이륙시작) ~ 반대쪽 활주로 끝(EOR) + 216 m
- *   착륙: 진입 쪽 활주로 끝(EOR) 216 m 앞 ~ 완전 정지 (없으면 착륙활주 끝)
- *   활주로가 없거나 그 지점을 못 찾으면: 이륙 ~ 높이 15 m, 착륙 = 접지 전 높이 15 m 부터 */
-const PROF_H = 15, PROF_EOR = 216, PLAN_Y = 40;      // PLAN_Y: 평면 경로 중심선 편차 축 ± m (v0.64)
-/* 이륙 정보 (v0.50, 사용자 요청) — 모두 이륙대기점(브레이크 해제, 없으면 이륙시작)부터
- *   지상활주 거리: → 좌 · 우 주륜 WOW 가 모두 떨어진 순간 (주륜 열이 없으면 모든 바퀴 이륙)
- *   RALT 15 m 거리: → 레이더 고도가 처음 15 m 이상
- *   이륙대기점 ↔ 활주로 EOR: 시작 쪽 활주로 끝에서 활주로 방향 거리 · 직선 거리 · 중심선 편차 */
-function toInfo(e) {
-  if (!e || e.type !== 'to') return null;
-  const g = S.grid, V = g.v, rb = e.pts.r_brake, AT = atoSeg(e), a = AT ? AT.a : rb && rb.i >= 0 ? rb.i : e.R;     // v0.64: 자동이륙 방식이 있으면 그 시작이 기준 (활주이동 제외)
-  const ws = ['wow_l', 'wow_r'].map(k => e.wh && e.wh[k]).filter(Boolean), m = ws.length ? ws.reduce((x, y) => (y.t > x.t ? y : x)) : null;
-  const mi = m ? m.i : e.L, d = (i, j) => ({ i: j, t: g.t[j], gs: distGS(i, j), geo: distGeo(i, j) });
-  let r15 = -1; if (V.radalt) for (let i = a, n = Math.min(g.N - 1, e.L + Math.round(300 / g.dt)); i <= n; i++) if (V.radalt[i] >= PROF_H && i >= e.L - Math.round(2 / g.dt)) { r15 = i; break; }
-  let hold = null; const G = e.rwy;
-  if (G && V.lat && V.lon && isFinite(V.lat[a]) && isFinite(V.lon[a])) {
-    const q = rwyPos(G, V.lat[a], V.lon[a], e.dir), [la, lo] = e.dir > 0 ? [G.la1, G.lo1] : [G.la2, G.lo2];
-    hold = { along: q.along, cross: q.cross, direct: hav(V.lat[a], V.lon[a], la, lo), end: e.dir > 0 ? G.n1 : G.n2 };
-  }
-  return { a, aName: AT ? '자동이륙 시작' : rb ? '브레이크 해제' : '이륙시작', main: Object.assign(d(a, mi), { src: ws.length === 2 ? '좌 · 우 주륜 모두' : ws.length ? `${ws.length === 1 && e.wh.wow_l ? '좌' : '우'} 주륜만 있음` : '주륜 WOW 없음 → 모든 바퀴 이륙' }),
-    r15: r15 >= 0 ? d(a, r15) : null, hold };
-}
-/* 자동이륙 방식 구간 (v0.63, 사용자 요청): 이륙(WOW) 순간 또는 그 앞에서 가장 가까운 자동이륙 방식 연속 구간 [a, b]. 방식 열·자동이륙 값이 없으면 null */
-function atoSeg(e) {
-  const g = S.grid, V = g.v, am = S.cfg.atoMode, ato = am === '' || am == null ? NaN : parseFloat(am);
-  if (!e || e.type !== 'to' || !V.mode || !isFinite(ato)) return null;
-  const is = i => Math.abs(V.mode[i] - ato) < 1e-9, lo = Math.max(0, Math.min(e.R, e.L) - Math.round(120 / g.dt));
-  let j = e.L; while (j >= lo && !is(j)) j--; if (j < lo) return null;
-  let a = j, b = j; while (a > 0 && is(a - 1)) a--; while (b < g.N - 1 && is(b + 1)) b++;
-  return { a, b, is };
-}
-function profRange(e, i0, i1, F, hOf) {
-  const g = S.grid, lim = Math.round(300 / g.dt), lo = F.noPlan ? i0 : 0, hi = F.noPlan ? i1 : g.N - 1, cl = i => Math.min(hi, Math.max(lo, i));     // 위경도 좌표면 탭 시간 창 밖(정지 등)도 그림
-  const rwy = isFinite(F.len), al = i => F.pos(i).along;
-  if (e.type === 'to') {
-    const rb = e.pts && e.pts.r_brake, A = atoSeg(e);       // v0.63: 자동이륙 방식이 있으면 그 시작부터 (활주이동 구간은 그리지 않음)
-    const a = A ? A.a : rb && rb.i >= 0 ? rb.i : e.R, aName = A ? '자동이륙 시작' : rb ? '이륙대기' : '이륙시작';
-    if (rwy) { const X = F.len + PROF_EOR; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = al(i); if (isFinite(x) && x >= X) return { a: cl(a), b: cl(i), aName, bName: `반대쪽 EOR + ${PROF_EOR} m` }; } }
-    let b = -1; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { b = i; break; } }
-    return { a: cl(a), b: cl(b >= 0 ? b : e.C > 0 ? e.C : e.L), aName, bName: b >= 0 ? `높이 ${PROF_H} m${rwy ? ' (EOR + 216 m 전에 자료 끝)' : ''}` : e.C > 0 ? '이륙완료' : '이륙' };
-  }
-  const b = e.stop ? e.stop.i : e.E > e.D ? e.E : e.D, bName = e.stop ? '정지' : e.rollTrunc ? '자료 끝 (정지 전)' : '착륙활주 끝';
-  if (rwy) {      // 접지에서 거꾸로: 시단 거리가 처음 −216 m 아래로 내려가는 곳 = 진입 쪽 EOR 216 m 앞
-    for (let i = e.D; i > Math.max(lo + 1, e.D - lim); i--) { const q = al(i), r = al(i - 1); if (isFinite(q) && isFinite(r) && q >= -PROF_EOR && r < -PROF_EOR) return { a: cl(i), b: cl(b), aName: `진입 EOR − ${PROF_EOR} m`, bName }; }
-  }
-  let a = -1; for (let i = e.D - 1; i > Math.max(lo, e.D - lim); i--) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { a = i; break; } }
-  return { a: cl(a >= 0 ? a : e.A > 0 ? e.A : e.D), b: cl(b), aName: a >= 0 ? `높이 ${PROF_H} m (EOR − 216 m 지점 못 찾음)` : '접근 기준높이', bName };
-}
-/* 이착륙 그림 틀 (v0.64): 좌표(F) · 높이 함수(hOf) · 그림 구간(PR). 이착륙 탭의 모든 그래프(경로 · 높이 · 바람 · 위치도 · 시간 그래프)가 이 구간(PR)을 같이 씀 */
-function profCtx(e, i0, i1) {
-  const g = S.grid, V = g.v, F = evtFrame(e, i0, i1);
-  const hk = V.alt_msl ? 'alt_msl' : V.alt_wgs ? 'alt_wgs' : null;
-  if (!F) return { err: '위치(위도·경도) 또는 GS 열이 없습니다.' };
-  if (!V.radalt && !hk) return { err: '높이(레이더 고도·고도) 열이 없습니다.' };
-  const r = e.type === 'to' ? e.L : e.D;
-  const gref = hk ? V[hk][r] - (V.radalt && isFinite(V.radalt[r]) ? V.radalt[r] : 0) : 0;   // (WGS84 고도가 없을 때만) 지면 고도 = 이륙(접지) 순간 고도 − RA
-  const AG = aglOf(e);                // v0.50: AGL = WGS84 고도 − 활주로 중앙점 WGS84 고도
-  const hOf = i => V.radalt && isFinite(V.radalt[i]) ? V.radalt[i] : AG ? AG.f(i) : hk ? V[hk][i] - gref : NaN;
-  return { F, hk, gref, AG, hOf, PR: profRange(e, i0, i1, F, hOf) };
-}
+/* 계산 (경로 좌표 · AGL · 그림 구간 · 이륙 정보) 은 evtgeom.js (v0.65, 순수 함수). 여기는 화면 자료(evtDat)를 넘기는 껍데기 */
+const evtDat = () => Object.assign(dataOf(), { rws: shownRunways() });
+function evtRwy(e) { return evtRwyOn(evtDat(), e); }
+function evtFrame(e, i0, i1) { return evtFrameOn(evtDat(), e, i0, i1); }
+function rwyElev(e) { return rwyElevOn(evtDat(), e); }
+function aglOf(e) { return aglOn(evtDat(), e); }
+function toInfo(e) { return toInfoOn(evtDat(), e); }
+function atoSeg(e) { return atoSegOn(evtDat(), e); }
+function profRange(e, i0, i1, F, hOf) { return profRangeOn(evtDat(), e, i0, i1, F, hOf); }
+function profCtx(e, i0, i1) { return profCtxOn(evtDat(), e, i0, i1); }
+function evtPlotRange(e) { return evtPlotRangeOn(evtDat(), e); }
 function renderSideProfile(e, i0, i1) {
   const div = $('#evtProf'), g = S.grid, V = g.v, c = S.cfg;
   const PC = profCtx(e, i0, i1);
@@ -406,83 +312,11 @@ function renderSideProfile(e, i0, i1) {
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}`, font: { size: 12 } }] };
   drawPlot(div, data, lay);
 }
-/* 이착륙 바람 (v0.26, v0.35 AC 25-7D 기준): 정풍(+ = 앞에서) · 측풍(+ = 오른쪽에서) 성분. 쓸 수 있는 것부터:
- *  ① 풍속·풍향 열 (측정, 지상 기상대 등)  ② 공중 바람 추정 (GS·항적 − TAS·기수방위, TAS > 60 km/h)  ③ 정풍만: TAS − GS (활주 중, 대기속도 > 40 km/h)
- * 기준 방위 = 쓴 활주로 방위 (없으면 활주 방향)
- * 모든 값은 10 m 높이로 보정 (AC 25-7D 3.1.5 · 9.5.2.3.5, 14 CFR 25.21(f)): V10 = V × (10 / H)^(1/7)
- *   ① H = 풍속계 높이(설정 windH)  ②③ H = 기체 높이 + 대기자료 센서의 지상 높이(windAdsH). H 는 5 ft 이상만 씀 */
-const windK10 = H => Math.pow(10 / Math.max(WIND_HMIN, H), 1 / 7);
-function evtHeight(e) {            // 지면 위 높이 (이착륙 탐지와 같은 정의)
-  const V = S.grid.v, alt = V.alt_msl || V.alt_wgs;
-  if (e.type === 'to') return S.cfg.toRef === 'radalt' && V.radalt ? (i => V.radalt[i]) : alt ? (i => alt[i] - alt[e.L]) : null;
-  return V.radalt ? (i => V.radalt[i]) : alt ? (i => alt[i] - alt[e.D]) : null;
-}
-function evtWind(e, i0, i1) {
-  const g = S.grid, V = g.v, c = S.cfg, F = evtFrame(e, i0, i1), hd = F && isFinite(F.hdg) ? F.hdg : NaN;
-  const T = [], src = { meas: [[], []], est: [[], []], tg: [] };
-  const tas = V.tas || V['w:tas'], E = V.eas || V.cas || tas, k1 = Math.max(1, Math.round(0.5 / g.dt));
-  const h = evtHeight(e), kM = windK10(+c.windH), kA = i => { const x = h ? h(i) : NaN; return windK10((isFinite(x) ? Math.max(0, x) : 0) + (+c.windAdsH)); };
-  const comp = (ws, wd, k) => isFinite(hd) && isFinite(ws) && isFinite(wd) ? [k * ws * Math.cos((wd - hd) * D2R), k * ws * Math.sin((wd - hd) * D2R)] : [NaN, NaN];
-  for (let i = i0; i <= i1; i++) {
-    T.push(g.t[i]);
-    const ka = kA(i);
-    const m = V.wspd && V.wdir ? comp(V.wspd[i], V.wdir[i], kM) : [NaN, NaN];
-    const s = V['w:ws'] && V['w:wd'] ? comp(V['w:ws'][i], V['w:wd'][i], ka) : [NaN, NaN];
-    src.meas[0].push(m[0]); src.meas[1].push(m[1]); src.est[0].push(s[0]); src.est[1].push(s[1]);
-    let d = NaN;
-    if (tas && V.gs && E[i] > 40 && V.gs[i] > 20) {      // ±0.5 s 평균
-      let sm = 0, n = 0; for (let j = Math.max(i0, i - k1); j <= Math.min(i1, i + k1); j++) { const x = tas[j] - V.gs[j]; if (isFinite(x) && E[j] > 40) { sm += x; n++; } }
-      if (n) d = ka * sm / n;
-    }
-    src.tg.push(d);
-  }
-  const has = a => a.some(isFinite);
-  return { T, i0, hd, F, meas: has(src.meas[0]) ? src.meas : null, est: has(src.est[0]) ? src.est : null, tg: has(src.tg) ? src.tg : null };
-}
-/* AC 25-7D Chg 1 9.5.2.3.5 · 9.5.2.3.7 바람 평균 구간 (v0.35)
- *   이륙: 브레이크 해제(이륙시작) ~ 50 ft,  착륙: 50 ft ~ 시험 끝(완전 정지, 없으면 착륙활주 끝 · 터치앤고면 자료가 있는 끝)
- *   자료가 늦게 시작하거나 일찍 끝나면 유효 자료의 처음 · 끝까지 (AC 허용: "any low speed above which all data … are available")
- *   평균 = ∫V dt / (유효 자료 시간),  돌풍 = 가운데 이동평균(gustSec, ≥ 1 s · 기본 3 s)의 최대 |값| — 같은 구간 */
-const FT50 = 15.24;
-function acWin(e) {
-  const g = S.grid, N = g.N, h = evtHeight(e), lim = Math.round(120 / g.dt);
-  if (e.type === 'to') {
-    let b = -1; if (h) for (let i = e.L; i < Math.min(N, e.L + lim); i++) { const x = h(i); if (isFinite(x) && x >= FT50) { b = i; break; } }
-    return { a: e.R, b: b >= 0 ? b : (e.C > 0 ? e.C : e.L), aName: '브레이크 해제 (이륙시작)', bName: b >= 0 ? '50 ft' : e.C > 0 ? '이륙완료 (50 ft 없음)' : '이륙 (50 ft 없음)', ok: b >= 0 };
-  }
-  let a = -1; if (h) for (let i = e.D - 1; i > Math.max(0, e.D - lim); i--) { const x = h(i); if (isFinite(x) && x >= FT50) { a = i; break; } }
-  const b = e.stop ? e.stop.i : e.E > e.D ? e.E : e.D;
-  return { a: a >= 0 ? a : (e.A > 0 ? e.A : e.D), b, aName: a >= 0 ? '50 ft' : e.A > 0 ? '접근 기준높이 (50 ft 없음)' : '접지 (50 ft 없음)', bName: e.stop ? '완전 정지' : e.rollTrunc ? '자료 끝 (정지 전)' : '착륙활주 끝', ok: a >= 0 };
-}
-function cma(A, k) {                // 가운데 이동평균 (±k 표본, 빈 값 빼고 · 절반 이상 있을 때만)
-  const n = A.length, out = new Array(n).fill(NaN), w = 2 * k + 1;
-  for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) if (isFinite(A[j])) { s += A[j]; m++; } if (m * 2 >= w) out[i] = s / m; }
-  return out;
-}
-function acWind(e) {
-  const g = S.grid, AWin = acWin(e), gs = Math.min(30, Math.max(1, +S.cfg.gustSec || 3)), k = Math.max(1, Math.round(gs / g.dt / 2));
-  const i0 = Math.max(0, AWin.a - k), i1 = Math.min(g.N - 1, AWin.b + k), WD = evtWind(e, i0, i1);
-  const stat = A => {
-    if (!A) return null;
-    const G = cma(A, k); let s = 0, d = 0, v0 = NaN, v1 = NaN, gu = NaN, mx = NaN, mn = NaN;
-    for (let i = AWin.a; i <= AWin.b; i++) {
-      const j = i - i0, x = A[j];
-      if (isFinite(x)) { if (!isFinite(v0)) v0 = g.t[i]; v1 = g.t[i]; if (i < AWin.b && isFinite(A[j + 1])) { s += (x + A[j + 1]) / 2 * g.dt; d += g.dt; } }
-      const y = G[j]; if (isFinite(y)) { if (!(Math.abs(y) <= Math.abs(gu))) gu = y; if (!(y <= mx)) mx = y; if (!(y >= mn)) mn = y; }
-    }
-    return { mean: d > 0 ? s / d : NaN, gust: gu, max: mx, min: mn, t0: v0, t1: v1, cover: d / Math.max(g.dt, g.t[AWin.b] - g.t[AWin.a]), cma: G };
-  };
-  const cs = WD.meas ? 'meas' : WD.est ? 'est' : null, hs = WD.meas ? 'meas' : WD.est ? 'est' : WD.tg ? 'tg' : null;
-  return { W: AWin, ta: g.t[AWin.a], tb: g.t[AWin.b], k, i0, i1, WD, hd: WD.hd, crossSrc: cs, headSrc: hs,
-    cross: cs ? stat(WD[cs][1]) : null, head: hs ? stat(hs === 'tg' ? WD.tg : WD[hs][0]) : null };
-}
-const WIND_SRC = { meas: '풍속·풍향 열 (측정)', est: '기체 계산 바람 (GS·항적 − TAS·기수방위)', tg: 'TAS − GS (정풍만)' };
-function windAt(WD, t, which, comp) {        // t 에서 가장 가까운 유효 값 (±5 s)
-  const A = WD[which] && (which === 'tg' ? WD.tg : WD[which][comp]); if (!A) return NaN;
-  const k = lowerBound(WD.T, t); let best = NaN, bd = 5;
-  for (let j = Math.max(0, k - 2000); j < Math.min(WD.T.length, k + 2000); j++) if (isFinite(A[j]) && Math.abs(WD.T[j] - t) <= bd) { bd = Math.abs(WD.T[j] - t); best = A[j]; }
-  return best;
-}
+/* ---------- 이착륙 바람 (v0.26, v0.35 AC 25-7D) — 계산은 evtgeom.js (v0.65), 여기는 껍데기 ---------- */
+function evtHeight(e) { return evtHeightOn(evtDat(), e); }
+function evtWind(e, i0, i1) { return evtWindOn(evtDat(), e, i0, i1); }
+function acWin(e) { return acWinOn(evtDat(), e); }
+function acWind(e) { return acWindOn(evtDat(), e); }
 /* v0.50 이착륙 바람 그래프 (사용자 요청): 풍속 m/s · 정풍 칸 / 측풍 칸 · 대기속도 ÷ 10 (범례 '대기속도 × 10') · 착륙은 RALT ÷ 10 도
  * 제한치 (설정 m/s, 0 = 없음): 정풍 칸 +정풍 제한 · −배풍 제한, 측풍 칸 ±측풍 제한 → 빨간 선 */
 const EVT_WU = { k: 1 / 3.6, u: 'm/s' };
@@ -567,9 +401,5 @@ function windTableHtml(e, AW, WD, j0) {
     `기준 방위 ${isFinite(WD.hd) ? f(WD.hd, 0) + '°' : '없음 (측풍 계산 안 됨)'} (${WD.F && WD.F.name ? esc(WD.F.name) + ' 방향' : ''}) · 측풍: ${AW.crossSrc ? WIND_SRC[AW.crossSrc] : '없음'} · 정풍: ${AW.headSrc ? WIND_SRC[AW.headSrc] : '없음'}` +
     `${AW.crossSrc === 'est' ? ' — AC 9.5.2.3.3·4: 상용 관성·GPS 장비의 바람 출력은 부적합, TAS−GS 를 기수방위·항적·옆미끄럼으로 나눈 계산은 허용 (옆미끄럼각 열이 있으면 반영), TAS > 60 km/h 에서만' : ''}</div>`;
 }
-function acStatOf(AW, WD, j0) {      // TAS−GS 정풍의 AC 구간 평균 (표 맨 오른쪽 칸)
-  if (!WD.tg) return NaN; let s = 0, d = 0; const g = S.grid;
-  for (let i = AW.W.a; i < AW.W.b; i++) { const x = WD.tg[i - j0], y = WD.tg[i + 1 - j0]; if (isFinite(x) && isFinite(y)) { s += (x + y) / 2 * g.dt; d += g.dt; } }
-  return d > 0 ? s / d : NaN;
-}
+function acStatOf(AW, WD, j0) { return acStatOn(S.grid, AW, WD, j0); }
 function g0t(i) { return S.grid.t[Math.max(0, Math.min(S.grid.N - 1, i))]; }

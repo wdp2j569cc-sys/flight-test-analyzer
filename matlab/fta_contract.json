@@ -6,6 +6,8 @@
  "takeoff": ["k", "runway", "rollStartBy", "rollStart", "liftoff", "complete", "rollTime", "rollGS", "totalGS", "rollU", "tU"],
  "landing": ["k", "runway", "gate", "touchdown", "rollEnd", "sink", "bounces", "rollTime", "rollGS", "rollEnded", "rollU", "tU", "sinkU"],
  "point": ["i", "t", "clock", "lat", "lon", "gs", "eas", "along", "cross"],
+ "plotRange": ["from", "to", "i0", "i1", "t0", "t1"],
+ "plotRangeAbout": "v0.65 (안 H): takeoffs[k] · landings[k].plotRange = 이착륙 탭 그림 구간 (i0 · i1 = 공통 시간축 행 번호 0부터). fta_draw_graph 'side' 가 자기 구간과 대조해 다르면 경고 (fta:plotRange). v0.64 이전 기록에는 없음 → 대조 안 함.",
  "verdictRow": ["ev", "item", "value", "u95", "unit", "limit", "verdict"],
  "verdictValues": ["적합", "주의", "부적합", "판정 보류", "기준 없음"],
  "eventNames": {"to": "이륙 #", "ld": "착륙 #"},

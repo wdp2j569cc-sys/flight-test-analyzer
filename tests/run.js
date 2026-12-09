@@ -80,7 +80,7 @@ function contractMissing(rec, when) {
   has(rec, C.record, ''); has(rec.profile, C.profile, 'profile.'); has(rec.results, C.results, 'results.');
   const R = rec.results || {};
   for (const [L, ks, pts] of [[R.takeoffs, C.takeoff, ['rollStart', 'liftoff', 'complete']], [R.landings, C.landing, ['gate', 'touchdown', 'rollEnd']]]) {
-    for (const e of L || []) { has(e, ks, 'event.'); for (const p of pts) if (e[p]) has(e[p], C.point, p + '.'); }
+    for (const e of L || []) { has(e, ks, 'event.'); for (const p of pts) if (e[p]) has(e[p], C.point, p + '.'); has(e, ['plotRange'], 'event.'); has(e.plotRange, C.plotRange, 'plotRange.'); }
   }
   for (const v of rec.verdict || []) { has(v, C.verdictRow, 'verdict.'); if (!C.verdictValues.includes(v.verdict)) miss.push('판정 값 ' + v.verdict); }
   for (const it of C.verdictItems.filter(x => when.includes(x.when))) {
