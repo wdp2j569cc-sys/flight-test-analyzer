@@ -143,3 +143,50 @@ fta_read ─→ fta_read_grid · fta_receive · fta_readtext
 
 selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 
+
+---
+
+# 다시 검토 (v0.64.0 기준, 2026-12-09)
+
+검토만 했다. 코드는 바꾸지 않았다. 숫자는 `wc` · `grep` 과 파일 사이 호출을 세는 작은 스크립트로 쟀다 (같은 이름의 지역 변수 때문에 조금 부풀 수 있음 — 아래 표는 손으로 확인한 것만).
+
+## 13. 지금 모양
+
+- HTML: JS 28개 9,591줄 + `index.html` 592줄 + `style.css` 318줄. 가장 큰 파일 `plot.js` 691줄 (v0.52 의 app.js 4,284줄 → 지금 1,000줄 넘는 파일 없음). 300자 넘는 줄은 `tools.js` 19 · `pptx.js` 17 · `valid.js` 11 · `mapping.js` 10 · `report.js` 10.
+- 계산 파일(`core` · `events` · `limits` · `usar2` · `cfg`)은 **core.js 만** 부름 (usar2 → modea 판정 함수 3개는 예외). A ~ E 정리가 지켜지고 있음.
+- MATLAB: `.m` 28개 + `private/` 14개, 가장 큰 `fta_draw_graph.m` 675줄 · 지역 함수 37개 (M4 뒤 654 → v0.63 · v0.64 에서 다시 675).
+- 시험: 단위(Node, 브라우저 없음) 70항목 · 회귀 73사례 1,256항목 (`tests/run.js` 2,588줄, 한 번에 10분 넘게) · 퍼징 15 · E2E 114 · MATLAB 136.
+
+## 14. 잘 된 점 (지킬 것)
+
+- 사건 찾기 · 판정 숫자 · 이륙 포기 · 복행이 (자료, 설정) 함수라 HTML · MATLAB · Python 세 구현이 같은 값(103개)을 내는지 CI 가 매번 확인.
+- 설정 124개가 `CFG_SPEC` 한 표, MATLAB 기본값도 거기서 생성 (`--check`). 내장 활주로도 `RWY_PRESET` 한 곳 → `fta_runways.json`.
+- 기록 약속 `fta_contract.json` 을 HTML 회귀 · MATLAB selftest 가 같이 봄.
+
+## 15. 문제 (가치가 큰 순)
+
+1. **이착륙 그림 · 바람 계산이 화면 파일(`tab-trk.js`)에 들어가 있음.** 그림 구간 `profRange` · 자동이륙 구간 `atoSeg` · 이륙 정보 `toInfo` · 좌표 `evtFrame` · AGL `aglOf` · 바람 `evtWind` · AC 25-7D `acWin` · `acWind` 등 약 180줄이 `S.grid` · `S.cfg` 를 직접 읽음. 그런데 **판정(`modea.js` → `acWind`) · 분석 기록(`report.js` → `toInfo` · `acWind` · `rwyElev`) · 도구(`tools.js`)가 이 화면 파일에 기댐** — 계산 → 화면 방향의 역의존. 그래서 v0.63 · v0.64 에서 바꾼 '자동이륙 시작 · EOR ± 216 m · 기준점' 규칙은 단위 시험(Node)으로 못 보고, 브라우저 회귀(사례 67 · 72 · 73)로만 확인됨.
+2. **같은 '그림 구간' 규칙이 HTML 과 MATLAB 에 따로 있고, 서로 맞는지 보는 시험이 없음.** `profRange` · `atoSeg` 가 `tab-trk.js` 와 `fta_draw_graph.m` 에 각각. 이번 두 버전에서 둘 다 손으로 고쳤고, MATLAB 시험은 '구간 이름 글자'만 봄 (HTML 값과의 비교 없음). 분석 기록에는 그림 구간이 안 남음.
+3. **`modea.js` 가 판정 계산과 조종방식 화면을 같이 가짐.** 377줄, 11개 파일에 기대고 그 중 `renderEvt`(tab-evt) · `showTab`(shell) · `drawPlot`(plot) 같은 화면 함수가 있음. 판정 줄(`verdictRows`)은 보고서 · 발표 · MATLAB 약속이 모두 기대는 핵심인데 화면 코드와 한 파일.
+4. **MATLAB 활주로 계산이 세 벌.** 평면 근사 · 이름(n1/n2) · 길이 10 m 규칙이 `fta_frame.m`(pickRunway) · `fta_runways.m` · `fta_usar2.m`(rwyGeom) 에 각각 — v0.64 활주로 폭도 두 곳에 따로 넣어야 했음. Python 도 2벌(`reference.py` · `usar2_check.py`).
+5. **회귀 시험이 한 파일 · 한 줄로 길고 느림.** `tests/run.js` 2,588줄 · 73사례가 순서대로 돌아 10분 넘게 걸리고, 사례 하나만 돌리는 방법이 없음. 계산 규칙 확인도 브라우저를 띄워야 하는 곳이 많음 (위 1번).
+6. 열 지정 상태(`ref` · `unref` · `readMapping`)를 계산 쪽 `redund.js` · `validity.js` 가 화면 파일 `mapping.js` 에서 부름. 전역 `S` 필드 중 여러 파일이 바꾸는 것: `tsRange` · `res` 4곳, `view` · `curT` · `tsSel` · `extras` · `xyAxes` 3곳 — 대부분 화면 상태라 위험은 낮음.
+
+## 16. 개선안 (가치 ÷ 위험 순)
+
+| 안 | 내용 | 얻는 것 | 위험 · 시험 | 크기 |
+|---|---|---|---|---|
+| **G** | **이착륙 기하 · 바람 계산을 `evtgeom.js` 로**: 위 함수들을 자료 묶음 D(`dataOf`) 를 받는 판(`profRangeOn(D, e)` · `toInfoOn` · `acWindOn` …)으로 옮기고, `tab-trk.js` 에는 S 를 넘기는 얇은 껍데기만. events.js 다음에 읽음 | modea · report · tools 가 화면 파일에 안 기댐. 자동이륙 구간 · EOR ± 216 m · 기준점 · AC 구간을 **Node 단위 시험(수 초)** 으로 손 계산과 비교 | 낮음 — 이름 그대로 옮기기, 회귀 기대값 고치지 않고 통과. 단위 +8항목 | 중간 (약 180줄) |
+| **H** | **그림 구간을 분석 기록에 남기고 MATLAB 이 대조**: `takeoffs[k].plotRange` · `landings[k].plotRange` = {from, to, t0, t1}. MATLAB `fta_draw_graph` 는 자기 계산 구간을 이것과 비교해 다르면 경고, selftest 가 예제 기록에서 같음을 확인 | HTML 규칙을 바꾸고 MATLAB 을 빼먹으면 시험이 알려 줌 (이번 두 버전 같은 경우) | 낮음 — 기록에 필드 추가만 (예전 기록은 필드 없음 → 대조 생략). `fta_contract.json` 에 추가 | 작음 |
+| **M7** | **MATLAB `private/rwygeom.m` 한 벌**: 평면 근사 · 이름 · 10 m · 폭을 한 곳에, `fta_frame` · `fta_runways` · `fta_usar2` 가 부름 | 활주로 규칙을 고칠 때 한 곳. 결과 숫자 그대로 | 낮음 — selftest 136 + usar2 103값 그대로 | 작음 |
+| **I** | **`modea.js` 나누기**: 판정 줄 · 판정 숫자(`verdictRows` · `usarOn` · `vdUpper` …) → `verdict.js`, 조종방식 탭 그리기 → `tab-mode.js`. 판정 쪽은 화면 함수를 부르지 않게 (`renderEvt` · `showTab` 는 클릭 처리 쪽으로) | 판정 핵심이 화면과 분리, usar2 → modea 의존이 계산 → 계산이 됨 | 중간 — 정적 시험의 전역 충돌 검사 · E2E 가 지켜 줌 | 중간 |
+| **J** | **회귀 시험 나누기**: `tests/run.js` 의 사례를 `tests/cases/NN-이름.js` 로 (실행기는 그대로), `npm test -- 72` 처럼 사례만 돌리는 인자 | 한 기능 고칠 때 1분 안에 확인, diff 가 사례 단위 | 낮음 — 항목 수 1,256 그대로 나와야 함 | 중간 |
+| K | 열 지정 상태 함수(`ref` · `unref` · `readMapping`)를 `mapping.js` 화면 코드에서 떼어 `mapstate.js` 로 (redund · validity 의 화면 의존 없어짐) | 의존 한 방향 | 낮음 | 작음 |
+
+**추천 순서: G → H → M7 → J → I → K.** G · H · M7 은 각각 하루 안, 결과 숫자 그대로 (H 는 기록에 필드만 더함). G 가 끝나면 H 의 HTML 쪽 값이 단위 시험에서 바로 나오고, 사용자가 이착륙 그림 규칙을 또 바꿀 때 HTML · MATLAB 을 함께 지켜 준다.
+
+## 17. 하지 않는 게 나은 것 (그대로)
+
+- ES 모듈 · 번들러 · 프레임워크 도입 — 단일 HTML · 잠금판 · 오프라인 제약 (위 5장 · 11장).
+- MATLAB 이 그림 구간을 기록에서 읽기만 하게 바꾸기 — 독립 확인이 없어짐. H 처럼 '따로 계산 + 대조' 를 유지.
+- Python 두 벌을 하나로 합치기 — `reference.py` 는 v0.4x 기록 확인, `usar2_check.py` 는 v0.52 판정용으로 대상이 달라 합쳐 얻는 것이 적음 (활주로 함수만 같이 쓰도록 M7 과 함께 정리 가능).
