@@ -76,24 +76,9 @@ async function analyze(browser, files, { cfg = {}, map = true, record = null, ic
   return out;
 }
 
-/* v0.60: MATLAB 패키지가 이름으로 읽는 기록 필드 · 판정 항목(matlab/fta_contract.json)이 기록에 다 있는지 — 빠진 이름 목록.
- * when: 이 기록에서 확인할 묶음 ('always' 기본 · 'wind' 측풍 · 'usar' Part 2 · 'usarWind' · 'weight' 중량) */
-const CONTRACT = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'matlab', 'fta_contract.json'), 'utf8'));
-function contractMissing(rec, when) {
-  const C = CONTRACT, miss = [], has = (o, ks, p) => ks.forEach(k => { if (!o || !(k in o)) miss.push(p + k); });
-  has(rec, C.record, ''); has(rec.profile, C.profile, 'profile.'); has(rec.results, C.results, 'results.');
-  const R = rec.results || {};
-  for (const [L, ks, pts] of [[R.takeoffs, C.takeoff, ['rollStart', 'liftoff', 'complete']], [R.landings, C.landing, ['gate', 'touchdown', 'rollEnd']]]) {
-    for (const e of L || []) { has(e, ks, 'event.'); for (const p of pts) if (e[p]) has(e[p], C.point, p + '.'); has(e, ['plotRange'], 'event.'); has(e.plotRange, C.plotRange, 'plotRange.'); }
-  }
-  for (const v of rec.verdict || []) { has(v, C.verdictRow, 'verdict.'); if (!C.verdictValues.includes(v.verdict)) miss.push('판정 값 ' + v.verdict); }
-  for (const it of C.verdictItems.filter(x => when.includes(x.when))) {
-    const evOk = v => it.ev === '*' || (it.ev === 'to' ? v.ev.startsWith(C.eventNames.to) : it.ev === 'ld' ? v.ev.startsWith(C.eventNames.ld) : v.ev === it.ev);
-    const itOk = v => it.match === 'prefix' ? v.item.startsWith(it.item) : v.item.includes(it.item);
-    if (!(rec.verdict || []).some(v => evOk(v) && itOk(v))) miss.push(`판정 항목 ${it.ev} '${it.item}'`);
-  }
-  return [...new Set(miss)];
-}
+/* v0.60 · v0.69: MATLAB 패키지가 읽는 기록 필드 · 판정 항목(matlab/fta_contract.json)이 기록에 다 있는지 — 빠진 이름 목록 (tests/contract.js).
+ * when: 이 기록에서 확인할 판정 묶음 ('always' 기본 · 'wind' 측풍 · 'usar' Part 2 · 'usarWind' · 'weight' 중량) */
+const { contractMissing } = require('./contract');
 
 /* 기본 판정 검사 (모든 사례 공통) */
 function checkCore(r, opt = {}) {

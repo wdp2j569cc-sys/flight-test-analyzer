@@ -286,3 +286,9 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 | 9 | `cfgFromUI` = `cfgReadUI(root)`(읽기만) + 적용. `readMapping` 도 같게. 화면 값 ≠ 분석 때 값이면 [분석] 옆 · 기록 내보낼 때 "설정 바뀜 — 다시 분석 (n개: …)" |
 | 10 | v0.69.0 구조만 (`recordOn` · `missing` · 버전 약속 · 재귀 확인 · 읽는 이름 검사, 회귀 기대값 그대로) → v0.70.0 동작 (`cfgReadUI` · `S.anaProf` · 범위 읽기 · 알림, 새 회귀 사례 2개) |
 | 11 | 2단계 순서: `resultsOn(dat, ev)` → `flightList` · `testInfo` 계산 파일로 → `verdictRowsOn` (+ `eventUnc` 계산 부분) → redund · validity · limits 기록 조각. `tools.js` 보정 · 자취 · 정상 구간은 따로 후보로 |
+
+### 26.3 진행 (v0.69.0)
+
+- **1단계 구조 부분 완료** (결정 4 · 6 · 7 · 8 · 10): `record.js` `recordOn(parts, meta)` · `recTry` — 조각 오류는 `missing` 에, `report.js` 의 `typeof` 9곳 · 조용한 `catch` 2곳 없앰. `fta_contract.json` `fields` (경로 → 생긴 버전 228개) · `notRecord` (이름이 겹치지만 기록이 아닌 것 15개, 이유 적음). 확인: `tests/contract.js` (HTML 회귀 · 단위), `matlab/private/contract_missing.m` (자체 시험), MATLAB 이 읽는 이름 ⊆ 약속 (단위). 회귀 기대값은 고치지 않음.
+- 이름 검사의 한계: `.m` 글에서 `.이름` · `'이름'` 을 찾는 방식이라 경로가 아니라 이름 단위 — 같은 이름이 기록 두 곳에 있으면 한쪽만 약속에 있어도 통과. 예제 기록에 없는 키는 모르므로, 새 칸은 예제 기록을 다시 만들 때(후보 7 `make_sample.js --check`) 같이 잡힘.
+- 다음: v0.70.0 (결정 2 · 3 · 5 · 9 — `cfgReadUI` · `S.anaProf` · 즉시 적용 칸 범위 · "설정 바뀜" 알림, 동작 바뀜).

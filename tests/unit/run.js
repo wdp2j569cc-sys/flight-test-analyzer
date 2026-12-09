@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -266,6 +266,25 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   const el = { type: 'ld', A: 150, D: 200, E: 290, stop: { i: 300 }, pts: {}, rwy: G, dir: 1 };
   const PL = X.evtPlotRangeOn({ grid: gl, sig: {}, cfg }, el), Tl = i => +gl.t[i].toFixed(2);
   is('evtPlotRangeOn 착륙: 진입 EOR − 216 m (시단 −216 m = 9.6 s) → 정지 30 s', [PL.from, PL.to, Tl(PL.i0), Tl(PL.i1)], ['진입 EOR − 216 m', '정지', 9.6, 30], 0.11);
+}
+
+section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토 §26)');
+{
+  const J = x => JSON.stringify(x), C = require('../contract');
+  const rec = X.recordOn({ a: () => 1, b: () => undefined, c: () => { throw new Error('없음 x'); }, d: miss => { miss.push({ field: 'd.e', error: '안쪽' }); return { e: null }; } }, { appVersion: '9.9.9', created: 'T' });
+  is('recordOn: 차례 type · appVersion · created · 조각 · missing, undefined 칸은 안 넣음, 오류 조각은 null', J(Object.keys(rec)), J(['type', 'appVersion', 'created', 'a', 'c', 'd', 'missing']));
+  is('recordOn: 오류 · 조각 안쪽 오류(miss 인자)가 missing 에 { field, error } 로', J(rec.missing), J([{ field: 'c', error: '없음 x' }, { field: 'd.e', error: '안쪽' }]));
+  is('recordOn: 오류 없으면 missing = []', J(X.recordOn({ a: () => 0 }, { appVersion: '1', created: 'T' }).missing), '[]');
+  const ex = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'examples', f), 'utf8'));
+  const EX = ['sample_record.json', 'v44_record.json', 'usar_record.json', 'weight_record.json', 'red_record.json'].map(ex);
+  is('예제 기록 5개 (v0.35~0.44): 그 버전까지 생긴 약속 경로가 모두 있음', J(EX.map(r => C.fieldsMissing(r))), J(EX.map(() => [])));
+  const v44 = EX[1], parts = Object.fromEntries(['testInfo', 'profile', 'results', 'verdict', 'criteria', 'traces', 'columnRes'].map(k => [k, () => v44[k]]));
+  is('recordOn 으로 다시 모은 v0.44 기록: 0.44.3 이면 빠진 것 없음', C.contractMissing(X.recordOn(parts, { appVersion: '0.44.3', created: 'T' })), []);
+  is('같은 조각을 0.69.0 기록이라 하면 그 뒤 생긴 것만 빠짐 (takeoffInfo 0.50 · plotRange 0.65)',
+    J(C.fieldsMissing(X.recordOn(parts, { appVersion: '0.69.0', created: 'T' })).filter(p => !/^results\.(takeoffs|landings)\[\]\.plotRange\./.test(p)).sort()),
+    J(['results.landings[].plotRange', 'results.takeoffs[].plotRange', 'results.takeoffs[].takeoffInfo']));
+  is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
+  is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부)', J(C.matlabUnknownNames(EX)), '{}');
 }
 
 section('전역 S · 화면 없이 돎');

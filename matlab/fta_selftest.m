@@ -128,17 +128,24 @@ same('기록에 없는 내장 활주로만 더함 (기록 값이 먼저)', sprin
 same('분석 기록 파일에서 바로 (예제: 샘플 활주로)', strjoin({fta_runways(fullfile(ex, 'sample_record.json')).label}, '|'), '샘플 03/21');
 
 % --- v0.60 M3 · M5 · M6 ----------------------------------------------------------------
-K = jsondecode(fta_readtext(fullfile(here, 'fta_contract.json'))); miss = {};
-for f = {'sample_record.json', 'v44_record.json', 'usar_record.json'}
+K = jsondecode(fta_readtext(fullfile(here, 'fta_contract.json'))); Kt = fta_readtext(fullfile(here, 'fta_contract.json')); miss = {};
+for f = {'sample_record.json', 'v44_record.json', 'usar_record.json', 'weight_record.json', 'red_record.json'}     % v0.69: 경로 · 생긴 버전 (재귀)
   Rw = jsondecode(fta_readtext(fullfile(ex, f{1})));
-  miss = [miss, strcat(f{1}, ':', setdiff(K.record, fieldnames(Rw))'), strcat(f{1}, ':results.', setdiff(K.results, fieldnames(Rw.results))'), ...
-    strcat(f{1}, ':profile.', setdiff(K.profile, fieldnames(Rw.profile))')]; %#ok<AGROW>
-  if ~isempty(Rw.results.takeoffs), miss = [miss, strcat(f{1}, ':takeoff.', setdiff(K.takeoff, fieldnames(Rw.results.takeoffs(1)))')]; end %#ok<AGROW>
-  if ~isempty(Rw.results.landings), miss = [miss, strcat(f{1}, ':landing.', setdiff(K.landing, fieldnames(Rw.results.landings(1)))')]; end %#ok<AGROW>
+  miss = [miss, strcat(f{1}, ':', contract_missing(Rw, Kt))]; %#ok<AGROW>
 end
-same('M3 예제 기록 3개에 fta_contract.json 필드가 모두 있음', strjoin(miss, ' '), '');
+same('M3 · v0.69 예제 기록 5개에 그 버전까지 생긴 fta_contract.json 경로가 모두 있음 (안쪽 칸까지)', strjoin(miss, ' '), '');
+Rw = jsondecode(fta_readtext(fullfile(ex, 'v44_record.json'))); Rw.appVersion = '0.69.0';
+same('v0.69 같은 기록을 0.69.0 이라 하면 그 뒤 생긴 칸만 빠짐 (missing · takeoffInfo · plotRange)', strjoin(sort(contract_missing(Rw, Kt)), ' '), ...
+  'missing results.landings[].plotRange results.takeoffs[].plotRange results.takeoffs[].takeoffInfo');
+Rw.results.takeoffs(1).plotRange = struct('from', 'a', 'to', 'b', 'i0', 1, 'i1', 2, 't0', 0, 't1', 1, 'runway', []);
+same('v0.69 plotRange.runway = null 이면 그 아래는 안 봄 · 다른 칸은 그대로 빠짐', strjoin(sort(contract_missing(Rw, Kt)), ' '), ...
+  'missing results.landings[].plotRange results.takeoffs[].takeoffInfo');
 Rw = jsondecode(fta_readtext(fullfile(ex, 'sample_record.json')));
-same('v0.65 예제 기록 이착륙마다 plotRange (fta_contract.json plotRange 필드)', strjoin([setdiff(K.plotRange, fieldnames(Rw.results.takeoffs(1).plotRange))', setdiff(K.plotRange, fieldnames(Rw.results.landings(1).plotRange))'], ' '), '');
+same('v0.65 예제 기록 이착륙마다 plotRange 6칸', strjoin([setdiff({'from'; 'to'; 'i0'; 'i1'; 't0'; 't1'}, fieldnames(Rw.results.takeoffs(1).plotRange))', setdiff({'from'; 'to'; 'i0'; 'i1'; 't0'; 't1'}, fieldnames(Rw.results.landings(1).plotRange))'], ' '), '');
+Rm = jsondecode(fta_readtext(fullfile(ex, 'sample_record.json'))); Rm.missing = struct('field', {'results.takeoffs[0].wind'}, 'error', {'x is undefined'});
+fm = [tempname() '_record.json']; fid = fopen(fm, 'w'); fwrite(fid, jsonencode(Rm)); fclose(fid); lastwarn('');
+Dm = fta_read(fm, ''); [wm, wid] = lastwarn(); delete(fm);
+same('v0.69 기록 missing 이 있으면 fta_read 가 경고 fta:missing (칸 이름과 오류)', sprintf('%s %d %d', wid, ~isempty(strfind(wm, 'results.takeoffs[0].wind (x is undefined)')), numel(Dm.takeoffs)), 'fta:missing 1 1');
 [s5, R5] = fta_usar2(fullfile(ex, 'usar2_case.json'), fullfile(ex, 'usar2_grid.csv'), true);
 check('M5 v0.52 판정 독립 확인 (fta_usar2): 이륙 포기 · 복행 · 퍼포이징 · 지상 루프 · 판정 = HTML', double(s5), 1, 0);
 check('M5 손계산: 가속-정지 600 m · 정지 거리 200 m · 감속 4 m/s² · 복행 #1 최저 25 m 구배 6.67 % · 퍼포이징 2주기 · 지상 루프 8 °/s', ...

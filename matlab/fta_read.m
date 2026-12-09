@@ -20,6 +20,7 @@ function D = fta_read(recordFile, gridFile)
 %     D.flights                    비행별 이륙·접지 시각과 비행시간
 %     D.grid                       공통 시간축 자료 (gridFile 을 준 경우)
 %     D.record                     JSON 원본 (jsondecode 결과)
+%   기록에 missing (v0.69: HTML 이 계산하다 오류 난 칸) 이 있으면 경고 fta:missing
 %
 %   이륙(D.takeoffs) 필드: k, runway, rollStartBy, rollStart, liftoff, complete,
 %     rollTime, rollGS, rollGeo, totalGS, rollU, tU
@@ -46,6 +47,10 @@ if isfield(R, 'type') && strcmp(R.type, 'flight-test-analyzer-encrypted')
 end
 if ~isfield(R, 'type') || ~strcmp(R.type, 'flight-test-analysis-record')
   error('fta:type', '분석 기록 파일이 아닙니다: %s', recordFile);
+end
+if isfield(R, 'missing') && ~isempty(R.missing)     % v0.69: HTML 이 계산하다 오류 난 기록 칸 (그 칸은 null)
+  M = R.missing; if isstruct(M), M = num2cell(M); end
+  warning('fta:missing', 'HTML 이 기록 칸 %d개를 만들지 못했습니다 (값 없음): %s', numel(M), strjoin(cellfun(@(m) sprintf('%s (%s)', fstr(m, 'field'), fstr(m, 'error')), M(:)', 'UniformOutput', false), ', '));
 end
 D = struct();
 D.file = recordFile;
