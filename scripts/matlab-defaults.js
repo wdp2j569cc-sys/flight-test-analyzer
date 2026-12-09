@@ -4,22 +4,33 @@
  * HTML 과 같은 기본값으로 계산한다. cfg.js 를 바꾸면 `node scripts/matlab-defaults.js` 로 다시 만든다
  * (안 만들면 npm test 의 단위 시험이 '기본값 표가 cfg.js 와 다름' 으로 알려 줌).
  *   node scripts/matlab-defaults.js           → 파일 씀
- *   node scripts/matlab-defaults.js --check   → 다르면 끝 코드 1 */
+ *   node scripts/matlab-defaults.js --check   → 다르면 끝 코드 1
+ * v0.63: 내장 활주로(core.js RWY_PRESET, 논산 · 포천)도 matlab/fta_runways.json 으로 — MATLAB fta_runways() 가 읽음 (한 곳에서만 고침) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'matlab', 'fta_defaults.json');
+const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'matlab', 'fta_defaults.json'), OUT_RWY = path.join(ROOT, 'matlab', 'fta_runways.json');
+let CTX = null;
+function ctx() {
+  if (CTX) return CTX;
+  CTX = vm.createContext({ console, Math, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt, Set, Map });
+  for (const f of ['core.js', 'params.js', 'geo.js', 'cfg.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), CTX, { filename: f });
+  return CTX;
+}
 function defaults() {
-  const ctx = vm.createContext({ console, Math, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt, Set, Map });
-  for (const f of ['core.js', 'params.js', 'geo.js', 'cfg.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  const D = JSON.parse(JSON.stringify(vm.runInContext('DEF_CFG', ctx)));
+  const D = JSON.parse(JSON.stringify(vm.runInContext('DEF_CFG', ctx())));
   return Object.fromEntries(Object.keys(D).sort().map(k => [k, D[k]]));
 }
+function runways() { return JSON.parse(JSON.stringify(vm.runInContext('RWY_PRESET', ctx()))); }
 const text = () => JSON.stringify(defaults(), null, 1) + '\n';
-module.exports = { defaults, text, OUT };
+const textRwy = () => JSON.stringify({ about: 'HTML 내장 활주로 (core.js RWY_PRESET, 설정 > 활주로 > 논산 · 포천 활주로 넣기) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것. 공개 자료(OurAirports) 좌표, 약 ±10 m — 측량값은 HTML 활주로 칸에 넣으면 분석 기록으로 MATLAB 에 옴',
+  runways: runways() }, null, 1) + '\n';
+module.exports = { defaults, runways, text, textRwy, OUT, OUT_RWY };
 if (require.main === module) {
   if (process.argv.includes('--check')) {
-    const same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === text();
+    const same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === text(), sameR = fs.existsSync(OUT_RWY) && fs.readFileSync(OUT_RWY, 'utf8') === textRwy();
     console.log(same ? 'matlab/fta_defaults.json = cfg.js DEF_CFG' : 'matlab/fta_defaults.json 이 cfg.js 와 다름 — node scripts/matlab-defaults.js');
-    process.exit(same ? 0 : 1);
+    console.log(sameR ? 'matlab/fta_runways.json = core.js RWY_PRESET' : 'matlab/fta_runways.json 이 core.js 와 다름 — node scripts/matlab-defaults.js');
+    process.exit(same && sameR ? 0 : 1);
   }
-  fs.writeFileSync(OUT, text()); console.log('썼음:', path.relative(ROOT, OUT), Object.keys(defaults()).length + '개');
+  fs.writeFileSync(OUT, text()); fs.writeFileSync(OUT_RWY, textRwy());
+  console.log('썼음:', path.relative(ROOT, OUT), Object.keys(defaults()).length + '개 ·', path.relative(ROOT, OUT_RWY), runways().length + '개');
 }

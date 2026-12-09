@@ -9,12 +9,14 @@ on:
       - 'matlab/**'
       - 'mlink.js'
       - 'usar2.js'
+      - 'core.js'
       - '.github/workflows/matlab.yml'
   pull_request:
     paths:
       - 'matlab/**'
       - 'mlink.js'
       - 'usar2.js'
+      - 'core.js'
       - '.github/workflows/matlab.yml'
   workflow_dispatch:
 
@@ -51,6 +53,8 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      - name: MATLAB 설정 기본값 · 내장 활주로가 HTML(cfg.js · core.js)과 같은지
+        run: node scripts/matlab-defaults.js --check
       - name: usar2 예제가 지금 HTML 계산(usar2.js)과 같은지
         run: node matlab/tests/make_usar2.js --check
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)

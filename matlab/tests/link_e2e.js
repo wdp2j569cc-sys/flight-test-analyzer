@@ -30,6 +30,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     `app.receive(120); st = app.state();`,
     `tk = regexp(st.cmpText, '(\\d+) 항목 중 (\\d+) 통과', 'tokens', 'once');`,
     `printf('RESULT events=%d cmp=%d title=%d\\n', numel(st.events), ~isempty(tk) && strcmp(tk{1}, tk{2}), ~isempty(st.title));`,
+    `D = getappdata(app.fig, 'D'); [H, T] = fta_runways(D); k = find(strcmp({H.label}, '포천 G-217 04/22'), 1); t = T(strcmp({T.label}, '포천 G-217 04/22'));`,
+    `printf('RUNWAY n=%d pocheon=%d lat1=%.4f d1=%.1f info=%d\\n', numel(H), ~isempty(k), H(k).lat1, t.d1, ~isempty(strfind(st.info, '포천 G-217 04/22')));`,
     `close all;`].join('\n'));
   const oct = spawn('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'octave-cli', '--quiet', script], { cwd: work });
   let out = ''; oct.stdout.on('data', d => (out += d)); oct.stderr.on('data', d => (out += d));
@@ -49,6 +51,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.waitForFunction(() => S.files.length === 2 && !document.getElementById('btnRun').disabled, null, { timeout: 120000 });
   await p.evaluate(() => document.getElementById('btnRun').click());
   await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 180000 }); await p.waitForTimeout(500);
+  // v0.63: HTML 에서 '논산 · 포천 활주로 넣기' → 포천 1번 끝 위도를 측량값처럼 고침 → MATLAB 이 그 값을 받는지
+  await p.evaluate(() => { document.getElementById('rwyPreset').click(); const k = S.cfg.runways.findIndex(r => r.name === '포천 G-217');
+    document.querySelector(`[data-rwy="${k}:lat1"]`).value = '37.8627'; cfgFromUI(); });
   await p.click('#mExport [data-menu]'); await p.click('#btnMlSend');
   await p.waitForFunction(() => /보냈습니다|준비|읽지/.test(document.getElementById('msg').textContent), null, { timeout: 120000 });
   const m = await p.evaluate(() => [document.getElementById('msg').className, document.getElementById('msg').textContent]);
@@ -59,6 +64,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await done;
   const r = out.match(/RESULT events=(\d+) cmp=(\d) title=(\d)/);
   ok('MATLAB 창: 받은 자료로 이착륙 목록 · HTML↔MATLAB 비교 통과', r && +r[1] >= 2 && r[2] === '1' && r[3] === '1', out.slice(-1500));
+  const w = out.match(/RUNWAY n=(\d+) pocheon=(\d) lat1=([\d.]+) d1=([\d.]+) info=(\d)/);
+  ok('MATLAB fta_runways: HTML 에서 넣고 고친 활주로를 받음 (샘플 + 논산 · 포천 3, 포천 1번 끝 37.8627 · 내장과 22 m) · 창 위에 표시',
+    w && +w[1] === 4 && w[2] === '1' && w[3] === '37.8627' && Math.abs(+w[4] - 22.3) < 0.2 && w[5] === '1', out.slice(-1500));
   ok('MATLAB 쪽 작업 폴더에 파일 생기지 않음 (recv.m 만)', fs.readdirSync(work).join() === 'recv.m', fs.readdirSync(work).join());
   fs.rmSync(work, { recursive: true, force: true });
   console.log(fails.length ? `\n실패 ${fails.length}건` : '\nHTML → MATLAB 바로 보내기: 모두 통과');

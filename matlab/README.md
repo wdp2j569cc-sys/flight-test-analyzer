@@ -34,7 +34,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 - 착륙 성능 표: 접지 시각, 접지 강하율(± U), 접지 GS·EAS, 접지점, 바운스, 착륙 지상활주 거리·시간(± U), 평균 감속도, 활주 끝까지 기록됐는지.
 - 공통 시간축 CSV 가 없으면 표만 보이고, 그래프·재계산 탭은 안내 문구가 나옵니다.
 - 코드로 만든 창(`figure` + `uicontrol`)입니다. 그래서 MATLAB 버전과 관계없이 열리고, Octave 에서도 같습니다. App Designer 파일(.mlapp)은 아닙니다.
-- **MATLAB 없는 PC 용 실행 파일**: MATLAB Compiler 가 있으면 `mcc -m fta_app.m -a fta_*.m -a private -a fta_defaults.json -a fta_contract.json` 로 만들 수 있습니다. 받는 PC 에는 무료 MATLAB Runtime 을 설치해야 합니다.
+- **MATLAB 없는 PC 용 실행 파일**: MATLAB Compiler 가 있으면 `mcc -m fta_app.m -a fta_*.m -a private -a fta_defaults.json -a fta_contract.json -a fta_runways.json` 로 만들 수 있습니다. 받는 PC 에는 무료 MATLAB Runtime 을 설치해야 합니다.
 
 ## 0-1. HTML 에서 파일 없이 바로 받기
 
@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 127 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 133 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -141,6 +141,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d), v0.39 중량 = 기준중량 + 연료 좌·중앙·우 + 제빙액)을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |
 | `[same, R] = fta_usar2('examples/usar2_case.json', 'examples/usar2_grid.csv')` | v0.60 **v0.52 판정 독립 확인**: 이륙 포기(U1490(e) · U1492: 시작 · 결심 · 정지 · 가속-정지 거리 · 감속도) · 복행(U1490(f) · USAR 77: 최저 높이 · 상승 구배) · 착륙 퍼포이징 · 지상 루프(USAR 75(c))를 공통 시간축에서 **따로 다시 계산해 HTML 결과와 비교**. `R = fta_usar2(G, cfg, landing)` 은 계산만. 활주로는 HTML 설정에 입력한 양 끝 위경도(`cfg.runways`)로 — 남은 활주로 · 최대 중심선 편차 · 복행 최저점 시단 거리 · 편차 · 착륙 활주로 방위 차까지 다시 계산 |
 | `S = fta_speeds(D, 'to', 1)` | v0.60 이착륙 속도: VR(피치가 활주 자세 + `vrPitch`° 를 넘는 점, HTML 과 같은 규칙) · VLOF · V15m · 가속도 / 착륙 접지 속도 · 감속도. `fta_recompute` · 그래프가 씀 |
+| `[R, T] = fta_runways(D)` | v0.63 **활주로 — HTML 과 연동**: HTML 활주로 칸의 값(측량값으로 고친 값 포함)은 분석 기록 설정에 같이 와서 `fta_receive` · `fta_read` · `fta_profile` 결과(또는 기록 · 프로필 파일 이름)로 꺼냄. `T` = 내장 활주로와 양 끝 · 길이 · 방위 차이. `R = fta_runways()` = **내장 논산 · 포천** (포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L, HTML '논산 · 포천 활주로 넣기' 와 같은 값 — `fta_runways.json` 은 HTML core.js 에서 `node scripts/matlab-defaults.js` 로 만듦, 공개 자료 약 ±10 m). `D = fta_runways(D, 'add')` = 기록에 없는 내장 활주로만 더함. 출력 없이 부르면 표. 창(`fta_app`) 위 막대에도 받은 활주로 이름 |
 | `R = fta_verdict_table(D, 'ld', 1)` | v0.60 이착륙 하나의 성능 · 판정 표(창 [이착륙] 탭과 같음)를 창 없이 n×3 셀로 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
 
@@ -190,6 +191,7 @@ matlab/
   fta_demo.m              빠른 시작
   fta_defaults.json       설정 기본값 (HTML cfg.js 에서 만듦: node scripts/matlab-defaults.js) — 기록에 없는 설정은 여기서
   fta_contract.json       MATLAB 이 이름으로 읽는 기록 필드 · 판정 항목 목록 (HTML 시험이 확인)
+  fta_runways.json        내장 활주로 논산 · 포천 (HTML core.js RWY_PRESET 에서 만듦: node scripts/matlab-defaults.js)
   private/                fta_*.m 끼리 같이 쓰는 도움 함수 (cfgv 설정 값 · fnum · fstr · iff · 판정 종합 등)
   examples/
     sample_record.json    HTML 내장 샘플을 분석한 기록 (시험 정보·합격 기준 넣음)
@@ -207,7 +209,7 @@ matlab/
 
 ## 6. 검증 상태
 
-- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 127/127 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
+- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 133/133 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
 - **파일 없이 보내기**는 실제 브라우저(Chromium, `file://` 로 연 HTML)에서 Octave 창(`fta_app` 'HTML 에서 받기')으로 보내 목록·재계산 비교까지 확인했습니다(`tests/link_e2e.js`, 6/6). MATLAB 본체의 Java 로도 같은 함수(`javaObject`·`javaMethod`)를 쓰지만 아직 실행해 보지 않았습니다. 회사 PC 에서 한 번 해 보시고 안 되면 알려 주세요. 안 될 때는 클립보드(방법 2)를 쓰시면 됩니다.
 - **MATLAB 본체**: 사용자 PC 의 MATLAB 에서 `fta_selftest` 가 정상 동작함을 확인했습니다(2026-12-07). 그 과정에서 새 MATLAB 이 단추·표가 있는 창의 `print` 를 거부하는 문제를 찾아 `fta_app` 창 그림 저장을 `exportapp` 로 바꿨습니다. 다른 버전에서 실패 항목이 나오면 그 줄을 알려 주세요.
 - MATLAB 과 Octave 가 다른 곳은 코드에서 나눠 처리합니다: 표(table) 반환, 글자 인코딩(BOM), 숨긴 그림 저장, 한글 글자 수(Octave 는 바이트 단위).

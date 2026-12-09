@@ -252,6 +252,8 @@ setappdata(fig, 'C', C);
 ti = D.testInfo;
 s = sprintf('시험 %s  ·  %s  ·  %s  ·  %s  ·  목적: %s\n%s  ·  HTML v%s  ·  %s', fstr(ti, 'no'), fstr(ti, 'date'), fstr(ti, 'ac'), fstr(ti, 'site'), fstr(ti, 'purpose'), ...
   shortName(D.file), D.appVersion, iff(isempty(D.grid), '공통 시간축 CSV 없음 (표만 보임)', sprintf('공통 시간축 %d Hz · %d 행', D.grid.hz, D.grid.N)));
+Rw = fta_runways(D);                                % v0.63: HTML 활주로 설정 (기록과 같이 옴)
+if isempty(Rw), s = sprintf('%s\n활주로: 없음 (HTML 설정 > 활주로)', s); else, s = sprintf('%s\n활주로 (HTML 설정): %s', s, strjoin({Rw.label}, ' · ')); end
 set(U.info, 'String', s);
 
 % 왼쪽 목록: 시각 순

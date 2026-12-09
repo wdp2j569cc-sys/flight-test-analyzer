@@ -143,6 +143,8 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
   const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_defaults.json'), 'utf8')), D = JSON.parse(JSON.stringify(X.DEF_CFG));
   const diff = [...new Set([...Object.keys(M), ...Object.keys(D)])].filter(k => JSON.stringify(M[k]) !== JSON.stringify(D[k]));
   is('matlab/fta_defaults.json = cfg.js DEF_CFG (다른 키 없음)', diff, []);
+  const MR = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_runways.json'), 'utf8')).runways;
+  is('matlab/fta_runways.json = core.js RWY_PRESET (논산 · 포천, 다르면 node scripts/matlab-defaults.js)', JSON.stringify(MR), JSON.stringify(X.RWY_PRESET));
   // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
   const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['modea.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);
