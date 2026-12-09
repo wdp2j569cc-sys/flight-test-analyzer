@@ -553,7 +553,7 @@ function stackPlot(div, series, opt = {}) {
   }
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
-  topDummy(data, div._sp);
+  topDummy(data, div._sp); bandLegend(data, div._sp);
   const cdeco = cursorDeco(div._cur);
   layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
@@ -576,7 +576,7 @@ function stackPlot(div, series, opt = {}) {
       const sp = div._sp; if (!sp) return;
       if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
       const { data, reduced } = spTraces(sp.series, r, sp.opt.modeColor);
-      topDummy(data, sp);
+      topDummy(data, sp); bandLegend(data, sp);
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       sp.busy = true; sp.drawn = r;
@@ -625,6 +625,12 @@ function alignNice(axes) {
 function topDummy(data, sp) {
   if (!sp.opt.xTop || sp.opt.xTop === 'none') return;
   data.push({ type: 'scatter', mode: 'markers', x: [tx(sp.tAll[0]), tx(sp.tAll[1])], y: [null, null], xaxis: 'x2', yaxis: sp.topY, hoverinfo: 'skip', showlegend: false, marker: { opacity: 0 } });
+}
+/* 체계모드 배경색 범례 (v0.63, 사용자 요청): 모드마다 보이지 않는 점 하나 = 범례 칸 (색 상자 + 이름) */
+function bandLegend(data, sp) {
+  const M = sp.opt.sysBands && sp.opt.legend ? sysModeStats() : null; if (!M) return;
+  M.values.forEach((v, k) => data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], yaxis: sp.topY, hoverinfo: 'skip', name: `체계모드 ${sysModeName(v)}`, legendrank: 2000 + k,
+    marker: { symbol: 'square', size: 13, color: sysColor(v), opacity: 0.45, line: { color: sysColor(v), width: 1 } } }));
 }
 /* 선택 구간 통계 (시험점 정상상태 평균 등): 그려진 신호마다 원본 샘플로 */
 function renderTsStats(series, r) {

@@ -276,7 +276,9 @@ close(app.fig);
 % --- v0.50: 이착륙 그림 구간 (EOR ± 216 m) · 높이 RALT · AGL · 바람 m/s · ÷10 선 · 제한 빨간 선 (HTML 과 같음)
 fv = figure('Visible', vis);
 Is = fta_draw_graph(fv, D, 'side', 'to', 1);
-same('v0.50 이륙 그림 구간: 이륙시작 → 반대쪽 EOR + 216 m', [Is.range.from ' → ' Is.range.to], '이륙시작 → 반대쪽 EOR + 216 m');
+same('v0.63 이륙 그림 구간: 자동이륙 시작 → 반대쪽 EOR + 216 m', [Is.range.from ' → ' Is.range.to], '자동이륙 시작 → 반대쪽 EOR + 216 m');
+mm = fta_si(D.grid, 'mode'); ato = cfgv(D.cfg, 'atoMode', NaN);
+check('v0.63 이륙 그림 시작 = 자동이륙 방식이 처음 켜진 점 (앞 점은 다른 방식)', double(mm(Is.range.i0) == ato && mm(Is.range.i0 - 1) ~= ato), 1, 0);
 check('v0.50 이륙 끝 = 활주로 길이 + 216 m 를 처음 넘는 점', double(Is.range.x1 >= Is.len + 216 && Is.range.x1 < Is.len + 216 + 5), 1, 0);
 check('v0.50 AGL 기준 고도: 자료 추정 ≈ 175 m (HTML 174.91)', Is.agl.elev, 174.91, 0.05);
 Da = D; Da.takeoffs(1).agl = struct('elev', 170.5, 'src', '활주로 설정'); Aa = fta_agl(Da, 'to', 1);

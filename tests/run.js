@@ -2233,7 +2233,7 @@ function checkCore(r, opt = {}) {
       showTab('evt'); $('#evtSel').value = 'to:0'; renderEvt(); await sleep(700);
       const P = $('#evtProf')._prof, D = $('#evtProf').data, F = evtFrame(e, 0, g.N - 1);
       const ag = D.find(t => /^AGL/.test(t.name));
-      o.to = [P.aName, P.bName, P.a === e.pts.r_brake.i, F.pos(P.b).along >= F.len + 216, F.pos(P.b - 1).along < F.len + 216, D.filter(t => t.yaxis === 'y2').map(t => t.name.split(' ')[0]).join('|'), /170\.5/.test(ag.name)];
+      o.to = [P.aName, P.bName, P.a === (atoSeg(e) || { a: e.pts.r_brake.i }).a, F.pos(P.b).along >= F.len + 216, F.pos(P.b - 1).along < F.len + 216, D.filter(t => t.yaxis === 'y2').map(t => t.name.split(' ')[0]).join('|'), /170\.5/.test(ag.name)];
       // AGL 값 = WGS84 − 170.5
       o.aglVal = Math.abs(ag.y[0] - (V.alt_wgs[P.a] - 170.5)) < 1e-6;
       // 이륙 정보
@@ -2260,7 +2260,7 @@ function checkCore(r, opt = {}) {
       return o; });
     is('ICD 분해능 자동 조회: 기본 끔 · 불러오기 단추 숨김', r.icdDef, [false, true]);
     is('AGL 기준: 비우면 자료 추정(약 175 m) · 활주로 설정 170.5 입력하면 그 값', r.agl, ['자료 추정 (지상 활주 WGS84 − RALT)', true, 170.5, '활주로 설정', 170.5]);
-    is('이륙 경로: 이륙대기(브레이크 해제) → 반대쪽 EOR + 216 m 처음 넘는 점 · 높이 칸 RALT · AGL · 이름에 중앙 고도', r.to, ['이륙대기', '반대쪽 EOR + 216 m', true, true, true, 'RALT|AGL', true]);
+    is('이륙 경로: 자동이륙 시작 (v0.63, 예전 이륙대기) → 반대쪽 EOR + 216 m 처음 넘는 점 · 높이 칸 RALT · AGL · 이름에 중앙 고도', r.to, ['자동이륙 시작', '반대쪽 EOR + 216 m', true, true, true, 'RALT|AGL', true]);
     is('AGL = WGS84 고도 − 활주로 중앙 170.5 m', r.aglVal, true);
     is('이륙 정보: 대기점 · 주륜 좌·우 모두 떨어진 시각 · GS 적분 거리 · RALT 15 m 첫 점 · 대기점 ↔ EOR 거리 · 화면 표시', r.info, ['브레이크 해제', true, true, true, true, true, true]);
     is('분석 기록: 이륙 정보 · AGL 기준', r.rec, [true, true, true, 170.5, '활주로 설정']);
@@ -2481,6 +2481,46 @@ function checkCore(r, opt = {}) {
     is('좌표 열 없는 파일 → 오류 알림 · 목록 그대로', r.bad, ['err', 3]);
     is('내장 활주로 단추: 논산 · 포천 3개 더함 → 다시 누르면 바꿈 (개수 그대로) · 저장', r.pre, [6, ['포천 G-217 04/22', '논산 G-536 11L/29R', '논산 G-536 11R/29L'], true, 6, true, 6]);
     is('내보내기 CSV: 파일 이름 · 머리줄 · 다시 읽으면 3개', r.exp, ['runways.csv', true, 3]);
+    is('JS 오류 없음', pe, []); await pg.close();
+  }
+
+  cur = '72 v0.63: 이착륙 평면 경로 = 활주로 · 자동이륙 방식 구간만 · 착륙 목표 상자 · 개요 체계모드 범례';
+  {
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
+    const r = await pg.evaluate(async () => {
+      (localStorage.clear(), VAULT._testClear()); const o = {}, smp = makeSample(), L = smp.fcc.split('\n'), n = L.length;
+      const fcc = L.map((x, k) => k === 0 ? x + ',SYS_MODE' : x ? x + ',' + (k < n * 0.3 ? 1 : k < n * 0.8 ? 3 : 4) : x).join('\n');
+      S.files = []; resetMapping(); await addFile('fcc.csv', new Blob([fcc])); await addFile('gps.csv', new Blob([smp.gps]));
+      S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
+      Object.assign(S.cfg, { runways: [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21' }], atoMode: '2', gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 });
+      cfgToUI(); filesChanged(); await runAnalysis();
+      const lay = () => $('#evtProf').layout, dat = () => $('#evtProf').data;
+      showTab('evt'); $('#evtSel').value = 'to:0'; renderEvt(); await new Promise(res => setTimeout(res, 300));
+      const e = S.ev.TO[0], A = atoSeg(e), M = S.grid.v.mode, PR = $('#evtProf')._prof;
+      o.ato = [!!A, M[A.a] === 2, M[A.a - 1] !== 2, PR.a === A.a, PR.aName, PR.bName];
+      const plan = dat().filter(t => t.yaxis === 'y' && t.mode === 'lines');
+      o.plan = [plan.map(t => t.name), plan.every(t => t.x.filter(v => v !== null).length > 0)];
+      const rect = lay().shapes.find(sh => sh.type === 'rect' && sh.yref === 'y');
+      o.rwy = [!!rect, Math.round(rect.x1 - rect.x0), lay().annotations.filter(a => a.yref === 'y').map(a => a.text), dat().some(t => /^활주로 샘플 03\/21 \(2400 × 45 m\)$/.test(t.name))];
+      const keep = [e.rwy, e._dispRwy]; e.rwy = null; delete e._dispRwy; renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300));
+      o.disp = [lay().shapes.some(sh => sh.type === 'rect' && sh.yref === 'y'), /그림용/.test(lay().annotations.find(a => /평면 경로/.test(a.text)).text)];
+      S.cfg.runways = []; const ra = S.cfg.rwyAuto; S.cfg.rwyAuto = false; delete e._dispRwy; renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300)); o.none = /활주로 없음/.test(lay().annotations.find(a => /평면 경로/.test(a.text)).text);
+      [e.rwy, e._dispRwy] = keep; S.cfg.rwyAuto = ra; S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21' }];
+      $('#evtSel').value = 'ld:0'; renderEvt(); await new Promise(res => setTimeout(res, 300));
+      const gl = dat().find(t => /^활공각/.test(t.name)) || null, box = lay().shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 150);
+      o.ld = [gl, !!box && [box.x1, box.y0, box.y1], lay().xaxis.range[1] >= 2400];
+      showTab('ov'); await new Promise(res => setTimeout(res, 300));
+      const sl = $('#ovAlt').data.filter(t => /^체계모드 /.test(t.name)), SM = sysModeStats();
+      o.ov = [sl.map(t => t.name), sl.map(t => t.marker.color).join() === SM.values.map(sysColor).join(), $('#ovAlt').layout.showlegend];
+      return o;
+    });
+    is('이륙 그림 구간: 자동이륙 방식(2)이 처음 켜진 점부터 (활주이동 1 은 뺌) → 반대쪽 EOR + 216 m', r.ato, [true, true, true, true, '자동이륙 시작', '반대쪽 EOR + 216 m']);
+    is('이륙 평면 경로 = 자동이륙 방식 선만', r.plan, [['방식 2'], true]);
+    is('평면 경로에 활주로 (2400 m) · 양 끝 번호 03 · 21 · 범례 칸', r.rwy, [true, 2400, ['<b>03</b>', '<b>21</b>'], true]);
+    is('판정 활주로가 없어도 가까운 활주로를 그림용으로 그림 · 제목에 표시', r.disp, [true, true]);
+    is('활주로가 하나도 없으면 제목에 "활주로 없음"', r.none, true);
+    is('착륙: 활공각 선은 그대로 없음 (v0.50 사용자 결정) · 목표 상자 150~450 m ±10 m · 활주로 끝까지 보임', r.ld, [null, [450, -10, 10], true]);
+    is('개요 고도 · 속도: 체계모드 범례 3칸 · 배경색과 같은 색', r.ov, [['체계모드 지상', '체계모드 임무', '체계모드 착륙'], true, true]);
     is('JS 오류 없음', pe, []); await pg.close();
   }
 

@@ -241,9 +241,20 @@ function renderXY3d(xk, zk, colorBy, mode, r) {
 /* 이착륙 경로 (v0.26): 진행 방향이 왼쪽 → 오른쪽이 되도록 활주로(또는 활주 방향) 기준으로 돌려 그림.
  * 위 = 평면 경로 (가로 = 진행 거리, 세로 = 중심선 편차, + = 오른쪽), 아래 = 높이 (레이더 고도 · 고도 − 지면). 두 칸은 가로축을 같이 씀.
  * 가로 0 = 쓴 활주로의 시단 (활주로가 없으면 이륙은 이륙 시작, 착륙은 접지) */
+/* 그림용 활주로 (v0.63): 판정에 쓴 활주로, 없으면 그림에 그리는 활주로(등록 · 추정) 중 이륙(접지) 근처 위치에서 가까운 것 — 그림 · 표시에만 씀 */
+function evtRwy(e) {
+  if (e.rwy) return { G: e.rwy, dir: e.dir, disp: false };
+  if (e._dispRwy !== undefined) return e._dispRwy;
+  const g = S.grid, V = g.v, P = e.type === 'to' ? e.L : e.D, w = Math.round(10 / g.dt);
+  let G = null;
+  if (V.lat && V.lon) for (let k = 0; k <= w && !G; k++) for (const j of [P - k, P + k]) if (j >= 0 && j < g.N && isFinite(V.lat[j]) && isFinite(V.lon[j])) { G = pickRunwayIn(shownRunways(), V.lat[j], V.lon[j]); break; }
+  const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
+  return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, p, q), disp: true } : null);
+}
 function evtFrame(e, i0, i1) {
-  const g = S.grid, V = g.v, G = e.rwy;
-  if (G && V.lat && V.lon) return { pos: i => rwyPos(G, V.lat[i], V.lon[i], e.dir), x0: 0, len: G.len, name: `활주로 ${e.dir > 0 ? G.n1 : G.n2} 시단`, hdg: e.dir > 0 ? G.hdg : (G.hdg + 180) % 360 };
+  const g = S.grid, V = g.v, RW = evtRwy(e), G = RW && RW.G, dir = RW && RW.dir;
+  if (G && V.lat && V.lon) return { pos: i => rwyPos(G, V.lat[i], V.lon[i], dir), x0: 0, len: G.len, name: `활주로 ${dir > 0 ? G.n1 : G.n2} 시단`, hdg: dir > 0 ? G.hdg : (G.hdg + 180) % 360,
+    G, dir, disp: RW.disp, ends: dir > 0 ? [G.n1, G.n2] : [G.n2, G.n1] };
   if (V.lat && V.lon) {           // 활주로 없음: 활주 구간의 처음 → 끝 방향
     const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : Math.min(g.N - 1, e.D + Math.round(5 / g.dt))];
     const ok = i => isFinite(V.lat[i]) && isFinite(V.lon[i]);
@@ -294,11 +305,21 @@ function toInfo(e) {
   return { a, aName: rb ? '브레이크 해제' : '이륙시작', main: Object.assign(d(a, mi), { src: ws.length === 2 ? '좌 · 우 주륜 모두' : ws.length ? `${ws.length === 1 && e.wh.wow_l ? '좌' : '우'} 주륜만 있음` : '주륜 WOW 없음 → 모든 바퀴 이륙' }),
     r15: r15 >= 0 ? d(a, r15) : null, hold };
 }
+/* 자동이륙 방식 구간 (v0.63, 사용자 요청): 이륙(WOW) 순간 또는 그 앞에서 가장 가까운 자동이륙 방식 연속 구간 [a, b]. 방식 열·자동이륙 값이 없으면 null */
+function atoSeg(e) {
+  const g = S.grid, V = g.v, am = S.cfg.atoMode, ato = am === '' || am == null ? NaN : parseFloat(am);
+  if (!e || e.type !== 'to' || !V.mode || !isFinite(ato)) return null;
+  const is = i => Math.abs(V.mode[i] - ato) < 1e-9, lo = Math.max(0, Math.min(e.R, e.L) - Math.round(120 / g.dt));
+  let j = e.L; while (j >= lo && !is(j)) j--; if (j < lo) return null;
+  let a = j, b = j; while (a > 0 && is(a - 1)) a--; while (b < g.N - 1 && is(b + 1)) b++;
+  return { a, b, is };
+}
 function profRange(e, i0, i1, F, hOf) {
   const g = S.grid, lim = Math.round(300 / g.dt), lo = F.noPlan ? i0 : 0, hi = F.noPlan ? i1 : g.N - 1, cl = i => Math.min(hi, Math.max(lo, i));     // 위경도 좌표면 탭 시간 창 밖(정지 등)도 그림
-  const rwy = e.rwy && isFinite(F.len), al = i => F.pos(i).along;
+  const rwy = isFinite(F.len), al = i => F.pos(i).along;
   if (e.type === 'to') {
-    const rb = e.pts && e.pts.r_brake, a = rb && rb.i >= 0 ? rb.i : e.R, aName = rb ? '이륙대기' : '이륙시작';
+    const rb = e.pts && e.pts.r_brake, A = atoSeg(e);       // v0.63: 자동이륙 방식이 있으면 그 시작부터 (활주이동 구간은 그리지 않음)
+    const a = A ? A.a : rb && rb.i >= 0 ? rb.i : e.R, aName = A ? '자동이륙 시작' : rb ? '이륙대기' : '이륙시작';
     if (rwy) { const X = F.len + PROF_EOR; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = al(i); if (isFinite(x) && x >= X) return { a: cl(a), b: cl(i), aName, bName: `반대쪽 EOR + ${PROF_EOR} m` }; } }
     let b = -1; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { b = i; break; } }
     return { a: cl(a), b: cl(b >= 0 ? b : e.C > 0 ? e.C : e.L), aName, bName: b >= 0 ? `높이 ${PROF_H} m${rwy ? ' (EOR + 216 m 전에 자료 끝)' : ''}` : e.C > 0 ? '이륙완료' : '이륙' };
@@ -324,7 +345,8 @@ function renderSideProfile(e, i0, i1) {
   const idx = stepIdx(PR.a, PR.b, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
   const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const data = [], mk = [];
-  if (!F.noPlan) data.push(...groupTraces(idx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: 3, xaxis: 'x', yaxis: 'y' }));
+  const AT = e.type === 'to' ? atoSeg(e) : null, pIdx = AT ? idx.filter(i => i >= AT.a && i <= AT.b) : idx;      // v0.63: 이륙 평면 경로 = 자동이륙 방식 구간만
+  if (!F.noPlan) data.push(...groupTraces(pIdx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: 3, xaxis: 'x', yaxis: 'y' }));
   if (V.radalt) data.push({ type: 'scatter', mode: 'lines', name: 'RALT (레이더 고도)', x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
     xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[0], width: 2 } });
   if (AG) data.push({ type: 'scatter', mode: 'lines', name: `AGL (WGS84 − 활주로 중앙 ${f(AG.el.v, 1)} m)`, x: idx.map(xOf), y: idx.map(AG.f), text: idx.map(ptHover), hoverinfo: 'text',
@@ -332,14 +354,30 @@ function renderSideProfile(e, i0, i1) {
   else if (hk) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면 (WGS84 고도 없음)`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
     xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[7], width: 1.6, dash: 'dash' } });
   const xs = idx.map(xOf).filter(isFinite); if (!xs.length) { note(div, '위치 값이 없습니다.'); return; }
-  const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  const shapes = [];
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const shapes = [], rAnn = [];
   if (isFinite(F.len)) {
     const w = Math.max(+c.rwyWidth || 45, 1);
-    if (!F.noPlan) shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: 'rgba(128,134,139,0.28)', line: { color: '#8e8e93', width: 1 } },
-      { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: '#fff', width: 1, dash: 'dash' } });
+    if (!F.noPlan) {           // v0.63: 활주로 전체가 보이게 (착륙은 정지 뒤 남은 활주로까지) · 양 끝 번호 · 범례
+      x0 = Math.min(x0, 0); x1 = Math.max(x1, F.len);
+      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: 1.2 } },
+        { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: isDark() ? '#e5e5ea' : '#fff', width: 1.5, dash: 'dash' } });
+      F.ends.forEach((n, k) => n && rAnn.push({ xref: 'x', yref: 'y', x: k ? F.len : 0, y: 0, xanchor: k ? 'right' : 'left', yanchor: 'middle', xshift: k ? -4 : 4, showarrow: false,
+        text: `<b>${esc(n)}</b>`, font: { size: 11, color: FG() }, bgcolor: isDark() ? 'rgba(28,28,30,0.75)' : 'rgba(255,255,255,0.8)' }));
+      data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `활주로 ${F.G.label} (${f(F.len, 0)} × ${f(w, 0)} m)${F.disp ? ' · 그림용' : ''}`,
+        marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: 1 } } });
+    }
     for (const xe of [0, F.len]) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
   }
+  if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
+    const aim = +c.gsAim || 0, bl = +c.tdBoxAlong || 0, bc = +c.tdBoxCross || 0;
+    if (aim > 0 && bl > 0 && bc > 0) {
+      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: 1, dash: 'dash' } });
+      data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `접지 목표 상자 (${aim} ± ${bl} m, ± ${bc} m)`,
+        marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: 1 } } });
+    }
+  }
+  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음 — ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '1번 탭에서 활주로를 넣으세요'}</span>`;
   const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
     : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
@@ -349,14 +387,14 @@ function renderSideProfile(e, i0, i1) {
     if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
   }
   data.push(...mk);
-  const cr = idx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = Math.max(30, (+c.rwyWidth || 45) * 0.8, cr.length ? Math.max(...cr) * 1.15 : 0);
+  const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = Math.max(30, (+c.rwyWidth || 45) * 0.8, cr.length ? Math.max(...cr) * 1.15 : 0);
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
     xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
     yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [-cm, cm], fixedrange: true, title: { text: '중심선 편차 (m, + 오른쪽)' }, zeroline: false, visible: !F.noPlan },
     yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '높이 (m)' } },
     annotations: [
-      ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b> (${e.type === 'to' ? '이륙' : '착륙'} #${e.k}, 색 = 조종방식${isFinite(F.hdg) ? `, 진행 방위 ${f(F.hdg, 0)}°` : ''})`, font: { size: 12 } }]),
+      ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b> (${e.type === 'to' ? '이륙' : '착륙'} #${e.k}, 색 = 조종방식${AT ? ', 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? `, 진행 방위 ${f(F.hdg, 0)}°` : ''})${rwyTxt}`, font: { size: 12 } }, ...rAnn]),
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}`, font: { size: 12 } }] };
   drawPlot(div, data, lay);
 }

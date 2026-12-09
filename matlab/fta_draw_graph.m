@@ -107,7 +107,8 @@ end
 
 % =============================================================================
 % 측면 프로필 (HTML renderSideProfile 과 같은 정의, v0.50)
-%   구간  이륙: 이륙대기(브레이크 해제, 없으면 이륙시작) → 반대쪽 활주로 끝(EOR) + 216 m
+%   구간  이륙: 자동이륙 방식 시작 (v0.63; 방식 열·자동이륙 값이 없으면 이륙대기 = 브레이크 해제, 없으면 이륙시작) → 반대쪽 활주로 끝(EOR) + 216 m
+%         이륙 평면 경로는 자동이륙 방식 구간만 (활주이동 등은 그리지 않음)
 %         착륙: 진입 쪽 EOR − 216 m → 완전 정지 (없으면 착륙활주 끝)
 %         활주로가 없거나 그 지점을 못 찾으면 높이 15 m 로 대신
 %   높이  RALT (레이더 고도) 와 AGL (WGS84 고도 − 활주로 중앙점 WGS84 고도, fta_agl) 만
@@ -134,10 +135,16 @@ if isfinite(F.len)
   patch([0 F.len F.len 0], [-w -w w w] / 2, [0.78 0.79 0.8], 'Parent', a, 'EdgeColor', [0.5 0.52 0.55]);
   plot(a, [0 F.len], [0 0], 'w--');
 end
+if strcmp(type, 'ld') && isfinite(F.len)          % v0.63: 접지 목표 상자 (조준점 ± tdBoxAlong, ± tdBoxCross)
+  aim = cfgv(c, 'gsAim'); bl = cfgv(c, 'tdBoxAlong'); bc = cfgv(c, 'tdBoxCross');
+  if aim > 0 && bl > 0 && bc > 0, patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.2 0.78 0.35], 'FaceAlpha', 0.15, 'EdgeColor', [0.2 0.78 0.35], 'LineStyle', '--', 'Parent', a); end
+end
 if ~F.noPlan
-  plot(a, x, F.cross(idx), 'LineWidth', 2.5, 'Color', [0.1 0.45 0.91]);
+  pIdx = idx; AT = atoSeg(D, e, type);
+  if ~isempty(AT), pIdx = idx(idx >= AT(1) & idx <= AT(2)); end
+  plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.5, 'Color', [0.1 0.45 0.91]);
   ptMarks(a, e, type, F, [], i0, i1);
-  cr = abs(F.cross(idx)); cm = max([30, w * 0.8, max(cr(isfinite(cr))) * 1.15]);
+  cr = abs(F.cross(pIdx)); cm = max([30, w * 0.8, max([0; cr(isfinite(cr))]) * 1.15]);
   ylim(a, [-cm cm]);
 end
 ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
@@ -186,6 +193,7 @@ if strcmp(type, 'to')
     [~, a] = min(abs(G.t - e.takeoffInfo.t0));
     if isfield(e.takeoffInfo, 'from') && strcmp(e.takeoffInfo.from, '브레이크 해제'), aName = '이륙대기'; end
   end
+  AT = atoSeg(D, e, type); if ~isempty(AT), a = AT(1); aName = '자동이륙 시작'; end
   L = e.liftoff.i;
   if rwy
     for i = L:min(N, L + lim), if isfinite(F.along(i)) && F.along(i) >= F.len + EOR, b = i; bName = sprintf('반대쪽 EOR + %d m', EOR); return; end, end
@@ -212,6 +220,20 @@ if isfinite(a), aName = sprintf('높이 %d m (EOR − 216 m 지점 못 찾음)',
 elseif isfinite(e.gate.i), a = e.gate.i; aName = '접근 기준높이';
 else, a = Td; aName = '접지';
 end
+end
+
+function s = atoSeg(D, e, type)
+% HTML atoSeg 와 같음 (v0.63): 이륙(WOW) 순간 또는 그 앞 120 s 안에서 가장 가까운 자동이륙 방식 연속 구간 [a b]. 없으면 []
+s = []; G = D.grid;
+if ~strcmp(type, 'to') || ~isfield(G.v, 'mode'), return; end
+ato = cfgv(D.cfg, 'atoMode', NaN); if ~isfinite(ato), return; end
+m = fta_si(G, 'mode'); is = abs(m(:) - ato) < 1e-9; L = e.liftoff.i;
+lo = max(1, min(e.rollStart.i, L) - round(120 / G.dt));
+j = L; while j >= lo && ~is(j), j = j - 1; end
+if j < lo, return; end
+a = j; b = j; while a > 1 && is(a - 1), a = a - 1; end
+while b < G.N && is(b + 1), b = b + 1; end
+s = [a b];
 end
 
 function ptMarks(a, e, type, F, h, i0, i1)
