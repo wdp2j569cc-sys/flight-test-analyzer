@@ -232,7 +232,7 @@ function renderVb() {
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t || !t.dataset) return;
-  if (t.dataset.vb2 !== undefined) { S.val2 = S.val2 || {}; if (t.value) S.val2[t.dataset.vb2] = t.value; else delete S.val2[t.dataset.vb2]; if (typeof readMapping === 'function' && S.files.length) readMapping(); renderVb(); return; }
+  if (t.dataset.vb2 !== undefined) { S.val2 = S.val2 || {}; if (t.value) S.val2[t.dataset.vb2] = t.value; else delete S.val2[t.dataset.vb2]; if (S.files.length) saveMapping(); renderVb(); return; }
   if (t.dataset.vbok !== undefined) { setVbOk(t.dataset.vbok, t.value); return; }
-  if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; if (typeof readMapping === 'function') readMapping(); renderVb(); }
+  if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; saveMapping(); renderVb(); }
 });

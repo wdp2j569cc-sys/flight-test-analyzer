@@ -2,20 +2,7 @@
 /* 열 지정 화면 · 기체 프로필 · 자료 품질 점검 (v0.58, app.js 에서 떼어 냄 — index.html 에서 app.js 다음, 이 순서대로 읽음) */
 /* ---------- 매핑 UI (여러 파일) ----------
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음 */
-/* 열 구성이 같은 파일(시간대별로 나뉜 기록 등)은 한 묶음으로 보고 시간 순으로 이어 붙임 */
-const gkey = F => F.headers.join('\u0001');
-function members(F) { return S.cfg.concatSame ? S.files.filter(G => gkey(G) === gkey(F)) : [F]; }
-const isRep = F => members(F)[0] === F;
-function groupName(F) { const m = members(F); return m.length > 1 ? `${m[0].name} 외 ${m.length - 1}개(이어 붙임)` : F.name; }
-const ref = (fi, h) => `${fi}::${h}`;
-function unref(r) {
-  if (!r) return null;
-  const k = r.indexOf('::'), F = S.files[+r.slice(0, k)], h = r.slice(k + 2);
-  if (!F) return null;
-  const ci = F.headers.indexOf(h);
-  return ci < 0 ? null : { F, fi: +r.slice(0, k), h, ci };
-}
-function findRef(h) { const fi = S.files.findIndex(F => isRep(F) && F.headers.includes(h)); return fi < 0 ? '' : ref(fi, h); }
+/* 열 참조 · 묶음 · 저장(ref · unref · isRep · groupName · saveMapping)은 mapstate.js (v0.68, 검토 K) */
 function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
   const multi = S.files.filter(isRep).length > 1;
   return `<option value="">${noneLabel}</option>` + S.files.map((F, fi) => {
@@ -178,19 +165,7 @@ function readMapping() {
   for (const s of $$('[data-unit]')) S.umap[s.dataset.unit] = s.value;
   for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
   for (const s of $$('[data-foff]')) { const F = S.files[+s.dataset.foff], v = parseFloat(s.value) || 0; if (v !== F.toff) F.toffMem = false; F.toff = v; }
-  const name = r => unref(r)?.h || '';
-  const prev = loadLS('fta.mapping', {});
-  saveLS('fta.mapping', {
-    map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
-    tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
-    units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
-    res: typeof resTab === 'function' ? cleanRes(resTab()) : prev.res,          // 열 분해능 (icd.js) — 빠뜨리면 다시 열 때 사라짐
-    extras: S.extras.map(name),
-    map2: Object.fromEntries(Object.entries(S.red2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
-    mapv: Object.fromEntries(Object.entries(S.val2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
-    ftime: [...new Set([...S.files.map(F => F.tcol).filter(Boolean), ...(prev.ftime || [])])].slice(0, 20),
-    foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
-  });
+  saveMapping();
 }
 function cfgToUI() {
   for (const el of $$('[data-cfg]')) {

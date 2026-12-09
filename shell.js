@@ -274,7 +274,17 @@ function drawTimeline() {
   for (const e of S.ev.TO) tri(tlX(e.pts.L.t, W), true, EVC().L);
   for (const e of S.ev.LD) tri(tlX(e.pts.D.t, W), false, EVC().D);
   c.font = '10px -apple-system, sans-serif';
-  for (const m of S.marks) { const x = tlX(m.t, W); c.strokeStyle = '#5e5ce6'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 56); c.stroke(); c.fillStyle = '#5e5ce6'; c.fillRect(x, 0, Math.min(90, c.measureText(m.name).width + 6), 12); c.fillStyle = '#fff'; c.fillText(m.name, x + 3, 9); }
+  for (const m of S.marks) { const x = tlX(m.t, W);
+    c.strokeStyle = '#5e5ce6';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(x, 0);
+    c.lineTo(x, 56);
+    c.stroke();
+    c.fillStyle = '#5e5ce6';
+    c.fillRect(x, 0, Math.min(90, c.measureText(m.name).width + 6), 12);
+    c.fillStyle = '#fff';
+    c.fillText(m.name, x + 3, 9); }
   // 선택 구간 (밖은 어둡게)
   const r = tl.drag ? [tl.drag.t0, tl.drag.t1] : S.view;
   if (r) {

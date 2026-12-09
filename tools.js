@@ -87,7 +87,13 @@ function fxEval(node, ctx) {
           for (let i = 0; i < Math.min(N, h); i++) if (isFinite(x[i])) { s += x[i]; c++; }
           for (let i = 0; i < N; i++) { const add = i + h, rem = i - h - 1; if (add < N && isFinite(x[add])) { s += x[add]; c++; } if (rem >= 0 && isFinite(x[rem])) { s -= x[rem]; c--; } o[i] = c ? s / c : NaN; } return o; }
         if (f === 'lag') { const x = vec(A[0]), k = Math.round((+A[1] || 0) / ctx.dt), o = new Float64Array(N); for (let i = 0; i < N; i++) { const j = i - k; o[i] = j >= 0 && j < N ? x[j] : NaN; } return o; }
-        if (f === 'unwrap') { const x = vec(A[0]), o = new Float64Array(N); let off = 0, prev = NaN; for (let i = 0; i < N; i++) { const v = x[i]; if (isFinite(v) && isFinite(prev)) { const d = v - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; } if (isFinite(v)) prev = v; o[i] = v + off; } return o; }
+        if (f === 'unwrap') { const x = vec(A[0]), o = new Float64Array(N);
+          let off = 0, prev = NaN;
+          for (let i = 0; i < N; i++) { const v = x[i];
+          if (isFinite(v) && isFinite(prev)) { const d = v - prev;
+          if (d > 180) off -= 360;
+          else if (d < -180) off += 360; } if (isFinite(v)) prev = v;
+          o[i] = v + off; } return o; }
         const fn = Object.hasOwn(FX_EL, f) ? FX_EL[f] : null; if (!fn) throw new Error(`함수 "${n.f}" 는 없습니다`);
         return mapN(A, fn);
       }
@@ -215,7 +221,14 @@ function trackingAnalysis(P) {
   const err = new Float64Array(N);
   for (let i = 0; i < N; i++) { let e = Y[i] - C[i]; if (P.wrap) e = ((e + 180) % 360 + 360) % 360 - 180; err[i] = e; }
   const use = i => isFinite(err[i]) && !(P.air && S.ev && ground.has(S.ev.ph[i])) && (P.mode === '' || P.mode === undefined || !V.mode || V.mode[i] === +P.mode);
-  const stat = (a, b) => { let n = 0, s = 0, s2 = 0, mx = 0, inb = 0; for (let i = a; i <= b; i++) { if (!use(i)) continue; const e = err[i]; n++; s += e; s2 += e * e; if (Math.abs(e) > Math.abs(mx)) mx = e; if (Math.abs(e) <= band) inb++; } return { n, t: n * g.dt, mean: n ? s / n : NaN, rms: n ? Math.sqrt(s2 / n) : NaN, max: mx, inBand: n ? inb / n * 100 : NaN }; };
+  const stat = (a, b) => { let n = 0, s = 0, s2 = 0, mx = 0, inb = 0;
+    for (let i = a; i <= b; i++) { if (!use(i)) continue;
+    const e = err[i];
+    n++;
+    s += e;
+    s2 += e * e;
+    if (Math.abs(e) > Math.abs(mx)) mx = e;
+    if (Math.abs(e) <= band) inb++; } return { n, t: n * g.dt, mean: n ? s / n : NaN, rms: n ? Math.sqrt(s2 / n) : NaN, max: mx, inBand: n ? inb / n * 100 : NaN }; };
   const all = stat(0, N - 1);
   const byMode = S.modes ? S.modes.values.map(v => { const segs = S.modes.segs.filter(s => s.val === v); let agg = { n: 0, s: 0, s2: 0, mx: 0, inb: 0 };
     for (const sg of segs) for (let i = sg.s; i <= sg.e; i++) { if (!use(i)) continue; const e = err[i]; agg.n++; agg.s += e; agg.s2 += e * e; if (Math.abs(e) > Math.abs(agg.mx)) agg.mx = e; if (Math.abs(e) <= band) agg.inb++; }

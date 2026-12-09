@@ -237,7 +237,12 @@ function figTidy(lay, data, w, h, px) {
       ax.title = Object.assign(typeof ax.title === 'object' ? ax.title : {}, { text: t.slice(0, i).trim() + '<br>' + t.slice(i).trim() });
       if (ax.side === 'right') M.r += Math.round(px * 1.3); else M.l += Math.round(px * 1.3); } }
   // 3) 비율 고정 지도
-  for (const k of yax) { const ax = lay[k]; if (ax.scaleanchor) { ax.constrain = 'range'; const xa = lay['xaxis' + ax.scaleanchor.slice(1)]; if (xa) { xa.constrain = 'range'; xa.domain = [0, 1]; xa.nticks = Math.max(3, Math.min(8, Math.floor((w - M.l - M.r) / (px * 7)))); } ax.domain = ax.domain || [0, 1]; } }
+  for (const k of yax) { const ax = lay[k];
+    if (ax.scaleanchor) { ax.constrain = 'range';
+    const xa = lay['xaxis' + ax.scaleanchor.slice(1)];
+    if (xa) { xa.constrain = 'range';
+    xa.domain = [0, 1];
+    xa.nticks = Math.max(3, Math.min(8, Math.floor((w - M.l - M.r) / (px * 7)))); } ax.domain = ax.domain || [0, 1]; } }
   // 2) 범례
   const items = data.filter(t => t.name && t.showlegend !== false && t.visible !== false && t.visible !== 'legendonly' && (t.showlegend || data.length > 1));
   if (lay.showlegend === false || !items.length) return;

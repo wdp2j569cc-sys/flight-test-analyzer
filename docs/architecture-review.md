@@ -250,3 +250,12 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **M7 완료**: `matlab/private/rwygeom.m` — MATLAB 활주로 규칙은 이 한 곳 (Python 2벌은 그대로).
 - **F3 완료**: 기록 `plotRange.runway` + `fta_frame(…, 'draw')`.
 - 남은 순서: F5 · F6 (작은 정리) → J → I → K → L.
+
+## 25. 진행 (v0.68.0)
+
+- **F5 · F6 완료**: `acWindOn` 기억 (`e._acw`), 그림용 활주로 기억은 활주로 목록 열쇠로.
+- **J 완료**: `tests/regress/NN.js` 70개 + 실행기 `tests/run.js` 162줄. 사례 사이 자료 (`night` 3→4 · `IDENT` 13→15 · `cryptic` · `wantMap` 15→16~18 · 28 · `toolFlight` · `toolMore` 21→22~26 · `rec1` 1→10)는 `T.shared` 와 `needs` 로 드러냄. 순서는 예전 그대로 (브라우저 저장소를 이어 쓰는 사례가 있어서).
+- **I 완료**: `verdict.js` (판정 계산) · `tab-verdict.js` (판정 화면) · `modea.js` (접지점 분산 · 자료 끊김). 계산 파일 → 화면 파일 호출 없음 (단위 시험 vm 에 document 없이 읽힘).
+- **K 완료**: `mapstate.js`. `redund.js` · `validity.js` 의 남은 화면 의존은 자기 화면 표에서 쓰는 `headerOptions` (화면 → 화면) 뿐.
+- **L 완료 (부분)**: 문장을 이은 긴 줄만 나눔. 남은 300자 넘는 줄은 HTML · XML 글자열 (나누면 결과 글이 바뀜) — 손으로 고칠 때 `+` 로 이어 쓰는 쪽으로 같이.
+- 이 검토의 개선안은 모두 끝. 다음 검토 때 다시 재기.

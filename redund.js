@@ -210,7 +210,7 @@ function renderRed() {
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t || !t.dataset) return;
-  if (t.dataset.red2 !== undefined) { S.red2 = S.red2 || {}; if (t.value) S.red2[t.dataset.red2] = t.value; else delete S.red2[t.dataset.red2]; if (typeof readMapping === 'function' && S.files.length) readMapping(); renderRed(); return; }
+  if (t.dataset.red2 !== undefined) { S.red2 = S.red2 || {}; if (t.value) S.red2[t.dataset.red2] = t.value; else delete S.red2[t.dataset.red2]; if (S.files.length) saveMapping(); renderRed(); return; }
   if (t.dataset.redmode !== undefined) { setRedRule(t.dataset.redmode, 'mode', t.value); renderRed(); return; }
   if (t.dataset.redsel !== undefined) { const u = unref(t.value); setRedRule(t.dataset.redsel, 'sel', u ? u.h : ''); renderRed(); return; }
   if (t.dataset.redsw !== undefined) { setRedRule(t.dataset.redsw, 'sw', t.value); }

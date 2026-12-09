@@ -59,15 +59,8 @@
   "modea.js|D.aim",
   "modea.js|D.bc",
   "modea.js|D.bl",
-  "modea.js|F",
   "modea.js|Object.entries(bySig)",
-  "modea.js|R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e) : -1, item, val:",
   "modea.js|head",
-  "modea.js|i",
-  "modea.js|info",
-  "modea.js|k",
-  "modea.js|nm",
-  "modea.js|rows",
   "modea.js|x.t0",
   "plot.js|Object.entries(PRES_SIZES)",
   "plot.js|Object.keys(S.sig)",
@@ -145,6 +138,13 @@
   "tab-ts.js|one",
   "tab-ts.js|s.label.toLowerCase().includes(q)",
   "tab-ts.js|v",
+  "tab-verdict.js|F",
+  "tab-verdict.js|head",
+  "tab-verdict.js|i",
+  "tab-verdict.js|info",
+  "tab-verdict.js|k",
+  "tab-verdict.js|nm",
+  "tab-verdict.js|rows",
   "tools.js|(() => { const st = segStats('f:' + fm.name, 0, S.grid.N - 1); return `<span class=\"hint\">${f(st.min, 3)} ~ ${",
   "tools.js|Object.keys(S.sig)",
   "tools.js|R.band",
@@ -183,6 +183,7 @@
   "validity.js|add",
   "validity.js|rows",
   "vault.js|html",
-  "vault.js|id"
+  "vault.js|id",
+  "verdict.js|R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e) : -1, item, val:"
  ]
 }

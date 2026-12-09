@@ -9,11 +9,15 @@ const EG_D2R = Math.PI / 180, EG_R2D = 180 / Math.PI;
 /* ---------- 이착륙 경로 좌표 (v0.26) ----------
  * 진행 방향이 왼쪽 → 오른쪽이 되도록 활주로(또는 활주 방향) 기준으로 돌림: along = 진행 거리, cross = 중심선 편차 (+ 오른쪽).
  * 가로 0 = 쓴 활주로의 시단 (활주로가 없으면 이륙은 이륙 시작, 착륙은 접지) */
-/* 그림용 활주로 (v0.63): 판정에 쓴 활주로, 없으면 그림 활주로(등록 · 추정) 중 이륙(접지) ±10 s 위치에서 가까운 것 — 그림 · 표시에만 씀 (e._dispRwy 에 기억) */
+/* 그림용 활주로 (v0.63): 판정에 쓴 활주로, 없으면 그림 활주로(등록 · 추정) 중 이륙(접지) ±10 s 위치에서 가까운 것 — 그림 · 표시에만 씀
+ * e._dispRwy 에 기억하되 활주로 목록(이름 · 두 끝)이 바뀌면 다시 고름 (v0.68, 검토 F6: 분석을 다시 돌리지 않고 활주로를 더하거나 지워도 맞게) */
+const rwsKey = rws => rws.map(G => `${G.label}@${G.la1},${G.lo1},${G.la2},${G.lo2},${G.width}`).join(';');
 function evtRwyOn(dat, e) {
   if (e.rwy) return { G: e.rwy, dir: e.dir, disp: false };
-  if (e._dispRwy !== undefined) return e._dispRwy;
-  const g = dat.grid, V = g.v, P = e.type === 'to' ? e.L : e.D, w = Math.round(10 / g.dt), rws = dat.rws || runwaysOf(dat.cfg);
+  const rws = dat.rws || runwaysOf(dat.cfg), key = rwsKey(rws);
+  if (e._dispRwy !== undefined && e._dispRwyKey === key) return e._dispRwy;
+  e._dispRwyKey = key;
+  const g = dat.grid, V = g.v, P = e.type === 'to' ? e.L : e.D, w = Math.round(10 / g.dt);
   let G = null;
   if (V.lat && V.lon) for (let k = 0; k <= w && !G; k++) for (const j of [P - k, P + k]) if (j >= 0 && j < g.N && isFinite(V.lat[j]) && isFinite(V.lon[j])) { G = pickRunwayIn(rws, V.lat[j], V.lon[j]); break; }
   const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
@@ -178,7 +182,16 @@ function cma(A, k) {                // 가운데 이동평균 (±k 표본, 빈 �
   for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) if (isFinite(A[j])) { s += A[j]; m++; } if (m * 2 >= w) out[i] = s / m; }
   return out;
 }
+/* v0.68 (검토 F5): 판정 · 기록 · 도구 · 그래프가 이착륙마다 4~5번 부르므로 e._acw 에 기억.
+ * 같은 공통 시간축 · 같은 바람 설정(gustSec · windH · windAdsH · toRef)일 때만 다시 씀 — 설정을 바꾸면 새로 계산 */
 function acWindOn(dat, e) {
+  const key = ['gustSec', 'windH', 'windAdsH', 'toRef'].map(k => dat.cfg[k]).join('|'), M = e._acw;
+  if (M && M.grid === dat.grid && M.key === key) return M.v;
+  const v = acWindCalc(dat, e);
+  Object.defineProperty(e, '_acw', { value: { grid: dat.grid, key, v }, configurable: true, writable: true, enumerable: false });
+  return v;
+}
+function acWindCalc(dat, e) {
   const g = dat.grid, AWin = acWinOn(dat, e), gs = Math.min(30, Math.max(1, +dat.cfg.gustSec || 3)), k = Math.max(1, Math.round(gs / g.dt / 2));
   const i0 = Math.max(0, AWin.a - k), i1 = Math.min(g.N - 1, AWin.b + k), WD = evtWindOn(dat, e, i0, i1);
   const stat = A => {

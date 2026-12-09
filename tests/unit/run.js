@@ -1,14 +1,12 @@
 'use strict';
 /* 단위 시험 (v0.54, v0.55 에 사건 찾기 · 자세 · 한계 초과 · 판정 숫자 추가, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
- * core.js · events.js · params.js · modea.js · limits.js · usar2.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
+ * core.js · events.js · params.js · modea.js · verdict.js · limits.js · usar2.js · evtgeom.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
  * 시험하는 함수가 S 나 화면을 건드리면 ReferenceError 로 바로 드러난다 (docs/architecture-review.md 안 B). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
-// modea.js 는 읽힐 때 화면 이벤트(document.addEventListener)를 걸어서, 읽는 동안만 빈 document 를 두고 바로 지움
-ctx.document = { addEventListener() {} };
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'limits.js', 'usar2.js', 'evtgeom.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-delete ctx.document;
+// v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -146,7 +144,7 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
   const MR = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_runways.json'), 'utf8')).runways;
   is('matlab/fta_runways.json = core.js RWY_PRESET (논산 · 포천, 다르면 node scripts/matlab-defaults.js)', JSON.stringify(MR), JSON.stringify(X.RWY_PRESET));
   // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
-  const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['modea.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['verdict.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);
   // M5: usar2 예제(이륙 포기 · 복행 · 퍼포이징 · 지상 루프)가 지금 HTML 계산과 같음
   const { execFileSync } = require('child_process'); let ok = true; try { execFileSync(process.execPath, [path.join(ROOT, 'matlab', 'tests', 'make_usar2.js'), '--check'], { stdio: 'pipe' }); } catch (x) { ok = false; }
@@ -208,7 +206,7 @@ section('limits.js 자세 · 한계 초과 (자료를 인자로)');
   is('excResultOn: "roll, -5, 5" → 45 s −7° (아래) · 47 s 6° (위) 2건', [R.length, R[0].n, R[0].eps.map(x => x.side).join()], [1, 2, 'lo,hi']);
 }
 
-section('modea.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
+section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
 {
   const { D } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0];
   const rt = X.rotationTOn(TO, D);
@@ -256,6 +254,10 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   is('F1: 그림 좌표는 그림용 활주로 10° · 바람 기준 방위는 활주 방향 0° · 측풍 평균 10 (그림용 활주로가 있든 없든 같음)', [Math.round(Fd.hdg), Math.round(W10.hd), W10.cross.mean, W0.cross.mean], [10, 0, 10, 10], 1e-6);
   const PR = X.evtPlotRangeOn(mk([R10]), e3()), PJ = X.evtPlotRangeOn(dat, e);
   is('F3: 그림용 활주로로 그린 구간은 그 활주로를 돌려줌 (기록 plotRange.runway) · 판정 활주로면 null', [PR.rwy && PR.rwy.label, PJ.rwy], ['돈 01/19', null]);
+  { const ee = e3(), a1 = X.acWindOn(dat, ee), a2 = X.acWindOn(dat, ee), a3 = X.acWindOn(Object.assign({}, dat, { cfg: Object.assign({}, cfg, { gustSec: 5 }) }), ee);
+    is('F5: 같은 자료 · 설정이면 바람 계산을 다시 쓰고(같은 객체) · gustSec 이 바뀌면 새로 계산 · 기억은 JSON 에 안 나옴', [a1 === a2, a3 !== a1, JSON.stringify(ee).includes('_acw')], [true, true, false]); }
+  { const ee = e3(), r0 = X.evtRwyOn(mk([]), ee), r1 = X.evtRwyOn(mk([R10]), ee);
+    is('F6: 활주로 목록이 바뀌면 그림용 활주로를 다시 고름 (없음 → 10° 활주로)', [r0, r1 && r1.G.label], [null, '돈 01/19']); }
   is('I′: modea 측풍 판정 vdXwindOn(돌풍) · xwSpdOn(평균) 이 자료 D 만으로 = 10 · 10', [X.vdXwindOn(e3(), dat), X.xwSpdOn(e3(), dat)], [10, 10], 1e-6);
   // 착륙: 시단 −600 m 에서 40 m/s 로 진입 · 20 s 접지(시단 200 m) · RALT 3 m/s 강하 · 30 s 정지
   const lF = x => x < 20 ? -600 + 40 * x : x < 30 ? 200 + 40 * (x - 20) - 2 * (x - 20) ** 2 : 400;
