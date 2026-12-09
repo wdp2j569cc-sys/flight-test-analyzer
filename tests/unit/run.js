@@ -1,12 +1,12 @@
 'use strict';
 /* 단위 시험 (v0.54, v0.55 에 사건 찾기 · 자세 · 한계 초과 · 판정 숫자 추가, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
- * core.js · events.js · params.js · modea.js · verdict.js · limits.js · usar2.js · evtgeom.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
+ * core.js · events.js · params.js · modea.js · verdict.js · limits.js · usar2.js · evtgeom.js · record.js · valid.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
  * 시험하는 함수가 S 나 화면을 건드리면 ReferenceError 로 바로 드러난다 (docs/architecture-review.md 안 B). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -303,6 +303,23 @@ section('record.js 결과 칸 resultsOn(D, X) — 자료만으로 (v0.71, 검토
   is('recordOn + resultsOn 기록: results 아래 MATLAB 약속 경로가 다 있음 (X 가 주는 speeds 속은 빼고)', C.fieldsMissing(rec).filter(p => p.startsWith('results.') && !/\.speeds\./.test(p)), []);
   const m2 = [], R2 = X.resultsOn(D, Object.assign({}, Xs, { attitude: () => { throw new Error('자세 없음'); } }), m2);
   is('X 계산 하나가 오류: 그 칸만 null · missing 에 이륙 · 착륙 경로', J([R2.takeoffs[0].attitude, R2.landings[0].attitude, m2.map(x => x.field)]), J([null, null, ['results.takeoffs[0].attitude', 'results.landings[0].attitude']]));
+}
+
+section('valid.js 불확도 eventUncOn(D, e) · record.js 시험 정보 testInfoOn (v0.72, 검토 §26 2단계) — 손계산');
+{
+  const J = x => JSON.stringify(x), { D: D0 } = FL, D = Object.assign({}, D0, { cfg: Object.assign({}, X.DEF_CFG, D0.cfg) }), ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0];
+  const c = D.cfg, S12 = Math.sqrt(12), dt = D.grid.dt, Pw = 0.1;          // WOW 좌·우 기록 주기 0.1 s
+  const uT = X.eventUncOn(D, TO), uL = X.eventUncOn(D, LD);
+  is('시각 불확도 tU = 2 × WOW 주기 ÷ √12', [uT.tU, uL.tU], [2 * Pw / S12, 2 * Pw / S12]);
+  const v0 = Math.abs(TO.pts.R.gs) / 3.6, v1 = Math.abs(TO.pts.L.gs) / 3.6;
+  const roll = [0.1 * v0 / S12, Pw * v1 / S12, Math.hypot(v0, v1) * dt / S12, c.uGs / 3.6 * TO.rollT];
+  is('이륙 거리 불확도 rollU = 2 √(시작 · 끝 · 시간축 · GS 정확도²) (이륙 시작 = 브레이크 주기)', uT.rollU, 2 * Math.hypot(...roll), 1e-9);
+  is('착륙 강하율 불확도 sinkU = 2 √2 uHt ÷ sinkWin · 이륙에는 없음', [uL.sinkU, uT.sink], [2 * Math.SQRT2 * c.uHt / c.sinkWin, null]);
+  is('이벤트를 고치지 않음 (_unc 캐시는 S 쪽 eventUnc 만)', [TO._unc, LD._unc], [undefined, undefined]);
+  const noGs = Object.assign({}, D, { grid: Object.assign({}, D.grid, { v: Object.assign({}, D.grid.v, { gs: undefined }) }) });
+  is('GS 없는 시간축: gsGapOn 은 빈 공백 (예전 gsGap 과 같음)', J(X.gsGapOn(noGs.grid, c, TO.R, TO.L)), J({ filled: 0, lost: 0 }));
+  is('시험 정보: 정해진 칸만 · <>&" 빼고 · 80자', J(X.testInfoOn({ no: 'A<1>&"2', date: 'x'.repeat(90), zz: '버림' })), J(Object.fromEntries(X.TI_FIELDS.map(([k]) => [k, k === 'no' ? 'A12' : k === 'date' ? 'x'.repeat(80) : '']))));
+  is('시험 정보: 저장값이 없거나 이상해도 빈 칸 (null · 숫자 · 글자)', [null, 5, 'abc'].map(r => Object.values(X.testInfoOn(r)).join('')), ['', '', '']);
 }
 
 section('전역 S · 화면 없이 돎');

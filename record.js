@@ -74,3 +74,7 @@ function resultsOn(D, X, miss = []) {
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),
   };
 }
+
+/* 시험 정보 (v0.72, 검토 §26 2단계): 저장된 값(아무 모양) → 정해진 칸만 · 글자 <>&" 빼고 · 80자까지. 기록 testInfo 와 보고서 머리가 이것을 씀 */
+const TI_FIELDS = [['no', '시험 번호'], ['date', '시험 일자'], ['ac', '기체 (호기)'], ['site', '시험 장소'], ['op', '조종·운용자'], ['purpose', '시험 목적'], ['author', '작성자'], ['reviewer', '검토자'], ['approver', '승인자']];
+function testInfoOn(raw) { return Object.fromEntries(TI_FIELDS.map(([k]) => [k, String((raw && raw[k]) ?? '').replace(/[<>&"]/g, '').slice(0, 80)])); }

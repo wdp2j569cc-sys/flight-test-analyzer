@@ -304,3 +304,10 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - `resultsOn(D, X, miss)` (record.js): 결과 칸 계산이 전역 S 없이 돎 → Node 단위 시험 6항목. 아직 S 를 읽는 계산은 X 로 넘겨받음 (unc · speeds · attitude · dynamics · modeName · redundancy · dataValidity · exceedances · rejectGoAround) — 다음 조각에서 하나씩 D 를 받게 바꾸면 X 에서 빠짐.
 - `flightListOn(ev)` 를 계산 파일로 (결정 11 의 두 번째 조각 일부). `testInfo` 는 다음.
 - 다음 조각: `testInfo` 정리 → `verdictRowsOn` (+ `eventUnc` 계산) → redund · validity · limits 기록 조각.
+
+### 26.6 진행 (v0.72.0) — 시험 정보 · 불확도
+
+- `testInfoOn(raw)` + `TI_FIELDS` 를 record.js 로 (tab-verdict.js `testInfo()` 는 저장소 읽기와 `S.testInfo` 담아 두기만).
+- 불확도 계산 `eventUncOn(D, e)` (valid.js): D = {grid, sig, cfg} 만 읽음. 같이 `sigPeriodOn(sig, k)` · `wowPeriodOn(D)` · `gsGapOn(grid, cfg, a, b)` (core.js). S 쪽 `eventUnc(e)` 는 `e._unc` 담아 두기만 — 순수 함수는 이벤트를 고치지 않음.
+- valid.js 를 Node 단위 시험 vm 에 넣음 (맨 위에 화면 · S 를 건드리는 문장이 없음을 vm 이 확인). 단위 +7.
+- 다음 조각: `verdictRowsOn(D, …)` — verdict.js 판정 줄이 S 를 25곳 읽음 (S.cfg 13 · S.ev 10 · S.sig 5 · S.grid 2 · S.quality · S.filter). 불확도는 이제 `eventUncOn` 으로 넘길 수 있음. 그 뒤 redund · validity · limits 기록 조각.

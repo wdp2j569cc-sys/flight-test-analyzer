@@ -8,19 +8,22 @@
 /* ==================== ① 불확도 ==================== */
 const UNC_K = 2;                                                  // 포함 계수 (약 95 %)
 const SQ12 = Math.sqrt(12);
-function sigPeriod(k) { const s = S.sig[k]; return s && isFinite(s.mdt) && s.mdt > 0 ? s.mdt : NaN; }
+function sigPeriodOn(sig, k) { const s = sig[k]; return s && isFinite(s.mdt) && s.mdt > 0 ? s.mdt : NaN; }
+function sigPeriod(k) { return sigPeriodOn(S.sig, k); }
 /* 접지/이륙 시각을 잡은 신호의 기록 주기: 바퀴 WOW 중 가장 느린 것 (없으면 레이더 고도 대체 판정) */
-function wowPeriod() {
-  const ks = WHEELS.map(w => w[0]).filter(k => S.sig[k]);
-  const p = ks.map(sigPeriod).filter(isFinite);
-  return p.length ? Math.max(...p) : (sigPeriod('radalt') || S.grid.dt);
+function wowPeriodOn(D) {
+  const ks = WHEELS.map(w => w[0]).filter(k => D.sig[k]);
+  const p = ks.map(k => sigPeriodOn(D.sig, k)).filter(isFinite);
+  return p.length ? Math.max(...p) : (sigPeriodOn(D.sig, 'radalt') || D.grid.dt);
 }
+function wowPeriod() { return wowPeriodOn(dataOf()); }
 const comb = comps => UNC_K * Math.sqrt(comps.reduce((a, c) => a + (isFinite(c[1]) ? c[1] * c[1] : 0), 0));
 const ms = kmh => isFinite(kmh) ? Math.abs(kmh) / 3.6 : 0;
-/* 한 이벤트의 불확도.  rollU: 지상활주 거리(GS 적분), tU: 이륙/접지 시각, sinkU: 강하율, chk: GS 적분 ↔ 위경도 직선 거리 일치 */
-function eventUnc(e) {
-  if (e._unc) return e._unc;
-  const c = S.cfg, dt = S.grid.dt, Pw = wowPeriod(), notes = [];
+/* 한 이벤트의 불확도.  rollU: 지상활주 거리(GS 적분), tU: 이륙/접지 시각, sinkU: 강하율, chk: GS 적분 ↔ 위경도 직선 거리 일치
+ * v0.72 (검토 §26 2단계): D = {grid, sig, cfg} 만 읽는 계산 eventUncOn — 전역 S 를 읽지 않음. eventUnc(e) 는 S 자료로 부르고 e._unc 에 담아 둠 */
+function eventUnc(e) { return e._unc || (e._unc = eventUncOn(dataOf(), e)); }
+function eventUncOn(D, e) {
+  const c = D.cfg, dt = D.grid.dt, Pw = wowPeriodOn(D), notes = [], sigPeriod = k => sigPeriodOn(D.sig, k);
   const isTO = e.type === 'to';
   const p0 = isTO ? e.pts.R : e.pts.D, p1 = isTO ? e.pts.L : e.pts.E;
   const P0 = isTO ? (e.rollUsed === 'brake' ? sigPeriod('brake') : e.rollUsed === 'mode' ? sigPeriod('mode') : e.rollUsed === 'gs' ? sigPeriod('gs') : Pw) : Pw;
@@ -33,7 +36,7 @@ function eventUnc(e) {
     [`GS 센서 정확도 ${f(c.uGs, 2)} km/h × ${f(e.rollT, 1)} s`, c.uGs / 3.6 * (isFinite(e.rollT) ? e.rollT : 0)],
   ];
   const a = isTO ? e.R : e.D, b = isTO ? e.L : e.E;
-  const gp = typeof gsGap === 'function' ? gsGap(a, b) : { filled: 0, lost: 0 };
+  const gp = gsGapOn(D.grid, c, a, b);
   if (gp.none) notes.push('GS 가 없어 GS 적분 거리를 계산하지 못했습니다');
   else if (gp.lost) notes.push(`GS 공백 ${f(gp.lost, 1)} s 가 거리에서 빠짐 — 이 불확도로는 설명되지 않습니다`);
   else if (gp.filled) notes.push(`GS 공백 ${f(gp.filled, 1)} s 를 직선 보간 — 보간 오차는 불확도에 넣지 않음`);
@@ -50,7 +53,7 @@ function eventUnc(e) {
     chk = { d, lim, geoU, ok: Math.abs(d) <= lim };
     if (!chk.ok) notes.push(`GS 적분과 직선거리 차이 ${f(d, 1)} m 가 두 불확도 합 ${f(lim, 1)} m 보다 큼 — 활주 경로가 휘었거나 GS·위치 오류를 확인하세요`);
   }
-  return (e._unc = { roll, rollU, t, tU, sink, sinkU, chk, notes });
+  return { roll, rollU, t, tU, sink, sinkU, chk, notes };
 }
 const uncTxt = (U, d = 1) => isFinite(U) ? ` ± ${f(U, d)}` : '';
 /* 이착륙 상세 표에 붙이는 행 */

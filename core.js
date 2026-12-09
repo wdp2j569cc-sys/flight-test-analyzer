@@ -102,7 +102,8 @@ function distGSOn(grid, cfg, a, b) {
 }
 function gsWalk(a, b, each) { return gsWalkOn(S.grid, S.cfg, a, b, each); }
 function distGS(a, b) { return distGSOn(S.grid, S.cfg, a, b); }
-function gsGap(a, b) { return S.grid.v.gs && a >= 0 && b >= 0 ? gsWalk(a, b) : { filled: 0, lost: 0 }; }
+function gsGapOn(grid, cfg, a, b) { return grid.v.gs && a >= 0 && b >= 0 ? gsWalkOn(grid, cfg, a, b) : { filled: 0, lost: 0 }; }
+function gsGap(a, b) { return gsGapOn(S.grid, S.cfg, a, b); }
 
 function distGeoOn(grid, a, b) {       // 위경도 직선거리 (m)
   const { lat, lon } = grid.v; if (!lat || !lon || a < 0 || b < 0) return NaN;

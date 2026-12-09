@@ -25,8 +25,7 @@ function verdictTsv(R = verdictRows()) {
   return [['구분', '항목', '측정값', '불확도(95%)', '단위', '기준', '판정', '근거'], ...R.map(r => [r.ev, r.item, r.val ?? '', r.U ?? '', r.unit, r.lim, VD_ST[r.st][0], r.basis])].map(x => x.join('\t')).join('\n');
 }
 /* 시험 정보 (시험 번호·일자·기체·장소·운용자·목적, 작성·검토·승인자) — 이 PC 에 암호화 보관, 보고서·분석 기록에 들어감 */
-const TI_FIELDS = [['no', '시험 번호'], ['date', '시험 일자'], ['ac', '기체 (호기)'], ['site', '시험 장소'], ['op', '조종·운용자'], ['purpose', '시험 목적'], ['author', '작성자'], ['reviewer', '검토자'], ['approver', '승인자']];
-function testInfo() { if (!S.testInfo) { const t = loadLS('fta.testInfo', {}); S.testInfo = Object.fromEntries(TI_FIELDS.map(([k]) => [k, String((t && t[k]) ?? '').replace(/[<>&"]/g, '').slice(0, 80)])); } return S.testInfo; }
+function testInfo() { return S.testInfo || (S.testInfo = testInfoOn(loadLS('fta.testInfo', {}))); }
 function renderTestInfo() {
   const box = $('#testInfo'); if (!box) return; const T = testInfo();
   box.innerHTML = TI_FIELDS.map(([k, nm]) => `<label>${nm} <input type="text" data-ti="${k}" value="${esc(T[k] || '')}" maxlength="80"${k === 'date' ? ' placeholder="예: 2026-12-05"' : ''}></label>`).join('');
