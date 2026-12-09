@@ -259,3 +259,30 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **K 완료**: `mapstate.js`. `redund.js` · `validity.js` 의 남은 화면 의존은 자기 화면 표에서 쓰는 `headerOptions` (화면 → 화면) 뿐.
 - **L 완료 (부분)**: 문장을 이은 긴 줄만 나눔. 남은 300자 넘는 줄은 HTML · XML 글자열 (나누면 결과 글이 바뀜) — 손으로 고칠 때 `+` 로 이어 쓰는 쪽으로 같이.
 - 이 검토의 개선안은 모두 끝. 다음 검토 때 다시 재기.
+
+## 26. 다시 검토 (v0.68.0 뒤) — 깊게 만들 후보 7개와 1번 계획
+
+후보 (가치 순): 1 분석 기록 만들기 · 2 설정·프로필 저장 (`fta.cfg` 9파일 33곳, 칸 배치 키 목록 5곳) · 3 신호 만들기 (`S.sig` 쓰는 파일 5개, 날짜 맞춤 단위 시험 없음) · 4 열 지정 상태 (쓰기 5파일 약 25곳, `uDef` 규칙 4곳) · 5 사건 묶음·판정 표 입력 (단위 시험 D 에 `at` 없음 → 위치 메움 경로 미시험) · 6 MATLAB 그림/계산 분리 + 기록 읽기 한 곳 (`fta_draw_graph.m` 706줄 · 분기 143, `cumGS` 가 공백 잇기 안 씀, `takeoffInfo` 등 약속 밖 필드) · 7 언어별 같은 계산 차이 잡기 (예제 기록 v0.35~0.44 고정, `make_sample.js --check` 없음, FTA1 인코더 두 벌, `fta_selftest.m` 417줄 한 함수).
+
+### 26.1 1번 분석 기록 — 문제
+
+- `analysisRecord` → `currentProfile()` → `readMapping()` · `cfgFromUI()`: 기록을 내보내기만 해도 화면 값이 `S.map` · `S.cfg` 로 다시 써짐. 데이터 탭에서 고치고 다시 분석 안 했으면 결과(옛 설정)와 기록 `profile.cfg`(새 설정)가 어긋남.
+- 즉시 적용 처리기(`main.js:381`)의 `cfgFromUI()` 가 설정 칸 99개 전부를 읽음 → 이벤트 탭 칸 하나만 바꿔도 분석 안 한 데이터 탭 값이 판정에 섞임.
+- `report.js` 의 `typeof` 9곳 · `try/catch → null` 2곳: 조각이 빠지면 기록에서 말없이 빠짐.
+- 약속 파일에 MATLAB 이 읽는 `takeoffInfo` · `speeds` · `criteria.*` · `wind.head` · `gridInfo.*` · `testInfo.no` 가 없고, 확인은 위 칸만.
+
+### 26.2 정한 것 (grill 질문 1~11)
+
+| # | 정함 |
+|---|---|
+| 1 | 후보 1번부터 |
+| 2 | 기록 `profile` = 결과를 만든 분석 때 설정 (`S.anaProf`) |
+| 3 | `cfgFromUI(root)` 범위 읽기 — 즉시 적용 칸은 자기 탭만, `S.anaProf.cfg` 는 [분석] · 즉시 적용 두 곳에서만 갱신 |
+| 4 | 두 단계: 1단계 조립 `recordOn(parts)` + 약속 시험, 2단계 조각을 하나씩 순수 함수로 |
+| 5 | 결과에 영향 있는 `cfg`(view 아님) · `mapping` 은 분석 때 값, `view` 설정 · 모드 이름 · 칸 배치 · 시험 정보 · 표시는 내보내는 순간 값. 기준은 `CFG_SPEC.view` 하나 |
+| 6 | 조각 실패 → 그 항목 `null` + 기록 맨 위 `missing: [{field, error}]` + 알림 한 줄. 시험 자료에서는 `missing` 비어야 함. MATLAB 은 있으면 경고 |
+| 7 | 1단계에 약속 채우기: MATLAB 이 읽는 필드를 약속에 넣고, 재귀 확인 (Node · MATLAB), "`.m` 이 읽는 이름 ⊆ 약속" 검사 |
+| 8 | 약속 필드마다 생긴 버전 — 기록 `appVersion` 이 그 이상일 때만 필수. 이름만 적힌 것은 처음부터 |
+| 9 | `cfgFromUI` = `cfgReadUI(root)`(읽기만) + 적용. `readMapping` 도 같게. 화면 값 ≠ 분석 때 값이면 [분석] 옆 · 기록 내보낼 때 "설정 바뀜 — 다시 분석 (n개: …)" |
+| 10 | v0.69.0 구조만 (`recordOn` · `missing` · 버전 약속 · 재귀 확인 · 읽는 이름 검사, 회귀 기대값 그대로) → v0.70.0 동작 (`cfgReadUI` · `S.anaProf` · 범위 읽기 · 알림, 새 회귀 사례 2개) |
+| 11 | 2단계 순서: `resultsOn(dat, ev)` → `flightList` · `testInfo` 계산 파일로 → `verdictRowsOn` (+ `eventUnc` 계산 부분) → redund · validity · limits 기록 조각. `tools.js` 보정 · 자취 · 정상 구간은 따로 후보로 |
