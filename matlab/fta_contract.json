@@ -7,6 +7,8 @@
  "landing": ["k", "runway", "gate", "touchdown", "rollEnd", "sink", "bounces", "rollTime", "rollGS", "rollEnded", "rollU", "tU", "sinkU"],
  "point": ["i", "t", "clock", "lat", "lon", "gs", "eas", "along", "cross"],
  "plotRange": ["from", "to", "i0", "i1", "t0", "t1"],
+ "plotRangeRunway": ["label", "lat1", "lon1", "lat2", "lon2", "n1", "n2", "width", "est"],
+ "plotRangeRunwayAbout": "v0.67 (검토 F3): plotRange.runway = 판정 활주로 없이 그림용 활주로(등록 · 추정)로 그렸을 때 그 활주로, 아니면 null. fta_frame(D, type, k, 'draw') 가 이 활주로로 그림 (바람 · 판정은 쓰지 않음).",
  "plotRangeAbout": "v0.65 (안 H): takeoffs[k] · landings[k].plotRange = 이착륙 탭 그림 구간 (i0 · i1 = 공통 시간축 행 번호 0부터). fta_draw_graph 'side' 가 자기 구간과 대조해 다르면 경고 (fta:plotRange). v0.64 이전 기록에는 없음 → 대조 안 함.",
  "verdictRow": ["ev", "item", "value", "u95", "unit", "limit", "verdict"],
  "verdictValues": ["적합", "주의", "부적합", "판정 보류", "기준 없음"],

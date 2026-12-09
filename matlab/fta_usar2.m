@@ -63,7 +63,7 @@ R = struct();
 G.rws = {};
 if isfield(c, 'runways') && ~isempty(c.runways)
   rw = c.runways; if ~iscell(rw), rw = num2cell(rw); end
-  for i = 1:numel(rw), g = rwyGeom(rw{i}); if ~isempty(g), G.rws{end + 1} = g; end, end
+  for i = 1:numel(rw), g = rwygeom(rw{i}); if ~isempty(g), G.rws{end + 1} = g; end, end
 end
 R.rto = detectRto(G, c);
 R.ga = detectGa(G, c);
@@ -324,25 +324,7 @@ end
 end
 
 % ---------------------------------------------------------------- 활주로 (HTML 과 따로 짠 평면 근사)
-function g = rwyGeom(r)
-g = [];
-a = [fnum(r, 'lat1') fnum(r, 'lon1') fnum(r, 'lat2') fnum(r, 'lon2')];
-if ~all(isfinite(a)), return; end
-ky = 111320; kx = ky * cos(a(1) * pi / 180);
-p2 = [(a(4) - a(2)) * kx, (a(3) - a(1)) * ky]; len = hypot(p2(1), p2(2));
-if len < 10, return; end
-u = p2 / len; hdg = mod(atan2(u(1), u(2)) * 180 / pi + 360, 360);
-n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwyNo(hdg); end
-n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwyNo(mod(hdg + 180, 360)); end
-lab = [n1 '/' n2]; if ~isempty(fstr(r, 'name')), lab = [fstr(r, 'name') ' ' lab]; end
-wd = fnum(r, 'width'); if ~(wd > 0 && wd < 1000), wd = NaN; end
-g = struct('la1', a(1), 'lo1', a(2), 'kx', kx, 'ky', ky, 'len', len, 'u', u, 'hdg', hdg, 'label', lab, 'width', wd);
-end
-
-function s = rwyNo(h)
-n = mod(round(h / 10), 36); if n == 0, n = 36; end
-s = sprintf('%02d', n);
-end
+% 활주로 기하는 private/rwygeom.m (v0.67, 검토 M7 — fta_frame · fta_runways 와 한 벌)
 
 function [al, cr] = rwyPos(g, lat, lon, dr)
 al = NaN; cr = NaN;

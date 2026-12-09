@@ -177,7 +177,7 @@ end
 function [F, A, ra, hk, hx, hOf, i0, i1, aName, bName] = sideCtx(D, type, k)
 % 이착륙 그림 틀 (HTML profCtxOn): 좌표 F · AGL · 높이 hOf · 그림 구간 [i0, i1] — 측면 그림과 바람 그림이 같이 씀 (v0.66, 검토 F2)
 G = D.grid; e = ev(D, type, k);
-F = fta_frame(D, type, k);
+F = fta_frame(D, type, k, 'draw');                 % v0.67 (검토 F3): 판정 활주로가 없으면 HTML 그림용 활주로 (기록 plotRange.runway)
 A = fta_agl(D, type, k);
 if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); else, ra = []; end
 hk = ''; if isempty(A.h), for kk = {'alt_msl', 'alt_wgs'}, if isfield(G.v, kk{1}), hk = kk{1}; break; end, end, end

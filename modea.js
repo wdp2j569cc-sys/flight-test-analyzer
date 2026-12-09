@@ -106,8 +106,10 @@ function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하
   return v + u <= lim ? 'ok' : v - u > lim ? 'bad' : 'hold';
 }
 function vdXwind(e) {            // 측풍 (AC 25-7D 9.5.2.3, v0.35): 이륙 브레이크 해제 → 50 ft · 착륙 50 ft → 시험 끝, 10 m 보정, 돌풍 포함(가운데 이동평균 최대 |값|)
-  if (typeof acWind !== 'function' || !S.grid) return NaN;
-  try { const A = acWind(e); return A.cross && isFinite(A.cross.gust) ? Math.abs(A.cross.gust) : NaN; } catch (x) { return NaN; }
+  return S.grid ? vdXwindOn(e, dataOf()) : NaN;
+}
+function vdXwindOn(e, D) {       // v0.67 (검토 I′): 자료 D 만 읽음 — evtgeom.js acWindOn (판정 활주로 · 활주 방향 기준, 그림용 활주로 안 씀)
+  try { const A = acWindOn(D, e); return A.cross && isFinite(A.cross.gust) ? Math.abs(A.cross.gust) : NaN; } catch (x) { return NaN; }
 }
 /* ==================== 기준 세트 Part 2 — 군용항공기 표준감항인증기준 Part 2 (USAR, STANAG 4671 과 같음), v0.38 ====================
  * 기체 제원(설정 ac*)으로 속도 하한을 만들고 이착륙마다 비교. 속도는 km/h(CAS) (v0.43 부터, 그 전 설정의 kt 값은 읽을 때 km/h 로 바꿈). 대기속도 열 = CAS/IAS 가 있으면 그것, 없으면 EAS (지상 근처 EAS ≈ CAS).
@@ -182,8 +184,10 @@ function dirCtlOn(e, D) {
 }
 function dirCtl(e) { return dirCtlOn(e, dataOf()); }
 function xwSpd(e) {              // 233(a) 측풍 실증: AC 25-7D 구간 평균 |측풍| (10 m) km/h
-  if (typeof acWind !== 'function' || !S.grid) return NaN;
-  try { const A = acWind(e); return A.cross && isFinite(A.cross.mean) ? Math.abs(A.cross.mean) : NaN; } catch (x) { return NaN; }
+  return S.grid ? xwSpdOn(e, dataOf()) : NaN;
+}
+function xwSpdOn(e, D) {         // v0.67 (검토 I′): 자료 D 만 읽음
+  try { const A = acWindOn(D, e); return A.cross && isFinite(A.cross.mean) ? Math.abs(A.cross.mean) : NaN; } catch (x) { return NaN; }
 }
 /* 분석 기록: 기준 세트 · 기체 제원 · 기준 속도 (MATLAB fta_usar · Python usar_check 가 같은 규칙으로 다시 판정) */
 function critRec() {

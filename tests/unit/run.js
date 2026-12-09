@@ -254,6 +254,9 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   const mk = rws => Object.assign({}, dat, { rws }), e3 = () => ({ type: 'to', R: 100, L: 300, C: 351, pts: { r_brake: { i: 100 } }, rwy: null, dir: 0 });
   const Fd = X.evtFrameOn(mk([R10]), e3(), 100, 400), W10 = X.acWindOn(mk([R10]), e3()), W0 = X.acWindOn(mk([]), e3());
   is('F1: 그림 좌표는 그림용 활주로 10° · 바람 기준 방위는 활주 방향 0° · 측풍 평균 10 (그림용 활주로가 있든 없든 같음)', [Math.round(Fd.hdg), Math.round(W10.hd), W10.cross.mean, W0.cross.mean], [10, 0, 10, 10], 1e-6);
+  const PR = X.evtPlotRangeOn(mk([R10]), e3()), PJ = X.evtPlotRangeOn(dat, e);
+  is('F3: 그림용 활주로로 그린 구간은 그 활주로를 돌려줌 (기록 plotRange.runway) · 판정 활주로면 null', [PR.rwy && PR.rwy.label, PJ.rwy], ['돈 01/19', null]);
+  is('I′: modea 측풍 판정 vdXwindOn(돌풍) · xwSpdOn(평균) 이 자료 D 만으로 = 10 · 10', [X.vdXwindOn(e3(), dat), X.xwSpdOn(e3(), dat)], [10, 10], 1e-6);
   // 착륙: 시단 −600 m 에서 40 m/s 로 진입 · 20 s 접지(시단 200 m) · RALT 3 m/s 강하 · 30 s 정지
   const lF = x => x < 20 ? -600 + 40 * x : x < 30 ? 200 + 40 * (x - 20) - 2 * (x - 20) ** 2 : 400;
   const gl = grid(40, (t, v, N) => { for (const k of ['gs', 'lat', 'lon', 'radalt']) v[k] = new Float64Array(N);

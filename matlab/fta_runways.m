@@ -64,20 +64,12 @@ R = struct('name', {}, 'n1', {}, 'n2', {}, 'label', {}, 'lat1', {}, 'lon1', {}, 
   'len', {}, 'hdg', {}, 'latC', {}, 'lonC', {}, 'src', {});
 if isstruct(L), L = num2cell(L); end
 for q = 1:numel(L)
-  r = L{q}; v = [fnum(r, 'lat1') fnum(r, 'lon1') fnum(r, 'lat2') fnum(r, 'lon2')];
-  if ~all(isfinite(v)), continue; end
-  ky = 111320; kx = ky * cosd(v(1)); d = [(v(4) - v(2)) * kx, (v(3) - v(1)) * ky]; len = hypot(d(1), d(2));
-  if len < 10, continue; end                                         % HTML rwyGeomOf 와 같이 10 m 안은 뺌
-  hdg = mod(atan2(d(1), d(2)) * 180 / pi + 360, 360);
-  n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwNum(hdg); end
-  n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwNum(mod(hdg + 180, 360)); end
-  nm = fstr(r, 'name'); lab = [n1 '/' n2]; if ~isempty(nm), lab = [nm ' ' lab]; end
-  R(end + 1) = struct('name', nm, 'n1', n1, 'n2', n2, 'label', lab, 'lat1', v(1), 'lon1', v(2), 'lat2', v(3), 'lon2', v(4), ...
-    'elev', fnum(r, 'elev'), 'len', len, 'hdg', hdg, 'latC', (v(1) + v(3)) / 2, 'lonC', (v(2) + v(4)) / 2, 'src', src); %#ok<AGROW>
+  g = rwygeom(L{q}); if isempty(g), continue; end                  % v0.67 (검토 M7): private/rwygeom — HTML rwyGeomOf 와 같이 10 m 안은 뺌
+  R(end + 1) = struct('name', g.name, 'n1', g.n1, 'n2', g.n2, 'label', g.label, 'lat1', g.la1, 'lon1', g.lo1, 'lat2', g.la2, 'lon2', g.lo2, ...
+    'elev', g.elev, 'len', g.len, 'hdg', g.hdg, 'latC', (g.la1 + g.la2) / 2, 'lonC', (g.lo1 + g.lo2) / 2, 'src', src); %#ok<AGROW>
 end
 end
 
-function s = rwNum(h), n = mod(round(h / 10), 36); if n == 0, n = 36; end, s = sprintf('%02d', n); end
 
 % ---------------------------------------------------------------- 비교 · 더하기
 function T = compare(R, B)

@@ -114,7 +114,11 @@ function resultsSummary() {
 /* 이착륙 탭 그림 구간 (v0.65, 안 H): MATLAB fta_draw_graph 가 자기 구간과 대조 (다르면 경고). i0 · i1 = 공통 시간축 행 번호(0부터) */
 function plotRangeRec(e) {
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null;
-  try { const P = evtPlotRange(e); return { from: P.from, to: P.to, i0: P.i0, i1: P.i1, t0: r(S.grid.t[P.i0]), t1: r(S.grid.t[P.i1]) }; } catch (x) { return null; }
+  try {
+    const P = evtPlotRange(e), G = P.rwy;     // runway (v0.67, 검토 F3): 그림용 활주로로 그렸을 때만 — 판정 활주로(results.runway)와 다름. est = 자료에서 추정한 활주로
+    return { from: P.from, to: P.to, i0: P.i0, i1: P.i1, t0: r(S.grid.t[P.i0]), t1: r(S.grid.t[P.i1]),
+      runway: G ? { label: G.label, lat1: G.la1, lon1: G.lo1, lat2: G.la2, lon2: G.lo2, n1: G.n1, n2: G.n2, width: isFinite(G.width) ? G.width : null, est: !!G.est } : null };
+  } catch (x) { return null; }
 }
 function acWindRec(e) {            // 분석 기록: AC 25-7D 구간 바람 (km/h, 10 m) — MATLAB 이 같은 계산을 확인
   const r = x => isFinite(x) ? +(+x).toFixed(4) : null;

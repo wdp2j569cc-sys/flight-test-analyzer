@@ -1702,10 +1702,10 @@ function checkCore(r, opt = {}) {
       $('#evtSel').value = 'ld:0'; renderEvt(); await sleep(300); const tl = $('#tab-evt').innerText;
       o.card = [/기수 들기 VR[^\n]*133\.2/.test(tt), /V15m[^\n]*144/.test(tt), /USAR 75 방식/.test(tl), /USAR 233\(b\)/.test(tl)];
       renderVerdict(); o.head = /표준감항인증기준 Part 2/.test($('#ovVerdict').innerText);
-      { const keep = window.acWind; window.acWind = () => ({ cross: { mean: 30, gust: 35 } }); const x30 = row('착륙 #1', /측풍 실증/);   // 30 km/h ≥ 0.2×100 = 20
-        window.acWind = () => ({ cross: { mean: -10, gust: 12 } }); const x10 = row('착륙 #1', /측풍 실증/); window.acWind = keep;
+      { const keep = window.acWindOn; window.acWindOn = () => ({ cross: { mean: 30, gust: 35 } }); const x30 = row('착륙 #1', /측풍 실증/);   // 30 km/h ≥ 0.2×100 = 20
+        window.acWindOn = () => ({ cross: { mean: -10, gust: 12 } }); const x10 = row('착륙 #1', /측풍 실증/); window.acWindOn = keep;
         o.xw = [x30 && [x30.val, x30.st, x30.lim], x10 && [x10.val, x10.st, /실증 자료로는 못 씀/.test(x10.basis)]];
-        set('windUnit', 'ms'); window.acWind = () => ({ cross: { mean: 30, gust: 35 } }); const m30 = row('착륙 #1', /측풍 실증/); window.acWind = keep;
+        set('windUnit', 'ms'); window.acWindOn = () => ({ cross: { mean: 30, gust: 35 } }); const m30 = row('착륙 #1', /측풍 실증/); window.acWindOn = keep;
         o.xwMs = [m30 && [m30.val, m30.st, m30.lim], S.cfg.accXwind]; set('windUnit', 'kmh'); o.xwKmh = S.cfg.accXwind; }
       // FAA 로 바꾸면 USAR 줄 없음 · 강하율 근거 AC 25-7
       set('critSet', 'faa');

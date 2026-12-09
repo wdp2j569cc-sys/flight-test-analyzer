@@ -120,7 +120,8 @@ function evtPlotRangeOn(dat, e) {
   const g = dat.grid, c = dat.cfg, [a, b] = e.type === 'to' ? [e.R, e.C > 0 ? e.C : e.L] : [e.A > 0 ? e.A : e.D, e.E];
   const w0 = Math.max(0, a - Math.round((+c.winBefore || 0) / g.dt)), w1 = Math.min(g.N - 1, b + Math.round((+c.winAfter || 0) / g.dt)), PC = profCtxOn(dat, e, w0, w1);
   const ok = PC.PR && PC.PR.b > PC.PR.a;
-  return { PC, w0, w1, i0: ok ? PC.PR.a : w0, i1: ok ? PC.PR.b : w1, from: ok ? PC.PR.aName : '이벤트 창 시작', to: ok ? PC.PR.bName : '이벤트 창 끝' };
+  const F = PC.F, rwy = F && F.disp && F.G ? F.G : null;      // v0.67 (검토 F3): 판정 활주로가 아닌 그림용 활주로(등록 · 추정)로 그렸으면 그 활주로 — 기록에 남겨 MATLAB 이 같은 활주로로 그림
+  return { PC, w0, w1, i0: ok ? PC.PR.a : w0, i1: ok ? PC.PR.b : w1, from: ok ? PC.PR.aName : '이벤트 창 시작', to: ok ? PC.PR.bName : '이벤트 창 끝', rwy };
 }
 
 /* ---------- 이착륙 바람 (v0.26, v0.35 AC 25-7D 기준) ----------

@@ -243,3 +243,10 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **F1 완료**: `evtFrameOn(…, judge)` — 바람(`evtWindOn`)은 판정 활주로 · 활주 방향만. 단위 시험으로 고정 (고치기 전 코드에서 실패 확인).
 - **F2 완료**: MATLAB 바람 그림 = 측면 그림과 같은 구간 (`sideCtx`), 기록 plotRange 대조.
 - 남은 순서: I′(modea 측풍 판정을 `acWindOn(D, e)` 로) → M7 + F3 → F5 · F6 → J → K → L.
+
+## 24. 진행 (v0.67.0)
+
+- **I′ 완료**: `vdXwindOn` · `xwSpdOn` (modea → evtgeom 계산 → 계산 방향). 원래 I(판정 줄 · 조종방식 화면 파일 나누기)는 남음.
+- **M7 완료**: `matlab/private/rwygeom.m` — MATLAB 활주로 규칙은 이 한 곳 (Python 2벌은 그대로).
+- **F3 완료**: 기록 `plotRange.runway` + `fta_frame(…, 'draw')`.
+- 남은 순서: F5 · F6 (작은 정리) → J → I → K → L.

@@ -1,4 +1,4 @@
-function F = fta_frame(D, type, k)
+function F = fta_frame(D, type, k, mode)
 %FTA_FRAME  이착륙 하나의 활주로 기준 좌표 (HTML evtFrame 과 같은 정의).
 %
 %   F = fta_frame(D, 'ld', 1)
@@ -12,19 +12,28 @@ function F = fta_frame(D, type, k)
 %
 %   활주로: D.cfg.runways (분석 설정의 활주로) 중 기록의 활주로 이름과 같은 것, 없으면 지점에서 가장 가까운 것.
 %   활주로가 없으면 활주 구간 처음 → 끝 방향, 위경도도 없으면 GS 적분 거리.
+%
+%   F = fta_frame(D, 'ld', 1, 'draw')   그림용 (v0.67, 검토 F3): 판정 활주로가 없으면 HTML 이 그림에 쓴 활주로
+%     (기록 plotRange.runway — 등록 활주로 또는 자료에서 추정한 활주로)로 좌표를 만듦. F.disp = true · F.est = 추정 활주로.
+%     바람 · 판정(fta_acwind 등)은 이 모드를 쓰지 않음 (HTML 과 같이 판정 활주로 · 활주 방향만).
 G = D.grid;
 if strcmpi(type, 'to'), e = D.takeoffs(k); p = e.rollStart.i; q = e.liftoff.i; P = {e.rollStart, e.liftoff, e.complete};
 else, e = D.landings(k); p = e.touchdown.i; q = e.rollEnd.i; if ~isfinite(q) || q <= p, q = min(G.N, p + round(5 / G.dt)); end, P = {e.gate, e.touchdown, e.rollEnd};
 end
-F = struct('along', NaN(G.N, 1), 'cross', NaN(G.N, 1), 'len', NaN, 'hdg', NaN, 'name', '', 'noPlan', false, 'check', NaN, 'runway', '', 'width', NaN);
+F = struct('along', NaN(G.N, 1), 'cross', NaN(G.N, 1), 'len', NaN, 'hdg', NaN, 'name', '', 'noPlan', false, 'check', NaN, 'runway', '', 'width', NaN, 'disp', false, 'est', false);
 hasLL = isfield(G.v, 'lat') && isfield(G.v, 'lon');
 R = pickRunway(D, e, hasLL);
+if isempty(R) && hasLL && nargin >= 4 && strcmpi(mode, 'draw')    % v0.67 (검토 F3): HTML 그림용 활주로
+  if isfield(e, 'plotRange') && isstruct(e.plotRange) && isfield(e.plotRange, 'runway') && isstruct(e.plotRange.runway)
+    rr = e.plotRange.runway; R = rwygeom(rr);
+    if ~isempty(R), F.disp = true; F.est = isfield(rr, 'est') && isequal(rr.est, true); if ~isempty(fstr(rr, 'label')), R.label = rr.label; end, end
+  end
+end
 if hasLL && ~isempty(R)
-  ky = 111320; kx = ky * cosd(R.la1);
-  E = (G.v.lon - R.lo1) * kx; N = (G.v.lat - R.la1) * ky;
-  d = [(R.lo2 - R.lo1) * kx, (R.la2 - R.la1) * ky]; len = hypot(d(1), d(2)); u = d / len;
+  E = (G.v.lon - R.lo1) * R.kx; N = (G.v.lat - R.la1) * R.ky;
+  len = R.len; u = R.u;
   a = E * u(1) + N * u(2); x = E * u(2) - N * u(1);
-  hdg = mod(atan2(u(1), u(2)) * 180 / pi, 360);
+  hdg = R.hdg;
   [i0, i1] = dirIdx(G, type, e, p, q);                          % HTML rwyDir: 착륙은 접근 기준점(없으면 접지 3 s 전) → 활주 끝, 위경도 빈칸이면 ±10 s 안에서 찾음
   if ~(isfinite(i0) && isfinite(i1)) || a(i1) >= a(i0)          % 진행 방향 = 1 → 2
     F.along = a; F.cross = x; F.hdg = hdg; F.name = sprintf('활주로 %s 시단', R.n1);
@@ -89,21 +98,12 @@ if isfield(e, 'runway') && (isempty(e.runway) || ~ischar(e.runway)), return; end
 L = D.cfg.runways; if isstruct(L), L = num2cell(L); end
 best = Inf; lab = ''; if isfield(e, 'runway') && ischar(e.runway), lab = e.runway; end
 for q = 1:numel(L)
-  r = L{q}; v = cellfun(@(f) fnum(r, f), {'lat1', 'lon1', 'lat2', 'lon2'});
-  if ~all(isfinite(v)), continue; end
-  ky = 111320; kx = ky * cosd(v(1)); d = [(v(4) - v(2)) * kx, (v(3) - v(1)) * ky]; len = hypot(d(1), d(2));
-  if len < 10, continue; end
-  hdg = mod(atan2(d(1), d(2)) * 180 / pi, 360);
-  n1 = fstr(r, 'n1'); if isempty(n1), n1 = rwNum(hdg); end
-  n2 = fstr(r, 'n2'); if isempty(n2), n2 = rwNum(mod(hdg + 180, 360)); end
-  nm = fstr(r, 'name'); if isempty(nm), label = [n1 '/' n2]; else, label = [nm ' ' n1 '/' n2]; end
-  wd = fnum(r, 'width'); if ~(wd > 0 && wd < 1000), wd = NaN; end
-  c = struct('la1', v(1), 'lo1', v(2), 'la2', v(3), 'lo2', v(4), 'n1', n1, 'n2', n2, 'label', label, 'width', wd);
-  if ~isempty(lab) && strcmp(lab, label), R = c; return; end
+  c = rwygeom(L{q}); if isempty(c), continue; end              % v0.67 (검토 M7): private/rwygeom 한 벌
+  if ~isempty(lab) && strcmp(lab, c.label), R = c; return; end
   % 이름이 안 맞으면: 기록 지점에서 활주로 선분까지 거리
   pt = pointOf(e);
   if isfinite(pt(1))
-    pe = [(pt(2) - v(2)) * kx, (pt(1) - v(1)) * ky]; u = d / len; a = pe * u';
+    pe = [(pt(2) - c.lo1) * c.kx, (pt(1) - c.la1) * c.ky]; u = c.u; a = pe * u'; len = c.len;
     dist = abs(pe(1) * u(2) - pe(2) * u(1));                      % HTML pickRunwayAt: 중심선 300 m 안, 길이 방향 −1000 ~ 길이 + 1000 m
     if a < -1000 || a > len + 1000 || dist >= 300, dist = Inf; end
   else
@@ -120,4 +120,3 @@ for f = {'liftoff', 'touchdown', 'rollStart'}
 end
 end
 
-function s = rwNum(h), n = mod(round(h / 10), 36); if n == 0, n = 36; end, s = sprintf('%02d', n); end

@@ -297,6 +297,15 @@ Da = D; Da.takeoffs(1).agl = struct('elev', 170.5, 'src', '활주로 설정'); A
 check('v0.50 AGL: 기록의 활주로 중앙 고도 170.5 m → AGL = WGS84 − 170.5', max(abs(Aa.h - (fta_si(D.grid, 'alt_wgs') - 170.5))), 0, 1e-9);
 Is = fta_draw_graph(fv, D, 'side', 'ld', 1);
 same('v0.50 착륙 그림 구간: 진입 EOR − 216 m 부터', Is.range.from, '진입 EOR − 216 m');
+% v0.67 (검토 F3): 판정 활주로 없이 HTML 이 추정 활주로로 그린 착륙 — 기록 plotRange.runway 로 MATLAB 도 같은 활주로로 그림 · 바람은 활주 방향
+Dr = D; Dr.landings(1).runway = []; rg = Dr.cfg.runways; if iscell(rg), rg = rg{1}; else, rg = rg(1); end
+Dr.landings(1).plotRange.runway = struct('label', '03/21 (추정)', 'lat1', fnumT(rg.lat1), 'lon1', fnumT(rg.lon1), 'lat2', fnumT(rg.lat2), 'lon2', fnumT(rg.lon2), 'n1', '03', 'n2', '21', 'width', [], 'est', true);
+Dr.cfg.runways = {};
+Fj = fta_frame(Dr, 'ld', 1); Fd = fta_frame(Dr, 'ld', 1, 'draw'); fo = figure('Visible', vis); Ir = fta_draw_graph(fo, Dr, 'side', 'ld', 1); close(fo);
+check('v0.67 F3: 판정 활주로 없음 → 판정 좌표는 활주로 없음 · 그림 좌표는 기록의 추정 활주로 (길이 = 원래 활주로)', [isnan(Fj.len), Fd.disp, Fd.est, Fd.len], [1 1 1 Fl.len], 1e-6);
+check('v0.67 F3: 추정 활주로로 그린 착륙 구간 = 원래 구간 · HTML plotRange 대조 통과 (경고 없음)', [Ir.range.i0 Ir.range.i1 double(isequal(Ir.rangeMatch, true))], [Is.range.i0 Is.range.i1 1], 0);
+Wr = fta_acwind(Dr, 'ld', 1);
+check('v0.67 F1 · F3: 바람 기준 방위는 그림용 활주로가 아니라 활주 방향 (= fta_frame 판정 좌표)', Wr.hdg, Fj.hdg, 1e-9);
 check('v0.65 착륙 그림 구간 = HTML 분석 기록 plotRange', double(isequal(Is.rangeMatch, true)), 1, 0);
 check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >= -216 && Is.range.x0 < -211), 1, 0);
 Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
@@ -401,4 +410,8 @@ bo = javaObject('java.io.ByteArrayOutputStream');
 z = javaObject('java.util.zip.DeflaterOutputStream', bo);
 z.write(typecast(b, 'int8')); z.close();
 s = sprintf('FTA1Z:%d:%s', numel(b), char(javaMethod('getEncoder', 'java.util.Base64').encodeToString(bo.toByteArray())));
+end
+
+function v = fnumT(x)
+if ischar(x), v = str2double(x); else, v = double(x); end
 end
