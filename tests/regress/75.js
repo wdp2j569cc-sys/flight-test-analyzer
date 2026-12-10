@@ -1,5 +1,5 @@
 'use strict';
-/* 회귀 사례 75 (v0.73): 연료 소모 — 유량 L/h · 연료 온도 → kg/h, 비행 전체 · 체계모드별 표, 동체 연료량 감소 비교, 계산 신호, 화면 · 기록. 실행기: tests/run.js */
+/* 회귀 사례 75 (v0.73, v0.74 비행 전체 = 이착륙 탭 방식): 연료 소모 — 유량 L/h · 연료 온도 → kg/h, 비행 전체 · 체계모드별 표, 동체 연료량 감소 비교, 계산 신호, 화면 · 기록. 실행기: tests/run.js */
 module.exports = {
   id: '75', title: "75 v0.73: 연료 소모 — L/h × 밀도(온도) = kg/h · 비행 전체 · 체계모드 · 연료량 감소 비교 · 기록",
   async run(T) {
@@ -19,17 +19,24 @@ module.exports = {
       cfgToUI(); renderRunwayUI(); o.ui = ['fuelRho15', 'fuelGaugeWin', 'aldMode', 'fuelRhoGauge'].map(k => !!$(`[data-cfg="${k}"]`));
       filesChanged(); await runAnalysis();
       o.map = ['ff', 'fuel_t', 'fuel_l', 'fuel_r', 'sysmode'].map(k => S.sig[k] ? S.sig[k].col + ' ' + S.sig[k].unit : null);
-      // 비행 전체 구간을 시험 쪽에서 따로: 조종방식 원본 샘플에서 2 가 처음 나온 시각 ~ 9 다음 값이 시작한 시각
-      const ms = S.sig.mode; let t0 = NaN, t1 = NaN, prev = null;
-      for (let i = 0; i < ms.t.length; i++) { const v = ms.v[i]; if (!isFinite(v)) continue; if (v === 2 && !isFinite(t0)) t0 = ms.t[i]; if (prev === 9 && v !== 9) t1 = ms.t[i]; if (v === 9) t1 = Math.max(isFinite(t1) ? t1 : 0, ms.t[i]); prev = v; }
+      // 비행 전체 구간을 시험 쪽에서 따로 (v0.74, 이착륙 탭 방식): 시작 = 이착륙 탭 자동이륙 구간(atoSeg) 시작,
+      // 끝 = 마지막 착륙 정지부터 거꾸로 접지 120 s 앞까지 처음 만나는 9 → 그 연속 구간 다음 칸의 시각
+      const g = S.grid, M = g.v.mode, e0 = S.ev.TO[0], e1 = S.ev.LD[S.ev.LD.length - 1], AS = atoSeg(e0);
+      const t0 = AS ? g.t[AS.a] : NaN; let j = e1.E > e1.D ? e1.E : e1.D, t1 = NaN; const lo = Math.max(0, e1.D - Math.round(120 / g.dt));
+      while (j >= lo && M[j] !== 9) j--; if (j >= lo) { while (j < g.N - 1 && M[j + 1] === 9) j++; t1 = g.t[Math.min(j + 1, g.N - 1)]; }
+      o.tab = [!!AS, isFinite(t1), e1.pts.D.t < t1];
       const F = S.fuel, fl = F.rows[0];
-      o.win = [F.window.how, F.window.ato, F.window.ald, Math.abs(F.window.t0 - t0) < 1e-6, Math.abs(F.window.t1 - t1) < 0.05];
+      o.win = [F.window.how, F.window.ato, F.window.ald, Math.abs(F.window.t0 - t0) < 1e-9, Math.abs(F.window.t1 - t1) < 1e-9];
+      // 기록 처음(이륙 활주 82 s 전)에 자동이륙(2)을 0.4 s 켰다 끈 자료: 이착륙 탭처럼 비행 전체 시작은 그대로 (예전 방식이면 기록 처음부터)
+      { const k0 = 0, keep = Array.from(M.subarray(k0, k0 + 20)); o.early = [AS && k0 + 20 < AS.a - 10 && M[k0 + 20] !== 2];
+        for (let k = k0; k < k0 + 20; k++) M[k] = 2; fuelRefresh(); o.early.push(S.fuel.window.t0 === F.window.t0, S.fuel.window.how);
+        M.set(keep, k0); fuelRefresh(); }
       o.flight = [fl.name, fl.kgh, fl.kg, fl.kg - KGH * (F.window.t1 - F.window.t0) / 3600, fl.cover, fl.T, fl.rho, fl.gauge - fl.kg, fl.diffPct];
       o.modes = F.rows.filter(x => x.kind === 'mode').map(x => [x.name, x.n, +(x.kgh).toFixed(6)]);
       const kk = S.sig.ff_kg; let mn = Infinity, mx = -Infinity; for (const x of kk.v) if (isFinite(x)) { mn = Math.min(mn, x); mx = Math.max(mx, x); }
       o.sig = [kk.unit, kk.label, kk.derived, mn, mx];
       showTab('tool'); TOOL.sub = 'fuel'; renderTool();
-      const tb = $('#fuelTbl'); o.tool = [!!tb, tb && tb.rows.length, /15 °C 밀도 800\.0 kg\/m³/.test($('#tool-fuel').textContent), /조종방식 자동이륙 처음/.test($('#tool-fuel').textContent), !!$('#fuelCopy')];
+      const tb = $('#fuelTbl'); o.tool = [!!tb, tb && tb.rows.length, /15 °C 밀도 800\.0 kg\/m³/.test($('#tool-fuel').textContent), /첫 이륙에 이어진 자동이륙 구간 시작/.test($('#tool-fuel').textContent), !!$('#fuelCopy')];
       const rec = analysisRecord(); o.rec = rec; o.recF = rec.results.fuel && [rec.results.fuel.rho15, rec.results.fuel.rows.length, rec.results.fuel.rows[0].name, rec.results.fuel.window.basis];
       // 연료량으로 본 15 °C 밀도: 감소 = 유량계 소모라 800 에 가까움 · 켜면 계산에 씀
       o.gauge = [F.rho15Gauge];
@@ -43,7 +50,9 @@ module.exports = {
     }, KGH);
     is('분석 설정에 연료 소모 칸 4개 (15 °C 밀도 · 게이지 창 · 자동착륙 값 · 연료량 밀도 쓰기)', r.ui, [true, true, true, true]);
     is('열 자동 판단: 유량 L/h · 연료 온도 °C · 연료량 좌/우 · 체계모드', r.map, ['fcc.csv: FUEL_FLOW_LPH L/h', 'fcc.csv: FUEL_TEMP_C °C', 'fcc.csv: FUEL_QTY_L_kg ', 'fcc.csv: FUEL_QTY_R_kg ', 'fcc.csv: SYS_MODE ']);
-    is('비행 전체 = 조종방식 2(자동이륙 설정) 처음 ~ 9(자동착륙 설정) 마지막', r.win, ['mode', 2, 9, true, true]);
+    is('이착륙 탭 자동이륙 구간 · 마지막 착륙의 자동착륙 구간을 찾음 (끝은 접지 뒤)', r.tab, [true, true, true]);
+    is('비행 전체 = 첫 이륙에 이어진 2(자동이륙) 구간 시작 (이착륙 탭과 같은 칸) ~ 마지막 착륙에 이어진 9(자동착륙) 구간 끝', r.win, ['mode', 2, 9, true, true]);
+    is('이륙 전 지상에서 자동이륙을 잠깐 켰다 꺼도 비행 전체 시작 그대로', r.early, [true, true, 'mode']);
     is('비행 전체: 360 L/h × ρ(35 °C) = kg/h · 소모량 = kg/h × 시간 (0.01 kg 안) · 자료 비율 1 · 온도 35 · 밀도 ρ(35)',
       [r.flight[0], +r.flight[1].toFixed(4), Math.abs(r.flight[3]) < 0.01, r.flight[4], +r.flight[5].toFixed(4), +r.flight[6].toFixed(4)], ['비행 전체', +KGH.toFixed(4), true, 1, 35, +RHO35.toFixed(4)]);
     is('연료량 감소 ≈ 유량계 소모 (같은 속도로 줄게 만든 자료): 차이 0.05 kg · 0.1 % 안', [Math.abs(r.flight[7]) < 0.05, Math.abs(r.flight[8]) < 0.1], [true, true]);

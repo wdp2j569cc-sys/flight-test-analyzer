@@ -4,7 +4,8 @@
  * 1) Octave 에서 fta_app 를 열고 'HTML 에서 받기'(fta_receive) 로 기다림 (가상 화면 xvfb-run 필요)
  * 2) 받는 쪽 확인: GET(연결 확인) · OPTIONS(브라우저 사전 확인: CORS · 사설망 접근 머리)
  * 3) 브라우저(file:// 로 연 index.html)에서 예제 분석 → 'MATLAB 으로 바로 보내기' 누름
- * 4) Octave 창이 받은 자료로 목록·재계산 비교를 채웠는지, 파일이 하나도 생기지 않았는지 확인 */
+ * 4) Octave 창이 받은 자료로 목록·재계산 비교를 채웠는지, 파일이 하나도 생기지 않았는지 확인
+ * 5) v0.74: 예제에 연료 열(유량 · 온도 · 좌우 연료량 · 체계모드)을 붙여, MATLAB fta_fuel 이 HTML 연료 표와 같은지 */
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http');
 const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -32,6 +33,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     `printf('RESULT events=%d cmp=%d title=%d\\n', numel(st.events), ~isempty(tk) && strcmp(tk{1}, tk{2}), ~isempty(st.title));`,
     `D = getappdata(app.fig, 'D'); [H, T] = fta_runways(D); k = find(strcmp({H.label}, '포천 G-217 04/22'), 1); t = T(strcmp({T.label}, '포천 G-217 04/22'));`,
     `printf('RUNWAY n=%d pocheon=%d lat1=%.4f d1=%.1f info=%d\\n', numel(H), ~isempty(k), H(k).lat1, t.d1, ~isempty(strfind(st.info, '포천 G-217 04/22')));`,
+    `C = fta_recompute(D); [okc, T] = fta_compare(D, C, 'Quiet', true); if isa(T, 'table'), T = table2struct(T); end; fz = strncmp({T.event}, '연료', 6);`,
+    `printf('FUEL n=%d pass=%d basis=%s rows=%d\\n', sum(fz), all([T(fz).pass]), C.fuel.window.basis, numel(C.fuel.rows));`,
     `close all;`].join('\n'));
   const oct = spawn('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'octave-cli', '--quiet', script], { cwd: work });
   let out = ''; oct.stdout.on('data', d => (out += d)); oct.stderr.on('data', d => (out += d));
@@ -49,6 +52,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('file://' + (process.env.FTA_HTML ? path.resolve(process.env.FTA_HTML) : path.join(ROOT, 'index.html')));
   await p.evaluate(() => document.getElementById('btnSample').click());
   await p.waitForFunction(() => S.files.length === 2 && !document.getElementById('btnRun').disabled, null, { timeout: 120000 });
+  // v0.74: 비행제어 파일에 연료 열을 붙여 다시 읽음 — 유량 300 ± 60 L/h · 연료 온도 20 → 30 °C · 좌우 연료량은 15 °C 밀도 805 로 줄어듦 · 체계모드 1 → 3 → 1
+  await p.evaluate(async () => {
+    const smp = makeSample(), L = smp.fcc.split('\n').filter(Boolean), n = L.length - 1; let K = 0, q0 = NaN;
+    const rows = L.slice(1).map((ln, i) => { const ff = 300 + 60 * Math.sin(i / 5000), T = 20 + 10 * i / n, q = ff * fuelRhoOn(805, T) / 1000;
+      if (i) K += (q0 + q) / 2 * 0.02 / 3600; q0 = q; return `${ln},${ff.toFixed(3)},${T.toFixed(3)},${(700 - K / 2).toFixed(4)},${(650 - K / 2).toFixed(4)},${i < n / 3 ? 1 : i < 2 * n / 3 ? 3 : 1}`; });
+    S.files = []; resetMapping();
+    await addFile('sample_fcc.csv', new Blob([[L[0] + ',FUEL_FLOW_LPH,FUEL_TEMP_C,FUEL_QTY_L_kg,FUEL_QTY_R_kg,SYS_MODE', ...rows].join('\n')]));
+    await addFile('sample_gps.csv', new Blob([smp.gps]));
+    for (const F of S.files) F.isSample = true;
+    S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18; S.cfg.aldMode = '9'; cfgToUI(); filesChanged();
+  });
   await p.evaluate(() => document.getElementById('btnRun').click());
   await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 180000 }); await p.waitForTimeout(500);
   // v0.63: HTML 에서 '논산 · 포천 활주로 넣기' → 포천 1번 끝 위도를 측량값처럼 고침 → MATLAB 이 그 값을 받는지
@@ -67,6 +81,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const w = out.match(/RUNWAY n=(\d+) pocheon=(\d) lat1=([\d.]+) d1=([\d.]+) info=(\d)/);
   ok('MATLAB fta_runways: HTML 에서 넣고 고친 활주로를 받음 (샘플 + 논산 · 포천 3, 포천 1번 끝 37.8627 · 내장과 22 m) · 창 위에 표시',
     w && +w[1] === 4 && w[2] === '1' && w[3] === '37.8627' && Math.abs(+w[4] - 22.3) < 0.2 && w[5] === '1', out.slice(-1500));
+  const fu = out.match(/FUEL n=(\d+) pass=(\d) basis=(\w+) rows=(\d+)/);
+  ok('MATLAB fta_fuel: HTML 연료 표와 같음 (밀도 · 구간 · 비행 전체 · 체계모드 줄, 근거 mode)', fu && +fu[1] >= 19 && fu[2] === '1' && fu[3] === 'mode' && +fu[4] === 3, out.slice(-1500));
   ok('MATLAB 쪽 작업 폴더에 파일 생기지 않음 (recv.m 만)', fs.readdirSync(work).join() === 'recv.m', fs.readdirSync(work).join());
   fs.rmSync(work, { recursive: true, force: true });
   console.log(fails.length ? `\n실패 ${fails.length}건` : '\nHTML → MATLAB 바로 보내기: 모두 통과');

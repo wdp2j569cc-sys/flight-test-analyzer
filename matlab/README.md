@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 133 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 159 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -83,6 +83,7 @@ fta_demo              % 예제 자료로 한 바퀴
 5. 창 프로그램: 목록, 성능 표, 판정 표, 비교 결과, 이착륙 바꿔 고르기, 여러 비행, 그림·비교표 저장.
 6. 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기'·'MATLAB 용 복사' 꼴)를 풀어 파일로 읽은 것과 같은지, 잘린 자료는 오류로 알리는지.
 7. 강하율 판정 기준이 기록의 기준 세트를 따르는지(Part 2 = 2.13 m/s · FAA = 3.05 m/s), 이중 계통 기록(v0.40, `examples/red_record.json`)을 읽어 HTML 과 같은 결과인지.
+8. v0.74 연료 소모 (`fta_fuel`): HTML `fuel.js` 로 만든 예제(`examples/fuel_record.json` · `fuel_grid.csv`, `tests/make_fuel.js`)를 다시 계산해 기록과 29 항목이 허용 범위 안인지, 지상 점검 때 켠 자동이륙을 비행 전체에 넣지 않는지, 360 L/h · 35 °C 손계산.
 
 ## 2. HTML 에서 파일로 내보내기 (파일을 쓸 수 있을 때)
 
@@ -143,6 +144,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `S = fta_speeds(D, 'to', 1)` | v0.60 이착륙 속도: VR(피치가 활주 자세 + `vrPitch`° 를 넘는 점, HTML 과 같은 규칙) · VLOF · V15m · 가속도 / 착륙 접지 속도 · 감속도. `fta_recompute` · 그래프가 씀 |
 | `[R, T] = fta_runways(D)` | v0.63 **활주로 — HTML 과 연동**: HTML 활주로 칸의 값(측량값으로 고친 값 포함)은 분석 기록 설정에 같이 와서 `fta_receive` · `fta_read` · `fta_profile` 결과(또는 기록 · 프로필 파일 이름)로 꺼냄. `T` = 내장 활주로와 양 끝 · 길이 · 방위 차이. `R = fta_runways()` = **내장 논산 · 포천** (포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L, HTML '논산 · 포천 활주로 넣기' 와 같은 값 — `fta_runways.json` 은 HTML core.js 에서 `node scripts/matlab-defaults.js` 로 만듦, 공개 자료 약 ±10 m). `D = fta_runways(D, 'add')` = 기록에 없는 내장 활주로만 더함. 출력 없이 부르면 표. 창(`fta_app`) 위 막대에도 받은 활주로 이름 |
 | `R = fta_verdict_table(D, 'ld', 1)` | v0.60 이착륙 하나의 성능 · 판정 표(창 [이착륙] 탭과 같음)를 창 없이 n×3 셀로 |
+| `F = fta_fuel(D)` | v0.74 **연료 소모율 (JP-8)**: 공통 시간축의 연료 유량(L/h) · 연료 온도로 kg/h, 비행 전체 · 체계모드별 평균 kg/h · 소모량 · 좌우 연료량 감소 · 차이, 연료량으로 본 15 °C 밀도 (HTML `fuel.js` 와 같은 정의, 4장). `'Rho15', 820` 으로 15 °C 밀도 바꿔 보기. `fta_recompute` 가 `C.fuel` 로 넣고 `fta_compare` 가 기록 `results.fuel` 과 줄마다 비교 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
 
 **행 번호**: `D.takeoffs(1).liftoff.i` 같은 지점의 `i` 는 `D.grid` 의 행 번호이며 MATLAB 방식(1부터)입니다.
@@ -169,6 +171,10 @@ fprintf('평균 감속도 %.2f m/s^2\n', mean(decel, 'omitnan'));
   - 강하율은 '적합'이어도 주의 기준(`sinkCaution`)을 넘으면 '주의'로 바꿉니다.
   - 착륙활주가 자료 끝에서 끊기면 '주의'입니다.
 
+- **연료 소모율** (v0.74, `fta_fuel`): 밀도 ρ(T) = ρ15 · exp(−α·ΔT·(1 + 0.8·α·ΔT)), α = 594.5418 / ρ15², ΔT = 연료 온도 − 15 °C (ASTM D1250 / API MPMS 11.1 표 54B 꼴, 온도 빈칸은 15 °C). kg/h = L/h × ρ / 1000, 소모량 = 사다리꼴 적분(양 끝 중 하나라도 빈 칸이면 그 칸 뺌).
+  - 비행 전체: 첫 이륙에 이어진 자동이륙 구간 시작 ~ 마지막 착륙에 이어진 자동착륙 구간 끝 (이착륙 탭과 같은 방식). 자동이륙 · 자동착륙 값은 설정 `atoMode` · `aldMode`, 비었으면 HTML 이 기록에 남긴 값.
+  - 연료량 감소: 구간 시작 · 끝 ± `fuelGaugeWin` 초 탱크 합 중앙값의 차.
+
 **비교 허용 범위**(`fta_compare`):
 
 | 항목 | 허용 범위 |
@@ -177,6 +183,8 @@ fprintf('평균 감속도 %.2f m/s^2\n', mean(decel, 'omitnan'));
 | 시간 | 2·dt + 0.01 s (이륙시작·접지 시각은 HTML 이 원본 샘플로 다듬어 공통 시간축과 조금 다름) |
 | 강하율 | 0.005 m/s |
 | 판정 | 같은 글자 |
+| 연료 비행 전체 (v0.74) | 시작 · 끝 · 시간 0.01 s, kg/h · 소모량 · 연료량 감소 0.01 + 0.01 % |
+| 연료 체계모드 (v0.74) | HTML 은 원본 샘플, MATLAB 은 공통 시간축에서 구간을 나눠 끝이 한 칸 안에서 다름: 시간 2·구간 수·dt + 0.01 s, 소모량 · 감소 0.01 + 0.1 % + 최대 kg/h × 2·구간 수·dt |
 
 ## 5. 폴더
 
@@ -199,11 +207,14 @@ matlab/
     sample_expected.json  Python 독립 구현(tests/reference.py)이 계산한 기대값
     usar2_case.json       v0.52 판정 예제: 설정 + HTML 결과 (이륙 포기 1 · 복행 2 · 퍼포이징 · 지상 루프)
     usar2_grid.csv        같은 예제의 공통 시간축 (10 Hz, 손으로 만든 비행, 북쪽 3000 m 활주로 위 위경도 포함)
+    fuel_record.json      v0.74 연료 예제: HTML fuel.js 결과(results.fuel) · 이착륙 지점 · 열 이름만 담은 기록
+    fuel_grid.csv         같은 예제의 공통 시간축 (2 Hz, 유량 · 연료 온도 · 좌우 연료량 · 조종방식 · 체계모드)
   tests/
     reference.py          같은 계산의 Python 구현 (MATLAB 결과 검증용)
     link_e2e.js           HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → Octave 창)
     make_sample.js        예제(sample_record.json · sample_grid.csv)를 지금 HTML 로 다시 만들기 (난수 고정)
     make_usar2.js         v0.52 판정 예제(usar2_case.json · usar2_grid.csv)를 HTML usar2.js 로 만들기 (--check 는 비교만)
+    make_fuel.js          v0.74 연료 예제(fuel_record.json · fuel_grid.csv)를 HTML fuel.js 로 만들기 (--check 는 비교만)
     usar2_check.py        v0.52 판정의 Python 독립 구현 (fta_usar2 와 따로)
 ```
 

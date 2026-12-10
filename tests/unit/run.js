@@ -348,13 +348,23 @@ section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 
     if (o.spike) v.fuel_l[62] = 1500;     // t = 2 s (비행 시작 0 s 의 앞뒤 5 s 창 안)
     if (o.noTemp) delete v.fuel_t; if (o.noFF) delete v.ff;
     const g = { N, dt, hz: 1, t, v }, raw = f => ({ t, v: Float64Array.from(t, f), n: N });
-    const sg = o.noMode ? {} : { mode: raw(x => x < 0 ? 80 : x < 1800 ? 82 : x < 3600 ? 83 : 96) };
+    // 조종방식: 이륙 전 지상 점검에서 자동이륙(82)을 잠깐 켰다 끔 (o.toggle: −55 ~ −50 s) → 0 ~ 1800 자동이륙 · 1800 ~ 3600 자동착륙
+    const mf = x => o.toggle && x >= -55 && x < -50 ? 82 : x < 0 ? 80 : x < 1800 ? 82 : x < 3600 ? 83 : 96;
+    const sg = o.noMode ? {} : { mode: raw(mf) }; if (!o.noMode) v.mode = Float64Array.from(t, mf);
     sg.sysmode = raw(x => x < 1200 ? 1 : x < 2400 ? 3 : 1);
-    return { grid: g, sig: sg, cfg: Object.assign({}, X.DEF_CFG, { atoMode: '82', aldMode: '83' }, o.cfg || {}), ev: o.ev || null };
+    // 이착륙 사건 (공통 시간축 칸 i = t + 60): 활주 시작 5 s · 이륙 60 s · 접지 3540 s · 정지 3590 s
+    const at = x => ({ i: x + 60, t: x }), EV = { TO: [{ type: 'to', R: 65, L: 120, pts: { R: at(5), L: at(60) } }], LD: [{ type: 'ld', D: 3600, E: 3650, pts: { D: at(3540), E: at(3590) } }] };
+    return { grid: g, sig: sg, cfg: Object.assign({}, X.DEF_CFG, { atoMode: '82', aldMode: '83' }, o.cfg || {}), ev: o.ev === undefined ? EV : o.ev };
   };
   const F = X.fuelOn(mk()), fl = F.rows[0], m1 = F.rows.find(r => r.v === 1), m3 = F.rows.find(r => r.v === 3);
   is('15 °C · 360 L/h · ρ15 800 → 비행 전체 288 kg/h · 1 시간 288 kg · 자료 비율 1', [fl.kgh, fl.kg, fl.t, fl.cover], [288, 288, 3600, 1], 1e-9);
-  is('비행 전체 = 조종방식 82 처음 ~ 83 마지막 (설정 값)', J([fl.name, F.window.how, F.window.t0, F.window.t1]), J(['비행 전체', 'mode', 0, 3600]));
+  is('비행 전체 = 첫 이륙에 이어진 82 구간 시작 ~ 마지막 착륙에 이어진 83 구간 끝 (설정 값)', J([fl.name, F.window.how, F.window.t0, F.window.t1]), J(['비행 전체', 'mode', 0, 3600]));
+  const Ft = X.fuelOn(mk({ toggle: true })), D0 = mk({ toggle: true }), A0 = X.atoSegOn(D0, D0.ev.TO[0]);
+  is('이륙 전 지상 점검에서 자동이륙을 잠깐 켰다 꺼도 시작은 이륙에 이어진 구간 (0 s, 예전 방식이면 −55 s) = 이착륙 탭 atoSegOn', J([Ft.window.t0, Ft.rows[0].t, D0.grid.t[A0.a]]), J([0, 3600, 0]));
+  const Fh = X.fuelOn(mk({ cfg: { aldMode: '99' } }));
+  is('자동착륙 값이 착륙 근처에 없음 → 끝은 착륙 정지 3590 s (근거 mixed)', J([Fh.window.how, Fh.window.t0, Fh.window.t1]), J(['mixed', 0, 3590]));
+  const Fa = X.fuelOn(mk({ ev: null }));
+  is('이착륙 사건이 없으면 기록 전체의 첫 82 ~ 마지막 83 (근거 modeAll)', J([Fa.window.how, Fa.window.t0, Fa.window.t1]), J(['modeAll', 0, 3600]));
   is('연료량 감소: 좌+우 288 kg · 차이 0 · 게이지로 본 ρ15 = 800', [fl.gauge, fl.diff, F.rho15Gauge], [288, 0, 800], 1e-6);
   is('체계모드 1 은 두 구간을 한 줄로 (자료 전체에서 2520 s · 201.6 kg), 3 은 1200 s · 96 kg', [m1.n, m1.t, m1.kg, m3.t, m3.kg], [2, 2520, 201.6, 1200, 96], 1e-6);
   is('체계모드 이름은 이름표 (001 = 지상, 011 = 임무)', [m1.name, m3.name], ['지상', '임무']);
@@ -371,7 +381,7 @@ section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 
   is('설정 "연료량으로 본 ρ15 쓰기" 켜면 그 값으로 → 유량계 300 kg · 차이 0', [Fy.rho15, Fy.rhoSrc, Fy.rows[0].kg, Fy.rows[0].diff], [300 / 360 * 1000, 'gauge', 300, 0], 1e-6);
   const Fe = X.fuelOn(mk({ noMode: true, ev: { TO: [{ pts: { R: { t: 10 } } }], LD: [{ pts: { E: { t: 3500 } } }] } }));
   is('조종방식 신호 없음: 첫 이륙 활주 시작 ~ 마지막 착륙 정지 (10 ~ 3500 s)', [Fe.window.how, Fe.rows[0].t, Fe.rows[0].kg], ['event', 3490, 288 * 3490 / 3600], 1e-6);
-  const Fz = X.fuelOn(mk({ noMode: true }));
+  const Fz = X.fuelOn(mk({ noMode: true, ev: null }));
   is('조종방식 · 이착륙 둘 다 없음: 비행 전체 줄 없이 체계모드 줄만', J([Fz.window.how, Fz.rows.map(r => r.kind)]), J(['none', ['mode', 'mode']]));
   const Fm = X.fuelOn(mk({ cfg: { atoMode: '', aldMode: '' } }));
   is('설정이 비면 조종방식 이름표의 "자동이륙"(0x52 = 82) · "자동착륙"(0x53 = 83) 값', J([Fm.window.how, Fm.window.ato, Fm.window.ald]), J(['mode', 82, 83]));

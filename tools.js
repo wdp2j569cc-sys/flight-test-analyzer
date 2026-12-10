@@ -468,7 +468,7 @@ function drawTrackPlot(R, range) {
 }
 /* ---- ④ ---- */
 /* ---- 연료 소모 (v0.73) ---- */
-const FUEL_BASIS = { mode: '조종방식 자동이륙 처음 ~ 자동착륙 마지막', event: '조종방식 자동이륙 · 자동착륙을 못 찾아 첫 이륙 활주 시작 ~ 마지막 착륙 정지', none: '자동이륙 · 자동착륙도 이착륙도 못 찾아 비행 전체 줄 없음' };
+const FUEL_BASIS = { mode: '첫 이륙에 이어진 자동이륙 구간 시작 ~ 마지막 착륙에 이어진 자동착륙 구간 끝 (이착륙 탭과 같은 방식)', mixed: '자동이륙 · 자동착륙 중 한쪽만 이착륙에 이어져 있어, 다른 쪽은 이륙 활주 시작 · 착륙 정지', event: '이착륙에 이어진 자동이륙 · 자동착륙을 못 찾아 첫 이륙 활주 시작 ~ 마지막 착륙 정지', modeAll: '이착륙 사건이 없어 기록 전체의 첫 자동이륙 ~ 마지막 자동착륙', none: '자동이륙 · 자동착륙도 이착륙도 못 찾아 비행 전체 줄 없음' };
 function fuelHtml(F, id = 'fuelTbl') {
   const pct = x => isFinite(x) ? `${x > 0 ? '+' : ''}${f(x, 1)} %` : '-', w = F.window;
   const lo = 100 * (FUEL_RHO_SPEC[0] / F.rho15 - 1), hi = 100 * (FUEL_RHO_SPEC[1] / F.rho15 - 1);

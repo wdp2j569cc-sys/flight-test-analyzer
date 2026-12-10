@@ -357,6 +357,29 @@ check('v0.51 프로필 ↔ 기록: 이름 · 판 다름 · 설정 차이 있음 
 Iw = fta_draw_graph(figure('Visible', vis), Dp, 'wind', 'to', 1); close(gcf);
 check('v0.51 프로필 설정으로 그래프: 바람 제한 빨간 선 −8 −5 8 15', Iw.limits, [-8 -5 8 15], 0);
 
+% --- v0.74: 연료 소모 (fta_fuel) — HTML fuel.js 가 만든 예제 (tests/make_fuel.js) 와 같은 값
+Df = fta_read(fullfile(here, 'examples', 'fuel_record.json'), fullfile(here, 'examples', 'fuel_grid.csv'));
+Ff = fta_fuel(Df);
+same('v0.74 연료: 비행 전체 근거 = 이착륙에 이어진 자동이륙 · 자동착륙 구간', Ff.window.basis, 'mode');
+check('v0.74 연료: 시작 = 이륙에 이어진 자동이륙 구간 (지상 점검 100 ~ 104 s 는 안 씀) · 끝 = 착륙에 이어진 자동착륙 구간 다음 칸', [Ff.window.t0 Ff.window.t1], [30250.5 32160.5], 1e-9);
+Df2 = Df; Df2.takeoffs = Df.takeoffs([]); Df2.landings = Df.landings([]);
+[okF, Tf] = fta_compare(Df2, struct('takeoffs', struct([]), 'landings', struct([]), 'fuel', Ff), 'Quiet', true);
+if istable_(Tf), nT = height(Tf); else, nT = numel(Tf); end
+check('v0.74 연료 ↔ HTML 기록 results.fuel: 밀도 · 구간 · 비행 전체 · 체계모드 4줄 29 항목 모두 허용 범위 안', [okF nT], [1 29], 0);
+check('v0.74 연료: 비행 전체 kg/h · 소모 kg · 연료량 감소 = HTML (CSV 4자리 안)', [Ff.rows(1).kgh Ff.rows(1).kg Ff.rows(1).gauge], [234.2794 123.6149 125.1442], 2e-4);
+check('v0.74 연료: 연료량으로 본 15 °C 밀도 = HTML 809.7117', Ff.rho15Gauge, 809.7117, 1e-3);
+mf = contract_missing(Df.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('v0.74 연료: 기록 약속 results.fuel 빠짐 없음 (window.end → xEnd 이름 바뀜 처리)', strjoin(mf(strncmp(mf, 'results.fuel', 12)), ','), '');
+F8 = fta_fuel(Df, 'Rho15', 820);
+check('v0.74 연료: Rho15 820 → 소모량이 ρ820/ρ800 (25 °C 근처) 만큼 늘어남 (2.4 ~ 2.6 %)', [F8.rho15, F8.rows(1).kg / Ff.rows(1).kg > 1.024 && F8.rows(1).kg / Ff.rows(1).kg < 1.026], [820 1], 1e-12);
+% 손계산: 360 L/h · 35 °C 한 시간 → 360 × ρ(35) / 1000, ρ(35) = 800·exp(−a·20·(1 + 0.8·a·20)), a = 594.5418/800²
+Gh = struct('t', (0:3600)', 'N', 3601, 'dt', 1, 'hz', 1, 'v', struct('ff', 360 * ones(3601, 1), 'fuel_t', 35 * ones(3601, 1), 'sysmode', ones(3601, 1)), 'unit', struct('ff', 'L/h'));
+Dh = struct('grid', Gh, 'cfg', struct('fuelRho15', 800), 'takeoffs', struct([]), 'landings', struct([]), 'record', struct());
+Fh = fta_fuel(Dh); ah = 594.5418 / 800^2; rh = 800 * exp(-ah * 20 * (1 + 0.8 * ah * 20));
+check('v0.74 연료 손계산: 360 L/h · 35 °C 한 시간 = 360 × ρ(35)/1000 kg (체계모드 한 줄, 비행 전체 없음)', [numel(Ff.rows) > 1, numel(Fh.rows), Fh.rows(1).kgh, Fh.rows(1).kg, Fh.rows(1).rho], [1, 1, 360 * rh / 1000, 360 * rh / 1000, rh], 1e-9);
+Dn = Dh; Dn.grid.v = rmfield(Dn.grid.v, 'ff');
+check('v0.74 연료: 유량 열 없음 → []', isempty(fta_fuel(Dn)), 1, 0);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;

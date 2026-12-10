@@ -9,6 +9,7 @@ function C = fta_recompute(D)
 %     착륙: rollGS (접지~활주 끝), rollTimeGrid (공통 시간축 기준), sink (접지 직전 sinkWin 초 평균 강하율)
 %     판정: 지상활주 거리·강하율 (fta_verdict_upper, HTML 판정 요약과 같은 규칙)
 %     속도 (v0.60, fta_speeds): 이륙 vr (기수 들기) · vlof · v15 [km/h]
+%     연료 (v0.74, fta_fuel): 비행 전체 · 체계모드별 kg/h · 소모량 · 연료량 감소 (C.fuel, 유량 열이 없으면 [])
 %
 %   결과를 HTML 값과 맞춰 보려면 fta_compare(D, C).
 if ~isstruct(D.grid) || isempty(D.grid)
@@ -66,6 +67,7 @@ for j = 1:numel(D.landings)
   end
   C.landings = addRow(C.landings, r);
 end
+C.fuel = fta_fuel(D);
 end
 
 function S = addRow(S, r)

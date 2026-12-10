@@ -11,6 +11,9 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     속도 [km/h]    |차이| ≤ 2 km/h             ('TolSpeed', 2) — VR · VLOF · V15m (기록에 HTML 속도가 있을 때, v0.60)
 %                    HTML 은 원본 신호 · MATLAB 은 공통 시간축이라 조금 다름
 %     판정           글자가 같아야 함
+%     연료 (v0.74)   비행 전체: 시작 · 끝 0.01 s, 시간 0.01 s, kg/h · 소모량 · 연료량 감소 0.01 + 0.01 % (CSV 반올림)
+%                    체계모드: 구간 끝이 HTML(원본 샘플) ↔ MATLAB(공통 시간축) 한 칸 안에서 달라
+%                    시간 2·구간수·dt + 0.01 s, 소모량 · 감소 0.01 + 0.1 % + 최대 kg/h × 2·구간수·dt
 %
 %   ok = 모든 항목이 범위 안이면 true.
 %   T  = 항목별 구조체 배열 (event, item, html, matlab, diff, tol, pass). MATLAB 에서는 표(table).
@@ -40,6 +43,7 @@ for j = 1:numel(D.landings)
   T = txt(T, ev, '접지 강하율 판정', htmlVerdict(D, ev, '접지 강하율'), r.sinkVerdict);
   T = txt(T, ev, '착륙 지상활주 거리 판정', htmlVerdict(D, ev, '착륙 지상활주 거리 (GS 적분)'), r.rollVerdict);
 end
+if isfield(C, 'fuel') && ~isempty(C.fuel), T = fuelRows(T, D, C.fuel, dt); end
 ok = all([T.pass]);
 
 if ~p.Quiet
@@ -60,6 +64,47 @@ if exist('struct2table') > 0, T = struct2table(T(:), 'AsArray', true); end %#ok<
 end
 
 function t = dtol(v, tol), t = tol(1) + tol(2) * abs(v); end
+
+function T = fuelRows(T, D, F, dt)
+% v0.74: HTML 기록 results.fuel ↔ fta_fuel
+R = D.record; H = [];
+if isfield(R, 'results') && isfield(R.results, 'fuel'), H = R.results.fuel; end
+if ~isstruct(H), return; end
+T = num(T, '연료', '15 °C 밀도 [kg/m³]', jnum(H, 'rho15'), F.rho15, 0.01);
+W = H.window;
+T = txt(T, '연료', '비행 전체 근거', fstr(W, 'basis'), F.window.basis);
+T = num(T, '연료', '비행 전체 시작 [s]', jnum(W, 'start'), F.window.t0, 0.01);
+T = num(T, '연료', '비행 전체 끝 [s]', jnum(W, 'xEnd'), F.window.t1, 0.01);
+rows = H.rows; if isstruct(rows), rows = num2cell(rows); end
+kmax = max([F.rows.kgh 0]);
+for q = 1:numel(rows)
+  h = rows{q}; kind = fstr(h, 'kind');
+  if strcmp(kind, 'flight')
+    j = find(strcmp({F.rows.kind}, 'flight'), 1); ev = '연료 비행 전체';
+  else
+    j = find(strcmp({F.rows.kind}, 'mode') & [F.rows.value] == jnum(h, 'value'), 1); ev = sprintf('연료 %s', fstr(h, 'name'));
+  end
+  if isempty(j)
+    T(end + 1) = struct('event', ev, 'item', '줄 (MATLAB 에 없음)', 'html', 1, 'matlab', 0, 'diff', -1, 'tol', 0, 'pass', false); %#ok<AGROW>
+    continue;
+  end
+  m = F.rows(j); n = m.segments;
+  if strcmp(kind, 'flight')
+    ts = 0.01; tk = @(v) 0.01 + 1e-4 * abs(v); tg = tk;
+  else
+    ts = 2 * n * dt + 0.01; tk = @(v) 0.01 + 1e-3 * abs(v) + kmax * 2 * n * dt / 3600; tg = tk;
+  end
+  T = num(T, ev, '시간 [s]', jnum(h, 'seconds'), m.seconds, ts);
+  T = num(T, ev, '평균 kg/h', jnum(h, 'kgh'), m.kgh, 0.01 + iff(strcmp(kind, 'flight'), 1e-4, 5e-3) * abs(m.kgh));
+  T = num(T, ev, '유량계 소모 [kg]', jnum(h, 'kg'), m.kg, tk(m.kg));
+  T = num(T, ev, '연료량 감소 [kg]', jnum(h, 'gaugeDrop'), m.gauge, tg(m.gauge));
+  T = num(T, ev, '차이 [kg]', jnum(h, 'diff'), m.diff, tk(m.kg) + tg(m.gauge));
+end
+end
+function v = jnum(s, f)
+v = NaN;
+if isstruct(s) && isfield(s, f) && isnumeric(s.(f)) && isscalar(s.(f)), v = double(s.(f)); end
+end
 function y = oldKt(ver)
 % v0.43.0 보다 앞 HTML 이 만든 기록인지 (그때는 이착륙 속도를 kt 로 기록)
 n = sscanf(ver, '%d.%d.%d')'; n(end + 1:3) = 0; y = ~isempty(ver) && (n(1) == 0 && n(2) < 43);

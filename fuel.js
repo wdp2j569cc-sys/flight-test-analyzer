@@ -34,18 +34,36 @@ function fuelModeVals(cfg, key, name) {
   const s = String(cfg[key] ?? '').trim(); if (s !== '' && isFinite(+s)) return [+s];
   return Object.entries(enumTable(cfg.modeTable)).filter(([k, n]) => n === name && isFinite(+k)).map(([k]) => +k);
 }
-/* 비행 전체 구간: 자동이륙 처음 시작 ~ 자동착륙 마지막 끝. 못 찾으면 첫 이륙 활주 시작 ~ 마지막 착륙 정지 */
+/* 비행 전체 구간 (v0.74: 이착륙 탭과 같은 방식, 사용자 결정)
+ *   시작 = 첫 이륙에 이어진 자동이륙 구간의 시작: 이륙 순간부터 거꾸로, 활주 시작 120 s 앞까지에서 가장 가까운 자동이륙 값 → 그 연속 구간의 처음
+ *          (설정 atoMode 가 있으면 evtgeom.js atoSegOn 과 같은 점)
+ *   끝   = 마지막 착륙에 이어진 자동착륙 구간의 끝: 착륙 정지(없으면 접지)부터 거꾸로, 접지 120 s 앞까지에서 가장 가까운 자동착륙 값 → 그 연속 구간의 끝
+ *          (끝 시각 = 다음 값이 시작한 공통 시간축 칸)
+ *   못 찾은 쪽은 이륙 활주 시작 · 착륙 정지 (how: 'mode' 둘 다 방식, 'mixed' 한쪽만, 'event' 둘 다 사건).
+ *   이착륙 사건이 없으면 기록 전체의 첫 자동이륙 ~ 마지막 자동착륙 ('modeAll'), 그것도 없으면 'none'. */
+const FUEL_LINK = 120;
+function fuelSegNear(g, vals, from, lo) {          // from 부터 lo 까지 거꾸로 가장 가까운 vals 칸 → 그 연속 구간 [a, b]
+  const V = g.v.mode; if (!V || !vals.length || !(from >= 0)) return null;
+  const is = i => vals.some(x => Math.abs(V[i] - x) < 1e-9);
+  let j = Math.min(from, g.N - 1); while (j >= lo && !is(j)) j--; if (j < lo) return null;
+  let a = j, b = j; while (a > 0 && is(a - 1)) a--; while (b < g.N - 1 && is(b + 1)) b++;
+  return { a, b, v: V[j] };
+}
 function fuelWindowOn(D) {
-  const As = fuelModeVals(D.cfg, 'atoMode', '자동이륙'), Bs = fuelModeVals(D.cfg, 'aldMode', '자동착륙');
-  const segs = modeSegsOn(D.sig.mode);
-  const a = segs.find(g => As.includes(g.v)), b = [...segs].reverse().find(g => Bs.includes(g.v));
-  const ato = a ? a.v : As[0] ?? NaN, ald = b ? b.v : Bs[0] ?? NaN;
-  if (a && b && b.t1 > a.t0) return { t0: a.t0, t1: b.t1, how: 'mode', ato, ald };
+  const As = fuelModeVals(D.cfg, 'atoMode', '자동이륙'), Bs = fuelModeVals(D.cfg, 'aldMode', '자동착륙'), g = D.grid, n = Math.round(FUEL_LINK / g.dt);
   const ev = D.ev, TO = ev ? ev.TO.filter(e => e.pts.R || e.pts.L) : [], LD = ev ? ev.LD.filter(e => e.pts.E || e.pts.D) : [];
   if (TO.length && LD.length) {
-    const p0 = TO[0].pts.R || TO[0].pts.L, L = LD[LD.length - 1], p1 = L.pts.E || L.pts.D;
-    if (p1.t > p0.t) return { t0: p0.t, t1: p1.t, how: 'event', ato, ald };
+    const e0 = TO[0], e1 = LD[LD.length - 1];
+    const A = fuelSegNear(g, As, e0.L, Math.max(0, Math.min(e0.R, e0.L) - n)), B = fuelSegNear(g, Bs, e1.E > e1.D ? e1.E : e1.D, Math.max(0, e1.D - n));
+    const p0 = e0.pts.R || e0.pts.L, p1 = e1.pts.E || e1.pts.D;
+    const t0 = A ? g.t[A.a] : p0.t, t1 = B ? g.t[Math.min(B.b + 1, g.N - 1)] : p1.t;
+    const how = A && B ? 'mode' : A || B ? 'mixed' : 'event', ato = A ? A.v : As[0] ?? NaN, ald = B ? B.v : Bs[0] ?? NaN;
+    if (t1 > t0) return { t0, t1, how, ato, ald };
   }
+  const segs = modeSegsOn(D.sig.mode);
+  const a = segs.find(s => As.includes(s.v)), b = [...segs].reverse().find(s => Bs.includes(s.v));
+  const ato = a ? a.v : As[0] ?? NaN, ald = b ? b.v : Bs[0] ?? NaN;
+  if (!TO.length && !LD.length && a && b && b.t1 > a.t0) return { t0: a.t0, t1: b.t1, how: 'modeAll', ato, ald };
   return { t0: NaN, t1: NaN, how: 'none', ato, ald };
 }
 

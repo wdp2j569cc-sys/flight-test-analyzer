@@ -367,3 +367,10 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **안 1**: `modeSegsOn` 을 core.js 로, `sysModeStats` 가 씀 (같은 반복문 두 벌 → 한 벌). 연료 표 자동이륙 시작 정의(기록 전체의 첫 구간)는 사용자 결정 전이라 그대로 — 이착륙 탭(`atoSegOn`, 이륙 앞 120 s 안 가장 가까운 구간)과 맞출지는 따로.
 - **안 2**: `resultsOn` 이 `eventUncOn` · `spRecOn` · `attRecOn` 을 D 로 부름. X 9 → 6개 (dynamics · modeName · redundancy · dataValidity · exceedances · rejectGoAround). `spRec` · `attRec` 은 화면용 껍데기로 남음 (`attRec` 은 `e._att` 기억 사용). 단위 시험이 기록 speeds 속 약속 경로까지 확인.
 - 다음 후보: 안 6 MATLAB `fta_fuel.m` → 안 3 `verdictRowsOn` → 안 4 → 안 5.
+
+### 27.7 진행 (v0.74.0) — 안 6 + 연료 구간 정의
+
+- 사용자 결정: 연료 '비행 전체' 시작 · 끝을 이착륙 탭 방식(이착륙에 이어진 자동이륙 · 자동착륙 구간)으로. `fuelWindowOn` 이 공통 시간축 `grid.v.mode` 에서 찾음 (설정 값이 있으면 `atoSegOn` 과 같은 칸 — 단위 시험이 확인).
+- **안 6**: MATLAB `fta_fuel.m` (재계산) · `fta_compare` 연료 줄 · 예제를 HTML 로 만드는 `make_fuel.js --check`. 체계모드 구간은 HTML 이 원본 샘플, MATLAB 이 공통 시간축이라 끝이 한 칸 안에서 다름 — 허용 범위로 둠 (HTML 을 공통 시간축으로 바꾸면 정확히 같아지지만 체계모드 표 · 개요와 정의가 갈라져 그대로 둠).
+- MATLAB `jsondecode` 가 예약어 필드 `end` 를 `xEnd` 로 바꾸는 것을 처음 만남 — `contract_missing` 에 처리 넣음. 앞으로 기록 칸 이름에 MATLAB 예약어(end · for · if …)를 새로 쓰면 MATLAB 쪽에서 이름이 바뀜.
+- 다음 후보: 안 3 `verdictRowsOn` → 안 4 신호 고치기 한 곳 → 안 5 설정 저장 한 곳.

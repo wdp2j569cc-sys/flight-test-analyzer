@@ -1,0 +1,168 @@
+{
+  "type": "flight-test-analysis-record",
+  "appVersion": "0.74.0",
+  "created": "2026-12-10T00:00:00.000Z",
+  "about": "v0.74 연료 소모 MATLAB 대조 예제 — matlab/tests/make_fuel.js 가 HTML fuel.js 로 만듦 (기록 칸은 연료 · 이착륙 지점 · 열 이름만)",
+  "testInfo": {
+    "no": "FT-FUEL-01"
+  },
+  "profile": {
+    "cfg": {
+      "atoMode": "2",
+      "aldMode": "9",
+      "fuelRho15": 800,
+      "fuelGaugeWin": 5,
+      "fuelRhoGauge": false,
+      "sysTable": "000 대기\n001 지상\n010 이륙\n011 임무\n100 착륙",
+      "modeTable": "0x10 점검\n0x20 노브\n0x30 점항법\n0x40 카메라 유도\n0x50 활주이동\n0x51 고속활주\n0x52 자동이륙\n0x53 자동착륙\n0x54 복행\n0x55 자동임무\n0x56 자동귀환\n0x57 활주중지\n0x58 이륙중지\n0x59 비행종료\n0x60 지상대기",
+      "gsBridge": 10
+    }
+  },
+  "results": {
+    "grid": {
+      "hz": 2,
+      "dt": 0.5,
+      "points": 4801,
+      "start": 30000,
+      "columns": {
+        "ff": "연료 유량[L/h]",
+        "fuel_t": "연료 온도[°C]",
+        "fuel_l": "연료량 좌[kg]",
+        "fuel_r": "연료량 우[kg]",
+        "mode": "비행조종방식",
+        "sysmode": "체계모드"
+      }
+    },
+    "takeoffs": [
+      {
+        "k": 1,
+        "rollStart": {
+          "i": 600,
+          "t": 30300
+        },
+        "liftoff": {
+          "i": 660,
+          "t": 30330
+        },
+        "complete": {
+          "i": 690,
+          "t": 30345
+        }
+      }
+    ],
+    "landings": [
+      {
+        "k": 1,
+        "gate": null,
+        "touchdown": {
+          "i": 4200,
+          "t": 32100
+        },
+        "rollEnd": {
+          "i": 4280,
+          "t": 32140
+        }
+      }
+    ],
+    "flights": [],
+    "fuel": {
+      "rho15": 800,
+      "rho15Source": "cfg",
+      "rho15Setting": 800,
+      "rho15Gauge": 809.7117,
+      "tempSignal": true,
+      "gaugeSignal": true,
+      "window": {
+        "start": 30250.5,
+        "end": 32160.5,
+        "basis": "mode",
+        "atoMode": 2,
+        "aldMode": 9
+      },
+      "rows": [
+        {
+          "name": "비행 전체",
+          "kind": "flight",
+          "value": null,
+          "segments": 1,
+          "seconds": 1910,
+          "coverage": 0.9945,
+          "lph": 295.654,
+          "kgh": 234.2794,
+          "kg": 123.6149,
+          "temperature": 25.0311,
+          "density": 792.5246,
+          "gaugeDrop": 125.1442,
+          "diff": 1.5293,
+          "diffPct": 1.2372
+        },
+        {
+          "name": "지상",
+          "kind": "mode",
+          "value": 1,
+          "segments": 2,
+          "seconds": 549,
+          "coverage": 0.9982,
+          "lph": 180.0547,
+          "kgh": 142.6083,
+          "kg": 21.7082,
+          "temperature": 25.6883,
+          "density": 792.0335,
+          "gaugeDrop": 21.6867,
+          "diff": -0.0215,
+          "diffPct": -0.0991
+        },
+        {
+          "name": "이륙",
+          "kind": "mode",
+          "value": 2,
+          "segments": 1,
+          "seconds": 100,
+          "coverage": 0.995,
+          "lph": 261.612,
+          "kgh": 208.0299,
+          "kg": 5.7497,
+          "temperature": 21.4607,
+          "density": 795.19,
+          "gaugeDrop": 5.7775,
+          "diff": 0.0278,
+          "diffPct": 0.4833
+        },
+        {
+          "name": "임무",
+          "kind": "mode",
+          "value": 3,
+          "segments": 1,
+          "seconds": 1600,
+          "coverage": 0.9931,
+          "lph": 299.9956,
+          "kgh": 237.8159,
+          "kg": 104.9693,
+          "temperature": 24.665,
+          "density": 792.7982,
+          "gaugeDrop": 106.3557,
+          "diff": 1.3864,
+          "diffPct": 1.3208
+        },
+        {
+          "name": "착륙",
+          "kind": "mode",
+          "value": 4,
+          "segments": 1,
+          "seconds": 150,
+          "coverage": 0.9967,
+          "lph": 318.3387,
+          "kgh": 250.656,
+          "kg": 10.4092,
+          "temperature": 31.937,
+          "density": 787.3554,
+          "gaugeDrop": 10.5319,
+          "diff": 0.1227,
+          "diffPct": 1.1789
+        }
+      ]
+    }
+  },
+  "verdict": [],
+  "missing": []
+}

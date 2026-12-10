@@ -10,6 +10,8 @@ on:
       - 'mlink.js'
       - 'usar2.js'
       - 'core.js'
+      - 'fuel.js'
+      - 'record.js'
       - '.github/workflows/matlab.yml'
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - 'mlink.js'
       - 'usar2.js'
       - 'core.js'
+      - 'fuel.js'
+      - 'record.js'
       - '.github/workflows/matlab.yml'
   workflow_dispatch:
 
@@ -57,5 +61,7 @@ jobs:
         run: node scripts/matlab-defaults.js --check
       - name: usar2 예제가 지금 HTML 계산(usar2.js)과 같은지
         run: node matlab/tests/make_usar2.js --check
+      - name: 연료 예제가 지금 HTML 계산(fuel.js)과 같은지
+        run: node matlab/tests/make_fuel.js --check
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
         run: node matlab/tests/link_e2e.js
