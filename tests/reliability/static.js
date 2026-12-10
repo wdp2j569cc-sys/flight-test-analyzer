@@ -12,7 +12,7 @@ const espree = require('espree');
 const globals = require('globals');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'pptx.js', 'tools.js', 'valid.js', 'modea.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'record.js', 'app.js', 'ingest.js', 'mapping.js', 'report.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
+const FILES = ['core.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'pptx.js', 'tools.js', 'valid.js', 'modea.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'record.js', 'app.js', 'ingest.js', 'mapping.js', 'report.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
 const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
 const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });

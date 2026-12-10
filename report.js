@@ -66,6 +66,7 @@ async function makeReport() {
     ${tdReportHtml()}
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
     <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작 ~ 종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
+    ${S.fuel ? `<h3>연료 소모 (비행 전체 · 체계모드별, 연료량 감소 비교)</h3>${fuelHtml(S.fuel, 'rFuelTbl')}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도)', 'half')}</div>${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분', 'half')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
     <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
@@ -89,7 +90,7 @@ async function makeReport() {
 /* ---------- 분석 기록: 무엇으로(파일 지문) 어떻게(버전·설정) 계산했는지 남기고, 다시 열어 같은 결과가 나오는지 확인 ---------- */
 /* 기록 results (v0.71): 계산은 record.js resultsOn — 여기는 지금 자료 D 와 아직 S 를 읽는 계산 X 를 넘김 */
 function resultsSummary(miss = []) {
-  const D = Object.assign(evtDat(), { ev: S.ev, posFill: S.posFill, modes: S.modes, quality: S.quality });
+  const D = Object.assign(evtDat(), { ev: S.ev, posFill: S.posFill, modes: S.modes, quality: S.quality, sysName: sysModeName });
   const X = { unc: eventUnc, speeds: spRec, attitude: attRec, dynamics: ldDynRec, modeName, redundancy: redRecord, dataValidity: vbRecord, exceedances: excRecord, rejectGoAround: rtoGaRec };
   return resultsOn(D, X, miss);
 }

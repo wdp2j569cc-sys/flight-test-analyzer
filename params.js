@@ -16,6 +16,7 @@ const UNITS = {
   temp:   { base: '°C',   list: { '°C': [1, 0], K: [1, -273.15], '°F': [5 / 9, -32 * 5 / 9] } },
   accel:  { base: 'g',    list: { g: [1, 0], 'm/s²': [1 / 9.80665, 0], 'm/s² (+아래)': [-1 / 9.80665, 0] } },
   rot:    { base: 'rpm·%', list: { 'rpm·%': [1, 0], 'rad/s': [60 / (2 * Math.PI), 0] } },
+  flow:   { base: 'L/h',  list: { 'L/h': [1, 0], 'L/min': [60, 0], 'gal/h': [3.785411784, 0] } },     // 연료 유량 (체적, v0.73). US 갤런
 };
 /* 단위 표기 → [종류, 단위] */
 const UNIT_WORDS = {
@@ -28,6 +29,7 @@ const UNIT_WORDS = {
   g: ['accel', 'g'], 'm/s2': ['accel', 'm/s²'], 'm/s²': ['accel', 'm/s²'],
   k: ['temp', 'K'], degk: ['temp', 'K'], '°k': ['temp', 'K'], 'ft/s': ['vspeed', 'ft/s'], fps: ['vspeed', 'ft/s'], 'ft/sec': ['vspeed', 'ft/s'],
   rpm: ['rot', 'rpm·%'], 'rad/s': ['rot', 'rad/s'], 'rad/sec': ['rot', 'rad/s'],
+  lph: ['flow', 'L/h'], 'l/h': ['flow', 'L/h'], 'l/hr': ['flow', 'L/h'], 'liter/hour': ['flow', 'L/h'], 'litre/hour': ['flow', 'L/h'], lpm: ['flow', 'L/min'], 'l/min': ['flow', 'L/min'], gph: ['flow', 'gal/h'], 'gal/h': ['flow', 'gal/h'], 'gal/hr': ['flow', 'gal/h'],
 };
 const MID_UNIT = ['kt', 'kts', 'knot', 'knots', 'kmh', 'kph', 'mps', 'mph', 'ft', 'feet', 'fpm', 'deg', 'rad', 'degc', 'degf'];
 /* 이름에 숨은 단위 (KCAS = kt, ALT_FT …) */
@@ -139,6 +141,13 @@ const PARAMS = [
   { key: 'deice', label: '제빙액 량', kind: 'cont', group: 'extra', range: [-1, 1e6],
     strong: ['deice', 'deicing', 'antiice', 'deicer', ['de', 'ice'], ['anti', 'ice'], ['ice', 'fluid'], ['deice', 'qty'], ['deice', 'fluid'], 'fpd', 'tks', '제빙', '제빙액', '제빙액량', '방빙액', '방빙액량', '방제빙액'],
     weak: [], neg: ['flow', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'sw', 'switch', 'fail', 'warn', 'on', 'off', 'heat', 'det', 'detect', 'detector', '유량', '압력', '온도', '스위치', '경고', '감지'] },
+  // 연료 소모 (v0.73, fuel.js): 엔진 연료 유량(체적) · 엔진 앞 연료 온도
+  { key: 'ff', label: '연료 유량', qty: 'flow', kind: 'cont', group: 'extra', range: [-1, 1e5],
+    strong: ['ff', 'fflow', 'fuelflow', 'engff', 'wf', ['fuel', 'flow'], ['fuel', 'rate'], ['fuel', 'consumption'], ['eng', 'ff'], ['engine', 'ff'], '연료유량', '연료소모율', '연료소모량', '연료흐름', '시간당연료소모량'], weak: [],
+    neg: ['temp', 'temperature', 'press', 'pressure', 'qty', 'quantity', 'total', 'used', 'cmd', 'valve', 'pump', 'filter', '온도', '압력', '누적'] },
+  { key: 'fuel_t', label: '연료 온도', qty: 'temp', kind: 'cont', group: 'extra', range: [-60, 150],
+    strong: [['fuel', 'temp'], ['fuel', 'temperature'], ['fuel', 'tmp'], ['fuel', 't'], 'fueltemp', 'fueltmp', 'fuelt', 'ftemp', '연료온도'], weak: [],
+    neg: ['flow', 'ff', 'press', 'pressure', 'qty', 'quantity', 'oil', 'egt', 'itt', 'tot', 'cmd', '유량', '압력', '오일'] },
   { key: 'batt', label: '배터리 잔량', kind: 'cont', group: 'extra',
     strong: ['batt', 'battery', 'soc', 'bat', ['batt', 'pct'], ['batt', 'level'], ['battery', 'level'], ['battery', 'remain'], ['state', 'charge'], '배터리', '배터리잔량', '전지잔량'], weak: [],
     neg: ['temp', 'curr', 'current', 'amp', 'cmd', 'cell', 'fail', 'warn', '온도', '전류'] },

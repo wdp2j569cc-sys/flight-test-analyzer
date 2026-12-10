@@ -69,10 +69,21 @@ function resultsOn(D, X, miss = []) {
     modes: D.modes ? Object.fromEntries(D.modes.values.map(v => [String(v), { name: X.modeName(v), seconds: r(D.modes.stat[v].tot), segments: D.modes.stat[v].n }])) : null,
     quality: D.quality ? D.quality.summary : null,
     redundancy: T('results.redundancy', () => X.redundancy()),
+    fuel: T('results.fuel', () => fuelRecOn(D)),
     ...(vb => vb ? { dataValidity: vb } : {})(T('results.dataValidity', () => X.dataValidity())),
     ...(ex => ex ? { exceedances: ex } : {})(T('results.exceedances', () => X.exceedances())),
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),
   };
+}
+
+/* 연료 소모 (v0.73): fuel.js fuelOn 의 표를 기록 칸으로. 유량 열이 없으면 null */
+function fuelRecOn(D) {
+  const F = fuelOn(D); if (!F) return null;
+  const r = recNum, w = F.window;
+  return { rho15: r(F.rho15), rho15Source: F.rhoSrc, rho15Setting: r(F.rho15Cfg), rho15Gauge: r(F.rho15Gauge), tempSignal: F.tempSig, gaugeSignal: F.gaugeSig,
+    window: { start: r(w.t0), end: r(w.t1), basis: w.how, atoMode: r(w.ato), aldMode: r(w.ald) },
+    rows: F.rows.map(x => ({ name: x.name, kind: x.kind, value: x.v, segments: x.n, seconds: r(x.t), coverage: r(x.cover), lph: r(x.lph), kgh: r(x.kgh), kg: r(x.kg),
+      temperature: r(x.T), density: r(x.rho), gaugeDrop: r(x.gauge), diff: r(x.diff), diffPct: r(x.diffPct) })) };
 }
 
 /* 시험 정보 (v0.72, 검토 §26 2단계): 저장된 값(아무 모양) → 정해진 칸만 · 글자 <>&" 빼고 · 80자까지. 기록 testInfo 와 보고서 머리가 이것을 씀 */

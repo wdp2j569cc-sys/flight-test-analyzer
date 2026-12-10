@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -320,6 +320,55 @@ section('valid.js 불확도 eventUncOn(D, e) · record.js 시험 정보 testInfo
   is('GS 없는 시간축: gsGapOn 은 빈 공백 (예전 gsGap 과 같음)', J(X.gsGapOn(noGs.grid, c, TO.R, TO.L)), J({ filled: 0, lost: 0 }));
   is('시험 정보: 정해진 칸만 · <>&" 빼고 · 80자', J(X.testInfoOn({ no: 'A<1>&"2', date: 'x'.repeat(90), zz: '버림' })), J(Object.fromEntries(X.TI_FIELDS.map(([k]) => [k, k === 'no' ? 'A12' : k === 'date' ? 'x'.repeat(80) : '']))));
   is('시험 정보: 저장값이 없거나 이상해도 빈 칸 (null · 숫자 · 글자)', [null, 5, 'abc'].map(r => Object.values(X.testInfoOn(r)).join('')), ['', '', '']);
+}
+
+section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 · 연료량 감소 (v0.73) — 손계산');
+{
+  const J = x => JSON.stringify(x), a = 594.5418 / (800 * 800);
+  is('VCF: 15 °C = 1, 35 °C = exp(−a·20·(1 + 0.8·a·20)), a = 594.5418/800²', [X.fuelVcfOn(800, 15), X.fuelVcfOn(800, 35)], [1, Math.exp(-a * 20 * (1 + 0.8 * a * 20))], 1e-12);
+  const dr = (X.fuelRhoOn(800, 25) - X.fuelRhoOn(800, 5)) / 20;
+  is('밀도 기울기 (5 ~ 25 °C) 가 공개 근사식 −0.81 kg/m³/°C 와 같은 크기 (−0.70 ~ −0.85)', dr > -0.85 && dr < -0.70, true);
+  // 1 시간: 유량 360 L/h, 연료 온도 T, 좌·우 탱크가 각 144 kg 씩 줄어듦, 조종방식 82(자동이륙) → 83(자동착륙), 체계모드 1 · 3 · 1
+  const mk = (o = {}) => {
+    const T = 3600, dt = 1, N = (T + 120) / dt + 1, t = Float64Array.from({ length: N }, (_, i) => i * dt - 60), v = {};     // 자료는 −60 ~ 3660 s
+    v.ff = new Float64Array(N).fill(360); v.fuel_t = new Float64Array(N).fill(o.T ?? 15);
+    const drop = o.drop ?? 288;
+    v.fuel_l = Float64Array.from(t, x => 500 - drop / 2 * x / T); v.fuel_r = Float64Array.from(t, x => 400 - drop / 2 * x / T);
+    if (o.gap) for (let i = 1000; i <= 1100; i++) v.ff[i] = NaN;
+    if (o.spike) v.fuel_l[62] = 1500;     // t = 2 s (비행 시작 0 s 의 앞뒤 5 s 창 안)
+    if (o.noTemp) delete v.fuel_t; if (o.noFF) delete v.ff;
+    const g = { N, dt, hz: 1, t, v }, raw = f => ({ t, v: Float64Array.from(t, f), n: N });
+    const sg = o.noMode ? {} : { mode: raw(x => x < 0 ? 80 : x < 1800 ? 82 : x < 3600 ? 83 : 96) };
+    sg.sysmode = raw(x => x < 1200 ? 1 : x < 2400 ? 3 : 1);
+    return { grid: g, sig: sg, cfg: Object.assign({}, X.DEF_CFG, { atoMode: '82', aldMode: '83' }, o.cfg || {}), ev: o.ev || null };
+  };
+  const F = X.fuelOn(mk()), fl = F.rows[0], m1 = F.rows.find(r => r.v === 1), m3 = F.rows.find(r => r.v === 3);
+  is('15 °C · 360 L/h · ρ15 800 → 비행 전체 288 kg/h · 1 시간 288 kg · 자료 비율 1', [fl.kgh, fl.kg, fl.t, fl.cover], [288, 288, 3600, 1], 1e-9);
+  is('비행 전체 = 조종방식 82 처음 ~ 83 마지막 (설정 값)', J([fl.name, F.window.how, F.window.t0, F.window.t1]), J(['비행 전체', 'mode', 0, 3600]));
+  is('연료량 감소: 좌+우 288 kg · 차이 0 · 게이지로 본 ρ15 = 800', [fl.gauge, fl.diff, F.rho15Gauge], [288, 0, 800], 1e-6);
+  is('체계모드 1 은 두 구간을 한 줄로 (자료 전체에서 2520 s · 201.6 kg), 3 은 1200 s · 96 kg', [m1.n, m1.t, m1.kg, m3.t, m3.kg], [2, 2520, 201.6, 1200, 96], 1e-6);
+  is('체계모드 이름은 이름표 (001 = 지상, 011 = 임무)', [m1.name, m3.name], ['지상', '임무']);
+  const F35 = X.fuelOn(mk({ T: 35 }));
+  is('연료 온도 35 °C: kg/h = 360 × ρ(35) / 1000 · 평균 온도 35 · 밀도 ρ(35)', [F35.rows[0].kgh, F35.rows[0].T, F35.rows[0].rho], [360 * X.fuelRhoOn(800, 35) / 1000, 35, X.fuelRhoOn(800, 35)], 1e-9);
+  const Fn = X.fuelOn(mk({ noTemp: true }));
+  is('온도 열 없음: 15 °C 로 계산 · 온도 칸 NaN · 밀도 = ρ15', [Fn.tempSig, Fn.rows[0].kgh, Fn.rows[0].T, Fn.rows[0].rho], [false, 288, NaN, 800], 1e-9);
+  const Fg = X.fuelOn(mk({ gap: true }));
+  is('유량 빈칸 101 샘플: 그 앞뒤 102 s 를 빼고 적분 · 자료 비율 (3600−102)/3600 · 평균 kg/h 는 288 그대로', [Fg.rows[0].cover, Fg.rows[0].kgh, Fg.rows[0].kg], [(3600 - 102) / 3600, 288, 288 * (3600 - 102) / 3600], 1e-9);
+  is('게이지 튐 한 샘플(+1000 kg)은 앞뒤 5 s 중앙값에서 빠짐 (중앙값이 한 샘플 옮겨 가 0.08 kg 이내)', X.fuelOn(mk({ spike: true })).rows[0].gauge, 288, 0.081);
+  const Fx = X.fuelOn(mk({ drop: 300 }));
+  is('연료량 감소 300 kg: 차이 +12 kg (+4.17 %) · 게이지로 본 ρ15 833.3 (설정은 꺼 둠 → 계산은 800)', [Fx.rows[0].diff, Fx.rows[0].diffPct, Fx.rho15Gauge, Fx.rho15, Fx.rhoSrc], [12, 100 * 12 / 288, 300 / 360 * 1000, 800, 'cfg'], 1e-6);
+  const Fy = X.fuelOn(mk({ drop: 300, cfg: { fuelRhoGauge: true } }));
+  is('설정 "연료량으로 본 ρ15 쓰기" 켜면 그 값으로 → 유량계 300 kg · 차이 0', [Fy.rho15, Fy.rhoSrc, Fy.rows[0].kg, Fy.rows[0].diff], [300 / 360 * 1000, 'gauge', 300, 0], 1e-6);
+  const Fe = X.fuelOn(mk({ noMode: true, ev: { TO: [{ pts: { R: { t: 10 } } }], LD: [{ pts: { E: { t: 3500 } } }] } }));
+  is('조종방식 신호 없음: 첫 이륙 활주 시작 ~ 마지막 착륙 정지 (10 ~ 3500 s)', [Fe.window.how, Fe.rows[0].t, Fe.rows[0].kg], ['event', 3490, 288 * 3490 / 3600], 1e-6);
+  const Fz = X.fuelOn(mk({ noMode: true }));
+  is('조종방식 · 이착륙 둘 다 없음: 비행 전체 줄 없이 체계모드 줄만', J([Fz.window.how, Fz.rows.map(r => r.kind)]), J(['none', ['mode', 'mode']]));
+  const Fm = X.fuelOn(mk({ cfg: { atoMode: '', aldMode: '' } }));
+  is('설정이 비면 조종방식 이름표의 "자동이륙"(0x52 = 82) · "자동착륙"(0x53 = 83) 값', J([Fm.window.how, Fm.window.ato, Fm.window.ald]), J(['mode', 82, 83]));
+  const g0 = mk(); delete g0.grid.v.fuel_l; delete g0.grid.v.fuel_r;
+  const Fq = X.fuelOn(g0);
+  is('탱크 열 없음: 게이지 · 차이 NaN, 유량 표는 그대로', [Fq.gaugeSig, Fq.rows[0].gauge, Fq.rows[0].kg], [false, NaN, 288], 1e-9);
+  is('유량 열 없음 → null', X.fuelOn(mk({ noFF: true })), null);
 }
 
 section('전역 S · 화면 없이 돎');

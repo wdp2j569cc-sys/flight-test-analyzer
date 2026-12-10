@@ -128,6 +128,11 @@ const CFG_SPEC = {
   windH: { d: 10, r: [WIND_HMIN, 300], l: '바람: 풍속계 높이(m)', vd: 1 },
   windAdsH: { d: 2, r: [0, 50], l: '바람: 기체 대기자료 센서 지상 높이(m)', vd: 1 },
   gustSec: { d: 3, r: [1, 30], l: '바람: 돌풍 가운데 이동평균(s)', vd: 1 },
+  // 연료 소모 (v0.73, fuel.js): JP-8 15 °C 밀도 · 연료량 감소를 볼 때 앞뒤 중앙값 창 · 자동착륙 방식 값 · 연료량으로 본 밀도 쓰기
+  fuelRho15: { d: 800, r: [700, 900], l: '연료: 15 °C 밀도(kg/m³)' },
+  fuelGaugeWin: { d: 5, r: [0, 120], l: '연료: 연료량 중앙값 창(s)' },
+  aldMode: { d: '', l: '자동착륙 방식 값' },
+  fuelRhoGauge: { d: false, l: '연료: 연료량으로 본 밀도 쓰기' },
   // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   uGs: { d: 0.36, l: 'GS 센서 정확도(km/h, 1σ)' },
   uHt: { d: 0.15, l: '높이 센서 정확도(m, 1σ)' },
@@ -162,7 +167,7 @@ function cleanCfg(c0) {
     else if (typeof d === 'string') c[k] = String(c[k] ?? d).slice(0, CFG_SPEC[k].n || 500);
   }
   for (const [k, list] of Object.entries(CFG_ENUM)) if (!list.includes(c[k])) c[k] = DEF_CFG[k];
-  for (const k of ['atoMode', 'rtoMode', 'gaMode']) { const am = String(c[k] ?? '').trim();      // 0x52 처럼 16진으로 넣어도 됨
+  for (const k of ['atoMode', 'aldMode', 'rtoMode', 'gaMode']) { const am = String(c[k] ?? '').trim();      // 0x52 처럼 16진으로 넣어도 됨
     c[k] = am === '' ? '' : /^0x[0-9a-f]+$/i.test(am) ? String(parseInt(am, 16)) : String(num(am, '')).slice(0, 12); }
   for (const [k, s] of Object.entries(CFG_SPEC)) if (s.r) c[k] = Math.min(s.r[1], Math.max(s.r[0], c[k]));     // 범위 (표의 r: 이륙 포기 · 복행 · 그림 글자 · 레이더 고도 상한 · 바람 제한치 · 바람 높이)
   for (const k of ['loPitchMax', 'loRollMax', 'tdPitchMin', 'tdPitchMax', 'tdRollMax', 'tdCrabMax']) c[k] = numTxt(c[k]);

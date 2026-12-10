@@ -101,17 +101,28 @@ function fxEval(node, ctx) {
   };
   return ev(node);
 }
+function derivedAdd(key, v, label, unit, col) {
+  const g = S.grid, arr = Float64Array.from(v);
+  let n = 0; for (const x of arr) if (isFinite(x)) n++;
+  g.v[key] = arr;
+  S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n };
+}
+/* 연료 소모 (v0.73): 표 자료 S.fuel 과 계산 신호 ff_kg (kg/h). 분석 때 이착륙을 찾은 뒤 한 번 더 부름 (비행 전체 구간의 대체 기준이 이착륙) */
+function fuelDat() { return Object.assign(dataOf(), { ev: S.ev || null, sysName: sysModeName }); }
+function fuelRefresh() {
+  const g = S.grid; S.fuel = null; if (!g) return;
+  if (S.sig.ff_kg && S.sig.ff_kg.derived) { delete S.sig.ff_kg; delete g.v.ff_kg; }
+  if (!g.v.ff) return;
+  const F = S.fuel = fuelOn(fuelDat());
+  derivedAdd('ff_kg', fuelKghOn(g, F.rho15), '연료 유량 (질량)', 'kg/h', `연료 유량 × 밀도(ρ15 ${f(F.rho15, 1)} kg/m³, 연료 온도 보정)`);
+}
 /* 계산 채널 + 바람 채널을 S.sig·공통 시간축에 더함 (분석할 때마다, 수식을 바꿀 때마다) */
 function computeDerived() {
   const g = S.grid; if (!g) return;
   for (const k of Object.keys(S.sig)) if (S.sig[k].derived) { delete S.sig[k]; delete g.v[k]; }
-  const add = (key, v, label, unit, col) => {
-    const arr = Float64Array.from(v);
-    let n = 0; for (const x of arr) if (isFinite(x)) n++;
-    g.v[key] = arr;
-    S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n };
-  };
+  const add = derivedAdd;
   windChannels(add);
+  fuelRefresh();
   TOOL.fxErr = {};
   for (const fm of S.cfg.formulas || []) {
     if (!fm || !fm.name || !fm.expr || fm.on === false) continue;
@@ -326,14 +337,14 @@ async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(hi
 async function histSave() { await idbPut('history', TOOL.hist); }
 
 /* ==================== 화면 ==================== */
-const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
+const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['fuel', '연료 소모'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
 function renderTool() {
   $('#toolSeg').innerHTML = SUBS.map(([k, n]) => `<button data-sub="${k}"${TOOL.sub === k ? ' class="on"' : ''}>${n}</button>`).join('');
   for (const [k] of SUBS) $('#tool-' + k).style.display = TOOL.sub === k ? '' : 'none';
   const need = !S.grid && TOOL.sub !== 'cmp' && TOOL.sub !== 'ux';
   $('#toolNeed').style.display = need ? '' : 'none';
   if (need) return;
-  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
+  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, fuel: renderFuel, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
 }
 const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '') + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
 
@@ -456,6 +467,33 @@ function drawTrackPlot(R, range) {
     yaxis2: { title: { text: '오차' }, domain: [0, 0.26], anchor: 'x', zeroline: true } });
 }
 /* ---- ④ ---- */
+/* ---- 연료 소모 (v0.73) ---- */
+const FUEL_BASIS = { mode: '조종방식 자동이륙 처음 ~ 자동착륙 마지막', event: '조종방식 자동이륙 · 자동착륙을 못 찾아 첫 이륙 활주 시작 ~ 마지막 착륙 정지', none: '자동이륙 · 자동착륙도 이착륙도 못 찾아 비행 전체 줄 없음' };
+function fuelHtml(F, id = 'fuelTbl') {
+  const pct = x => isFinite(x) ? `${x > 0 ? '+' : ''}${f(x, 1)} %` : '-', w = F.window;
+  const lo = 100 * (FUEL_RHO_SPEC[0] / F.rho15 - 1), hi = 100 * (FUEL_RHO_SPEC[1] / F.rho15 - 1);
+  const head = `<div class="hint" style="margin:0 0 6px">15 °C 밀도 <b>${f(F.rho15, 1)} kg/m³</b> (${F.rhoSrc === 'gauge' ? '연료량 감소로 구한 값' : '설정 값'})` +
+    ` · JP-8 규격 범위 ${FUEL_RHO_SPEC[0]} ~ ${FUEL_RHO_SPEC[1]} 끝값이면 소모량 ${pct(lo)} ~ ${pct(hi)}` +
+    `${isFinite(F.rho15Gauge) ? ` · 연료량 감소로 구한 15 °C 밀도 ${f(F.rho15Gauge, 1)} kg/m³ (게이지 정확도에 따름, 참고)` : ''}` +
+    ` · 연료 온도 ${F.tempSig ? '열로 보정' : '열이 없어 15 °C 로 봄'}${F.gaugeSig ? '' : ' · 연료량 열이 없어 감소분 비교 없음'}<br>` +
+    `비행 전체: ${FUEL_BASIS[w.how]}${isFinite(w.t0) ? ` (${fmtT(w.t0)} ~ ${fmtT(w.t1)})` : ''}. 체계모드가 여러 번이면 합쳐서 평균 = 소모량 합 ÷ 유량 자료 시간 합.</div>`;
+  const tr = x => `<tr${x.kind === 'flight' ? ' style="font-weight:600"' : ''}><td>${x.kind === 'mode' ? `<span class="sw" style="background:${sysColor(x.v)}"></span>` : ''}${esc(x.name)}</td>` +
+    `<td class="num">${hms(x.t, 0)}</td><td class="num">${isFinite(x.cover) ? f(100 * x.cover, 1) + ' %' : '-'}</td><td class="num">${f(x.lph, 1)}</td>` +
+    `<td class="num">${f(x.T, 1)}</td><td class="num">${f(x.rho, 1)}</td><td class="num"><b>${f(x.kgh, 1)}</b></td><td class="num">${f(x.kg, 2)}</td>` +
+    `<td class="num">${f(x.gauge, 2)}</td><td class="num">${f(x.diff, 2)}</td><td class="num">${pct(x.diffPct)}</td></tr>`;
+  return head + `<table id="${id}"><tr><th>구간</th><th class="num">시간</th><th class="num" title="유량 값이 있는 시간 비율">유량 자료</th><th class="num">평균 L/h</th>` +
+    `<th class="num">평균 연료 온도 °C</th><th class="num">밀도 kg/m³</th><th class="num">평균 kg/h</th><th class="num">유량계 소모 kg</th>` +
+    `<th class="num" title="구간 시작 · 끝의 좌+우(+중앙) 연료량 차 (앞뒤 중앙값)">연료량 감소 kg</th><th class="num">차이 kg (감소 − 유량계)</th><th class="num">차이 %</th></tr>` +
+    F.rows.map(tr).join('') + '</table>';
+}
+function renderFuel() {
+  const F = S.fuel, el = $('#tool-fuel');
+  el.innerHTML = `<div class="card"><h2>연료 소모 <span class="hint">엔진 연료 유량(L/h)을 연료 온도로 밀도 보정한 kg/h · 비행 전체와 체계모드별 평균 · 동체 연료량 감소와 비교</span>` +
+    (F ? ' <button class="btn sub" id="fuelCopy">표 복사</button>' : '') + '</h2>' +
+    (F ? fuelHtml(F) + '<div class="hint">kg/h 는 시간 그래프 신호 "연료 유량 (질량)" 으로도 볼 수 있습니다. 15 °C 밀도 · 비행 전체 기준은 1번 탭 분석 설정 "연료 소모 (JP-8)" 에서 바꿉니다.</div>'
+      : '<div class="hint">연료 유량 열이 없습니다. 1번 탭 열 지정에서 "연료 유량" 항목(L/h)을 고르고 다시 분석하세요. 연료 온도 · 연료량 좌/우 열이 있으면 밀도 보정과 감소분 비교도 합니다.</div>') + '</div>';
+  const b = $('#fuelCopy'); if (b) b.onclick = () => copyTables(['#fuelTbl']);
+}
 function renderCorr() {
   const c = corrCfg(), V = S.grid.v, tas = V.tas ? 'TAS 열' : V['w:tas'] ? S.sig['w:tas'].col : null;
   const evs = [...S.ev.TO, ...S.ev.LD].sort((a, b) => (a.pts.L || a.pts.D).t - (b.pts.L || b.pts.D).t);

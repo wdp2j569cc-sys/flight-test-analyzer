@@ -90,7 +90,7 @@
 <section class="tab" id="tab-tool">
   <div class="card" style="padding:8px 14px"><div class="seg" id="toolSeg"></div></div>
   <div class="card" id="toolNeed" style="display:none"><span class="muted">먼저 자료를 열고 분석하세요. (비행 비교·추세는 저장한 분석 기록만으로도 됩니다)</span></div>
-  <div id="tool-calc"></div><div id="tool-steady"></div><div id="tool-track"></div><div id="tool-corr"></div><div id="tool-cmp"></div><div id="tool-valid"></div><div id="tool-ux"></div>
+  <div id="tool-calc"></div><div id="tool-steady"></div><div id="tool-track"></div><div id="tool-corr"></div><div id="tool-cmp"></div><div id="tool-valid"></div><div id="tool-ux"></div><div id="tool-fuel"></div>
 </section>
 <section class="tab" id="tab-icd">
   <div class="card">
@@ -301,6 +301,15 @@
           <label>기체 대기자료 센서 지상 높이(m) <input type="number" data-cfg="windAdsH" min="0" step="0.1"></label>
           <label>돌풍: 가운데 이동평균(초) <input type="number" data-cfg="gustSec" min="1" max="30" step="0.5"></label>
           <div class="hint">FAA AC 25-7D Chg 1 9.5.2.3: 평균 구간은 이륙 = 브레이크 해제 → 50 ft, 착륙 = 50 ft → 시험 끝(완전 정지 · 터치앤고 · 복행). 평균 = ∫V dt ÷ 유효 자료 시간. 돌풍 = 3 s 이상 가운데 이동평균의 최대(1 s 미만 안 됨). 모든 바람은 10 m 높이로 보정: V × (10/H)<sup>1/7</sup> (3.1.5, 5 ft 미만 안 씀). 기체 계산 바람의 높이 = 기체 높이 + 센서 지상 높이.</div>
+        </details>
+        <details class="fs" data-fs="연료 소모 (JP-8)" id="fuelBox"><summary>연료 소모 (JP-8)</summary>
+          <label>연료 15 °C 밀도(kg/m³) <input type="number" data-cfg="fuelRho15" min="700" max="900" step="0.1"></label>
+          <label>자동착륙 방식 기록값 <input type="text" data-cfg="aldMode" style="width:80px" placeholder="예: 0x53"></label>
+          <label>연료량 감소를 볼 때 앞뒤 중앙값(초) <input type="number" data-cfg="fuelGaugeWin" min="0" max="120" step="1"></label>
+          <label class="chk"><input type="checkbox" data-cfg="fuelRhoGauge"> 연료량 감소로 구한 15 °C 밀도를 계산에 씀</label>
+          <div class="hint">엔진 연료 유량(L/h)에 연료 온도의 밀도를 곱해 kg/h 로 바꿉니다. 밀도는 ASTM D1250 제트 연료 표(54B) 식으로 15 °C 밀도에서 구합니다.
+            기본 800 kg/m³ 은 JP-8 대표값이고 규격(MIL-DTL-83133) 범위는 775 ~ 840 이라 소모량이 몇 % 달라질 수 있습니다. 급유한 연료의 시험 성적서 값이 있으면 그 값을 넣으세요.
+            비행 전체는 자동이륙(분석 설정의 자동이륙 방식 기록값) 처음부터 자동착륙 마지막까지이고, 두 칸이 비면 조종방식 이름표의 "자동이륙" · "자동착륙" 값을 씁니다. 결과는 도구 탭 "연료 소모" 에 있습니다.</div>
         </details>
         <details class="fs" data-fs="기준 세트 · 기체 제원" id="acBox"><summary>기준 세트 · 기체 제원 (Part 2)</summary>
           <label>판정 기준 세트 <select data-cfg="critSet"><option value="usar">군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)</option><option value="faa">FAA 14 CFR Part 25 · AC 25-7D</option></select></label>
@@ -580,6 +589,7 @@
 <script src="limits.js"></script>
 <script src="usar2.js"></script>
 <script src="evtgeom.js"></script>
+<script src="fuel.js"></script>
 <script src="record.js"></script>
 <script src="app.js"></script>
 <script src="ingest.js"></script>
