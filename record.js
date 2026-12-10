@@ -20,8 +20,8 @@ function recordOn(parts, meta) {
 
 /* ---------- 결과 칸 (v0.71, 검토 §26 2단계 첫 조각) ----------
  * resultsOn(D, X, miss): 기록 results. D = 자료 { grid, sig, cfg, ev, rws, posFill, modes, quality } (evtgeom 계산이 읽는 꼴 + 사건 · 요약)
- * X = 다른 파일의 계산 (아직 S 를 읽는 것 — 2단계 다음 조각에서 하나씩 D 로): unc(e) · speeds(e) · attitude(e) · dynamics(e) · modeName(v) ·
- *     redundancy() · dataValidity() · exceedances() · rejectGoAround(). 바람 · 이륙 정보 · AGL · 그림 구간 · 비행 목록은 여기서 D 만으로. */
+ * X = 다른 파일의 계산 (아직 S 를 읽는 것 — 2단계 다음 조각에서 하나씩 D 로): dynamics(e) · modeName(v) ·
+ *     redundancy() · dataValidity() · exceedances() · rejectGoAround(). 바람 · 이륙 정보 · AGL · 그림 구간 · 비행 목록 · 불확도 · 속도 · 자세(v0.73.1)는 여기서 D 만으로. */
 const recNum = x => isFinite(x) ? +(+x).toFixed(4) : null;
 function recClock(D, t) { return isFinite(t) ? hms(((t + D.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
 function recPoint(D, p) { const r = recNum; return p ? { i: Number.isInteger(p.i) ? p.i : null, t: r(p.t), clock: recClock(D, p.t), lat: r(p.lat), lon: r(p.lon), gs: r(p.gs), eas: r(p.eas), along: r(p.along), cross: r(p.cross) } : null; }
@@ -53,17 +53,18 @@ function takeoffInfoRecOn(D, e) {
 function aglRecOn(D, e) { const A = rwyElevOn(D, e); return A && { elev: recNum(A.v), src: A.src }; }
 function resultsOn(D, X, miss = []) {
   const r = recNum, P = p => recPoint(D, p), g = D.grid, ev = D.ev, T = (f, fn) => recTry(miss, f, fn);
+  const uncM = new Map(), U = e => uncM.get(e) || uncM.set(e, eventUncOn(D, e)).get(e);   // 불확도: 이착륙마다 한 번 (v0.73.1, 예전 X.unc)
   return {
     grid: { hz: g.hz, dt: g.dt, points: g.N, start: r(g.t[0]), columns: Object.fromEntries(Object.keys(g.v).map(k => [k, D.sig[k].label + (D.sig[k].unit ? `[${D.sig[k].unit}]` : '')])) },   // i = 공통 시간축 CSV 의 행 번호(0부터)
     signals: Object.fromEntries(Object.entries(D.sig).map(([k, s]) => [k, { column: s.col, timeColumn: s.tcol, samples: s.n, hz: r(s.hz) }])),
     positionFill: D.posFill ? { method: D.posFill.src ? (D.posFill.src === 'ne' ? '북·동 속도 적분' : 'GS × 방위 적분') + ' + 위치 맞춤' : '3차 에르미트', integrated: D.posFill.dr, hermite: D.posFill.hermite } : null,
     takeoffs: ev.TO.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
-      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(X.unc(e).rollU), tU: r(X.unc(e).tU),
-      wind: T(`results.takeoffs[${j}].wind`, () => windRecOn(D, e)), speeds: X.speeds(e), attitude: T(`results.takeoffs[${j}].attitude`, () => X.attitude(e)),
+      rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(U(e).rollU), tU: r(U(e).tU),
+      wind: T(`results.takeoffs[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.takeoffs[${j}].attitude`, () => attRecOn(D, e)),
       takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)) })),
     landings: ev.LD.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(X.unc(e).rollU), tU: r(X.unc(e).tU), sinkU: r(X.unc(e).sinkU),
-      wind: T(`results.landings[${j}].wind`, () => windRecOn(D, e)), speeds: X.speeds(e), attitude: T(`results.landings[${j}].attitude`, () => X.attitude(e)), agl: aglRecOn(D, e),
+      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(U(e).rollU), tU: r(U(e).tU), sinkU: r(U(e).sinkU),
+      wind: T(`results.landings[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.landings[${j}].attitude`, () => attRecOn(D, e)), agl: aglRecOn(D, e),
       plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)) })),
     flights: flightListOn(ev).map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: D.modes ? Object.fromEntries(D.modes.values.map(v => [String(v), { name: X.modeName(v), seconds: r(D.modes.stat[v].tot), segments: D.modes.stat[v].n }])) : null,

@@ -492,11 +492,7 @@ function EVC() { return isDark() ? { R: '#3f93f7', L: '#e57c20', C: '#25aabe', A
 function sysModeStats() {
   const s = S.sig.sysmode; if (!s || !s.n) return null;
   if (s._stats) return s._stats;
-  const segs = []; let cur = null;
-  for (let i = 0; i < s.t.length; i++) {
-    const v = s.v[i], t = s.t[i]; if (!isFinite(v) || !isFinite(t)) continue;
-    if (!cur || v !== cur.v) { if (cur) cur.t1 = t; cur = { v, t0: t, t1: t }; segs.push(cur); } else cur.t1 = t;
-  }
+  const segs = modeSegsOn(s);
   if (!segs.length) return null;
   const stat = {}, tot = segs[segs.length - 1].t1 - segs[0].t0;
   for (const g of segs) { const x = stat[g.v] || (stat[g.v] = { v: g.v, tot: 0, n: 0, t0: g.t0, t1: g.t1 }); x.tot += g.t1 - g.t0; x.n++; x.t1 = g.t1; }

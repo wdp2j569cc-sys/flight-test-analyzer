@@ -361,3 +361,9 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 ### 27.5 추천 순서
 
 1 → 2 (같은 날, 숫자 안 바뀜) → 6 (사용자가 기다리는 기능) → 3 → 4 → 5. 1번의 '연료 표 자동이륙 시작 정의 맞추기' 는 숫자가 바뀔 수 있어 따로 물어서 정함.
+
+### 27.6 진행 (v0.73.1) — 안 1 · 2
+
+- **안 1**: `modeSegsOn` 을 core.js 로, `sysModeStats` 가 씀 (같은 반복문 두 벌 → 한 벌). 연료 표 자동이륙 시작 정의(기록 전체의 첫 구간)는 사용자 결정 전이라 그대로 — 이착륙 탭(`atoSegOn`, 이륙 앞 120 s 안 가장 가까운 구간)과 맞출지는 따로.
+- **안 2**: `resultsOn` 이 `eventUncOn` · `spRecOn` · `attRecOn` 을 D 로 부름. X 9 → 6개 (dynamics · modeName · redundancy · dataValidity · exceedances · rejectGoAround). `spRec` · `attRec` 은 화면용 껍데기로 남음 (`attRec` 은 `e._att` 기억 사용). 단위 시험이 기록 speeds 속 약속 경로까지 확인.
+- 다음 후보: 안 6 MATLAB `fta_fuel.m` → 안 3 `verdictRowsOn` → 안 4 → 안 5.

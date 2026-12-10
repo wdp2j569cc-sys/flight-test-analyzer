@@ -18,17 +18,6 @@ function fuelVcfOn(rho15, T) {
 }
 function fuelRhoOn(rho15, T) { return rho15 * fuelVcfOn(rho15, T); }
 
-/* 상태 신호의 원본 샘플에서 값이 바뀌는 곳마다 나눈 구간. 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
-function modeSegsOn(s) {
-  const segs = []; let cur = null;
-  if (!s || !s.n) return segs;
-  for (let i = 0; i < s.t.length; i++) {
-    const v = s.v[i], t = s.t[i]; if (!isFinite(v) || !isFinite(t)) continue;
-    if (!cur || v !== cur.v) { if (cur) cur.t1 = t; cur = { v, t0: t, t1: t }; segs.push(cur); } else cur.t1 = t;
-  }
-  return segs;
-}
-
 /* 공통 시간축의 kg/h (유량 빈칸은 NaN, 온도 열이 없으면 15 °C) */
 function fuelKghOn(grid, rho15) {
   const ff = grid.v.ff, Tf = grid.v.fuel_t, out = new Float64Array(grid.N).fill(NaN);

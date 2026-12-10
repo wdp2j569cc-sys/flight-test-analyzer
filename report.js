@@ -91,7 +91,7 @@ async function makeReport() {
 /* 기록 results (v0.71): 계산은 record.js resultsOn — 여기는 지금 자료 D 와 아직 S 를 읽는 계산 X 를 넘김 */
 function resultsSummary(miss = []) {
   const D = Object.assign(evtDat(), { ev: S.ev, posFill: S.posFill, modes: S.modes, quality: S.quality, sysName: sysModeName });
-  const X = { unc: eventUnc, speeds: spRec, attitude: attRec, dynamics: ldDynRec, modeName, redundancy: redRecord, dataValidity: vbRecord, exceedances: excRecord, rejectGoAround: rtoGaRec };
+  const X = { dynamics: ldDynRec, modeName, redundancy: redRecord, dataValidity: vbRecord, exceedances: excRecord, rejectGoAround: rtoGaRec };
   return resultsOn(D, X, miss);
 }
 /* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */

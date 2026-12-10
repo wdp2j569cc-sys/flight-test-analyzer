@@ -104,12 +104,13 @@ function critRec() {
     speedUnit: 'km/h', windUnit: windU().u, sinkLimit: sinkLim(), sinkCaution: +c.sinkCaution, vrPitch: +c.vrPitch, apprWin: +c.apprWin,
     limits: Object.fromEntries(Object.entries(L).map(([k, x]) => [k, isFinite(x.v) ? x.v : null])) };
 }
-function spRec(e) {
-  const r = x => isFinite(x) ? +(+x).toFixed(4) : null, o = evSpeeds(e), out = { source: o.src || null };
+function spRec(e) { return spRecOn(dataOf(), e); }
+function spRecOn(D, e) {          // 기록 speeds (v0.73.1: 자료 D 만 읽음)
+  const r = x => isFinite(x) ? +(+x).toFixed(4) : null, o = evSpeedsOn(e, D), out = { source: o.src || null };
   for (const k of ['vr', 'tR', 'vlof', 'v15', 'vgate', 'vapp', 'vtd']) if (k in o) out[k] = r(o[k]);
-  if (e.type === 'ld') { const d = dirCtl(e); out.dirCtl = d ? { maxCross: r(d.max), gs50: r(d.gs50), reached: d.reached } : null; }
-  out.xwind = r(xwSpd(e));
-  { const W = evWeight(e); out.weight = { w: r(W.w), base: r(W.base), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r((e.type === 'to' ? e.pts.R : e.pts.D) && (e.type === 'to' ? e.pts.R : e.pts.D).t) }; }
+  if (e.type === 'ld') { const d = dirCtlOn(e, D); out.dirCtl = d ? { maxCross: r(d.max), gs50: r(d.gs50), reached: d.reached } : null; }
+  out.xwind = r(xwSpdOn(e, D));
+  { const P = e.type === 'to' ? e.pts.R : e.pts.D, W = acWeightAtOn(D, P ? P.t : NaN); out.weight = { w: r(W.w), base: r(W.base), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r(P && P.t) }; }
   return out;
 }
 /* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).

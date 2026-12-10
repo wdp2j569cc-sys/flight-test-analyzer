@@ -292,17 +292,20 @@ section('record.js 결과 칸 resultsOn(D, X) — 자료만으로 (v0.71, 검토
   const J = x => JSON.stringify(x), C = require('../contract'), { D: D0 } = FL;
   const sigL = Object.fromEntries(Object.entries(D0.sig).map(([k, s]) => [k, Object.assign({}, s, { label: k.toUpperCase(), unit: k === 'gs' ? 'km/h' : '', col: k })]));
   const ev = X.computeEventsOn(D0), D = Object.assign({}, D0, { sig: sigL, cfg: Object.assign({}, X.DEF_CFG, D0.cfg, { tOffset: 9 * 3600 }), ev, rws: [], posFill: null, modes: null, quality: null });
-  const Xs = { unc: () => ({ rollU: 1.23456, tU: 0.1, sinkU: 0.2 }), speeds: () => ({ source: 'cas' }), attitude: () => null, dynamics: () => undefined, modeName: v => '방식 ' + v,
+  const Xs = { dynamics: () => undefined, modeName: v => '방식 ' + v,       // v0.73.1: unc · speeds · attitude 는 X 에서 빠짐 (resultsOn 이 D 로 계산)
     redundancy: () => null, dataValidity: () => null, exceedances: () => null, rejectGoAround: () => [] };
   const miss = [], R = X.resultsOn(D, Xs, miss), TO = ev.TO[0], LD = ev.LD[0];
   is('이륙 1 · 착륙 1 · 비행 1 (이륙 ~ 접지 시간) · 계산 오류 없음', J([R.takeoffs.length, R.landings.length, R.flights.length, R.flights[0].duration, miss]), J([1, 1, 1, +(LD.pts.D.t - TO.pts.L.t).toFixed(4), []]));
-  is('지점: 이륙 시각 · 행 번호 · 시계 (tOffset 9 h) · X.unc 넷째 자리', J([R.takeoffs[0].liftoff.t, R.takeoffs[0].liftoff.i, R.takeoffs[0].liftoff.clock, R.takeoffs[0].rollU]), J([+TO.pts.L.t.toFixed(4), TO.pts.L.i, X.hms(TO.pts.L.t + 9 * 3600), 1.2346]));
+  is('지점: 이륙 시각 · 행 번호 · 시계 (tOffset 9 h) · 불확도 = eventUncOn 넷째 자리', J([R.takeoffs[0].liftoff.t, R.takeoffs[0].liftoff.i, R.takeoffs[0].liftoff.clock, R.takeoffs[0].rollU, R.landings[0].sinkU]), J([+TO.pts.L.t.toFixed(4), TO.pts.L.i, X.hms(TO.pts.L.t + 9 * 3600), +X.eventUncOn(D, TO).rollU.toFixed(4), +X.eventUncOn(D, LD).sinkU.toFixed(4)]));
+  { const sT = X.evSpeedsOn(TO, D), sL = X.evSpeedsOn(LD, D), aT = X.evAttitudeOn(TO, D), r4 = x => isFinite(x) ? +x.toFixed(4) : null, r3 = x => isFinite(x) ? +x.toFixed(3) : null;
+    is('속도 · 자세 기록 칸 = evSpeedsOn · evAttitudeOn (v0.73.1, X 없이 D 만)', J([R.takeoffs[0].speeds.vlof, R.takeoffs[0].speeds.v15, R.landings[0].speeds.vtd, R.takeoffs[0].attitude.pitch, R.takeoffs[0].attitude.track, 'maxPitch' in R.landings[0].attitude]), J([r4(sT.vlof), r4(sT.v15), r4(sL.vtd), r3(aT.pitch), r3(aT.trk), false]));
+    is('속도 기록 값이 실제로 있음 (GS · CAS 자료로 이륙 · 접지 속도 > 0)', J([R.takeoffs[0].speeds.vlof > 0, R.landings[0].speeds.vtd > 0]), J([true, true])); }
   is('공통 시간축 열 이름 = 신호 이름[단위] (MATLAB fta_read_grid)', [R.grid.columns.gs, R.grid.columns.lat, R.grid.points], ['GS[km/h]', 'LAT', D.grid.N]);
   is('그림 구간 · 바람 · 이륙 정보는 D 만으로 (evtgeom)', J([R.takeoffs[0].plotRange.i0 < R.takeoffs[0].plotRange.i1, R.landings[0].plotRange.i0 < R.landings[0].plotRange.i1, typeof R.takeoffs[0].wind, 'takeoffInfo' in R.takeoffs[0]]), J([true, true, 'object', true]));
   const rec = X.recordOn({ testInfo: () => ({ no: '', date: '', ac: '', site: '' }), profile: () => ({ cfg: {} }), results: m => X.resultsOn(D, Xs, m), verdict: () => [] }, { appVersion: '0.71.0', created: 'T' });
-  is('recordOn + resultsOn 기록: results 아래 MATLAB 약속 경로가 다 있음 (X 가 주는 speeds 속은 빼고)', C.fieldsMissing(rec).filter(p => p.startsWith('results.') && !/\.speeds\./.test(p)), []);
-  const m2 = [], R2 = X.resultsOn(D, Object.assign({}, Xs, { attitude: () => { throw new Error('자세 없음'); } }), m2);
-  is('X 계산 하나가 오류: 그 칸만 null · missing 에 이륙 · 착륙 경로', J([R2.takeoffs[0].attitude, R2.landings[0].attitude, m2.map(x => x.field)]), J([null, null, ['results.takeoffs[0].attitude', 'results.landings[0].attitude']]));
+  is('recordOn + resultsOn 기록: results 아래 MATLAB 약속 경로가 다 있음 (speeds 속까지, v0.73.1)', C.fieldsMissing(rec).filter(p => p.startsWith('results.')), []);
+  const m2 = [], R2 = X.resultsOn(D, Object.assign({}, Xs, { dynamics: () => { throw new Error('동역학 없음'); } }), m2);
+  is('X 계산 하나가 오류: 그 칸만 null · missing 에 그 경로', J([R2.landings[0].dynamics, R2.takeoffs[0].attitude !== null, m2.map(x => x.field)]), J([null, true, ['results.landings[0].dynamics']]));
 }
 
 section('valid.js 불확도 eventUncOn(D, e) · record.js 시험 정보 testInfoOn (v0.72, 검토 §26 2단계) — 손계산');
@@ -320,6 +323,13 @@ section('valid.js 불확도 eventUncOn(D, e) · record.js 시험 정보 testInfo
   is('GS 없는 시간축: gsGapOn 은 빈 공백 (예전 gsGap 과 같음)', J(X.gsGapOn(noGs.grid, c, TO.R, TO.L)), J({ filled: 0, lost: 0 }));
   is('시험 정보: 정해진 칸만 · <>&" 빼고 · 80자', J(X.testInfoOn({ no: 'A<1>&"2', date: 'x'.repeat(90), zz: '버림' })), J(Object.fromEntries(X.TI_FIELDS.map(([k]) => [k, k === 'no' ? 'A12' : k === 'date' ? 'x'.repeat(80) : '']))));
   is('시험 정보: 저장값이 없거나 이상해도 빈 칸 (null · 숫자 · 글자)', [null, 5, 'abc'].map(r => Object.values(X.testInfoOn(r)).join('')), ['', '', '']);
+}
+
+section('core.js 상태 신호 구간 modeSegsOn (v0.73.1, 검토 §27 안 1 — fuel.js · sysModeStats 가 같이 씀)');
+{
+  const J = x => JSON.stringify(x), sg = { t: [0, 1, 2, 3, NaN, 5, 6], v: [1, 1, 3, 3, 9, 1, NaN], n: 7 };
+  is('값이 바뀌는 곳에서 나눔 · 끝 = 다음 값 시작 · 빈 값 건너뜀', J(X.modeSegsOn(sg).map(g => [g.v, g.t0, g.t1])), J([[1, 0, 2], [3, 2, 5], [1, 5, 5]]));
+  is('신호 없음 · 빈 신호 → 빈 목록', J([X.modeSegsOn(null), X.modeSegsOn({ t: [], v: [], n: 0 })]), J([[], []]));
 }
 
 section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 · 연료량 감소 (v0.73) — 손계산');

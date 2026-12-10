@@ -294,6 +294,16 @@ function fmtT(t) {
 }
 
 /* ---------- 찾기 ---------- */
+/* 상태 신호(방식 · 체계모드)의 원본 샘플에서 값이 바뀌는 곳마다 나눈 구간 (v0.73.1: fuel.js · ingest.js sysModeStats 가 같이 씀). 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
+function modeSegsOn(s) {
+  const segs = []; let cur = null;
+  if (!s || !s.n) return segs;
+  for (let i = 0; i < s.t.length; i++) {
+    const v = s.v[i], t = s.t[i]; if (!isFinite(v) || !isFinite(t)) continue;
+    if (!cur || v !== cur.v) { if (cur) cur.t1 = t; cur = { v, t0: t, t1: t }; segs.push(cur); } else cur.t1 = t;
+  }
+  return segs;
+}
 function lowerBound(T, x) { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] < x) lo = m + 1; else hi = m; } return lo; }
 
 /* ---------- 저장 (LS = vault.js: 민감 항목은 암호화 보관) ---------- */

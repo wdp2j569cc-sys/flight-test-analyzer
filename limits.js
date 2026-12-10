@@ -78,8 +78,10 @@ function attSec(e, sec, kv) {
   if (e.type === 'to') { if (S.sig.pitch) kv('이륙~이륙완료 최대 피치각', `${degTxt(a.maxPitch.v)} · ${fmtT(a.maxPitch.t)}`); if (S.sig.roll) kv('활주~이륙완료 최대 롤각', `${degTxt(a.maxRoll.v)} · ${fmtT(a.maxRoll.t)}`); }
   else if (S.sig.roll) kv('접근 기준높이~접지 최대 롤각', `${degTxt(a.maxRoll.v)} · ${fmtT(a.maxRoll.t)}`);
 }
-function attRec(e) {
-  const a = evAttitude(e), r = x => isFinite(x) ? +(+x).toFixed(3) : null;
+function attRec(e) { return attRecOf(evAttitude(e), e); }
+function attRecOn(D, e) { return attRecOf(evAttitudeOn(e, D), e); }   // 기록 attitude (v0.73.1: 자료 D 만 읽음)
+function attRecOf(a, e) {
+  const r = x => isFinite(x) ? +(+x).toFixed(3) : null;
   const o = { pitch: r(a.pitch), roll: r(a.roll), heading: r(a.hdg), track: r(a.trk), crab: r(a.crab), runwayHeading: r(a.rwy), headingMinusRunway: r(a.hdgRwy), trackMinusRunway: r(a.trkRwy), maxRoll: r(a.maxRoll.v) };
   if (e.type === 'to') o.maxPitch = r(a.maxPitch.v);
   return o;
