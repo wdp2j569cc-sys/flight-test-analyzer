@@ -181,7 +181,7 @@ function cleanCfg(c0) {
   c.gcsLat = numTxt(c.gcsLat); c.gcsLon = numTxt(c.gcsLon);
   if (c.maKeys !== undefined) c.maKeys = (Array.isArray(c.maKeys) ? c.maKeys : []).map(String).filter(k => /^[\w:.가-힣-]{1,80}$/.test(k)).slice(0, 30);
   c.runways = (Array.isArray(c.runways) ? c.runways : []).filter(r => r && typeof r === 'object').slice(0, 50)
-    .map(r => ({ name: name(r.name), lat1: numTxt(r.lat1), lon1: numTxt(r.lon1), lat2: numTxt(r.lat2), lon2: numTxt(r.lon2), n1: name(r.n1), n2: name(r.n2), elev: numTxt(r.elev) }));
+    .map(r => ({ name: name(r.name), lat1: numTxt(r.lat1), lon1: numTxt(r.lon1), lat2: numTxt(r.lat2), lon2: numTxt(r.lon2), n1: name(r.n1), n2: name(r.n2), elev: numTxt(r.elev), width: numTxt(r.width) }));     // v0.74.1: 폭(v0.64)이 빠져 다시 열면 사라지던 것 고침
   c.airspaces = (Array.isArray(c.airspaces) ? c.airspaces : []).map(cleanAirspace).filter(Boolean);
   if (c.formulas !== undefined) c.formulas = (Array.isArray(c.formulas) ? c.formulas : []).filter(x => x && typeof x === 'object').slice(0, 200)
     .map(x => ({ name: String(x.name ?? '').replace(/[^\w가-힣]/g, '_').slice(0, 40), unit: name(x.unit).slice(0, 20), expr: String(x.expr ?? '').slice(0, 1000), on: x.on !== false }));

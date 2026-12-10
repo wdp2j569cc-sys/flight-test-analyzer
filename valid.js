@@ -334,7 +334,7 @@ function bindValid() {
     if (t.dataset.vref !== undefined || t.dataset.vrefu !== undefined) { const k = t.dataset.vref ?? t.dataset.vrefu, r = VAL.ref[k] = VAL.ref[k] || { v: '', U: '' };
       if (t.dataset.vref !== undefined) r.v = t.value.trim(); else r.U = t.value.trim(); return later(renderValid); }
     if (t.id === 'valMethod') { VAL.method = t.value.trim().slice(0, 60); return; }
-    if (t.dataset.valu) { S.cfg[t.dataset.valu] = Math.max(0, +t.value || 0); saveLS('fta.cfg', S.cfg); return later(renderValid); }
+    if (t.dataset.valu) { cfgSet({ [t.dataset.valu]: Math.max(0, +t.value || 0) }); return later(renderValid); }
     if (t.id === 'valFile' && t.files[0]) { const n = valImportCsv(await t.files[0].text()); t.value = ''; msg(`기존 방법 값 ${n}개를 넣었습니다.`, n ? 'ok' : 'err'); return later(renderValid); }
     if (t.id === 'uxFile') { const d = uxLoad(); let n = 0;
       for (const fl of t.files) { try { const x = uxClean(JSON.parse(await fl.text())); d.tasks.push(...x.tasks); d.sus.push(...x.sus); n += x.tasks.length + x.sus.length; } catch (err) { msg(`${fl.name}: ${err.message}`, 'err'); } }

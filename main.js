@@ -122,7 +122,7 @@ async function loadFiles(list) {
   if (icdF.length) { list = list.filter(f => !icdF.includes(f)); showTab('icd'); await icdOpen(icdF); }
   if (!list.length) return;
   msg('읽는 중…');
-  S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg);
+  cfgSet({ enc: $('#enc').value });
   const errs = [], notes = [];
   for (const fl of list) {
     if (!XL.isExcelName(fl.name)) { await addFile(fl.name, fl); continue; }
@@ -172,7 +172,7 @@ function init() {
   $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
   cfgToUI();
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
-  $('#enc').addEventListener('change', () => { S.cfg.enc = $('#enc').value; saveLS('fta.cfg', S.cfg); msg('인코딩은 이후에 여는 파일부터 적용됩니다. 깨진 파일은 다시 여세요.', 'ok'); });
+  $('#enc').addEventListener('change', () => { cfgSet({ enc: $('#enc').value }); msg('인코딩은 이후에 여는 파일부터 적용됩니다. 깨진 파일은 다시 여세요.', 'ok'); });
   document.body.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
   document.body.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
   document.body.addEventListener('drop', () => document.body.classList.remove('dragover'));
@@ -243,7 +243,7 @@ function init() {
     const n = Object.keys(resTab()).length; if (!n) return msg('기억한 분해능이 없습니다.', 'err');
     download('resolution_table.csv', resExportCsv(), 'text/csv'); msg(`분해능 ${n}개를 resolution_table.csv 로 내보냈습니다.`, 'ok');
   });
-  $('#resIcdOn').addEventListener('change', e => { S.cfg.resIcd = e.target.checked; saveLS('fta.cfg', S.cfg); renderMapping(); });
+  $('#resIcdOn').addEventListener('change', e => { cfgSet({ resIcd: e.target.checked }, { rerun: true }); renderMapping(); });
   $('#btnResIcd').addEventListener('click', () => {
     const R = resFromIcd();
     if (R.noDict) { msg('ICD 사전이 없습니다. 왼쪽 "ICD 사전" 에서 먼저 가져오세요.', 'err'); return; }
@@ -275,7 +275,7 @@ function init() {
     S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
     if (!allRunways().length) S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }];
     if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
-    saveLS('fta.cfg', S.cfg); cfgToUI();
+    cfgSet(); cfgToUI();
     filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로·자동이륙 방식·시각 보정은 샘플에만 쓰고, 실제 자료를 열거나 파일을 모두 빼면 원래 설정으로 되돌립니다.');
     if (confirm('샘플 CSV 파일 2개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) { download('sample_fcc.csv', smp.fcc); download('sample_gps.csv', smp.gps); }
   });
@@ -296,7 +296,7 @@ function init() {
     if (e.target.dataset.panel !== undefined) { S.panels[e.target.dataset.panel] = +e.target.value; saveLS('fta.panels2', S.panels); }
     if (e.target.dataset.axis !== undefined) { S.axes[e.target.dataset.axis] = e.target.value; saveLS('fta.axes', S.axes); }
     if (e.target.id === 'tsXTop') { S.xTop = e.target.value; saveLS('fta.xTop', S.xTop); }
-    if (e.target.id === 'tsXBot') { S.cfg.timeDisp = e.target.value; saveLS('fta.cfg', S.cfg); cfgToUI(); }
+    if (e.target.id === 'tsXBot') { cfgSet({ timeDisp: e.target.value }); cfgToUI(); }
     if (e.target.matches('input, select')) renderTs();
   });
   $('#tsPanelReset').addEventListener('click', () => applyTsTemplate('기본'));
@@ -320,7 +320,7 @@ function init() {
   $('#evtSel').addEventListener('change', renderEvt);
   $('#modeTable').addEventListener('change', e => {
     if (e.target.dataset.ato !== undefined) {
-      S.cfg.atoMode = e.target.dataset.ato; saveLS('fta.cfg', S.cfg); cfgToUI(); recompute();
+      cfgSet({ atoMode: e.target.dataset.ato }); cfgToUI(); recompute();
       msg(`자동이륙 방식을 "${modeName(+S.cfg.atoMode)}"(으)로 지정했습니다. 이륙 판정을 다시 계산했습니다.`, 'ok'); return;
     }
     const v = e.target.dataset.mname; if (v === undefined) return;
@@ -382,12 +382,12 @@ function init() {
   for (const ev of ['change', 'input']) $('#tab-map').addEventListener(ev, () => { clearTimeout(S._pendT); S._pendT = setTimeout(pendingNote, 150); });   // v0.70: 다시 분석 알림   // 화면 설정: 바로 다시 계산
   $('#lkBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-lkt]'); if (!tr) return; const t = +tr.dataset.lkt; S.tsRange = [t - 30, t + 30]; showTab('ts'); });
   $('#evtWindCopy').onclick = () => copyTables(['#evtWindTable']);
-  $('[data-cfg=yZero]').addEventListener('change', e => { S.cfg.yZero = e.target.checked; saveLS('fta.cfg', S.cfg); if (S.grid) showTab(curTab); });
-  $('[data-cfg=legendPos]').addEventListener('change', e => { S.cfg.legendPos = CFG_ENUM.legendPos.includes(e.target.value) ? e.target.value : 'tr'; saveLS('fta.cfg', S.cfg); if (S.grid) showTab(curTab); });
+  $('[data-cfg=yZero]').addEventListener('change', e => { cfgSet({ yZero: e.target.checked }); if (S.grid) showTab(curTab); });
+  $('[data-cfg=legendPos]').addEventListener('change', e => { cfgSet({ legendPos: e.target.value }); if (S.grid) showTab(curTab); });
   $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
   $('#rwyPreset').addEventListener('click', () => {
     readRunwayUI(); const m = mergeRunways(S.cfg.runways, RWY_PRESET);
-    S.cfg.runways = cleanCfg(Object.assign({}, S.cfg, { runways: m.list })).runways; saveLS('fta.cfg', S.cfg); renderRunwayUI();
+    cfgSet({ runways: m.list }, { rerun: true }); renderRunwayUI();
     msg(`논산 · 포천 활주로 ${RWY_PRESET.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}). 공개 자료 좌표(약 ±10 m)이니 측량값으로 고치세요.${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''}`, 'ok');
   });
   $('#rwyExport').addEventListener('click', () => { readRunwayUI(); download('runways.csv', runwaysToCsv(S.cfg.runways)); });
@@ -395,9 +395,9 @@ function init() {
     const f = e.target.files[0]; if (!f) return; const r = runwaysFromText(await f.text()); e.target.value = '';
     if (!r.list.length) return msg(`활주로 파일을 읽지 못했습니다: ${r.err || '좌표가 맞는 줄 없음'}${r.bad ? ` (뺀 줄 ${r.bad}개)` : ''}`, 'err');
     readRunwayUI(); const m = mergeRunways(S.cfg.runways, r.list);
-    S.cfg.runways = cleanCfg(Object.assign({}, S.cfg, { runways: m.list })).runways; saveLS('fta.cfg', S.cfg); renderRunwayUI();
+    cfgSet({ runways: m.list }, { rerun: true }); renderRunwayUI();
     msg(`활주로 ${r.list.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}${r.bad ? ` · 좌표가 틀려 뺀 줄 ${r.bad}` : ''}).${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''} 좌표는 측량값인지 확인하세요.`, 'ok');
   });
-  $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); saveLS('fta.cfg', S.cfg); });
+  $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); cfgSet({ runways: S.cfg.runways }, { rerun: true }); });
 }
 VAULT.ready(init);

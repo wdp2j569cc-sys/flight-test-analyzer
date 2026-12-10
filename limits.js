@@ -45,9 +45,9 @@ function evAttitude(e) {
   return (e._att = evAttitudeOn(e, dataOf()));
 }
 const degTxt = v => isFinite(v) ? `${v > 0 ? '+' : ''}${f(v, 1)}°` : '-';
-/* 판정 요약 줄 (verdictRows 의 row) */
-function attRows(row, nm, e) {
-  const a = evAttitude(e), c = S.cfg, has = k => !!S.sig[k];
+/* 판정 요약 줄 (verdictRowsOn 의 row) — 자료 D 만 읽음 (D.att 가 있으면 화면 기억) */
+function attRowsOn(row, nm, e, D) {
+  const a = D.att ? D.att(e) : evAttitudeOn(e, D), c = D.cfg, has = k => !!D.sig[k];
   const up = (v, lim) => isFinite(lim) ? (isFinite(v) ? (v <= lim ? 'ok' : 'bad') : 'na') : 'na';
   if (e.type === 'to') {
     const L = optNum(c.loPitchMax), Lr = optNum(c.loRollMax);
@@ -121,7 +121,7 @@ function excRunOn(L, grid, st) {   // 한계 한 줄 L 을 공통 시간축 grid
   close(g.N);
   return { n: eps.length, eps };
 }
-function excResultOn(D) { return D.grid ? excParse(D.cfg.excTable).map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRunOn(L, D.grid, D.st))) : []; }
+function excResultOn(D) { return D.grid ? excParse(D.cfg.excTable || '').map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRunOn(L, D.grid, D.st))) : []; }
 function excResult() {
   if (S._exc && S._exc.g === S.grid && S._exc.txt === S.cfg.excTable && S._exc.ev === S.ev) return S._exc.R;
   const R = excResultOn(dataOf());
@@ -131,8 +131,8 @@ function excResult() {
 const EXC_PHN = { all: '전체', air: '공중', ground: '지상' };
 function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'} ~ ${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
 /* 판정 요약 줄 */
-function excRows(R) {
-  for (const L of excResult()) {
+function excRowsOn(R, D) {
+  for (const L of D.exc ? D.exc() : excResultOn(D)) {
     const fd = FIELD[L.key], lab = fd ? fd.label : L.src.split(/[,\t;]/)[0];
     if (L.err) { R.push({ ev: '한계 초과', type: '', idx: -1, item: `${L.line}번째 줄: ${L.src}`, val: null, U: null, unit: '', lim: '-', st: 'hold', basis: `설정 글 오류: ${L.err}` }); continue; }
     if (L.none) { R.push({ ev: '한계 초과', type: '', idx: -1, item: lab, val: null, U: null, unit: '', lim: excLimTxt(L), st: 'na', basis: '이 항목의 열이 지정되지 않음' }); continue; }

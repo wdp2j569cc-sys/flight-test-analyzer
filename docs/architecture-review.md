@@ -374,3 +374,11 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **안 6**: MATLAB `fta_fuel.m` (재계산) · `fta_compare` 연료 줄 · 예제를 HTML 로 만드는 `make_fuel.js --check`. 체계모드 구간은 HTML 이 원본 샘플, MATLAB 이 공통 시간축이라 끝이 한 칸 안에서 다름 — 허용 범위로 둠 (HTML 을 공통 시간축으로 바꾸면 정확히 같아지지만 체계모드 표 · 개요와 정의가 갈라져 그대로 둠).
 - MATLAB `jsondecode` 가 예약어 필드 `end` 를 `xEnd` 로 바꾸는 것을 처음 만남 — `contract_missing` 에 처리 넣음. 앞으로 기록 칸 이름에 MATLAB 예약어(end · for · if …)를 새로 쓰면 MATLAB 쪽에서 이름이 바뀜.
 - 다음 후보: 안 3 `verdictRowsOn` → 안 4 신호 고치기 한 곳 → 안 5 설정 저장 한 곳.
+
+### 27.8 진행 (v0.74.1) — 안 3 · 4 · 5
+
+- **안 3 `verdictRowsOn(D)`**: 판정 표 전체가 D = `dataOf()` + `ev` · `quality` 로 돎. 고를 수 있는 기억 함수 `unc` · `att` · `dyn` · `exc` 를 D 에 주면 화면에서 이미 계산한 값을 다시 쓰고, 없으면 `eventUncOn` · `evAttitudeOn` · `ldDynOn` · `excResultOn` 으로 계산 (단위 시험이 두 길의 결과가 같음을 확인). `rollRefTxtOn` 을 verdict.js 로 옮겨 계산 → 화면 호출 `eventUnc` · `rollRefTxt` 가 없어짐. 줄 함수 4개는 `…RowsOn(…, D)`. `usarOn` · `sinkLim` · `asCalTxt` · `windU` 는 설정을 인자로 받음 (기본은 `S.cfg`).
+- **안 4 `sigFixOn(D)`**: `validityOn` · `redundancyOn` 이 고치는 중인 사본에서 일하고 바뀐 신호 `put` 과 결과표를 돌려줌. 순서(유효 비트 · 값 고정 → 이중 계통)는 `sigFixOn` 한 곳, `S.sig` 에는 `runAnalysis` 가 한 번 넣음. 단위 시험이 '순서를 바꾸면 결과가 다름' 을 손계산으로 고정. 화면 부분은 mapping.js 로 → redund.js · validity.js 가 단위 vm 에 들어감 (vm 15파일).
+  - 남은 것: 값 고정 판단(`frzMovingOn`)의 보간 공백이 아직 **이전 분석의 공통 시간축 간격**(`S.grid`)을 씀 — 처음 분석과 두 번째 분석에서 공백 기준이 조금 다를 수 있음. 숫자를 바꾸지 않으려고 그대로 두었고, 다음 버전에서 신호 간격만 쓰도록 바꿀지 결정 필요.
+- **안 5 `cfgSet(o, {rerun})`**: 설정 저장 31곳 → 1곳. `cleanCfg` 로 범위 · 꼴을 맞춤. `rerun` 칸(활주로 목록 · 이중 계통 규칙 · 유효 비트 값 · ICD 분해능)은 분석 때 설정 사본 `S.anaCfg` 와 달라지면 '다시 분석' 알림 (§26.4 틈 메움). 이 과정에서 `cleanCfg` 가 활주로 폭(v0.64)을 버리던 결함을 찾아 고침.
+- 다음 후보: `fta_draw_graph.m` 나누기 (§26 후보 6), 위 값 고정 공백 기준 정리.

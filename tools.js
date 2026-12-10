@@ -582,14 +582,14 @@ function bindTool() {
     // ②
     if (b.id === 'scAdd') { readSteady(); const sc = steadyCfg(); sc.crit.push({ k: Object.keys(S.sig)[0], tol: 1, on: true }); c.steady = sc; return renderSteady(); }
     if (b.dataset.scdel !== undefined) { readSteady(); c.steady.crit.splice(+b.dataset.scdel, 1); return renderSteady(); }
-    if (b.id === 'scRun') { readSteady(); runSteady(); saveLS('fta.cfg', c); return renderSteady(); }
+    if (b.id === 'scRun') { readSteady(); runSteady(); cfgSet(); return renderSteady(); }
     if (b.id === 'scCopy') return copyTables(['#scTable']);
     if (b.id === 'scMark') { TOOL.steady.rows.forEach((r, i) => S.marks.push({ t: (r.t0 + r.t1) / 2, name: `안정 ${i + 1} (${f(r.dur, 0)} s)` })); renderMarks && renderMarks(); drawTimeline(); msg(`시험점 ${TOOL.steady.rows.length}개를 표시했습니다 (타임라인·시간 그래프·보고서).`, 'ok'); return; }
     if (b.dataset.sct !== undefined) { const r = TOOL.steady.rows[+b.dataset.sct]; setView([r.t0 - (r.t1 - r.t0) * 0.5, r.t1 + (r.t1 - r.t0) * 0.5], 'tool'); showTab('ts'); return; }
     // ③
     if (b.id === 'tpAdd') { readTrack(); (c.trackPairs = trackPairs().slice()).push({ cmd: Object.keys(S.sig)[0], act: Object.keys(S.sig)[1] || Object.keys(S.sig)[0], band: 1, wrap: false, air: true, mode: '' }); return renderTrackPerf(); }
     if (b.dataset.tpdel !== undefined) { readTrack(); c.trackPairs.splice(+b.dataset.tpdel, 1); TOOL.track = null; return renderTrackPerf(); }
-    if (b.dataset.tprun !== undefined) { readTrack(); saveLS('fta.cfg', c); TOOL.track = trackingAnalysis(c.trackPairs[+b.dataset.tprun]); if (!TOOL.track) msg('명령·실제 신호를 고르세요.', 'err'); return renderTrackPerf(); }
+    if (b.dataset.tprun !== undefined) { readTrack(); cfgSet(); TOOL.track = trackingAnalysis(c.trackPairs[+b.dataset.tprun]); if (!TOOL.track) msg('명령·실제 신호를 고르세요.', 'err'); return renderTrackPerf(); }
     if (b.id === 'tpCopy') return copyTables(['#tpStat', '#tpSteps'].filter(x => $(x)));
     if (b.dataset.tpst) { const t = +b.dataset.tpst; drawTrackPlot(TOOL.track, [t - 10, t + 40]); return; }
     // ④
@@ -602,8 +602,8 @@ function bindTool() {
     if (b.id === 'cmpCopy') return copyTables(['#cmpTable']);
   });
   root.addEventListener('change', async e => {
-    const t = e.target, c = S.cfg;
-    if (t.dataset.corr !== undefined) { c.corr = Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }); saveLS('fta.cfg', c); setTimeout(renderCorr, 0); return; }
+    const t = e.target;
+    if (t.dataset.corr !== undefined) { cfgSet({ corr: Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }) }); setTimeout(renderCorr, 0); return; }
     if (t.id === 'cmpMetric' || t.id === 'cmpTrace') { TOOL.cmpMetric = $('#cmpMetric').value; TOOL.cmpTrace = $('#cmpTrace').value; return drawCmp(); }
     if (t.id === 'cmpFile') {
       let n = 0;
@@ -620,7 +620,7 @@ function readCalc() {
   S.cfg.formulas = $$('[data-fname]').map((el, i) => ({ name: el.value.trim().replace(/[^\w가-힣]/g, '_'), unit: $(`[data-funit="${i}"]`).value.trim(), expr: $(`[data-fexpr="${i}"]`).value.trim(), on: $(`[data-fon="${i}"]`).checked }));
 }
 function applyFx() {
-  saveLS('fta.cfg', S.cfg); computeDerived(); renderCalc();
+  cfgSet(); computeDerived(); renderCalc();
   const er = Object.entries(TOOL.fxErr || {});
   msg(er.length ? `수식 오류: ${er.map(([n, m]) => `${n}: ${m}`).join(' / ')}` : `계산 채널 ${(S.cfg.formulas || []).filter(x => x.on !== false && x.expr).length}개를 만들었습니다. 시간 그래프·X-Y 의 신호 목록에 있습니다.`, er.length ? 'err' : 'ok');
 }

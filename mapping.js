@@ -205,11 +205,17 @@ function cfgReadUI(scope) {
   if (!scope) c.runways = runwaysReadUI();
   return c;
 }
-/* 화면 설정을 적용 (S.cfg = 결과에 쓰인 설정). 데이터 탭 칸은 [분석] 때만 — 바로 적용하는 칸은 scope 로 자기 영역만 (v0.70) */
-function cfgFromUI(scope) {
-  Object.assign(S.cfg, cfgReadUI(scope));
+/* 설정 바꾸기 · 저장 한 곳 (v0.74.1, 검토 §27 안 5). o = {키: 값} — cleanCfg 로 범위 · 꼴을 맞춰 S.cfg 에 넣고 저장 (o 를 안 주면 저장만: 목록을 그 자리에서 고친 뒤).
+ * rerun = 결과는 다시 분석해야 바뀌는 칸 (활주로 목록 · 이중 계통 규칙 · 유효 비트 값 · ICD 분해능). 분석 뒤 바꾸면 '다시 분석' 알림(pendingChanges)에 잡음 —
+ * 이 칸들은 화면 = S.cfg 라 화면 비교로는 안 잡히던 틈 (§26.4) */
+function cfgSet(o = {}, { rerun = false } = {}) {
+  const ks = Object.keys(o);
+  if (ks.length) { const c = cleanCfg(Object.assign({}, S.cfg, o)); for (const k of ks) S.cfg[k] = c[k]; }
   saveLS('fta.cfg', S.cfg);
+  if (rerun) { S.cfgPend = S.cfgPend || new Set(); for (const k of ks) S.cfgPend.add(k); if (S.ev) setTimeout(pendingNote, 0); }
 }
+/* 화면 설정을 적용 (S.cfg = 결과에 쓰인 설정). 데이터 탭 칸은 [분석] 때만 — 바로 적용하는 칸은 scope 로 자기 영역만 (v0.70) */
+function cfgFromUI(scope) { cfgSet(cfgReadUI(scope)); }
 /* v0.70 (결정 9): 화면 값이 결과에 쓰인 값과 다른 것 — 설정 키(표시용 제외) · 열 지정(분석 때 S.anaMap 과 비교). 분석 전이면 null */
 const MAP_CORE = ['map', 'tmap', 'units', 'extras', 'map2', 'mapv'];
 function pendingChanges() {
@@ -217,10 +223,12 @@ function pendingChanges() {
   const ui = cfgReadUI(), keys = Object.keys(ui).filter(k => !CMP_SKIP.includes(k) && JSON.stringify(ui[k]) !== JSON.stringify(S.cfg[k]));
   const core = m => JSON.stringify(MAP_CORE.map(k => (m || {})[k] || null));
   const map = !!(S.anaMap && S.files.length && core(mappingOf()) !== core(S.anaMap));
+  for (const k of S.cfgPend || []) if (!keys.includes(k) && S.anaCfg && JSON.stringify(S.cfg[k]) !== JSON.stringify(S.anaCfg[k])) keys.push(k);     // v0.74.1: 바로 S.cfg 에 들어간 '다시 분석' 칸
   return keys.length || map ? { keys, map } : null;
 }
+const PEND_LABEL = { runways: '활주로 목록', redRule: '이중 계통 규칙', valOk: '유효 비트 값', resIcd: 'ICD 분해능 적용' };
 function pendingTxt(p) {
-  const L = [...p.keys.map(k => CFG_LABEL[k] || k), ...(p.map ? ['열 지정'] : [])];
+  const L = [...p.keys.map(k => CFG_LABEL[k] || PEND_LABEL[k] || k), ...(p.map ? ['열 지정'] : [])];
   return `화면 설정이 분석 때와 다릅니다. 다시 분석해야 결과·기록에 들어갑니다 (${L.length}개: ${L.slice(0, 5).join(', ')}${L.length > 5 ? ' …' : ''})`;
 }
 function pendingWarn() { const p = pendingChanges(), m = $('#msg').textContent; if (p) msg((m ? m + ' · ' : '') + '⚠ 기록은 마지막 분석 기준: ' + pendingTxt(p)); }     // 기록 저장 · MATLAB 보내기 뒤 알림에 덧붙임
@@ -253,7 +261,7 @@ function renderProfileUI() {
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
   if (p.cfg) S.cfg = cleanCfg(Object.assign(migrateCfg(p.cfg), { enc: S.cfg.enc }));
-  saveLS('fta.cfg', S.cfg);
+  cfgSet();
   if (p.mapping) { saveLS('fta.mapping', p.mapping); S.res = null; }      // 열 분해능은 프로필 값으로 다시 읽음
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
   const strObj = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).map(([k, v]) => [String(k), typeof v === 'number' ? v : String(v ?? '').replace(/[<>&"]/g, '').slice(0, 60)]));
@@ -389,3 +397,61 @@ function renderQuality() {
     Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('') + '</table>' +
     '<p class="hint">기준: 시간 칸 빔 5% 초과·범위 밖 값·시간 역순·5 s 넘는 공백 = 경고 / 그 밖의 공백·같은 시각 중복·주기 흔들림 10% 초과·튐·교차 점검 불일치 = 주의.</p>';
 }
+
+/* ==================== 이중 계통 · 유효 비트 표 (v0.74.1, redund.js · validity.js 에서 옮김 — 두 파일은 계산만 남아 단위 시험 vm 에 들어감) ==================== */
+/* 자료 탭 "이중 계통" 칸 */
+function renderRed() {
+  const box = $('#redBox'); if (!box) return;
+  const P = S.files.length ? redPairs() : {}, keys = FIELDS.filter(fd => S.map[fd.key] && unref(S.map[fd.key]) && (P[fd.key] || chanOf(unref(S.map[fd.key]).h) || (S.red2 && S.red2[fd.key])));
+  if (!keys.length) { box.innerHTML = '<div class="hint">계통 번호가 붙은 열(ADS1·ADS2, EGI 1·EGI 2, IAS#1·IAS#2 …)이 없습니다. 짝이 있으면 여기 나옵니다.</div>'; return; }
+  const name = r => { const u = unref(r); return u ? (S.files.filter(isRep).length > 1 ? `${groupName(u.F)}: ` : '') + u.h : ''; };
+  const fams = [...new Set(Object.values(P).map(x => x.fam))];
+  const rows = keys.map(fd => { const x = P[fd.key], cur = S.red2 && S.red2[fd.key];
+    return `<tr><td>${esc(fd.label)}</td><td>${x ? esc(name(x.r1)) : esc(name(S.map[fd.key]))}</td><td><select data-red2="${fd.key}"><option value="">${x && x.auto ? '(자동) ' + esc(name(x.r2)) : '(자동: 짝 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(이중 계통 아님)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td><td>${x ? esc(x.fam) : '-'}</td>
+      <td class="muted">${S.red && S.red[fd.key] ? esc(S.red[fd.key].segs.every(g => g.ch === 1) ? '#1 만' : S.red[fd.key].segs.every(g => g.ch === 2) ? '#2 만' : `전환 ${S.red[fd.key].sw.length}회`) : ''}</td></tr>`; }).join('');
+  const famRows = fams.map(fam => { const R = redRule(fam), sel = redSelRef(fam);
+    return `<tr><td><b>${esc(fam)}</b></td><td><select data-redmode="${esc(fam)}">${[['auto', '자동 (선택 신호 → 없으면 #1 우선, 끊기면 #2)'], ['1', '#1 만'], ['2', '#2 만'], ['sw', '시각으로 바꿈']].map(([v, n]) => `<option value="${v}"${R.mode === v ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
+      <td><select data-redsel="${esc(fam)}"><option value="">${sel && !R.sel ? '(자동) ' + esc(name(sel)) : '(없음)'}</option>${headerOptions(R.sel ? findRef(R.sel) : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td>
+      <td><input type="text" data-redsw="${esc(fam)}" value="${esc(R.sw)}" placeholder="1, 09:15:30=2, 09:40:00=1" style="width:220px"${R.mode === 'sw' ? '' : ' disabled'}></td></tr>`; }).join('');
+  box.innerHTML = `<table><tr><th>항목</th><th>#1 열</th><th>#2 열</th><th>묶음</th><th>지난 분석</th></tr>${rows}</table>
+    ${fams.length ? `<table style="margin-top:6px"><tr><th>묶음</th><th>사용 계통</th><th>선택 신호 열 (값 1/2, 0/1)</th><th>시각 지정 (처음 계통, 시각=계통 …)</th></tr>${famRows}</table>` : ''}
+    <div class="hint">계산·판정에는 시간마다 고른 계통의 값을 씁니다. 두 계통 원본은 "… #1" "… #2" 신호로 그래프에서 같이 볼 수 있고, 품질 탭에 계통 간 차이·전환 시각이 나옵니다. 바꾼 뒤 [분석].</div>`;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.red2 !== undefined) { S.red2 = S.red2 || {}; if (t.value) S.red2[t.dataset.red2] = t.value; else delete S.red2[t.dataset.red2]; if (S.files.length) saveMapping(); renderRed(); return; }
+  if (t.dataset.redmode !== undefined) { setRedRule(t.dataset.redmode, 'mode', t.value); renderRed(); return; }
+  if (t.dataset.redsel !== undefined) { const u = unref(t.value); setRedRule(t.dataset.redsel, 'sel', u ? u.h : ''); renderRed(); return; }
+  if (t.dataset.redsw !== undefined) { setRedRule(t.dataset.redsw, 'sw', t.value); }
+});
+/* 자료 탭 "유효 비트 · 값 고정" 칸 */
+function renderVb() {
+  const box = $('#vbBox'); if (!box) return;
+  if (!S.files.length) { box.innerHTML = ''; return; }
+  const name = r => { const u = unref(r); return u ? (S.files.filter(isRep).length > 1 ? `${groupName(u.F)}: ` : '') + u.h : ''; };
+  const P = typeof redPairs === 'function' ? redPairs() : {}, items = [];
+  for (const fd of FIELDS) {
+    const r = S.map[fd.key]; if (!r || !unref(r)) continue;
+    items.push([fd.key, r]);
+    if (P[fd.key]) items.push([`c${S.map[fd.key] === P[fd.key].r1 ? 2 : 1}:${fd.key}`, S.map[fd.key] === P[fd.key].r1 ? P[fd.key].r2 : P[fd.key].r1]);
+  }
+  const rows = [], rest = [];
+  for (const [key, r] of items) {
+    const cur = (S.val2 || {})[key], auto = vbFind(r), vr = cur && cur !== 'none' ? cur : cur === 'none' ? '' : auto;
+    if (!vr && cur !== 'none') { rest.push([key, r]); continue; }
+    const vu = vr && unref(vr), last = S.vb && S.vb[key];
+    rows.push(`<tr><td>${esc(vbLab(key))}</td><td>${esc(name(r))}</td><td><select data-vb2="${esc(key)}"><option value="">${auto ? '(자동) ' + esc(name(auto)) : '(자동: 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(유효 비트 안 씀)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td>
+      <td>${vu ? `<input type="text" data-vbok="${esc(vu.h)}" value="${esc(vbOkTxt(vu.h))}" style="width:60px">` : '-'}</td>
+      <td class="muted">${last ? esc(last.flip ? '적용 안 함 (거의 모두 무효)' : last.segs.length ? `무효 ${fmtDur(last.sec)}` : '모두 유효') : ''}</td></tr>`);
+  }
+  const add = rest.length ? `<div style="margin-top:6px">다른 항목에 지정: <select id="vbAddKey">${rest.map(([k]) => `<option value="${esc(k)}">${esc(vbLab(k))}</option>`).join('')}</select>
+    <select id="vbAddCol">${headerOptions('', '(유효 비트 열 고르기)')}</select></div>` : '';
+  box.innerHTML = (rows.length ? `<table><tr><th>항목</th><th>신호 열</th><th>유효 비트 열</th><th>유효 값</th><th>지난 분석</th></tr>${rows.join('')}</table>`
+    : '<div class="hint">VALID · VLD · SSM · FLAG · STATUS · 유효 같은 낱말이 든 열이 신호 열과 짝으로 보이지 않습니다 (예: ADS1_EAS ↔ ADS1_EAS_VALID 또는 ADS1_VALID).</div>') + add;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.vb2 !== undefined) { S.val2 = S.val2 || {}; if (t.value) S.val2[t.dataset.vb2] = t.value; else delete S.val2[t.dataset.vb2]; if (S.files.length) saveMapping(); renderVb(); return; }
+  if (t.dataset.vbok !== undefined) { setVbOk(t.dataset.vbok, t.value); return; }
+  if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; saveMapping(); renderVb(); }
+});

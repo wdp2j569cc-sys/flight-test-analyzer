@@ -50,19 +50,17 @@ document.addEventListener('input', e => { const k = e.target && e.target.dataset
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;
   if (k === 'windUnit') {           // 풍속 단위: 측풍 상한 값도 같이 바꿈 (같은 바람 세기로)
     const old = S.cfg.windUnit, v = e.target.value === 'ms' ? 'ms' : 'kmh';
-    if (old !== v && +S.cfg.accXwind > 0) { S.cfg.accXwind = +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(v === 'ms' ? 4 : 2);   /* m/s 는 4자리 → 되돌려도 같은 km/h */ const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
-    S.cfg.windUnit = v; saveLS('fta.cfg', S.cfg); windUnitLabels();
+    if (old !== v && +S.cfg.accXwind > 0) { cfgSet({ accXwind: +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(v === 'ms' ? 4 : 2) });   /* m/s 는 4자리 → 되돌려도 같은 km/h */ const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
+    cfgSet({ windUnit: v }); windUnitLabels();
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
   if (cfgLive(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
-    const v = e.target.value; S.cfg[k] = k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v);
+    const v = e.target.value; cfgSet({ [k]: k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v) });
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
-    saveLS('fta.cfg', S.cfg);
   }
   if (k === 'windH' || k === 'windAdsH' || k === 'gustSec') {   // 바람 (AC 25-7D): 분석을 다시 돌리지 않고 바로 반영 (탐지와 무관)
     const x = parseFloat(e.target.value), d = DEF_CFG[k], lim = WIND_LIM[k];
-    S.cfg[k] = isFinite(x) ? Math.min(lim[1], Math.max(lim[0], x)) : d; e.target.value = S.cfg[k];
-    saveLS('fta.cfg', S.cfg);
+    cfgSet({ [k]: isFinite(x) ? Math.min(lim[1], Math.max(lim[0], x)) : d }); e.target.value = S.cfg[k];
     if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
   if (cfgVd(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });

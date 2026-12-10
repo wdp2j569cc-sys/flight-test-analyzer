@@ -71,7 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#mExport [data-menu]'); await p.click('#btnMlSend');
   await p.waitForFunction(() => /보냈습니다|준비|읽지/.test(document.getElementById('msg').textContent), null, { timeout: 120000 });
   const m = await p.evaluate(() => [document.getElementById('msg').className, document.getElementById('msg').textContent]);
-  ok('HTML: MATLAB 으로 보냄 (메뉴 단추) · 성공 안내', m[0] === 'ok' && /파일은 만들지 않았습니다/.test(m[1]), m.join(' | '));
+  ok('HTML: MATLAB 으로 보냄 (메뉴 단추) · 성공 안내 + 분석 뒤 활주로를 넣어 "다시 분석 · 활주로 목록" 알림 (v0.74.1)', /파일은 만들지 않았습니다/.test(m[1]) && /다시 분석.*활주로 목록/.test(m[1]), m.join(' | '));
   ok('HTML: 내려받기(파일) 없음 · JS 오류 없음', downloads === 0 && pe.length === 0, `${downloads} ${pe}`);
   await b.close();
 

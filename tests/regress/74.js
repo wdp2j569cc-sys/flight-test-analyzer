@@ -35,6 +35,12 @@ module.exports = {
       // 다시 분석 → 알림 없어지고 기록에 새 값
       await runAnalysis(); rec = analysisRecord();
       o.after = [pendingChanges(), $('#pendNote').hidden, rec.profile.cfg.frzSec === fz + 7, rec.profile.mapping.map.eas];
+      // v0.74.1 (§27 안 5): 바로 S.cfg 에 들어가는 '다시 분석' 칸 — 활주로 지우기 · 이중 계통 규칙 → 알림 (예전엔 화면 = S.cfg 라 안 잡힘)
+      $('[data-rwydel="0"]').click(); await wait(100);
+      const p3 = pendingChanges(); o.rwy = [p3 && p3.keys.join(','), $('#pendNote').hidden, /활주로 목록/.test($('#pendNote').textContent), (loadLS('fta.cfg', {}).runways || [9]).length];
+      setRedRule('ADS', 'mode', '1'); await wait(100);
+      const p4 = pendingChanges(); o.red = p4 && p4.keys.join(',');
+      await runAnalysis(); o.after2 = [pendingChanges(), $('#pendNote').hidden];
       return o;
     });
     is('분석 직후: 다시 분석 알림 없음', r.p0, [null, true]);
@@ -45,6 +51,8 @@ module.exports = {
     is('열 지정 바꿈: 알림 열 지정 · 기록 열 지정은 분석 때 · 지금 열 지정은 빈칸', r.map, [true, true, true, '', true]);
     is('기록 저장 · MATLAB 보내기 뒤 알림에 "기록은 마지막 분석 기준" 덧붙임', r.warn, true);
     is('다시 분석: 알림 없어지고 기록에 새 값 · 새 열 지정', r.after, [null, true, true, '']);
+    is('v0.74.1: 분석 뒤 활주로 지우기 → 알림 "활주로 목록" (cfgSet 이 저장 · 알림 줄 바로 갱신)', r.rwy, ['runways', false, true, 0]);
+    is('v0.74.1: 이중 계통 규칙 바꿈 → 알림에 더해짐 · 다시 분석하면 없어짐', [r.red, ...r.after2], ['runways,redRule', null, true]);
     is('JS 오류 없음', pe, []);
     await pg.close();
   },

@@ -13,6 +13,7 @@ async function runAnalysis() {
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
     readMapping();
     cfgFromUI();
+    S.anaCfg = JSON.parse(JSON.stringify(S.cfg)); S.cfgPend = new Set();      // v0.74.1: 이 분석에 쓴 설정 ('다시 분석' 알림 비교)
     if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { await Promise.all(S.files.map(parseFile)); guessMapping(); renderMapping(); readMapping(); }
     if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.cache = {};
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
@@ -89,8 +90,9 @@ async function runAnalysis() {
     S.sig = {};
     for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
     S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
-    if (typeof applyValidity === 'function') applyValidity();       // 무효·값 고정 샘플 빼기 → 이중 계통 자동 모드는 그동안 #2
-    if (typeof applyRedundancy === 'function') applyRedundancy();
+    { // 신호 고치기 (v0.74.1): 순서는 redund.js sigFixOn 한 곳 — 무효·값 고정 샘플 빼기 → 이중 계통 합치기. S.sig 에는 여기서만 넣음
+      const X = sigFixOn({ sig: S.sig, cfg: S.cfg, grid: S.grid, vbOf: S.vbOf, pairs: S.redPairs, map: S.map });
+      Object.assign(S.sig, X.put); S.raCut = X.raCut; S.vb = X.vb; S.frz = X.frz; S.red = X.red; }
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}): 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
     if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
       const N = S.sig.gs_n, E = S.sig.gs_e;

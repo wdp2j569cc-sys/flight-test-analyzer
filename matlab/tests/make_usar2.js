@@ -65,7 +65,7 @@ const out = {
     dynamics: { runway: GL ? GL.label : null, dir: e.dir, porpoise: { swings: L.porp.swings, cycles: L.porp.cycles, maxPP: n(L.porp.maxPP), amp: L.porp.amp }, groundLoop: { maxRate: n(L.gloop.rate), maxDev: n(L.gloop.dev) } },
   },
 };
-// 판정 (usar2.js ldDynRows · rtoGaRows 와 같은 규칙, 활주로 없는 줄은 뺌) — vdUpper · vdLower 는 verdict.js 것 그대로
+// 판정 (usar2.js ldDynRowsOn · rtoGaRowsOn 과 같은 규칙, 활주로 없는 줄은 뺌) — vdUpper · vdLower 는 verdict.js 것 그대로
 const V = [], st = s => ({ ok: '적합', bad: '부적합', warn: '주의', hold: '판정 보류', na: '기준 없음' })[s];
 for (const r of R) {
   const nm = `이륙 포기 #${R.indexOf(r) + 1}`, lim = +cfg.accCross > 0 ? +cfg.accCross : r.rwy && +cfg.rwyWidth > 0 ? +cfg.rwyWidth / 2 : 0;

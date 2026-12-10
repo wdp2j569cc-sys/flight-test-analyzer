@@ -37,11 +37,11 @@ function vbFind(r) {
   });
   return best;
 }
-function vbOkMap() { try { const o = JSON.parse(S.cfg.valOk || '{}'); return o && typeof o === 'object' ? o : {}; } catch (x) { return {}; } }
+function vbOkMap(c = S.cfg) { try { const o = JSON.parse(c.valOk || '{}'); return o && typeof o === 'object' ? o : {}; } catch (x) { return {}; } }
 /* 유효 값 글: "1" · "1,3" (기본: 이름에 SSM → 3, 그 밖 1) */
-function vbOkTxt(h) { const o = vbOkMap(); return o[h] != null && String(o[h]).trim() ? String(o[h]) : /ssm/i.test(h) ? '3' : '1'; }
-function vbOkSet(h) { const s = new Set(vbOkTxt(h).split(/[,;\s]+/).map(Number).filter(isFinite)); return s.size ? s : new Set([1]); }
-function setVbOk(h, v) { const o = vbOkMap(); v = String(v).replace(/[^0-9.,;\s\-]/g, '').trim().slice(0, 40); if (v) o[h] = v; else delete o[h]; S.cfg.valOk = JSON.stringify(o).slice(0, 2000); saveLS('fta.cfg', S.cfg); }
+function vbOkTxt(h, c = S.cfg) { const o = vbOkMap(c); return o[h] != null && String(o[h]).trim() ? String(o[h]) : /ssm/i.test(h) ? '3' : '1'; }
+function vbOkSet(h, c = S.cfg) { const s = new Set(vbOkTxt(h, c).split(/[,;\s]+/).map(Number).filter(isFinite)); return s.size ? s : new Set([1]); }
+function setVbOk(h, v) { const o = vbOkMap(); v = String(v).replace(/[^0-9.,;\s\-]/g, '').trim().slice(0, 40); if (v) o[h] = v; else delete o[h]; cfgSet({ valOk: JSON.stringify(o).slice(0, 2000) }, { rerun: true }); }
 /* 항목(또는 c1:·c2: 계통 신호) → 유효 비트 열 ref */
 function vbRefOf(key, colRef) {
   const o = (S.val2 || {})[key];
@@ -80,18 +80,19 @@ const sigKeep = (s, keep) => { const T = [], Y = []; for (let i = 0; i < s.n; i+
 /* 레이더 고도계 측정 상한 (v0.49): raMax(기본 610 m = 2000 ft) 넘는 값은 참값이 아니므로 분석 자료에서 뺌 (#1 · #2 열도).
  * 뺀 곳은 공백 — 공통 시간축에서도 그 구간은 보간하지 않고 비움(raGridMask). 0 = 끔 */
 const isRaKey = k => k.replace(/^c[12]:/, '') === 'radalt';
-function applyRaMax() {
-  S.raCut = {}; const lim = +S.cfg.raMax; if (!(lim > 0)) return;
-  for (const key of Object.keys(S.sig)) {
+function raMaxOn(W, put, cfg) {         // W = 고치는 중인 신호 표 (사본), put = 바꾼 신호 → 결과표 raCut
+  const raCut = {}, lim = +cfg.raMax; if (!(lim > 0)) return raCut;
+  for (const key of Object.keys(W)) {
     if (!isRaKey(key)) continue;
-    const s = S.sig[key], cut = new Uint8Array(s.n); let n = 0;
+    const s = W[key], cut = new Uint8Array(s.n); let n = 0;
     for (let i = 0; i < s.n; i++) if (s.v[i] > lim) { cut[i] = 1; n++; }
     if (!n) continue;
     const segs = []; let a = -1;
     for (let i = 0; i <= s.n; i++) { if (i < s.n && cut[i]) { if (a < 0) a = i; continue; } if (a >= 0) { segs.push({ t0: s.t[a], t1: s.t[i - 1], i0: a, i1: i - 1 }); a = -1; } }
-    S.raCut[key] = { lim, dropped: n, total: s.n, segs, sec: segs.reduce((x, g) => x + (g.t1 - g.t0), 0), col: s.col };
-    S.sig[key] = Object.assign({}, s, sigKeep(s, i => !cut[i]), { raCut: true });
+    raCut[key] = { lim, dropped: n, total: s.n, segs, sec: segs.reduce((x, g) => x + (g.t1 - g.t0), 0), col: s.col };
+    W[key] = put[key] = Object.assign({}, s, sigKeep(s, i => !cut[i]), { raCut: true });
   }
+  return raCut;
 }
 function raGridMask() {
   const g = S.grid; if (!g || !S.raCut) return;
@@ -105,49 +106,53 @@ function raGridMask() {
     R.gridNaN = n;
   }
 }
-function applyValidity() {
-  applyRaMax();
-  S.vb = {}; S.frz = {};
-  const drop = S.cfg.valAct !== 'mark';
-  for (const [key, o] of Object.entries(S.vbOf || {})) {
-    const s = S.sig[key], V = S.sig[o.vk]; if (!s) continue;
-    const R = S.vb[key] = { h: o.h, ok: [...vbOkSet(o.h)], act: drop ? 'drop' : 'mark', applied: false, segs: [], sec: 0, dropped: 0, vals: [], col: s.col };
+/* 유효 비트 · 값 고정 · 레이더 고도 상한 (v0.74.1: S.sig 를 바꾸지 않음 — 바꾼 신호 put 과 결과표를 돌려줌. 순서는 redund.js sigFixOn 한 곳)
+ * D = { sig, cfg, grid, vbOf }. 신호마다 앞에서 자른 신호를 보고 다음을 정하므로 고치는 중인 사본 W 를 씀 */
+function validityOn(D) {
+  const c = D.cfg, W = Object.assign({}, D.sig), put = {}, vb = {}, frz = {};
+  const raCut = raMaxOn(W, put, c);
+  const drop = c.valAct !== 'mark';
+  for (const [key, o] of Object.entries(D.vbOf || {})) {
+    const s = W[key], V = W[o.vk]; if (!s) continue;
+    const R = vb[key] = { h: o.h, ok: [...vbOkSet(o.h, c)], act: drop ? 'drop' : 'mark', applied: false, segs: [], sec: 0, dropped: 0, vals: [], col: s.col };
     if (!V || !V.n) { R.none = true; continue; }
     const vals = new Set(); for (let i = 0; i < V.n && vals.size < 9; i++) vals.add(V.v[i]); R.vals = [...vals].sort((a, b) => a - b);
-    const ok = vbOkSet(o.h); let badN = 0; for (let i = 0; i < V.n; i++) if (!ok.has(V.v[i])) badN++;
+    const ok = vbOkSet(o.h, c); let badN = 0; for (let i = 0; i < V.n; i++) if (!ok.has(V.v[i])) badN++;
     R.segs = vbSegs(V, ok); R.sec = R.segs.reduce((x, g) => x + g.t1 - g.t0, 0);
     if (badN > 0.95 * V.n) { R.flip = true; continue; }          // 거의 모두 무효 → 유효 값 설정이 반대일 수 있음 (적용 안 함)
     if (!R.segs.length) continue;
     const isBad = t => { const j = lowerBound(V.t, t + 1e-9) - 1; return j >= 0 && !ok.has(V.v[j]); };
     let nBad = 0; for (let i = 0; i < s.n; i++) if (isBad(s.t[i])) nBad++;
     R.dropped = nBad;
-    if (drop && nBad) { S.sig[key] = Object.assign({}, s, sigKeep(s, i => !isBad(s.t[i])), { vbCut: true }); R.applied = true; }
+    if (drop && nBad) { W[key] = put[key] = Object.assign({}, s, sigKeep(s, i => !isBad(s.t[i])), { vbCut: true }); R.applied = true; }
   }
-  if (S.cfg.frzSec > 0) for (const key of Object.keys(S.sig)) {
+  const F = { sig: W, cfg: c, grid: D.grid };
+  if (c.frzSec > 0) for (const key of Object.keys(W)) {
     const base = key.replace(/^c[12]:/, ''); if (!FRZ_KEYS.has(base)) continue;
-    const runs = frzScan(key); if (!runs.length) continue;
-    const s = S.sig[key], R = S.frz[key] = { runs, sec: runs.reduce((x, g) => x + g.t1 - g.t0, 0), act: S.cfg.frzAct === 'drop' ? 'drop' : 'mark', dropped: 0, col: s.col };
+    const runs = frzScanOn(F, key); if (!runs.length) continue;
+    const s = W[key], R = frz[key] = { runs, sec: runs.reduce((x, g) => x + g.t1 - g.t0, 0), act: c.frzAct === 'drop' ? 'drop' : 'mark', dropped: 0, col: s.col };
     if (R.act === 'drop') {
       const cut = new Uint8Array(s.n); for (const g of runs) for (let i = g.i0 + 1; i <= g.i1; i++) cut[i] = 1;
-      R.dropped = cut.reduce((a, x) => a + x, 0); S.sig[key] = Object.assign({}, s, sigKeep(s, i => !cut[i]), { frzCut: true });
+      R.dropped = cut.reduce((a, x) => a + x, 0); W[key] = put[key] = Object.assign({}, s, sigKeep(s, i => !cut[i]), { frzCut: true });
     }
   }
+  return { put, raCut, vb, frz };
 }
 /* 값 고정을 보는 신호 (움직이는 동안 변해야 하는 연속 값) */
 const FRZ_KEYS = new Set(['alt_msl', 'alt_wgs', 'eas', 'cas', 'tas', 'mach', 'gs', 'gs_n', 'gs_e', 'lat', 'lon', 'radalt', 'aoa', 'aos', 'pitch', 'roll', 'hdg', 'vs', 'nz']);
 const FRZ_MOVE = 30;                                                   // km/h — 이보다 빠를 때만 값 고정으로 봄
-function frzMoving(key, t) {
-  const self = key.replace(/^c[12]:/, '');
-  for (const k of ['gs', 'eas', 'cas', 'tas']) { if (k === self) continue; const v = sigAt(k, t); if (isFinite(v)) return Math.abs(v) > FRZ_MOVE; }
-  const v = sigAt(key, t); return /^(gs|eas|cas|tas)$/.test(self) ? Math.abs(v) > FRZ_MOVE : true;
+function frzMovingOn(D, key, t) {      // D = { sig, cfg, grid }
+  const self = key.replace(/^c[12]:/, ''), at = k => sampleAt(D.sig[k], t, D.cfg, D.grid);
+  for (const k of ['gs', 'eas', 'cas', 'tas']) { if (k === self) continue; const v = at(k); if (isFinite(v)) return Math.abs(v) > FRZ_MOVE; }
+  const v = at(key); return /^(gs|eas|cas|tas)$/.test(self) ? Math.abs(v) > FRZ_MOVE : true;
 }
 /* 같은 값이 frzSec 넘게 이어진 구간 [{t0, t1, v, i0, i1}] */
-function frzScan(key) {
-  const s = S.sig[key], lim = S.cfg.frzSec, out = []; if (!s || s.kind !== 'cont' || s.n < 2) return out;
+function frzScanOn(D, key) {
+  const s = D.sig[key], lim = D.cfg.frzSec, out = []; if (!s || s.kind !== 'cont' || s.n < 2) return out;
   const gapT = Math.max(5 * (s.mdt || 0), 0.5), self = key.replace(/^c[12]:/, '');
   { // 살아 있는 신호만: 움직이는 동안 샘플 절반 넘게 값이 바뀌어야 함 (거친 분해능·매끈한 계산값은 멈춤과 구별할 수 없어 보지 않음)
     const st = Math.max(1, Math.floor(s.n / 5000)); let m = 0, ch = 0;
-    for (let i = st; i < s.n; i += st) { if (!frzMoving(key, s.t[i])) continue; m++; if (s.v[i] !== s.v[i - 1]) ch++; }
+    for (let i = st; i < s.n; i += st) { if (!frzMovingOn(D, key, s.t[i])) continue; m++; if (s.v[i] !== s.v[i - 1]) ch++; }
     if (!m || ch < 0.5 * m) return out;
   }
   let i0 = 0;
@@ -155,7 +160,7 @@ function frzScan(key) {
     if (i1 <= i0) return; const t0 = s.t[i0], t1 = s.t[i1], v = s.v[i0];
     if (t1 - t0 < lim || !isFinite(v)) return;
     if (self === 'radalt' && v > 750) return;                          // 레이더 고도 측정 범위 밖은 보통 한 값으로 멈춤
-    if (!frzMoving(key, (t0 + t1) / 2)) return;
+    if (!frzMovingOn(D, key, (t0 + t1) / 2)) return;
     out.push({ t0, t1, v, i0, i1 });
   };
   for (let i = 1; i < s.n; i++) {
@@ -205,34 +210,3 @@ function vbRecord() {
     valid: Object.fromEntries(V.map(([k, R]) => [k, { col: R.h, ok: R.ok, values: R.vals, applied: R.applied, skipped: R.flip ? 'mostly-invalid' : R.none ? 'no-data' : null, invalidSec: r(R.sec), dropped: R.dropped, segments: seg(R.segs) }])),
     frozen: Object.fromEntries(Z.map(([k, R]) => [k, { sec: r(R.sec), n: R.runs.length, dropped: R.dropped, runs: seg(R.runs) }])) };
 }
-/* 자료 탭 "유효 비트 · 값 고정" 칸 */
-function renderVb() {
-  const box = $('#vbBox'); if (!box) return;
-  if (!S.files.length) { box.innerHTML = ''; return; }
-  const name = r => { const u = unref(r); return u ? (S.files.filter(isRep).length > 1 ? `${groupName(u.F)}: ` : '') + u.h : ''; };
-  const P = typeof redPairs === 'function' ? redPairs() : {}, items = [];
-  for (const fd of FIELDS) {
-    const r = S.map[fd.key]; if (!r || !unref(r)) continue;
-    items.push([fd.key, r]);
-    if (P[fd.key]) items.push([`c${S.map[fd.key] === P[fd.key].r1 ? 2 : 1}:${fd.key}`, S.map[fd.key] === P[fd.key].r1 ? P[fd.key].r2 : P[fd.key].r1]);
-  }
-  const rows = [], rest = [];
-  for (const [key, r] of items) {
-    const cur = (S.val2 || {})[key], auto = vbFind(r), vr = cur && cur !== 'none' ? cur : cur === 'none' ? '' : auto;
-    if (!vr && cur !== 'none') { rest.push([key, r]); continue; }
-    const vu = vr && unref(vr), last = S.vb && S.vb[key];
-    rows.push(`<tr><td>${esc(vbLab(key))}</td><td>${esc(name(r))}</td><td><select data-vb2="${esc(key)}"><option value="">${auto ? '(자동) ' + esc(name(auto)) : '(자동: 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(유효 비트 안 씀)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td>
-      <td>${vu ? `<input type="text" data-vbok="${esc(vu.h)}" value="${esc(vbOkTxt(vu.h))}" style="width:60px">` : '-'}</td>
-      <td class="muted">${last ? esc(last.flip ? '적용 안 함 (거의 모두 무효)' : last.segs.length ? `무효 ${fmtDur(last.sec)}` : '모두 유효') : ''}</td></tr>`);
-  }
-  const add = rest.length ? `<div style="margin-top:6px">다른 항목에 지정: <select id="vbAddKey">${rest.map(([k]) => `<option value="${esc(k)}">${esc(vbLab(k))}</option>`).join('')}</select>
-    <select id="vbAddCol">${headerOptions('', '(유효 비트 열 고르기)')}</select></div>` : '';
-  box.innerHTML = (rows.length ? `<table><tr><th>항목</th><th>신호 열</th><th>유효 비트 열</th><th>유효 값</th><th>지난 분석</th></tr>${rows.join('')}</table>`
-    : '<div class="hint">VALID · VLD · SSM · FLAG · STATUS · 유효 같은 낱말이 든 열이 신호 열과 짝으로 보이지 않습니다 (예: ADS1_EAS ↔ ADS1_EAS_VALID 또는 ADS1_VALID).</div>') + add;
-}
-document.addEventListener('change', e => {
-  const t = e.target; if (!t || !t.dataset) return;
-  if (t.dataset.vb2 !== undefined) { S.val2 = S.val2 || {}; if (t.value) S.val2[t.dataset.vb2] = t.value; else delete S.val2[t.dataset.vb2]; if (S.files.length) saveMapping(); renderVb(); return; }
-  if (t.dataset.vbok !== undefined) { setVbOk(t.dataset.vbok, t.value); return; }
-  if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; saveMapping(); renderVb(); }
-});

@@ -32,10 +32,12 @@
   "mapping.js|Q.summary.items",
   "mapping.js|Q.summary.warn",
   "mapping.js|String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))",
+  "mapping.js|add",
   "mapping.js|cls",
   "mapping.js|col.경고",
   "mapping.js|col.주의",
   "mapping.js|col[r.status]",
+  "mapping.js|famRows",
   "mapping.js|fd.key",
   "mapping.js|fd.label",
   "mapping.js|fd.unit",
@@ -55,6 +57,7 @@
   "mapping.js|r.item",
   "mapping.js|r.status",
   "mapping.js|resCell(fd.key)",
+  "mapping.js|rows",
   "mapping.js|units",
   "mapping.js|why",
   "modea.js|D.aim",
@@ -76,8 +79,6 @@
   "pptx.js|k",
   "pptx.js|new ClipboardItem({ 'image/png': blob })",
   "pptx.js|nm",
-  "redund.js|famRows",
-  "redund.js|rows",
   "report.js|cls",
   "report.js|html",
   "report.js|src",
@@ -183,10 +184,8 @@
   "valid.js|u",
   "valid.js|v",
   "valid.js|x[1]",
-  "validity.js|add",
-  "validity.js|rows",
   "vault.js|html",
   "vault.js|id",
-  "verdict.js|R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e) : -1, item, val:"
+  "verdict.js|R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e) : -1, item, val:"
  ]
 }

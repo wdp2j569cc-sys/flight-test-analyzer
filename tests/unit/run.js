@@ -1,12 +1,12 @@
 'use strict';
 /* 단위 시험 (v0.54, v0.55 에 사건 찾기 · 자세 · 한계 초과 · 판정 숫자 추가, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
- * core.js · events.js · params.js · modea.js · verdict.js · limits.js · usar2.js · evtgeom.js · record.js · valid.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
+ * core.js · events.js · params.js · modea.js · verdict.js · redund.js · validity.js · limits.js · usar2.js · evtgeom.js · record.js · valid.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
  * 시험하는 함수가 S 나 화면을 건드리면 ReferenceError 로 바로 드러난다 (docs/architecture-review.md 안 B). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -55,6 +55,7 @@ section('core.js 활주로 목록 파일 (v0.61) — runwaysFromText · mergeRun
   const csv = '\uFEFF# 메모 줄\nLat1,lon1,lat2,lon2,name,n1,n2\n37,127,37.0269495,127,"시험, A",36,18\n37,127,37,127,같은 점,,\n95,127,37.1,127,위도 밖,,\n\n';
   const r = X.runwaysFromText(csv);
   is('CSV: 머리줄 순서 · 대소문자 · 따옴표 안 쉼표 · BOM · # 메모 줄 → 1개, 두 끝 같은 점 · 위도 밖은 뺌', [r.list.length, r.list[0].name, r.list[0].n1, r.list[0].elev, r.bad], [1, '시험, A', '36', '', 2]);
+  is('cleanCfg: 활주로마다 폭(v0.64)을 지킴 — v0.74.1 전에는 빠져 다시 열면 사라짐', X.cleanCfg({ runways: [Object.assign({}, RWY, { width: '60' })] }).runways[0].width, '60');
   is('CSV: 좌표 열 없으면 오류 · 빈 파일 오류 · JSON 깨짐 오류', [!!X.runwaysFromText('name,lat\nx,1').err, !!X.runwaysFromText('# 메모만').err, !!X.runwaysFromText('{x').err], [true, true, true]);
   const j = X.runwaysFromText(JSON.stringify({ cfg: { runways: [{ name: 'P', lat1: 37, lon1: 127, lat2: 37.01, lon2: 127, n1: '', n2: '' }] } }));
   is('JSON: 프로필 꼴 { cfg: { runways } } 도 읽음 (숫자 → 글자)', [j.list.length, j.list[0].lat2], [1, '37.01']);
@@ -220,6 +221,33 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   is('중량 = 기준 1000 + 연료 좌 100 + 우 150 = 1250 kg', [W.w, W.parts.length], [1250, 2]);
   const W2 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acBaseW: 0 }) }), 50);
   is('기준중량 없으면 NaN · 이유 표시', [W2.w, W2.why], [NaN, '기준중량 입력 필요']);
+  // v0.74.1 (§27 안 3): 판정 줄 전체가 자료 D 만으로 — S · 화면 없이
+  const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
+  const VR = X.verdictRowsOn(Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 1, caution: 0 } } })), st = it => (VR.find(r => r.item.startsWith(it)) || {}).st;
+  is('verdictRowsOn: 약속 항목 VR · V15m · 접근 속도 · 강하율 · 이륙 중량 · 착륙 중량 줄이 있음 (S 없이)', ['기수 들기 속도 VR', '15 m 높이 속도 V15m', '접근 속도', '접지 강하율', '이륙 중량', '착륙 중량'].map(k => VR.some(r => r.item.startsWith(k))), [true, true, true, true, true, true]);
+  is('verdictRowsOn 판정: VR 130.7 ≥ VS1 120 적합 · V15m 158.4 ≥ 1.2 VS1 144 적합 · 접근 158.4 ≥ VREF 140 적합 · 활주 400 ≤ 450 적합 · 이륙 중량 1250 > 1200 부적합 · 강하율 3 > 2 부적합 · 착륙 중량 1250 ≤ 1300 적합 · 품질 경고 1 → 주의',
+    ['기수 들기', '15 m 높이', '접근 속도', '지상활주 거리', '이륙 중량', '접지 강하율', '착륙 중량', '데이터 품질'].map(st), ['ok', 'ok', 'ok', 'ok', 'bad', 'bad', 'ok', 'warn']);
+  is('verdictRowsOn: 기억 함수(D.unc · att · dyn · exc)를 주어도 같은 줄', JSON.stringify(X.verdictRowsOn(Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 1, caution: 0 } },
+    unc: e => X.eventUncOn(D, e), att: e => X.evAttitudeOn(e, D), dyn: e => X.ldDynOn(e, D), exc: () => X.excResultOn(D) }))) === JSON.stringify(VR), true);
+  is('rollRefTxtOn: 브레이크 해제 못 찾고 GS 기준이면 경고 · 브레이크 열 없음', [X.rollRefTxtOn({ rollUsed: 'gs' }, { cfg: { rollGs: 30, rollRef: 'brake' }, sig: {} }).ok, X.rollRefTxtOn({ rollUsed: 'gs' }, { cfg: { rollGs: 30, rollRef: 'brake' }, sig: {} }).txt],
+    [false, '브레이크 해제를 찾지 못해 GS > 30 km/h부터 (브레이크 열 없음)']);
+}
+
+section('redund.js · validity.js 신호 고치기 한 곳 sigFixOn (v0.74.1, 검토 §27 안 4) — 손계산');
+{
+  // 고도 #1 = 100, #2 = 200 (0~30 s, 1 Hz). #1 유효 비트가 10~19 s 동안 0(무효) → 빼고, 그동안 자동 모드는 #2
+  const T = Float64Array.from({ length: 31 }, (_, i) => i), mk = (v, extra) => sig(T, new Float64Array(31).fill(v), Object.assign({ kind: 'cont', label: 'ALT', col: 'f: ALT' }, extra));
+  const bit = sig(T, Float64Array.from(T, t => t >= 10 && t < 20 ? 0 : 1), { kind: 'disc', label: '유효 비트', col: 'f: ALT_VALID' });
+  const S0 = { alt_msl: mk(100, { col: 'f: ALT1' }), 'c2:alt_msl': mk(200, { col: 'f: ALT2' }), 'v:bit': bit };
+  const cfg = { valAct: 'drop', frzSec: 0, raMax: 0, redRule: '', maxGap: 0, valOk: '', tOffset: 0 };
+  const D = { sig: S0, cfg, grid: null, vbOf: { alt_msl: { vk: 'v:bit', h: 'ALT_VALID' } }, pairs: { alt_msl: { r1: 'r1', r2: 'r2', fam: 'ADS', auto: true } }, map: { alt_msl: 'r1' } };
+  const X1 = X.sigFixOn(D), A = X1.put.alt_msl, val = t => A.v[Array.from(A.t).indexOf(t)];
+  is('sigFixOn: 유효 비트로 #1 의 10~19 s 10개를 빼고 → 그동안 #2(200), 앞뒤는 #1(100) · 샘플 31개', [X1.vb.alt_msl.dropped, X1.vb.alt_msl.applied, A.n, val(9), val(10), val(19), val(20)], [10, true, 31, 100, 200, 200, 100]);
+  is('sigFixOn: 사용 계통 구간 #1 → #2 → #1 (전환 2회) · 바뀐 신호 put = 합친 고도 · #1 원본 신호', [X1.red.alt_msl.segs.map(g => g.ch).join(), X1.red.alt_msl.sw.length, Object.keys(X1.put).sort().join()], ['1,2,1', 2, 'alt_msl,c1:alt_msl']);
+  is('sigFixOn: 받은 신호 표는 그대로 (S.sig 는 runAnalysis 가 put 으로 한 번만 바꿈)', [S0.alt_msl.n, Object.keys(S0).length, S0.alt_msl.vbCut], [31, 3, undefined]);
+  is('순서가 결과를 바꿈: 유효 비트를 안 빼고 합치면 #1 만 (그래서 순서를 sigFixOn 한 곳에서 정함)', X.redundancyOn(D).red.alt_msl.segs.map(g => g.ch).join(), '1');
+  const RA = X.validityOn({ sig: { radalt: mk(700, {}) }, cfg: Object.assign({}, cfg, { raMax: 610 }), grid: null, vbOf: {} });
+  is('validityOn: 레이더 고도 상한 610 m 넘는 700 m 31개 모두 뺌 · 결과표 raCut', [RA.raCut.radalt.dropped, RA.put.radalt.n], [31, 0]);
 }
 
 section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, 안 G) — 손계산');

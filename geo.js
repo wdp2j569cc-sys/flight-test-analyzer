@@ -271,7 +271,7 @@ async function geoFetchMap(div) {
   try {
     const m = await fetchTiles(b, pr[1], pr[3] || 19, 3000, (d, t) => msg(`지도 받는 중… ${d}/${t} 조각`));
     m.name = `${(pr[0] || '지도').split(' (')[0]} z${m.z} ${b.s.toFixed(3)},${b.w.toFixed(3)}`; m.attr = pr[2] || S.cfg.tileAttr || ''; m.made = new Date().toISOString(); m.id = 'm' + Date.now();
-    GEO.imgs.push(m); await geoSaveImgs(); S.cfg.mapBg = 'on'; saveLS('fta.cfg', S.cfg);
+    GEO.imgs.push(m); await geoSaveImgs(); cfgSet({ mapBg: 'on' });
     msg(`지도를 받았습니다: ${m.px[0]}×${m.px[1]} 픽셀, 확대 단계 ${m.z}${m.fail ? `, 받지 못한 조각 ${m.fail}개` : ''}. "지도 파일로 저장"하면 인터넷 없는 PC 에서도 씁니다.`, 'ok');
     geoRefresh();
   } catch (e) { msg(e.message, 'err'); }
@@ -329,7 +329,7 @@ async function geoImport(fileList) {
       }
     } catch (e) { notes.push(`${f.name}: ${e.message}`); }
   }
-  await geoSaveImgs(); saveLS('fta.cfg', S.cfg);
+  await geoSaveImgs(); cfgSet();
   msg(notes.length ? notes.join(' · ') : '가져온 것이 없습니다.', notes.length ? 'ok' : 'err');
   geoRefresh();
 }
@@ -436,32 +436,32 @@ function bindGeo() {
   const box = $('#geoBox'); if (!box) return;
   box.addEventListener('change', async e => {
     const t = e.target, c = S.cfg;
-    if (t.id === 'geoBgOn') c.mapBg = t.checked ? 'on' : 'off';
-    else if (t.id === 'geoOpa') c.mapOpacity = +t.value;
-    else if (t.id === 'geoUrlSel') { if (t.value) { c.tileUrl = t.value; } else { c.tileUrl = ''; } saveLS('fta.cfg', c); renderGeoUI(); return; }
-    else if (t.id === 'geoUrl') { c.tileUrl = t.value.trim(); saveLS('fta.cfg', c); return; }
-    else if (t.id === 'geoRwyW') c.rwyWidth = +t.value || 45;
-    else if (t.id === 'geoRwyAuto') c.rwyAuto = t.checked;
+    let o = {};
+    if (t.id === 'geoBgOn') o = { mapBg: t.checked ? 'on' : 'off' };
+    else if (t.id === 'geoOpa') o = { mapOpacity: +t.value };
+    else if (t.id === 'geoUrlSel') { cfgSet({ tileUrl: t.value || '' }); renderGeoUI(); return; }
+    else if (t.id === 'geoUrl') { cfgSet({ tileUrl: t.value.trim() }); return; }
+    else if (t.id === 'geoRwyW') o = { rwyWidth: +t.value || 45 };
+    else if (t.id === 'geoRwyAuto') o = { rwyAuto: t.checked };
     else if (t.id === 'geoFile') { if (t.files.length) await geoImport(t.files); t.value = ''; return; }
     else if (t.dataset.gimg !== undefined) { GEO.imgs[+t.dataset.gimg].on = t.checked; await geoSaveImgs(); }
     else if (t.dataset.ason !== undefined) c.airspaces[+t.dataset.ason].on = t.checked;
     else if (t.id === 'asKind') { const isC = t.value === 'circle'; $('#asRadBox').style.display = isC ? '' : 'none'; return; }
     else return;
-    saveLS('fta.cfg', c); setTimeout(geoRefresh, 0);
+    cfgSet(o); setTimeout(geoRefresh, 0);
   });
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     const c = S.cfg;
     if (b.id === 'geoFetch') return geoFetchMap($('#trkPlot'));
     if (b.id === 'geoRwyReg') {
-      c.runways = estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' }));
-      saveLS('fta.cfg', c); renderRunwayUI(); msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok'); renderGeoUI(); return;
+      cfgSet({ runways: estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' })) }, { rerun: true }); renderRunwayUI(); msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok'); renderGeoUI(); return;
     }
     if (b.id === 'geoSave') return geoExportMap();
     if (b.dataset.gdel !== undefined) { if (!confirm('이 지도 그림을 지울까요?')) return; GEO.imgs.splice(+b.dataset.gdel, 1); await geoSaveImgs(); return geoRefresh(); }
     if (b.id === 'asAdd') { GEO.editing = (c.airspaces || []).length; return renderAsEditor(); }
     if (b.dataset.asedit !== undefined) { GEO.editing = +b.dataset.asedit; return renderAsEditor(); }
-    if (b.dataset.asdel !== undefined) { if (!confirm('이 공역을 지울까요?')) return; c.airspaces.splice(+b.dataset.asdel, 1); GEO.editing = null; saveLS('fta.cfg', c); return geoRefresh(); }
+    if (b.dataset.asdel !== undefined) { if (!confirm('이 공역을 지울까요?')) return; c.airspaces.splice(+b.dataset.asdel, 1); GEO.editing = null; cfgSet(); return geoRefresh(); }
     if (b.id === 'asCancel') { GEO.editing = null; return renderAsEditor(); }
     if (b.id === 'asOk') {
       const kind = $('#asKind').value, pts = parseCoords($('#asPts').value);
@@ -471,7 +471,7 @@ function bindGeo() {
       const old = (c.airspaces || [])[GEO.editing];
       if (old && old.color) a.color = old.color;
       c.airspaces = c.airspaces || []; c.airspaces[GEO.editing] = a; GEO.editing = null;
-      saveLS('fta.cfg', c); geoRefresh();
+      cfgSet(); geoRefresh();
     }
   });
 }

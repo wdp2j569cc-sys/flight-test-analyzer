@@ -61,7 +61,7 @@ module.exports = {
         S.sig.pitch = Object.assign({}, sp, { t: tt, v: pv, n }); S.sig.hdg = Object.assign({}, sh || {}, { t: tt, v: hv, n });
         const d = ldDyn(e);
         o.dyn = [d.porp.swings, d.porp.cycles, +d.porp.maxPP.toFixed(1), +d.gloop.rate.toFixed(2), +d.gloop.dev.toFixed(1)];
-        const rows = []; ldDynRows((ev, ee, item, val, U, unit, lim, st, basis) => rows.push([item.split(':')[0], st, /USAR 75\(c\)/.test(basis)]), '착륙 #9', e);
+        const rows = []; ldDynRowsOn((ev, ee, item, val, U, unit, lim, st, basis) => rows.push([item.split(':')[0], st, /USAR 75\(c\)/.test(basis)]), '착륙 #9', e, verdictData());
         o.dynRows = rows;
         // 기수 내림 한 번(5° → 0°)은 퍼포이징 아님
         for (let i = 0; i < n; i++) pv[i] = Math.max(0, 5 - i * 0.1); e._dyn = null; o.derot = ldDyn(e).porp.swings;

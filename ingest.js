@@ -475,13 +475,7 @@ function sysModeName(v) {               // 체계모드
   const ie = typeof icdEnumOf === 'function' ? icdEnumOf('sysmode') : null;
   return S.sig.sysmode?.labels?.[v] || (ie && ie[v]) || enumTable(S.cfg.sysTable)[v] || `모드 ${v}`;
 }
-/* 이륙 지상활주 시작 기준 글 (브레이크 해제를 못 찾아 다른 기준을 쓰면 경고) */
-function rollRefTxt(e) {
-  const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${S.cfg.rollGs} km/h` };
-  if (e.rollUsed === 'brake') return { ok: true, txt: '브레이크 해제부터' + (e.brakeAuto ? ` (해제 값 ${e.brakeRel} 자동)` : '') };
-  if (e.rollUsed === S.cfg.rollRef) return { ok: true, txt: `${RN[e.rollUsed]}부터 (설정)` };
-  return { ok: false, txt: `브레이크 해제를 찾지 못해 ${RN[e.rollUsed] || '이륙 시점'}부터${S.sig.brake ? ` (브레이크 해제 값 ${S.cfg.brakeRel} 확인)` : ' (브레이크 열 없음)'}` };
-}
+function rollRefTxt(e) { return rollRefTxtOn(e, dataOf()); }     // 계산은 verdict.js rollRefTxtOn (v0.74.1)
 /* 체계모드 구간: 원본 샘플에서 값이 바뀌는 곳마다 나눔. 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
 const SYS_N = 8;     // 체계모드 0 = 회색(대기), 1~7 = 그래프 선 색 순서 (v0.56: 예전 노랑 · 연회색은 흰 바탕에서 안 보여 바꿈)
 function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_N ? v : sysModeValues().indexOf(v); return i < 0 ? '#bbb' : i % SYS_N === 0 ? '#8e8e93' : seriesPal()[(i % SYS_N) - 1]; }
