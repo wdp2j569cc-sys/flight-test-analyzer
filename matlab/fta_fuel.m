@@ -21,6 +21,7 @@ function F = fta_fuel(D, varargin)
 %   F.rho15 · F.rho15Cfg · F.rho15Gauge · F.rhoSrc ('cfg' | 'gauge') · F.tempSig · F.gaugeSig
 %   F.window  t0 · t1 (절대 초) · basis · ato · ald
 %   F.rows    name · kind ('flight' | 'mode') · value · segments · seconds · coverage · lph · kgh · kg · T · rho · gauge · diff · diffPct
+%   F.kghT   공통 시간축 칸마다 kg/h (HTML 계산 신호 '연료 유량 (질량)' ff_kg, v0.75)
 %   유량 열(ff)이 없으면 F = [].
 %
 %   HTML 표와 맞춰 보려면 fta_compare(D, fta_recompute(D)) — 연료 줄이 같이 나옴.
@@ -44,13 +45,13 @@ rho15Cfg = cfgv(c, 'fuelRho15'); if ~(rho15Cfg > 0), rho15Cfg = 800; end
 if isfinite(p.Rho15) && p.Rho15 > 0, rho15Cfg = p.Rho15; end
 vcfCfg = vcfOf(rho15Cfg, Tu);
 win = fuelWindow(D, G, tg, c);
-tank = tankSum(G);
+tank = tanksum(G);
 hasG = ~isempty(tank);
 gw = cfgv(c, 'fuelGaugeWin');
 
 rho15Gauge = NaN;
 if isfinite(win.t0) && hasG
-  gd = gaugeAt(tank, tg, dt, gw, win.t0) - gaugeAt(tank, tg, dt, gw, win.t1);
+  gd = gaugeat(tank, tg, dt, gw, win.t0) - gaugeat(tank, tg, dt, gw, win.t1);
   if gd > 0
     rho = rho15Cfg;
     for it = 0:3
@@ -80,13 +81,14 @@ end
 F = struct('rho15', rho15, 'rho15Cfg', rho15Cfg, 'rho15Gauge', rho15Gauge, 'rhoSrc', iff(useG, 'gauge', 'cfg'), ...
   'tempSig', tempSig, 'gaugeSig', hasG, 'window', win);
 F.rows = rows;
+F.kghT = kgh;                                   % v0.75: 칸마다 kg/h (HTML 계산 신호 ff_kg — fta_perf 가 씀)
 
   function r = mkRow(name, kind, v, segs)
     acc = struct('t', 0, 'tOk', 0, 'kg', 0, 'vol', 0, 'Tsum', 0); gauge = 0;
     for s = 1:size(segs, 1)
       x = integ(tg, dt, ff, kgh, vcfCfg, Tu, segs(s, 1), segs(s, 2));
       acc.t = acc.t + x.t; acc.tOk = acc.tOk + x.tOk; acc.kg = acc.kg + x.kg; acc.vol = acc.vol + x.vol; acc.Tsum = acc.Tsum + x.Tsum;
-      if hasG, gauge = gauge + gaugeAt(tank, tg, dt, gw, segs(s, 1)) - gaugeAt(tank, tg, dt, gw, segs(s, 2)); end
+      if hasG, gauge = gauge + gaugeat(tank, tg, dt, gw, segs(s, 1)) - gaugeat(tank, tg, dt, gw, segs(s, 2)); end
     end
     if ~hasG, gauge = NaN; end
     h = acc.tOk / 3600;
@@ -122,27 +124,6 @@ r.kg = sum((kgh(k) + kgh(k + 1)) / 2 .* h) / 3600;
 r.vol = sum((ff(k) + ff(k + 1)) / 2 .* h) / 3600;
 r.vol15 = sum((ff(k) .* vcf(k) + ff(k + 1) .* vcf(k + 1)) / 2 .* h) / 3600;
 r.Tsum = sum((Tu(k) + Tu(k + 1)) / 2 .* h);
-end
-
-function x = tankSum(G)
-K = {'fuel_l', 'fuel_c', 'fuel_r'}; K = K(isfield(G.v, K));
-if isempty(K) && isfield(G.v, 'fuel'), K = {'fuel'}; end
-x = [];
-if isempty(K), return; end
-x = zeros(G.N, 1);
-for q = 1:numel(K), x = x + double(G.v.(K{q})(:)); end    % 한 탱크라도 빈 칸이면 NaN (HTML 과 같음)
-end
-
-function m = gaugeAt(x, tg, dt, win, t)
-% HTML fuelGaugeAtOn: t ± win 초 칸들의 탱크 합 중앙값 (자료 끝에 걸리면 창을 양쪽 같게 줄임)
-m = NaN; N = numel(tg);
-if isempty(x) || ~isfinite(t), return; end
-w = max(0, min([win, t - tg(1), tg(N) - t]));
-i0 = max(1, floor((t - w - tg(1)) / dt - 1e-9) + 1); i1 = min(N, ceil((t + w - tg(1)) / dt + 1e-9) + 1);
-k = (i0:i1)';
-k = k(tg(k) >= t - w - 1e-9 & tg(k) <= t + w + 1e-9);
-v = x(k); v = v(isfinite(v));
-if ~isempty(v), m = median(v); end
 end
 
 function S = segsOf(t, v)

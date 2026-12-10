@@ -5,7 +5,8 @@
  * 2) 받는 쪽 확인: GET(연결 확인) · OPTIONS(브라우저 사전 확인: CORS · 사설망 접근 머리)
  * 3) 브라우저(file:// 로 연 index.html)에서 예제 분석 → 'MATLAB 으로 바로 보내기' 누름
  * 4) Octave 창이 받은 자료로 목록·재계산 비교를 채웠는지, 파일이 하나도 생기지 않았는지 확인
- * 5) v0.74: 예제에 연료 열(유량 · 온도 · 좌우 연료량 · 체계모드)을 붙여, MATLAB fta_fuel 이 HTML 연료 표와 같은지 */
+ * 5) v0.74: 예제에 연료 열(유량 · 온도 · 좌우 연료량 · 체계모드)을 붙여, MATLAB fta_fuel 이 HTML 연료 표와 같은지
+ * 6) v0.75: MATLAB fta_perf 가 HTML 비행 성능(기록 results.perf)과 같은지 (전송은 float32) */
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http');
 const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -35,6 +36,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     `printf('RUNWAY n=%d pocheon=%d lat1=%.4f d1=%.1f info=%d\\n', numel(H), ~isempty(k), H(k).lat1, t.d1, ~isempty(strfind(st.info, '포천 G-217 04/22')));`,
     `C = fta_recompute(D); [okc, T] = fta_compare(D, C, 'Quiet', true); if isa(T, 'table'), T = table2struct(T); end; fz = strncmp({T.event}, '연료', 6);`,
     `printf('FUEL n=%d pass=%d basis=%s rows=%d\\n', sum(fz), all([T(fz).pass]), C.fuel.window.basis, numel(C.fuel.rows));`,
+    `pz = strncmp({T.event}, '성능', 6); printf('PERF n=%d pass=%d cru=%d clb=%d dsc=%d\\n', sum(pz), all([T(pz).pass]), numel(C.perf.cruise), numel(C.perf.climb.segments), numel(C.perf.descent));`,
     `close all;`].join('\n'));
   const oct = spawn('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'octave-cli', '--quiet', script], { cwd: work });
   let out = ''; oct.stdout.on('data', d => (out += d)); oct.stderr.on('data', d => (out += d));
@@ -83,6 +85,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     w && +w[1] === 4 && w[2] === '1' && w[3] === '37.8627' && Math.abs(+w[4] - 22.3) < 0.2 && w[5] === '1', out.slice(-1500));
   const fu = out.match(/FUEL n=(\d+) pass=(\d) basis=(\w+) rows=(\d+)/);
   ok('MATLAB fta_fuel: HTML 연료 표와 같음 (밀도 · 구간 · 비행 전체 · 체계모드 줄, 근거 mode)', fu && +fu[1] >= 19 && fu[2] === '1' && fu[3] === 'mode' && +fu[4] === 3, out.slice(-1500));
+  const pf = out.match(/PERF n=(\d+) pass=(\d) cru=(\d+) clb=(\d+) dsc=(\d+)/);
+  ok('MATLAB fta_perf: HTML 비행 성능과 같음 (대기 · 순항 · 상승 · 하강 · 엔진, 상승 · 하강 구간 있음)', pf && +pf[1] >= 10 && pf[2] === '1' && +pf[4] >= 1 && +pf[5] >= 1, out.slice(-2500));
   ok('MATLAB 쪽 작업 폴더에 파일 생기지 않음 (recv.m 만)', fs.readdirSync(work).join() === 'recv.m', fs.readdirSync(work).join());
   fs.rmSync(work, { recursive: true, force: true });
   console.log(fails.length ? `\n실패 ${fails.length}건` : '\nHTML → MATLAB 바로 보내기: 모두 통과');

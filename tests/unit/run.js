@@ -312,7 +312,9 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
     J(C.fieldsMissing(X.recordOn(parts, { appVersion: '0.69.0', created: 'T' })).filter(p => !/^results\.(takeoffs|landings)\[\]\.plotRange\./.test(p)).sort()),
     J(['results.landings[].plotRange', 'results.takeoffs[].plotRange', 'results.takeoffs[].takeoffInfo']));
   is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
-  is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부)', J(C.matlabUnknownNames(EX)), '{}');
+  const EXF = ['fuel_record.json', 'perf_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 예제 (기록 칸 일부만 — 이름 검사에만)
+  is('연료 · 비행 성능 예제 기록: results.fuel · results.perf 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf'][i])))), J([[], []]));
+  is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX, ...EXF])), '{}');
 }
 
 section('record.js 결과 칸 resultsOn(D, X) — 자료만으로 (v0.71, 검토 §26 2단계)');

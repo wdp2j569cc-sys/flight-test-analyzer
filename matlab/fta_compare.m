@@ -14,6 +14,9 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     연료 (v0.74)   비행 전체: 시작 · 끝 0.01 s, 시간 0.01 s, kg/h · 소모량 · 연료량 감소 0.01 + 0.01 % (CSV 반올림)
 %                    체계모드: 구간 끝이 HTML(원본 샘플) ↔ MATLAB(공통 시간축) 한 칸 안에서 달라
 %                    시간 2·구간수·dt + 0.01 s, 소모량 · 감소 0.01 + 0.1 % + 최대 kg/h × 2·구간수·dt
+%     비행 성능 (v0.75) 구간 수 · 칸 수는 같아야 함. 시각 2·dt + 0.01 s, 온도 차 0.01 °C, 밀도고도 0.5 m,
+%                    비항속거리 · 항속 · 상승률 · 보정 회전수 · 토크 0.001 + 0.2 %, 상승한도 1 m + 0.5 %
+%                    (같은 공통 시간축 · 같은 식 — 차이는 기록 4자리 반올림 · 전송 float32 정도)
 %
 %   ok = 모든 항목이 범위 안이면 true.
 %   T  = 항목별 구조체 배열 (event, item, html, matlab, diff, tol, pass). MATLAB 에서는 표(table).
@@ -44,6 +47,7 @@ for j = 1:numel(D.landings)
   T = txt(T, ev, '착륙 지상활주 거리 판정', htmlVerdict(D, ev, '착륙 지상활주 거리 (GS 적분)'), r.rollVerdict);
 end
 if isfield(C, 'fuel') && ~isempty(C.fuel), T = fuelRows(T, D, C.fuel, dt); end
+if isfield(C, 'perf') && ~isempty(C.perf), T = perfRows(T, D, C.perf, dt); end
 ok = all([T.pass]);
 
 if ~p.Quiet
@@ -99,6 +103,46 @@ for q = 1:numel(rows)
   T = num(T, ev, '유량계 소모 [kg]', jnum(h, 'kg'), m.kg, tk(m.kg));
   T = num(T, ev, '연료량 감소 [kg]', jnum(h, 'gaugeDrop'), m.gauge, tg(m.gauge));
   T = num(T, ev, '차이 [kg]', jnum(h, 'diff'), m.diff, tk(m.kg) + tg(m.gauge));
+end
+end
+function T = perfRows(T, D, P, dt)
+% v0.75: HTML 기록 results.perf ↔ fta_perf
+R = D.record; H = [];
+if isfield(R, 'results') && isfield(R.results, 'perf'), H = R.results.perf; end
+if ~isstruct(H), return; end
+rt = @(v) 0.001 + 0.002 * abs(v); ts = 2 * dt + 0.01; ev = '성능';
+A = H.atmosphere;
+T = num(T, ev, '표준대기 온도 차 평균 [°C]', jnum(A, 'isaDevMean'), P.atmosphere.isaDevMean, 0.01);
+T = num(T, ev, '최고 밀도고도 [m]', jnum(A, 'densAltMax'), P.atmosphere.densAltMax, 0.5);
+T = txt(T, ev, 'TAS 근거', fstr(H, 'tasSource'), P.tasSource);
+T = txt(T, ev, '상승률 근거', fstr(H, 'rocSource'), P.rocSource);
+T = list(T, '순항', H, 'cruise', P.cruise, {'t0', 's', ts; 't1', 's', ts; 'tas', 'km/h', rt; 'srAir', 'km/kg', rt; 'endur', 'h', rt; 'range', 'km', rt});
+T = num(T, ev, '최대 비항속 순항 TAS [km/h]', jnum(H, 'bestCruise'), P.bestCruise, rt(P.bestCruise));
+C = H.climb;
+T = list(T, '상승', C, 'segments', P.climb.segments, {'t0', 's', ts; 't1', 's', ts; 'roc', 'm/s', rt});
+T = list(T, '상승 칸', C, 'bins', P.climb.bins, {'lo', 'm', 0.001; 'rocStd', 'm/s', rt; 'rocTape', 'm/s', rt});
+hc = []; if isfield(C, 'ceiling'), hc = C.ceiling; end
+if isstruct(hc) && isstruct(P.climb.ceiling)
+  T = num(T, ev, '실용 상승한도 [m]', jnum(hc, 'service'), P.climb.ceiling.service, 1 + 0.005 * abs(P.climb.ceiling.service));
+  T = num(T, ev, '절대 상승한도 [m]', jnum(hc, 'absolute'), P.climb.ceiling.absolute, 1 + 0.005 * abs(P.climb.ceiling.absolute));
+else
+  T = num(T, ev, '상승한도 맞춤 있음', double(isstruct(hc)), double(isstruct(P.climb.ceiling)), 0);
+end
+T = list(T, '하강', H, 'descent', P.descent, {'t0', 's', ts; 't1', 's', ts; 'rate', 'm/s', rt; 'glide', '', rt});
+T = list(T, '엔진', H, 'engine', P.engine, {'thr', '', rt; 'rpmC', '', rt; 'trqC', '', rt});
+end
+function T = list(T, nm, H, f, M, spec)
+% 기록 배열 H.(f) 와 MATLAB 구조체 배열 M: 개수 + 줄마다 spec 칸 {이름, 단위, 허용(수 또는 @(v))}
+h = {}; if isfield(H, f), h = H.(f); end
+if isstruct(h), h = num2cell(h); end
+if ~iscell(h), h = {}; end
+T = num(T, '성능', sprintf('%s 개수', nm), numel(h), numel(M), 0);
+for q = 1:min(numel(h), numel(M))
+  for s = 1:size(spec, 1)
+    k = spec{s, 1}; tl = spec{s, 3}; m = M(q).(k); if isa(tl, 'function_handle'), tl = tl(m); end
+    u = spec{s, 2}; if ~isempty(u), u = [' [' u ']']; end
+    T = num(T, sprintf('성능 %s #%d', nm, q), [k u], jnum(h{q}, k), m, tl);
+  end
 end
 end
 function v = jnum(s, f)

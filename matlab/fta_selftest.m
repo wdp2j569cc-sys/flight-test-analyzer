@@ -380,6 +380,38 @@ check('v0.74 연료 손계산: 360 L/h · 35 °C 한 시간 = 360 × ρ(35)/1000
 Dn = Dh; Dn.grid.v = rmfield(Dn.grid.v, 'ff');
 check('v0.74 연료: 유량 열 없음 → []', isempty(fta_fuel(Dn)), 1, 0);
 
+% --- v0.75: 비행 성능 (fta_perf) — HTML perf.js 가 만든 예제 (tests/make_perf.js) 와 같은 값
+Dp = fta_read(fullfile(here, 'examples', 'perf_record.json'), fullfile(here, 'examples', 'perf_grid.csv'));
+Pp = fta_perf(Dp);
+[okP, Tp] = fta_compare(Dp, struct('takeoffs', struct([]), 'landings', struct([]), 'perf', Pp), 'Quiet', true);
+if istable_(Tp), nP = height(Tp); else, nP = numel(Tp); end
+check('v0.75 비행 성능 ↔ HTML 기록 results.perf: 대기 · 순항 2 · 상승 · 칸 14 · 상승한도 · 하강 · 엔진 4 — 85 항목 모두 허용 범위 안', [okP nP], [1 85], 0);
+check('v0.75 비행 성능: 상승한도 (중량 환산) · 최대 비항속 TAS · 공중 표준대기 온도 차 = HTML (기록 4자리 안)', ...
+  [Pp.climb.ceiling.service Pp.climb.ceiling.absolute Pp.climb.ceiling.weightCorrected Pp.bestCruise Pp.atmosphere.isaDevMean], [2255.1154 2490.9042 1 200 8.074], 2e-4);
+same('v0.75 비행 성능: TAS · 상승률 근거', [Pp.tasSource ' / ' Pp.rocSource], 'EAS ÷ √σ / 기압고도 미분 (±1 s)');
+mp = contract_missing(Dp.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('v0.75 비행 성능: 기록 약속 results.perf 빠짐 없음', strjoin(mp(strncmp(mp, 'results.perf', 12)), ','), '');
+% 손계산 (HTML 단위 시험과 같은 비행): 상승 dh/dt = 5 − 0.002h (0 ~ 1200 s) → 순항 TAS 180 · 36 kg/h 대신 유량 없음 → 하강 −3 m/s
+tq = (0:2700)'; h1 = 2500 * (1 - exp(-2.4));
+hq = (tq <= 1200) .* 2500 .* (1 - exp(-0.002 * tq)) + (tq > 1200 & tq < 2400) * h1 + (tq >= 2400) .* (h1 - 3 * (tq - 2400));
+vq = (tq <= 1200) .* (5 - 0.002 * hq) + (tq >= 2400) * -3;
+Tq = 288.15 - 0.0065 * hq; dq = (1 - 2.25577e-5 * hq) .^ 5.25588;
+Vq = struct('alt_msl', hq, 'vs', vq, 'tas', 150 * (tq <= 1200) + 180 * (tq > 1200 & tq < 2400) + 160 * (tq >= 2400), 'thr', 90 * (tq <= 1200) + 60 * (tq > 1200 & tq < 2400) + 20 * (tq >= 2400), ...
+  'rpm', 2000 * sqrt(Tq / 288.15), 'trq', 100 * dq);
+Dq = struct('grid', struct('t', tq, 'N', 2701, 'dt', 1, 'hz', 1, 'v', Vq, 'unit', struct()), 'cfg', struct(), 'takeoffs', struct([]), 'landings', struct([]), 'record', struct());
+Pq = fta_perf(Dq);
+check('v0.75 비행 성능 손계산: 상승률 = 5 − 0.002h → 실용 상승한도 (5 − 0.508)/0.002 = 2246 m · 절대 2500 m · 외삽', ...
+  [Pq.climb.ceiling.service Pq.climb.ceiling.absolute Pq.climb.ceiling.extrapolated numel(Pq.climb.bins)], [2246 2500 1 14], 1e-6);
+check('v0.75 비행 성능 손계산: 순항 1 구간 (1201 ~ 2399 s) · 연료 없음 → 비항속 NaN · 하강 3 m/s · 활공비 (160/3.6)/3', ...
+  [numel(Pq.cruise) Pq.cruise(1).t0 Pq.cruise(1).t1 isnan(Pq.cruise(1).srAir) Pq.descent(1).rate Pq.descent(1).glide], [1 1201 2399 1 3 160 / 3.6 / 3], 1e-9);
+check('v0.75 비행 성능 손계산: 엔진 스로틀 20 · 60 · 90 · 보정 회전수 2000 · 보정 토크 100', [[Pq.engine.thr]; [Pq.engine.rpmC]; [Pq.engine.trqC]], [20 60 90; 2000 2000 2000; 100 100 100], 1e-6);
+Dz = Dq; Dz.grid.v = rmfield(Dz.grid.v, 'alt_msl');
+check('v0.75 비행 성능: 고도 열 없음 → []', isempty(fta_perf(Dz)), 1, 0);
+fp = fta_plot_perf(Pp, 'Png', fullfile(tmp, 'perf.png'), 'Quiet', true);
+check('v0.75 비행 성능 그래프: 4칸 (순항 · 상승 · 회전수 · 토크) · 그림 파일', [numel(findobj(fp, 'type', 'axes', '-not', 'tag', 'legend')), exist(fullfile(tmp, 'perf.png'), 'file') > 0], [4 1], 0);
+txtP = evalc('fta_plot_perf(Pp, ''Visible'', ''off'', ''Png'', '''');');
+check('v0.75 비행 성능 표 출력: 순항 · 상승 칸 · 상승한도 (중량 환산) · 엔진', [~isempty(strfind(txtP, '순항 2 구간')), ~isempty(strfind(txtP, '상승 칸 14')), ~isempty(strfind(txtP, '실용 상승한도 2255 m')), ~isempty(strfind(txtP, '(중량 환산)')), ~isempty(strfind(txtP, '엔진 추세 4 칸'))], [1 1 1 1 1], 0);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;

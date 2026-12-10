@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 159 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 169 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -84,6 +84,7 @@ fta_demo              % 예제 자료로 한 바퀴
 6. 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기'·'MATLAB 용 복사' 꼴)를 풀어 파일로 읽은 것과 같은지, 잘린 자료는 오류로 알리는지.
 7. 강하율 판정 기준이 기록의 기준 세트를 따르는지(Part 2 = 2.13 m/s · FAA = 3.05 m/s), 이중 계통 기록(v0.40, `examples/red_record.json`)을 읽어 HTML 과 같은 결과인지.
 8. v0.74 연료 소모 (`fta_fuel`): HTML `fuel.js` 로 만든 예제(`examples/fuel_record.json` · `fuel_grid.csv`, `tests/make_fuel.js`)를 다시 계산해 기록과 29 항목이 허용 범위 안인지, 지상 점검 때 켠 자동이륙을 비행 전체에 넣지 않는지, 360 L/h · 35 °C 손계산.
+9. v0.75 비행 성능 (`fta_perf`): HTML `perf.js` 로 만든 예제(`examples/perf_record.json` · `perf_grid.csv`, `tests/make_perf.js` — EAS 만 · 수직 속도 없음 · 외기 · 중량 환산)를 다시 계산해 기록과 85 항목이 허용 범위 안인지, 손계산(상승률 5 − 0.002h → 실용 상승한도 2246 m · 절대 2500 m, 보정 회전수 2000 · 보정 토크 100), 표 출력 · 그래프 4칸(`fta_plot_perf`).
 
 ## 2. HTML 에서 파일로 내보내기 (파일을 쓸 수 있을 때)
 
@@ -145,6 +146,8 @@ fta_demo              % 예제 자료로 한 바퀴
 | `[R, T] = fta_runways(D)` | v0.63 **활주로 — HTML 과 연동**: HTML 활주로 칸의 값(측량값으로 고친 값 포함)은 분석 기록 설정에 같이 와서 `fta_receive` · `fta_read` · `fta_profile` 결과(또는 기록 · 프로필 파일 이름)로 꺼냄. `T` = 내장 활주로와 양 끝 · 길이 · 방위 차이. `R = fta_runways()` = **내장 논산 · 포천** (포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L, HTML '논산 · 포천 활주로 넣기' 와 같은 값 — `fta_runways.json` 은 HTML core.js 에서 `node scripts/matlab-defaults.js` 로 만듦, 공개 자료 약 ±10 m). `D = fta_runways(D, 'add')` = 기록에 없는 내장 활주로만 더함. 출력 없이 부르면 표. 창(`fta_app`) 위 막대에도 받은 활주로 이름 |
 | `R = fta_verdict_table(D, 'ld', 1)` | v0.60 이착륙 하나의 성능 · 판정 표(창 [이착륙] 탭과 같음)를 창 없이 n×3 셀로 |
 | `F = fta_fuel(D)` | v0.74 **연료 소모율 (JP-8)**: 공통 시간축의 연료 유량(L/h) · 연료 온도로 kg/h, 비행 전체 · 체계모드별 평균 kg/h · 소모량 · 좌우 연료량 감소 · 차이, 연료량으로 본 15 °C 밀도 (HTML `fuel.js` 와 같은 정의, 4장). `'Rho15', 820` 으로 15 °C 밀도 바꿔 보기. `fta_recompute` 가 `C.fuel` 로 넣고 `fta_compare` 가 기록 `results.fuel` 과 줄마다 비교 |
+| `P = fta_perf(D)` | v0.75 **비행 성능**: ① 대기 상태(표준대기 온도 차 · 밀도비 σ · 밀도고도) ② 순항 구간 비항속거리(공기 · 땅) · 남은 연료로 항속 시간 · 거리 ③ 고도 칸별 표준일 · 중량 환산 상승률, 직선 맞춤 실용 · 절대 상승한도, 하강률 · 활공비 ⑥ 스로틀 고정 칸별 보정 회전수 N/√θ · 보정 토크 Q/δ (HTML `perf.js` 와 같은 정의, 4장). `fta_recompute` 가 `C.perf` 로 넣고 `fta_compare` 가 기록 `results.perf` 와 구간 · 칸마다 비교 |
+| `fta_plot_perf(P)` | v0.75 비행 성능 표를 명령 창에 쓰고 그래프 4칸(비항속거리 – TAS · 고도 – 상승률 + 맞춤선 · 회전수 / 토크 – 스로틀). `'Png', 'perf.png'` 로 저장, `'Quiet', true` 면 표 없이 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
 
 **행 번호**: `D.takeoffs(1).liftoff.i` 같은 지점의 `i` 는 `D.grid` 의 행 번호이며 MATLAB 방식(1부터)입니다.
@@ -174,6 +177,12 @@ fprintf('평균 감속도 %.2f m/s^2\n', mean(decel, 'omitnan'));
 - **연료 소모율** (v0.74, `fta_fuel`): 밀도 ρ(T) = ρ15 · exp(−α·ΔT·(1 + 0.8·α·ΔT)), α = 594.5418 / ρ15², ΔT = 연료 온도 − 15 °C (ASTM D1250 / API MPMS 11.1 표 54B 꼴, 온도 빈칸은 15 °C). kg/h = L/h × ρ / 1000, 소모량 = 사다리꼴 적분(양 끝 중 하나라도 빈 칸이면 그 칸 뺌).
   - 비행 전체: 첫 이륙에 이어진 자동이륙 구간 시작 ~ 마지막 착륙에 이어진 자동착륙 구간 끝 (이착륙 탭과 같은 방식). 자동이륙 · 자동착륙 값은 설정 `atoMode` · `aldMode`, 비었으면 HTML 이 기록에 남긴 값.
   - 연료량 감소: 구간 시작 · 끝 ± `fuelGaugeWin` 초 탱크 합 중앙값의 차.
+- **비행 성능** (v0.75, `fta_perf`, 정의는 HTML 판정 기준서 10l): 고도 열 = 기압고도로 봄. 표준대기 δ = (1 − 2.25577e-5 h)^5.25588, θ = T외기/288.15, σ = δ/θ, 밀도고도 = (1 − σ^(1/4.25588))/2.25577e-5. TAS 열이 없으면 EAS(또는 CAS) ÷ √σ, 수직 속도 열이 없으면 기압고도 ±1 s 미분.
+  - 공중 = 공통 시간축 구간(phase)이 이륙 상승 · 비행 · 최종 접근 (HTML 지상/공중 상태와 같음).
+  - 순항: |상승률| ≤ `cruVs` · TAS 폭 ≤ `cruDv` · 고도 폭 ≤ `cruDh` 가 `cruMin` 초 넘게. 비항속거리 = TAS ÷ kg/h (kg/h = `fta_fuel` 칸마다 값), 항속 = 구간 끝 탱크 합 ÷ kg/h.
+  - 상승: 상승률 > `clbMin` 이 `clbDur` 초 넘게, `clbBin` m 칸마다 표준일 = 테이프라인 × T표준/T시험 (`perfWref` > 0 이면 × W/W기준), 칸 시간 가중 직선 맞춤 → 실용(0.508 m/s) · 절대(0) 상승한도.
+  - 엔진: 스로틀이 ±1 s 동안 `engBin`/2 안인 칸을 round(스로틀/`engBin`) 로 묶음, 보정 회전수 N/√θ · 보정 토크 Q/δ.
+  - 중량은 공통 시간축 보간 (HTML 은 원본 샘플) — 비교하지 않음.
 
 **비교 허용 범위**(`fta_compare`):
 
@@ -185,6 +194,7 @@ fprintf('평균 감속도 %.2f m/s^2\n', mean(decel, 'omitnan'));
 | 판정 | 같은 글자 |
 | 연료 비행 전체 (v0.74) | 시작 · 끝 · 시간 0.01 s, kg/h · 소모량 · 연료량 감소 0.01 + 0.01 % |
 | 연료 체계모드 (v0.74) | HTML 은 원본 샘플, MATLAB 은 공통 시간축에서 구간을 나눠 끝이 한 칸 안에서 다름: 시간 2·구간 수·dt + 0.01 s, 소모량 · 감소 0.01 + 0.1 % + 최대 kg/h × 2·구간 수·dt |
+| 비행 성능 (v0.75) | 순항 · 상승 · 칸 · 하강 · 엔진 개수는 같아야 함. 시각 2·dt + 0.01 s, 표준대기 온도 차 0.01 °C, 밀도고도 0.5 m, 비항속거리 · 항속 · 상승률 · 활공비 · 보정 회전수 · 토크 0.001 + 0.2 %, 상승한도 1 m + 0.5 % (같은 공통 시간축 · 같은 식, 차이는 기록 4자리 · 전송 float32 정도) |
 
 ## 5. 폴더
 
@@ -209,18 +219,21 @@ matlab/
     usar2_grid.csv        같은 예제의 공통 시간축 (10 Hz, 손으로 만든 비행, 북쪽 3000 m 활주로 위 위경도 포함)
     fuel_record.json      v0.74 연료 예제: HTML fuel.js 결과(results.fuel) · 이착륙 지점 · 열 이름만 담은 기록
     fuel_grid.csv         같은 예제의 공통 시간축 (2 Hz, 유량 · 연료 온도 · 좌우 연료량 · 조종방식 · 체계모드)
+    perf_record.json      v0.75 비행 성능 예제: HTML perf.js 결과(results.perf) · 열 이름 · 설정만 담은 기록
+    perf_grid.csv         같은 예제의 공통 시간축 (2 Hz, 고도 · 외기 · EAS · GS · 스로틀 · 회전수 · 토크 · 연료, 비행 구간)
   tests/
     reference.py          같은 계산의 Python 구현 (MATLAB 결과 검증용)
     link_e2e.js           HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → Octave 창)
     make_sample.js        예제(sample_record.json · sample_grid.csv)를 지금 HTML 로 다시 만들기 (난수 고정)
     make_usar2.js         v0.52 판정 예제(usar2_case.json · usar2_grid.csv)를 HTML usar2.js 로 만들기 (--check 는 비교만)
     make_fuel.js          v0.74 연료 예제(fuel_record.json · fuel_grid.csv)를 HTML fuel.js 로 만들기 (--check 는 비교만)
+    make_perf.js          v0.75 비행 성능 예제(perf_record.json · perf_grid.csv)를 HTML perf.js 로 만들기 (--check 는 비교만)
     usar2_check.py        v0.52 판정의 Python 독립 구현 (fta_usar2 와 따로)
 ```
 
 ## 6. 검증 상태
 
-- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 133/133 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
-- **파일 없이 보내기**는 실제 브라우저(Chromium, `file://` 로 연 HTML)에서 Octave 창(`fta_app` 'HTML 에서 받기')으로 보내 목록·재계산 비교까지 확인했습니다(`tests/link_e2e.js`, 6/6). MATLAB 본체의 Java 로도 같은 함수(`javaObject`·`javaMethod`)를 쓰지만 아직 실행해 보지 않았습니다. 회사 PC 에서 한 번 해 보시고 안 되면 알려 주세요. 안 될 때는 클립보드(방법 2)를 쓰시면 됩니다.
+- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 169/169 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
+- **파일 없이 보내기**는 실제 브라우저(Chromium, `file://` 로 연 HTML)에서 Octave 창(`fta_app` 'HTML 에서 받기')으로 보내 목록·재계산 비교까지 확인했습니다(`tests/link_e2e.js`, 9/9 — v0.74 연료 · v0.75 비행 성능 재계산 비교 포함). MATLAB 본체의 Java 로도 같은 함수(`javaObject`·`javaMethod`)를 쓰지만 아직 실행해 보지 않았습니다. 회사 PC 에서 한 번 해 보시고 안 되면 알려 주세요. 안 될 때는 클립보드(방법 2)를 쓰시면 됩니다.
 - **MATLAB 본체**: 사용자 PC 의 MATLAB 에서 `fta_selftest` 가 정상 동작함을 확인했습니다(2026-12-07). 그 과정에서 새 MATLAB 이 단추·표가 있는 창의 `print` 를 거부하는 문제를 찾아 `fta_app` 창 그림 저장을 `exportapp` 로 바꿨습니다. 다른 버전에서 실패 항목이 나오면 그 줄을 알려 주세요.
 - MATLAB 과 Octave 가 다른 곳은 코드에서 나눠 처리합니다: 표(table) 반환, 글자 인코딩(BOM), 숨긴 그림 저장, 한글 글자 수(Octave 는 바이트 단위).

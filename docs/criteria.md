@@ -404,7 +404,8 @@
 | 상승한도 | 칸 평균 상승률을 고도에 직선 맞춤 (칸 시간 가중, 3칸 이상). 실용 = 0.508 m/s (100 ft/min), 절대 = 0. 맞춘 고도가 자료 최고 칸 위면 '외삽 — 참고값' |
 | 하강 | 구간 평균 강하율 · 활공비 = (TAS/3.6) ÷ 강하율 (엔진 출력이 있으면 활공비가 아니라 하강 경로 기울기) |
 | 엔진 추세 | 공중에서 스로틀이 ±1 s 동안 `engBin`/2 안으로 고정된 칸만, round(스로틀/`engBin`) 로 묶어 평균 (10 s 넘는 묶음만). 보정 회전수 = N/√θ, 보정 토크 = Q/δ. 같은 스로틀의 보정 값을 비행끼리 비교 (터보샤프트 · 왕복 기관에 맞는 보정 지수는 엔진 자료로 바꿀 곳) |
-| 기록 | `results.perf` (atmosphere · cruise[] · bestCruise · climb {segments · bins · ceiling} · descent[] · engine[], 숫자 4자리). MATLAB 다시 계산은 아직 없음 |
+| 기록 | `results.perf` (atmosphere · cruise[] · bestCruise · climb {segments · bins · ceiling} · descent[] · engine[], 숫자 4자리) |
+| MATLAB | `fta_perf` 가 공통 시간축으로 다시 계산 (공중 = 구간 열의 이륙 상승 · 비행 · 최종 접근), `fta_compare` 허용 범위는 `matlab/README.md` 4장, 표 · 그래프 `fta_plot_perf` |
 
 ## 11. 재현 (분석 기록)
 
