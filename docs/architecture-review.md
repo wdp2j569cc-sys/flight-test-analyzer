@@ -311,3 +311,53 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - 불확도 계산 `eventUncOn(D, e)` (valid.js): D = {grid, sig, cfg} 만 읽음. 같이 `sigPeriodOn(sig, k)` · `wowPeriodOn(D)` · `gsGapOn(grid, cfg, a, b)` (core.js). S 쪽 `eventUnc(e)` 는 `e._unc` 담아 두기만 — 순수 함수는 이벤트를 고치지 않음.
 - valid.js 를 Node 단위 시험 vm 에 넣음 (맨 위에 화면 · S 를 건드리는 문장이 없음을 vm 이 확인). 단위 +7.
 - 다음 조각: `verdictRowsOn(D, …)` — verdict.js 판정 줄이 S 를 25곳 읽음 (S.cfg 13 · S.ev 10 · S.sig 5 · S.grid 2 · S.quality · S.filter). 불확도는 이제 `eventUncOn` 으로 넘길 수 있음. 그 뒤 redund · validity · limits 기록 조각.
+
+## 27. 다시 검토 (v0.73.0 뒤, 2026-12-10)
+
+### 27.1 잰 숫자
+
+| 항목 | 값 |
+|---|---|
+| HTML 파일 | 스크립트 34개 + `index.html`, 10,274줄 · 829 KB. 가장 큰 파일: plot.js 691줄 (56 KB) · tools.js 637줄 (63 KB) · ingest.js 601줄 · icd.js 549줄 |
+| 300자 넘는 줄 | 121줄 (tools 17 · pptx 16 · valid 11 · mapping 10 — 대부분 HTML · XML 글자열) |
+| 계산 파일 → 화면 파일 호출 (함수 부르기 기준) | 4곳만: verdict.js → `eventUnc` (valid.js 껍데기) · `rollRefTxt` (ingest.js), record.js → `modeName` (X 로 넘김), mapstate.js → `cleanRes` · `resTab` (icd.js). core · cfg · events · limits · usar2 · evtgeom · fuel 은 0 |
+| 파일 둘이 서로 부름 | 29쌍. 대부분 화면끼리 (shell.js 가 10쌍 — 탭 전환 · 다시 그리기 허브). 계산 쪽은 usar2 ↔ verdict 1쌍 |
+| 계산 파일의 전역 S 읽기 | verdict.js 31 (S.cfg 13 · S.ev 10 · S.sig 5 · S.grid 2 · S.quality · S.filter), limits.js 30 · usar2.js 23 · core.js 34 (대부분 `xxxOn` 옆 껍데기), fuel · evtgeom · record · cfg 0 |
+| `S.sig` 를 쓰는 파일 | 5개: analyze · main · tools (`derivedAdd`) · redund (#1/#2 합친 신호) · validity (무효 · 고정 구간 잘라 냄) |
+| `saveLS('fta.cfg')` | 31곳 · 8파일 (geo · main · mapping · redund · tab-verdict · tools · valid · validity) |
+| `typeof X === 'function'` 선택 의존 | 16파일 47곳 (verdict 5 · mapping 9 · analyze 6) |
+| `resultsOn` 의 X (아직 S 를 읽는 계산) | 9개: unc · speeds · attitude · dynamics · modeName · redundancy · dataValidity · exceedances · rejectGoAround |
+| Node 단위 시험 vm | 13파일 (core · events · params · geo · cfg · valid · modea · verdict · limits · usar2 · evtgeom · fuel · record), 122항목. redund · validity · mapstate 는 vm 밖 |
+| MATLAB | `.m` 32개 + private 16개, 4,049줄. 가장 큰 것: fta_draw_graph.m 706줄 (함수 40), fta_app.m 433, fta_selftest.m 424, fta_usar2.m 415. 연료 소모 재계산 없음 |
+
+### 27.2 좋아진 것 (v0.68 → v0.73)
+
+- 새 계산 파일 `record.js` · `fuel.js` 는 처음부터 (자료, 설정) → 결과이고 S · 화면을 읽지 않음 — Node 에서 바로 시험됨.
+- 계산 → 화면 호출이 4곳으로 줄었고, 그중 3곳은 이미 순수 함수가 있어 연결만 바꾸면 없어짐.
+- 분석 기록은 `recordOn` 조각 + `missing` + 버전 약속으로 한 입구.
+
+### 27.3 찾은 문제
+
+1. **상태 신호 구간 나누기가 세 벌.** 원본 샘플에서 값이 바뀔 때 나누는 같은 반복문이 `ingest.js sysModeStats` 와 `fuel.js modeSegsOn` 에 글자 그대로 두 번 (v0.73 에서 생김). 공통 시간축 기준으로는 `ingest.js computeModes` (`S.modes.segs`) 와 `evtgeom.js atoSegOn` 이 따로. 정의도 조금 다름: 연료 표 비행 전체 시작 = 기록 전체에서 첫 자동이륙 구간 시작, 이착륙 탭 = 이륙 순간 앞 120 s 안의 가장 가까운 자동이륙 구간 — 이륙 앞에 자동이륙 방식을 켰다 끈 적이 있으면 두 시작이 다름.
+2. **`resultsOn` 의 X 9개 중 3개는 이미 순수 함수가 있음**: `eventUncOn` (v0.72) · `evSpeedsOn` (verdict.js) · `evAttitudeOn` (limits.js). 연결만 바꾸면 X 가 6개로.
+3. **판정 줄 `verdictRows` 가 S 를 31곳 읽음** — v0.72 다음 조각으로 정해 둔 것 (§26.6). `typeof eventUnc` · `rollRefTxt` 화면 호출도 여기.
+4. **`S.sig` 를 분석 뒤 여러 파일이 고침.** redund 는 #1/#2 합친 신호를, validity 는 무효 구간을 잘라 낸 신호를 `S.sig` 에 바로 씀 → 순서가 결과를 바꿈 (validity 가 먼저 잘라야 redund 가 맞게 합침). 이 두 파일이 단위 시험 vm 밖인 까닭도 이것.
+5. **설정 저장이 8파일 31곳.** 계산 파일 valid.js 에도 화면 처리기 안의 `S.cfg[...] = …; saveLS` 가 있음 (valid.js 337). 저장 꼴 · 범위 자르기가 곳마다 다름 (§26 후보 2 그대로).
+6. **MATLAB 쪽**: `fta_draw_graph.m` 706줄 · 함수 40 (§26 후보 6 그대로), 연료 소모 재계산 `fta_fuel.m` 은 설계대로 다음 버전 — 만들 때 HTML 과 같은 구간 · 밀도 식을 쓰는지 대조할 장치가 필요.
+
+### 27.4 개선안 (가치 ÷ 위험 순)
+
+| # | 안 | 범위 | 얻는 것 | 위험 · 시험 | 크기 |
+|---|---|---|---|---|---|
+| 1 | **상태 신호 구간 한 벌** | `modeSegsOn` 을 core.js 로, `sysModeStats` 가 그것을 씀. 연료 표 자동이륙 시작 정의를 이착륙 탭과 맞출지는 사용자 결정 (맞추면 숫자 바뀔 수 있음 → 다른 버전으로) | 같은 반복문 하나, 다음 구간 계산도 같은 함수 | 결과 그대로 — 회귀 · 단위 기대값 고치지 않고 통과 | 작음 (반나절) |
+| 2 | **X 줄이기** | record.js `resultsOn` 이 `eventUncOn` · `evSpeedsOn` · `evAttitudeOn` 을 D 로 바로 부름, report.js X 에서 3개 뺌 | 기록 결과 칸이 더 많이 S 없이 — 단위 시험으로 기록 속도 · 자세까지 | 결과 그대로. 단위 +2 (속도 · 자세 기록 칸 손계산) | 작음 |
+| 3 | **`verdictRowsOn(D)`** (§26.6 다음 조각) | verdict.js 판정 줄을 D = {grid, sig, cfg, ev, quality, filter} 로, `eventUnc` → `eventUncOn`, `rollRefTxt` 계산을 verdict 쪽으로 | 판정 표 전체가 Node 에서 시험됨, 계산 → 화면 호출 0 에 가까워짐 | 판정 숫자 그대로. 판정 줄이 길어 하루 남짓 | 중간 |
+| 4 | **신호 고치기 한 곳** | validity · redund 가 `S.sig` 를 바꾸는 대신 바뀐 신호 목록을 돌려주고 analyze.js 가 정한 순서로 넣음 | 순서 버그 막음, 두 파일을 단위 vm 에 | 분석 순서를 건드림 — 회귀 사례 41 · 45 계열 (이중 계통 · 유효 비트) 로 확인 | 중간 |
+| 5 | **설정 저장 한 곳** | `cfgSet(k, v)` (범위 자르기 · 저장 · '다시 분석' 알림) 하나로 31곳 | 범위 · 저장 꼴 일치, v0.70 알림 틈(§26.4) 메움 | 화면 처리기 8파일 — E2E 로 확인 | 중간 |
+| 6 | **MATLAB `fta_fuel.m` + 대조** | 기록 `results.fuel` 과 공통 시간축 CSV 로 다시 계산해 줄마다 비교 (fta_compare 에 연료 줄), 예제 기록에 fuel 칸 | 연료 표를 두 언어로 확인 — 사용자가 원하는 다음 단계 | 새 기능, MATLAB 자체 시험 + 종단 시험 | 중간 |
+
+`fta_draw_graph.m` 나누기 (§26 후보 6) 는 그대로 남김 — 지금 고칠 일이 없으면 위험 대비 얻는 것이 작음.
+
+### 27.5 추천 순서
+
+1 → 2 (같은 날, 숫자 안 바뀜) → 6 (사용자가 기다리는 기능) → 3 → 4 → 5. 1번의 '연료 표 자동이륙 시작 정의 맞추기' 는 숫자가 바뀔 수 있어 따로 물어서 정함.
