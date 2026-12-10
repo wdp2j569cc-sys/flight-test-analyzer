@@ -71,6 +71,7 @@ function resultsOn(D, X, miss = []) {
     quality: D.quality ? D.quality.summary : null,
     redundancy: T('results.redundancy', () => X.redundancy()),
     fuel: T('results.fuel', () => fuelRecOn(D)),
+    perf: T('results.perf', () => perfRecOn(D)),
     ...(vb => vb ? { dataValidity: vb } : {})(T('results.dataValidity', () => X.dataValidity())),
     ...(ex => ex ? { exceedances: ex } : {})(T('results.exceedances', () => X.exceedances())),
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),

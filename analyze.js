@@ -120,7 +120,7 @@ async function runAnalysis() {
     if (typeof raGridMask === 'function') raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
     computeDerived();
     computeEvents();
-    fuelRefresh();
+    fuelRefresh(); perfRefresh();        // v0.75: 비행 성능도 공중 구간(이착륙) 뒤에 다시
     TOOL.steady = TOOL.track = null;
     computeModes();
     computeQuality();

@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -417,6 +417,56 @@ section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 
   const Fq = X.fuelOn(g0);
   is('탱크 열 없음: 게이지 · 차이 NaN, 유량 표는 그대로', [Fq.gaugeSig, Fq.rows[0].gauge, Fq.rows[0].kg], [false, NaN, 288], 1e-9);
   is('유량 열 없음 → null', X.fuelOn(mk({ noFF: true })), null);
+}
+
+section('perf.js 비행 성능: 대기 상태 · 순항 · 상승 · 하강 · 엔진 추세 (v0.75) — 손계산');
+{
+  const Ts = h => 288.15 - 0.0065 * h, dl = h => Math.pow(1 - 2.25577e-5 * h, 5.25588), th = h => Ts(h) / 288.15;
+  is('표준대기 1000 m: T 281.65 K · δ 0.88699 · σ 0.90746', [X.isaTempK(1000), X.isaDelta(1000), X.isaDelta(1000) / (X.isaTempK(1000) / 288.15)], [281.65, 0.886993, 0.907463], 1e-5);
+  is('밀도고도: 표준일 σ(1500 m) → 1500 m · σ = 1 → 0', [X.isaDensAlt(dl(1500) / th(1500)), X.isaDensAlt(1)], [1500, 0], 1e-3);
+  const mkA = (h, oat) => ({ N: 1, dt: 1, t: [0], v: Object.assign({ alt_msl: [h] }, oat === undefined ? {} : { oat: [oat] }) });
+  const A1 = X.atmosOn(mkA(1000, 18.5)), sg1 = dl(1000) / (291.65 / 288.15);
+  is('1000 m · 외기 18.5 °C: 표준대기 +10 °C · θ 291.65/288.15 · σ = δ/θ · 밀도고도 > 1000 m', [A1.isaDev[0], A1.theta[0], A1.sigma[0], A1.densAlt[0] > 1300], [10, 291.65 / 288.15, sg1, true], 1e-9);
+  is('같은 σ 를 v0.35 isaSigma(1000, 18.5) 도 낸다 (식 차이 1e-4 안)', X.isaSigma(1000, 18.5), sg1, 1e-4);
+  const A0 = X.atmosOn(mkA(1000));
+  is('외기 열 없음: 표준 온도로 σ · 온도 차 NaN', [A0.oat, A0.sigma[0], A0.isaDev[0]], [false, dl(1000) / th(1000), NaN], 1e-9);
+  is('고도 열 없음 → atmosOn · perfOn null', [X.atmosOn({ N: 1, v: {} }), X.perfOn({ grid: { N: 1, v: {} }, cfg: X.DEF_CFG })], [null, null]);
+  const Te = X.perfTasOn({ N: 1, v: { eas: [180] } }, A1);
+  is('TAS 열 없으면 EAS ÷ √σ', [Te.v[0], Te.src], [180 / Math.sqrt(sg1), 'EAS ÷ √σ'], 1e-9);
+  const Rd = X.perfRocOn({ N: 11, dt: 0.5, t: [], v: { alt_msl: Float64Array.from({ length: 11 }, (_, i) => 100 + i) } });
+  is('수직 속도 열 없으면 기압고도 ±1 s 미분 (0.5 s 마다 1 m → 2 m/s)', [Rd.v[5], Rd.tape, isNaN(Rd.v[0])], [2, false, true], 1e-9);
+
+  // 비행: 0 ~ 1200 s 상승 dh/dt = 5 − 0.002 h (h = 2500(1 − e^(−0.002t))), 1201 ~ 2399 s 순항 (TAS 180 · GS 200 · 36 kg/h · 연료 좌우 50 + 50),
+  // 2400 ~ 2700 s 하강 −3 m/s (TAS 160). 스로틀 90 / 60 / 20, 회전수 = 2000 √θ · 토크 = 100 δ (보정하면 2000 · 100)
+  const mk = (o = {}) => {
+    const N = 2701, t = Float64Array.from({ length: N }, (_, i) => i), v = {}, F = n => new Float64Array(N);
+    const h1 = 2500 * (1 - Math.exp(-2.4));
+    v.alt_msl = Float64Array.from(t, x => x <= 1200 ? 2500 * (1 - Math.exp(-0.002 * x)) : x < 2400 ? h1 : h1 - 3 * (x - 2400));
+    v.vs = Float64Array.from(t, (x, i) => x <= 1200 ? 5 - 0.002 * v.alt_msl[i] : x < 2400 ? 0 : -3);
+    v.tas = Float64Array.from(t, x => x <= 1200 ? 150 : x < 2400 ? 180 : 160); v.gs = Float64Array.from(t, x => x <= 1200 ? 140 : x < 2400 ? 200 : 150);
+    v.ff_kg = F().fill(36); v.fuel_l = F().fill(50); v.fuel_r = F().fill(50);
+    v.thr = Float64Array.from(t, x => x <= 1200 ? 90 : x < 2400 ? 60 : 20);
+    v.rpm = Float64Array.from(t, (x, i) => 2000 * Math.sqrt(th(v.alt_msl[i]))); v.trq = Float64Array.from(t, (x, i) => 100 * dl(v.alt_msl[i]));
+    if (o.oat !== undefined) v.oat = Float64Array.from(v.alt_msl, h => Ts(h) - 273.15 + o.oat);
+    return { grid: { N, dt: 1, hz: 1, t, v }, sig: {}, cfg: Object.assign({}, X.DEF_CFG, o.cfg || {}), st: null };
+  };
+  const P = X.perfOn(mk()), C = P.cruise.segs;
+  is('순항 1 구간 (상승 끝 TAS 150 은 폭 5 km/h 넘어 끊김 → 1201 ~ 2399 s)', [C.length, C[0].t0, C[0].t1], [1, 1201, 2399]);
+  is('비항속거리 공기 180/36 = 5 · 땅 200/36 km/kg', [C[0].srAir, C[0].srGnd, P.cruise.best.tas], [5, 200 / 36, 180], 1e-9);
+  is('남은 연료 100 kg → 항속 시간 100/36 h · 항속 거리 × GS 200', [C[0].fuel, C[0].endur, C[0].range], [100, 100 / 36, 100 / 36 * 200], 1e-9);
+  const K = P.climb;
+  is('상승 구간 1 (상승률 > 1 m/s: h < 2000 → 0 ~ 804 s) · 칸 150 m 가 0 ~ 2100 m 까지 14 칸', [K.segs.length, K.segs[0].t0, K.segs[0].t1, K.bins.length, K.bins[0].lo, K.bins[13].hi], [1, 0, 804, 14, 0, 2100]);
+  is('직선 맞춤 상승률 = 5 − 0.002 h → 실용 상승한도 (5 − 0.508)/0.002 = 2246 m · 절대 2500 m · 자료(2100 m) 위로 외삽', [K.fit.c0, K.fit.c1, K.fit.service, K.fit.absolute, K.fit.extrap], [5, -0.002, 2246, 2500, true], 1e-6);
+  is('하강 1 구간: 강하율 3 m/s · 활공비 (160/3.6)/3', [K.descent.length, K.descent[0].rate, K.descent[0].glide], [1, 3, 160 / 3.6 / 3], 1e-9);
+  const E = P.engine;
+  is('엔진: 스로틀 20 · 60 · 90 세 칸 · 보정 회전수 2000 · 보정 토크 100 (고도가 달라도 같음)', E.flatMap(x => [x.thr, x.rpmC, x.trqC]), [20, 2000, 100, 60, 2000, 100, 90, 2000, 100], 1e-6);
+  const Ph = X.perfOn(mk({ oat: 15 })), b0 = Ph.climb.bins[0];
+  is('외기 표준 +15 °C: 온도 차 평균 15 · 수직 속도(테이프라인) × T표준/T시험 = 표준일 상승률 → 같은 칸이 더 작아짐', [Ph.atm.isaDevMean, b0.rocStd < b0.rocTape, b0.rocStd / b0.rocTape], [15, true, Ts(b0.h) / (Ts(b0.h) + 15)], 2e-4);
+  const Pw = X.perfOn(mk({ cfg: { perfWref: 1000 } }));
+  is('기준 중량을 넣었지만 중량(기준중량 · 연료 신호) 없음 → 중량 환산 안 함', [Pw.climb.fit.weighted, Pw.climb.fit.service], [false, 2246], 1e-6);
+  const R = X.perfRecOn(mk());
+  is('기록 results.perf: 칸 · 숫자 4자리', [R.tasSource, R.rocSource, R.cruise.length, R.bestCruise, R.climb.ceiling.service, R.climb.ceiling.extrapolated, R.descent.length, R.engine.length, R.atmosphere.isaDevMean],
+    ['TAS 열', '수직 속도 열', 1, 180, 2246, true, 1, 3, null], 1e-9);
 }
 
 section('전역 S · 화면 없이 돎');
