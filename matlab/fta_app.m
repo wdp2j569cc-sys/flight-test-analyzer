@@ -258,8 +258,9 @@ set(U.info, 'String', s);
 
 % 왼쪽 목록: 시각 순
 EV = {};
-for j = 1:numel(D.takeoffs), e = D.takeoffs(j); EV(end + 1, :) = {'to', j, e.liftoff.t, sprintf('이륙 #%d   %s', e.k, clk(e.liftoff))}; end %#ok<AGROW>
-for j = 1:numel(D.landings), e = D.landings(j); EV(end + 1, :) = {'ld', j, e.touchdown.t, sprintf('착륙 #%d   %s', e.k, clk(e.touchdown))}; end %#ok<AGROW>
+% v0.76: 줄 앞 = 그 이착륙의 판정 표시 (✔ 적합 · ● 주의 · ✖ 부적합 · ◐ 판정 보류 · – 기준 없음), 뒤 = 확인할 개수
+for j = 1:numel(D.takeoffs), e = D.takeoffs(j); EV(end + 1, :) = {'to', j, e.liftoff.t, evLabel(D, sprintf('이륙 #%d', e.k), clk(e.liftoff))}; end %#ok<AGROW>
+for j = 1:numel(D.landings), e = D.landings(j); EV(end + 1, :) = {'ld', j, e.touchdown.t, evLabel(D, sprintf('착륙 #%d', e.k), clk(e.touchdown))}; end %#ok<AGROW>
 if ~isempty(EV), [~, o] = sort(cell2mat(EV(:, 3))); EV = EV(o, :); end
 setappdata(fig, 'EV', EV);
 if isempty(EV), set(U.list, 'String', {'(이착륙 없음)'}, 'Value', 1); else, set(U.list, 'String', EV(:, 4), 'Value', 1); end
@@ -304,7 +305,9 @@ if isempty(D) || isempty(EV) || n < 1 || n > size(EV, 1), return; end
 set(U.list, 'Value', n);
 ty = EV{n, 1}; j = EV{n, 2};
 if strcmp(ty, 'to'), e = D.takeoffs(j); nm = sprintf('이륙 #%d', e.k); else, e = D.landings(j); nm = sprintf('착륙 #%d', e.k); end
-set(U.perfTitle, 'String', sprintf('%s 성능   (%s)', nm, rwy(e)));
+V = D.verdict; if ~isempty(V), V = V(strcmp({V.ev}, nm)); end
+ovE = vdoverall(V);                                 % v0.76: 제목 색 = 그 이착륙 판정
+set(U.perfTitle, 'String', sprintf('%s 성능   (%s)   판정: %s', nm, rwy(e), ovE), 'ForegroundColor', iff(strcmp(ovE, '기준 없음'), [0.2 0.2 0.2], vdColor(ovE)));
 R = fta_verdict_table(D, ty, j, C);
 for q = 1:size(R, 1), R{q, 3} = mark(R{q, 3}); end
 set(U.perfTable, 'Data', R);
@@ -412,6 +415,13 @@ switch v
 end
 end
 
+function s = evLabel(D, nm, tc)
+V = D.verdict; if ~isempty(V), V = V(strcmp({V.ev}, nm)); end
+[ov, n] = vdoverall(V); sym = struct('a', '✔', 'b', '●', 'c', '✖', 'd', '◐', 'e', '–');
+k = find(strcmp(ov, {'적합', '주의', '부적합', '판정 보류', '기준 없음'})); f = fieldnames(sym);
+s = sprintf('%s  %s   %s', sym.(f{k}), nm, tc);
+iss = n(1) + n(2) + n(3); if iss, s = sprintf('%s   (확인 %d)', s, iss); end
+end
 function s = mark(v)
 switch v
   case '적합', s = '✔ 적합';

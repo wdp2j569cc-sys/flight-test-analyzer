@@ -19,7 +19,7 @@ for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 if strcmp(kind, 'all'), [fig, info] = plotAll(D, p); return; end
 sz = struct('overview', [1400 820], 'side', [1100 760], 'wind', [1000 640], 'perf', [1500 880], 'time', [800 800], 'dispersion', [900 600]);
 if isfield(sz, kind), wh = sz.(kind); else, wh = [1200 800]; end
-fig = figure('Name', ['비행시험: ' kind], 'Color', 'w', 'Visible', p.Visible, 'Position', [60 60 wh]);
+fig = figure('Name', winName(D, kind, type, k), 'NumberTitle', 'off', 'Color', 'w', 'Visible', p.Visible, 'Position', [60 60 wh]);
 info = fta_draw_graph(fig, D, kind, type, k);
 if ~isempty(p.Png), savePng(fig, p.Png); end
 end
@@ -39,10 +39,23 @@ J = {'overview', '', 1; 'dispersion', '', 1};
 for j = 1:numel(D.takeoffs), J(end + 1, :) = {'perf', 'to', j}; J(end + 1, :) = {'side', 'to', j}; J(end + 1, :) = {'wind', 'to', j}; end %#ok<AGROW>
 for j = 1:numel(D.landings), J(end + 1, :) = {'perf', 'ld', j}; J(end + 1, :) = {'side', 'ld', j}; J(end + 1, :) = {'wind', 'ld', j}; end %#ok<AGROW>
 if ~isempty(p.Png) && ~exist(p.Png, 'dir'), mkdir(p.Png); end
+pre = ''; no = tiNo(D); if ~isempty(no), pre = [regexprep(no, '[^\w가-힣.-]+', '_') '_']; end      % v0.76: 파일 이름 앞에 시험 번호
 for q = 1:size(J, 1)
   png = '';
-  if ~isempty(p.Png), png = fullfile(p.Png, sprintf('%02d_%s%s.png', q, J{q, 1}, iff(isempty(J{q, 2}), '', sprintf('_%s%d', J{q, 2}, J{q, 3})))); end
+  if ~isempty(p.Png), png = fullfile(p.Png, sprintf('%s%02d_%s%s.png', pre, q, J{q, 1}, iff(isempty(J{q, 2}), '', sprintf('_%s%d', J{q, 2}, J{q, 3})))); end
   [f, in] = fta_plot(D, J{q, 1}, J{q, 2}, J{q, 3}, 'Png', png, 'Visible', p.Visible);
   figs(end + 1) = f; info{end + 1} = in; %#ok<AGROW>
 end
+end
+
+function s = winName(D, kind, type, k)
+% v0.76: 창 이름 = 시험 번호 · 이착륙 · 그림 (작업 표시줄에서 여러 창을 알아보게)
+KN = struct('overview', '개요', 'side', '측면 프로필', 'wind', '바람 성분', 'perf', '이착륙 성능 해석', 'time', '대지속도·높이', 'dispersion', '접지점 분산');
+if isfield(KN, kind), s = KN.(kind); else, s = kind; end
+if any(strcmp(kind, {'side', 'wind', 'perf', 'time'})), s = sprintf('%s #%d · %s', iff(strcmpi(type, 'to'), '이륙', '착륙'), k, s); end
+no = tiNo(D); if ~isempty(no), s = [no ' · ' s]; end
+end
+function s = tiNo(D)
+s = ''; if iscell(D), D = D{1}; end
+if isfield(D, 'testInfo') && isstruct(D.testInfo) && isfield(D.testInfo, 'no') && ischar(D.testInfo.no), s = D.testInfo.no; end
 end

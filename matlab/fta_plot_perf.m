@@ -7,12 +7,14 @@ function fig = fta_plot_perf(P, varargin)
 %   그래프 4개: 비항속거리 – TAS (순항 구간) · 기압고도 – 상승률 (고도 칸 표준일 · 테이프라인 · 중량 환산 · 직선 맞춤 · 실용 상승한도)
 %              · 회전수 – 스로틀 (보정 · 측정) · 토크 – 스로틀 (보정 · 측정)
 %   표 (명령 창): 대기 상태 · 순항 · 상승 칸 · 상승한도 · 하강 · 엔진. 'Quiet', true 면 표를 쓰지 않음
-p = struct('Png', '', 'Visible', 'on', 'Quiet', false);
+p = struct('Png', '', 'Visible', 'on', 'Quiet', false, 'D', []);      % 'D', D 를 주면 맨 위에 시험 번호 · 일자 · 기체 (v0.76)
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 if isempty(P), error('fta:noperf', '비행 성능 결과가 없습니다 (고도 열 필요).'); end
 if ~p.Quiet, printTables(P); end
 C1 = [0.039 0.392 0.839]; C2 = [0.537 0.267 0.671]; C3 = [0.118 0.557 0.243]; C4 = [0.843 0 0.082];   % HTML 선 색 1 · 3 · 2 · 4
-fig = figure('Name', '비행 성능', 'Color', 'w', 'Visible', p.Visible, 'Position', [80 80 1100 760]);
+nm = '비행 성능'; if isstruct(p.D) && isfield(p.D, 'testInfo') && isfield(p.D.testInfo, 'no'), nm = [p.D.testInfo.no ' · ' nm]; end
+fig = figure('Name', nm, 'NumberTitle', 'off', 'Color', 'w', 'Visible', p.Visible, 'Position', [80 80 1100 800]);
+set(fig, 'DefaultAxesFontSize', 10, 'DefaultLineLineWidth', 1.6);      % v0.76: 글자 · 선 키움
 
 ax = subplot(2, 2, 1); hold(ax, 'on'); grid(ax, 'on');
 cr = P.cruise;
@@ -48,6 +50,9 @@ for s = 1:2
   end
   xlabel(ax, '스로틀'); ylabel(ax, labs{s}); title(ax, ['엔진 추세: ' labs{s}]);
 end
+for a = findobj(fig, 'type', 'axes', '-not', 'tag', 'legend')', P0 = get(a, 'Position'); set(a, 'Position', P0 .* [1 0.96 1 0.96]); end
+if isstruct(p.D), ftstamp(fig, p.D, '비행 성능 (순항 · 상승 · 엔진)'); end
+fttips(fig);
 if ~isempty(p.Png), print(fig, p.Png, '-dpng', '-r150'); end
 end
 

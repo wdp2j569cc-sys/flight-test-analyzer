@@ -1,0 +1,18 @@
+function ftmarks(a, x, labs, cols, sty)
+%FTMARKS  세로 지점 선 + 이름표 (v0.76). 가까운 이름표는 한 칸씩 내려 겹치지 않게, 흰 바탕 · 지점 색 테두리.
+%   ftmarks(축, x 값들, {이름}, [색 n×3], 선 모양 ':' 등)
+if nargin < 5, sty = ':'; end
+if isempty(x), return; end
+S = ftstyle(); yl = ylim(a); xl = xlim(a); span = max(diff(xl), eps);
+[xs, o] = sort(x(:)'); last = -Inf(1, 4);
+for j = 1:numel(xs)
+  q = o(j); xv = xs(j); if ~isfinite(xv), continue; end
+  h = plot(a, [xv xv], yl, sty, 'Color', cols(q, :), 'LineWidth', 1.1, 'Tag', 'ftmark');     % 보이는 손잡이 (cla 가 지우게)
+  try, set(get(get(h, 'Annotation'), 'LegendInformation'), 'IconDisplayStyle', 'off'); catch, end %#ok<NOCOM> % MATLAB: 범례에서 뺌
+  r = find(xv - last > 0.11 * span, 1); if isempty(r), r = numel(last); end      % 비어 있는 줄 (가까우면 아래 줄로)
+  last(r) = xv;
+  text(xv, yl(2) - (r - 1) * 0.085 * diff(yl), [' ' labs{q} ' '], 'Parent', a, 'FontSize', S.mark, 'Color', cols(q, :), ...
+    'VerticalAlignment', 'top', 'BackgroundColor', 'w', 'EdgeColor', cols(q, :), 'Margin', 1, 'Clipping', 'on', 'Tag', 'ftmark');
+end
+ylim(a, yl);
+end

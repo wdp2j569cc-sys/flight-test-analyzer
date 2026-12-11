@@ -242,6 +242,10 @@ same('활주로 기준: 진행 방향 시단', Fl.name, '활주로 03 시단');
 [figs, I] = fta_plot(D, 'all', '', 1, 'Visible', vis, 'Png', fullfile(tmp, 'graphs'));
 np = numel(dir(fullfile(tmp, 'graphs', '*.png')));
 check('그래프 모두 (개요·분산·이착륙마다 성능·측면·바람 = 8장) 파일', [numel(I), np], [8 8], 0);
+pn = dir(fullfile(tmp, 'graphs', '*.png')); no0 = D.testInfo.no;
+nst = 0; for q = 1:numel(figs), sa = findall(figs(q), 'type', 'axes', 'tag', 'ftstamp'); tx = findall(sa, 'type', 'text');
+  if numel(sa) == 1 && any(~cellfun(@isempty, strfind(get(tx, 'String'), no0))) && ~isempty(strfind(get(figs(q), 'Name'), no0)), nst = nst + 1; end, end
+check('v0.76 식별: 그림 파일 이름 · 창 제목 · 맨 위 머리줄에 시험 번호 (8장)', [sum(strncmp({pn.name}, [no0 '_'], numel(no0) + 1)), nst], [8 8], 0);
 close(figs);
 It = I{3}; Il = I{6};
 R1 = It.rotation;

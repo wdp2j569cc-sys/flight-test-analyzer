@@ -340,6 +340,7 @@
   "results.takeoffs[].attitude.*": "이착륙 자세 요약 (pitch · roll …) — MATLAB 은 자세를 공통 시간축 CSV 열로 읽음",
   "results.landings[].attitude.*": "위와 같음",
   "name": "열 · 활주로 · 파일 · 프로필 파일(aircraft_profile.json)의 이름 — 기록에서 읽지 않음",
+  "axes": "그래픽 객체 종류 이름 (findobj · ancestor) — 기록에서 읽지 않음",
   "saved": "프로필 파일(aircraft_profile.json)의 saved (fta_profile)",
   "n": "MATLAB 자기 구조체 · 함수 이름 (fta_compare 표 · fta_draw_graph 차이 요약 · max())",
   "max": "MATLAB 자기 구조체 · 함수 이름 (fta_compare 표 · fta_draw_graph 차이 요약 · max())",
