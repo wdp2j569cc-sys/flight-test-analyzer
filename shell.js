@@ -129,12 +129,12 @@ function setCursorTime(t) {
   S.curT = t;
   if (curRaf) return;
   curRaf = requestAnimationFrame(() => {
-    curRaf = 0; const t = S.curT;
+    curRaf = 0; const tc = S.curT;
     drawTimeline();
-    const mv = [S.sig.mode ? modeName(sigAt('mode', t)) : '', S.sig.sysmode ? '체계 ' + sysModeName(sigAt('sysmode', t)) : ''].filter(Boolean).join(' · ');
-    $('#tlCur').innerHTML = `커서 <b>${fmtT(t)}</b>${mv ? ' · ' + esc(mv) : ''}`;
-    updateNow(t);
-    if (curTab === 'ov') updateOvCursor(t);
+    const mv = [S.sig.mode ? modeName(sigAt('mode', tc)) : '', S.sig.sysmode ? '체계 ' + sysModeName(sigAt('sysmode', tc)) : ''].filter(Boolean).join(' · ');
+    $('#tlCur').innerHTML = `커서 <b>${fmtT(tc)}</b>${mv ? ' · ' + esc(mv) : ''}`;
+    updateNow(tc);
+    if (curTab === 'ov') updateOvCursor(tc);
   });
 }
 const NOW_KEYS = ['alt_msl', 'alt_wgs', 'radalt', 'eas', 'cas', 'tas', 'gs', 'vs', 'aoa', 'aos', 'pitch', 'roll', 'hdg', 'nz', 'mach', 'oat', 'rpm', 'wow_n', 'wow_l', 'wow_r', 'brake'];
@@ -189,7 +189,7 @@ function renderOverview() {
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
   // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
-  if (!S.ovAxes) S.ovAxes = { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, a) => S.sig[k] && a.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 };
+  if (!S.ovAxes) S.ovAxes = { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, arr) => S.sig[k] && arr.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 };
   if (!S.ovAxes.ra && S.sig.radalt) { if (!S.ovAxes.L.includes('radalt') && !S.ovAxes.R.includes('radalt')) S.ovAxes.L.push('radalt'); S.ovAxes.ra = 1; saveLS('fta.ovAxes', S.ovAxes); }     // v0.26: 레이더 고도 함께
   const range = [g.t[a], g.t[b]];
   const ser = [], put = [];
@@ -429,6 +429,6 @@ function exportModes() {
   lines.push(['합계', '', '', hms(FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0), 1)].map(csvCell).join(','));
   lines.push('', '[조종방식별 사용 시각 - 전체 기록]', ['조종방식', '시작', '끝', '지속', '지속(s)'].map(csvCell).join(','));
   const g2 = S.grid, ivs = modeIntervals(g2.t[0], g2.t[g2.N - 1] + g2.dt);
-  for (const v of M.values) for (const x of ivs.filter(x => x.val === v)) lines.push([modeName(v), fmtT(x.t0), fmtT(x.t1), hms(x.dur, 1), f(x.dur, 2)].map(csvCell).join(','));
+  for (const v of M.values) for (const x of ivs.filter(iv => iv.val === v)) lines.push([modeName(v), fmtT(x.t0), fmtT(x.t1), hms(x.dur, 1), f(x.dur, 2)].map(csvCell).join(','));
   download(`${base()}_modes.csv`, lines.join('\n'));
 }

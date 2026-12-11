@@ -18,7 +18,7 @@ description: 비행시험 분석기에 새 계산 기능(HTML 탭 · 분석 기�
 ## 2. 설정 · 화면 · 기록
 
 - [ ] 설정 키는 `cfg.js` `DEF_CFG` 에 (`live: 1` 이면 바뀔 때 다시 계산) → `node scripts/matlab-defaults.js` 로 `matlab/fta_defaults.json` 다시 만들기.
-- [ ] 설정 저장은 `cfgSet` 한 곳으로. 화면은 `tools.js` SUBS · `index.html` `<div id="tool-X">` · `renderX`.
+- [ ] 설정 저장은 `cfgSet` 한 곳으로. 화면은 `tools.js` SUBS 에 탭만 넣고, `renderX` · 표 · 그래프는 새 화면 파일 `tool-X.js` 에 (본보기 `tool-perf.js`, index.html · static FILES 에 등록) · `index.html` `<div id="tool-X">`.
 - [ ] 파생 신호가 있으면 `computeDerived` 에서 `xRefresh()` 를 부른다 (`analyze.js`).
 - [ ] 기록: `record.js` 에 `X: T('results.X', () => xRecOn(D))`. **기존 기록 필드 · 판정 항목 이름은 바꾸지 않는다.**
 - [ ] 회귀 사례 `tests/regress/NN.js` 를 새로 만들고 `tests/run.js` 의 `ORDER` 에 넣는다 (`"10"` 앞).

@@ -33,10 +33,12 @@
 | `icd.js` | ICD 사전 (Access .accdb · .mdb, CSV · Excel 내보내기) |
 | `geo.js` | 위성지도·활주로·비행 공역 |
 | `pptx.js` | PowerPoint 만들기 |
-| `tools.js` | 분석 도구(계산 채널·안정 구간·명령 추종·보정·비교·연료 소모·비행 성능) |
+| `tools.js` | 분석 도구(계산 채널·안정 구간·명령 추종·보정·비교) |
 | `fuel.js` | 연료 소모율: JP-8 밀도(15 °C 밀도 + 연료 온도) · L/h → kg/h · 비행 전체 · 체계모드별 평균 · 연료량 감소 비교 (자료만 받음, 화면 없음) |
 | `perf.js` | 비행 성능: 표준대기 · 밀도고도 · 순항 비항속거리 · 항속 · 상승률 · 상승한도 · 하강 · 엔진 보정 회전수/토크 추세 (자료만 받음, 화면 없음) |
-| `valid.js` | 결과 불확도·검증 비교·사용성 측정 |
+| `valid.js` | 결과 불확도 · 기본값과 다른 판정 설정 (계산) |
+| `tool-valid.js` | 검증 비교·사용성 측정 화면 |
+| `tool-perf.js` | 연료 소모·비행 성능 화면 (계산은 `fuel.js` · `perf.js`) |
 | `mlink.js` | MATLAB 으로 파일 없이 보내기 (127.0.0.1 · 클립보드) |
 | `scripts/single-html.js` | 단일 HTML 만들기 (`npm run single`) |
 | `scripts/check.js` | 커밋 전 HTML 시험 한 번에 (`npm run check -- --accept-html`: static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만, 처음 실패에서 멈춤) |

@@ -103,7 +103,7 @@ function computeEventsOn(dat) {
     let mx = 0;
     const hw = Math.max(2, Math.ceil(3 * ((dat.sig.lat && dat.sig.lat.mdt) || 0) / dt));   // 위치 튐 한두 샘플은 무시 (위치 샘플 ±3개 폭 중앙값)
     for (let i = 0; i < cr.length; i++) {
-      const w = cr.slice(Math.max(0, i - hw), i + hw + 1).filter(isFinite).sort((p, q) => p - q); if (!w.length) continue;
+      const w = cr.slice(Math.max(0, i - hw), i + hw + 1).filter(isFinite).sort((x1, x2) => x1 - x2); if (!w.length) continue;
       const x = w[w.length >> 1]; if (Math.abs(x) > Math.abs(mx)) mx = x;
     }
     return mx;
@@ -173,10 +173,10 @@ function computeEventsOn(dat) {
     // 완전 정지 (인증 착륙거리 = 50 ft 높이 ~ 완전 정지, v0.31): 활주 끝(GS < stopGs) 뒤 20 s 안에 GS < fullStopGs 가 1 s 이어지면
     let S0 = -1;
     if (gs && !rollTrunc) { const hold = Math.max(1, Math.round(1 / dt)), lim = Math.min(nextL - 1, E + Math.round(20 / dt));
-      for (let i = D; i <= lim && S0 < 0; i++) { if (!(gs[i] < c.fullStopGs)) continue; let ok = true; for (let k = i; k < Math.min(N, i + hold); k++) if (!(gs[k] < c.fullStopGs)) { ok = false; break; } if (ok) S0 = i; } }
+      for (let i = D; i <= lim && S0 < 0; i++) { if (!(gs[i] < c.fullStopGs)) continue; let ok = true; for (let q1 = i; q1 < Math.min(N, i + hold); q1++) if (!(gs[q1] < c.fullStopGs)) { ok = false; break; } if (ok) S0 = i; } }
     const dir = rwyDirOn(g, G, A > 0 ? A : Math.max(0, D - Math.round(3 / dt)), E > D ? E : D);
     // 접지 시각을 원본 WOW 샘플로 다듬음
-    const firsts = tdKeys.filter(k => dat.sig[k]).map(k => edges(k, g.t[D] - 2 * dt, g.t[D] + dt, onG)[0]).filter(x => x !== undefined);
+    const firsts = tdKeys.filter(tk => dat.sig[tk]).map(tk => edges(tk, g.t[D] - 2 * dt, g.t[D] + dt, onG)[0]).filter(x => x !== undefined);
     const tD = firsts.length ? (c.tdRef === 'mainBoth' ? Math.max(...firsts) : Math.min(...firsts)) : g.t[D];
     const wh = {};
     for (const [wk_] of WHEELS) {

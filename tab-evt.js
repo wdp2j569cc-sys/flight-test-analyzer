@@ -132,7 +132,7 @@ function renderEvt() {
       for (const R of shownRunways()) if (R === e.rwy || (p && isFinite(p.lat) && Math.min(hav(p.lat, p.lon, R.la1, R.lo1), hav(p.lat, p.lon, R.la2, R.lo2)) < R.len + 2000)) { lo.push(R.lo1, R.lo2); la.push(R.la1, R.la2); } }
     if (lo.length) {        // 앞뒤 8 % + 활주로 폭, 최소 300 m (직선 활주만 있으면 가로 범위가 0 에 가까워 활주로가 잘림)
       const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45);
-      const pad = (x, y, k) => { const c = (x + y) / 2, h = Math.max((y - x) * 0.58, (wm + 40) / k, 150 / k); return [c - h, c + h]; };
+      const pad = (x, y, k) => { const mid = (x + y) / 2, h = Math.max((y - x) * 0.58, (wm + 40) / k, 150 / k); return [mid - h, mid + h]; };
       lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo), kx); lay.yaxis.range = pad(Math.min(...la), Math.max(...la), ky); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
     mapImages(lay);
     clearNote($('#evtTrk'));

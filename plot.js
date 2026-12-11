@@ -575,12 +575,12 @@ function stackPlot(div, series, opt = {}) {
     const redraw = r => {
       const sp = div._sp; if (!sp) return;
       if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
-      const { data, reduced } = spTraces(sp.series, r, sp.opt.modeColor);
-      topDummy(data, sp); bandLegend(data, sp);
+      const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
+      topDummy(rd, sp); bandLegend(rd, sp);
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop), { range: [tx(rr[0]), tx(rr[1])] }); }
-      if (sp.opt.hint) sp.opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
+      if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       sp.busy = true; sp.drawn = r;
-      plotOp(div, 'fig', () => Plotly.react(div, data, div.layout)).then(() => {
+      plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
         sp.busy = false;
         if (sp.pending !== undefined) { const p = sp.pending; sp.pending = undefined; if (div._sp === sp && JSON.stringify(p) !== JSON.stringify(sp.drawn)) redraw(p); }
       }, () => { sp.busy = false; sp.pending = undefined; });

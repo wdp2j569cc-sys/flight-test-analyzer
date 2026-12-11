@@ -165,12 +165,8 @@ function bindLock() {
   $('#encFiles').checked = !!loadLS('fta.encFiles', false);
   $('#encFiles').addEventListener('change', e => saveLS('fta.encFiles', e.target.checked));
 }
-function init() {
-  loadState(); bindLock();
-  { const sn = loadLS('fta.sampleSnap', null); if (sn && sn.ls && sn.cfg) { S.sampleSnap = sn; leaveSample(); } }
-  applyTheme(); bindChrome(); bindTimeline(); bindFold(); document.body.dataset.tab = curTab; renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
-  $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
-  cfgToUI();
+/* 파일 · 열 지정 · 분해능 · 예제 자료 (1번 탭) — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
+function bindFileUI() {
   $('#file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
   $('#enc').addEventListener('change', () => { cfgSet({ enc: $('#enc').value }); msg('인코딩은 이후에 여는 파일부터 적용됩니다. 깨진 파일은 다시 여세요.', 'ok'); });
   document.body.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
@@ -280,6 +276,9 @@ function init() {
     if (confirm('샘플 CSV 파일 2개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) { download('sample_fcc.csv', smp.fcc); download('sample_gps.csv', smp.gps); }
   });
   $('#btnApply').addEventListener('click', runAnalysis);
+}
+/* 분석 실행 · 탭 이동 · 시간 그래프 · 궤적 · X-Y · 이착륙 · 조종방식 표 · 내보내기 — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
+function bindTabUI() {
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) showTab(b.dataset.tab); });
   $('#extraFilter').addEventListener('input', renderExtraList);
   $('#extraList').addEventListener('change', e => {
@@ -338,6 +337,9 @@ function init() {
   $('#btnReport').addEventListener('click', () => { S._reported = true; renderFlow(); return makeReport(); });
   $('#ovKpis').addEventListener('click', e => { if (e.target.closest('[data-flow]')) flowGo('res'); });
   $('#flow').addEventListener('click', e => { const b = e.target.closest('[data-flow]'); if (b && b.getAttribute('aria-disabled') !== 'true') flowGo(b.dataset.flow); });
+}
+/* 분석 기록 열기 · 기체 프로파일 · 설정 칸 — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
+function bindRecordUI() {
   $('#btnRecOpen').addEventListener('click', () => $('#recFile').click());
   $('#recFile').addEventListener('change', async e => {
     const fl = e.target.files[0]; if (!fl) return;
@@ -384,6 +386,9 @@ function init() {
   $('#evtWindCopy').onclick = () => copyTables(['#evtWindTable']);
   $('[data-cfg=yZero]').addEventListener('change', e => { cfgSet({ yZero: e.target.checked }); if (S.grid) showTab(curTab); });
   $('[data-cfg=legendPos]').addEventListener('change', e => { cfgSet({ legendPos: e.target.value }); if (S.grid) showTab(curTab); });
+}
+/* 활주로 목록 (추가 · 내장 · 파일) — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
+function bindRunwayButtons() {
   $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
   $('#rwyPreset').addEventListener('click', () => {
     readRunwayUI(); const m = mergeRunways(S.cfg.runways, RWY_PRESET);
@@ -399,5 +404,16 @@ function init() {
     msg(`활주로 ${r.list.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}${r.bad ? ` · 좌표가 틀려 뺀 줄 ${r.bad}` : ''}).${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''} 좌표는 측량값인지 확인하세요.`, 'ok');
   });
   $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); cfgSet({ runways: S.cfg.runways }, { rerun: true }); });
+}
+function init() {
+  loadState(); bindLock();
+  { const sn = loadLS('fta.sampleSnap', null); if (sn && sn.ls && sn.cfg) { S.sampleSnap = sn; leaveSample(); } }
+  applyTheme(); bindChrome(); bindTimeline(); bindFold(); document.body.dataset.tab = curTab; renderSideFoot(); renderFiles(); bindIcd(); icdRestore(); bindGeo(); geoRestore(); bindDeck(); $('#btnDeck').addEventListener('click', renderDeckDlg); bindTool(); bindValid(); histLoad();
+  $('#appVer').textContent = 'v' + APP_VERSION + ' · 오프라인';
+  cfgToUI();
+  bindFileUI();
+  bindTabUI();
+  bindRecordUI();
+  bindRunwayButtons();
 }
 VAULT.ready(init);
