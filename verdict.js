@@ -6,7 +6,7 @@
  * 이착륙마다 측정값(± 95 % 불확도)을 합격 기준과 비교해 적합 / 주의 / 부적합 / 판정 보류 / 기준 없음.
  * 판정 규칙(설정 accRule): guard = 불확도 고려(ISO 14253-1 방식 — 값+U ≤ 기준이면 적합, 값−U > 기준이면 부적합, 그 사이는 판정 보류),
  *                          simple = 측정값만 비교. 기준값 0 = 그 항목 기준 없음(값만 보임). */
-const VD_ST = { ok: ['적합', 'var(--good,#34c759)'], warn: ['주의', 'var(--warn,#ff9500)'], bad: ['부적합', 'var(--bad,#ff3b30)'], hold: ['판정 보류', '#8e24aa'], na: ['기준 없음', 'var(--mu,#8e8e93)'] };
+const VD_ST = { ok: ['적합', 'var(--ok,#1a6e2f)'], warn: ['주의', 'var(--warn,#ff9500)'], bad: ['부적합', 'var(--bad,#ff3b30)'], hold: ['판정 보류', '#8e24aa'], na: ['기준 없음', 'var(--mu,#8e8e93)'] };
 function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하나
   if (!isFinite(v)) return 'na';
   if (!(lim > 0)) return 'na';

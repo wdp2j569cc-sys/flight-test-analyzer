@@ -12,16 +12,17 @@ function verdictHtml(R = verdictRows(), { report = false } = {}) {
   const chip = k => report ? `<span class="vdchip" style="border-color:${VD_ST[k][1]};color:${VD_ST[k][1]}">${VD_ST[k][0]} <b>${n[k]}</b></span>`
     : `<button type="button" class="vdchip${F === k ? ' on' : ''}" data-vdf="${k}" style="--c:${VD_ST[k][1]}" title="${VD_ST[k][0]} 항목만 보기">${VD_ST[k][0]} <b>${n[k]}</b></button>`;
   const iss = n.bad + n.hold + n.warn;
-  const pre = report ? '' : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목">전체 <b>${R.length}</b></button>${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
+  const J = R.length - n.na;      // v0.76: 판정 있는 줄 (기준 없음 뺌) — 기준 없음이 섞여 있으면 처음에는 이것만 보임
+  const pre = report ? '' : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b></button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
   const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${pre}${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
     <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 (기준과 겹치면 판정 보류)'}</span></div>`;
   let last = '';
   const rows = R.map(r => { const [t, col] = VD_ST[r.st], first = r.ev !== last; last = r.ev;
     const stc = report ? `<td style="color:${col};font-weight:700;white-space:nowrap">${r.st === 'ok' ? '✔ ' : r.st === 'na' ? '' : '● '}${t}</td>`
       : `<td class="vdst"><span class="vdp">${r.st === 'ok' ? '✔' : r.st === 'na' ? '–' : r.st === 'bad' ? '✕' : '!'} ${t}</span></td>`;
-    return `<tr class="vdr ${first ? 'vdfirst' : ''}" data-st="${r.st}" style="--c:${col}"${!report && r.idx >= 0 ? ` data-vdgo="${r.type}:${r.idx}" title="눌러서 이착륙 상세 보기"` : ''}><td>${first ? `<b>${esc(r.ev)}</b>` : ''}</td><td>${esc(r.item)}</td><td class="num">${vdValTxt(r)}</td><td>${esc(r.lim)}</td>
+    return `<tr class="vdr ${first ? 'vdfirst' : ''}" data-st="${r.st}" style="--c:${col}"${!report && r.idx >= 0 ? ` data-vdgo="${r.type}:${r.idx}" title="눌러서 이착륙 상세 보기"` : ''}><td>${first || !report ? `<b class="vdev">${esc(r.ev)}</b>` : ''}</td><td>${esc(r.item)}</td><td class="num">${vdValTxt(r)}</td><td>${esc(r.lim)}</td>
       ${stc}<td class="hint">${esc(r.basis)}</td></tr>`; }).join('');
-  return head + `<table class="vdtab" id="${report ? 'vdTableRep' : 'vdTable'}"${report ? '' : ` data-f="${F}"`}><tr><th>구분</th><th>항목</th><th class="num">측정값 (± 95 %)</th><th>기준</th><th>판정</th><th>근거</th></tr>${rows}</table>`;
+  return head + `<table class="vdtab" id="${report ? 'vdTableRep' : 'vdTable'}"${report ? '' : ` data-f="${F}" data-def="${vdFilt(n, true)}"`}><tr><th>구분</th><th>항목</th><th class="num">측정값 (± 95 %)</th><th>기준</th><th>판정</th><th>근거</th></tr>${rows}</table>`;
 }
 function verdictTsv(R = verdictRows()) {
   return [['구분', '항목', '측정값', '불확도(95%)', '단위', '기준', '판정', '근거'], ...R.map(r => [r.ev, r.item, r.val ?? '', r.U ?? '', r.unit, r.lim, VD_ST[r.st][0], r.basis])].map(x => x.join('\t')).join('\n');
@@ -38,15 +39,26 @@ function tiSumTxt() {             // v0.56: 접은 시험 정보 칸 요약 (번
   sm.textContent = n ? [T.no, T.date, `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음. 눌러서 넣으면 보고서와 분석 기록에 들어갑니다';
 }
 // 판정 거르기 (화면만): 고른 판정이 0개가 되면 전체로
-function vdFilt(n) { const F = S.vdF || 'all'; if (F === 'all') return F; if (F === 'issue') return n.bad + n.hold + n.warn ? F : 'all'; return n[F] ? F : 'all'; }
+// v0.76: 처음(고르지 않음) = 기준 없음이 섞여 있으면 '판정 있음', 아니면 전체. def = 처음 값만
+function vdFilt(n, def) {
+  const J = n.ok + n.warn + n.bad + n.hold, D = n.na && J ? 'judged' : 'all', F = def ? D : S.vdF || D;
+  if (F === 'all') return F; if (F === 'judged') return n.na && J ? F : 'all'; if (F === 'issue') return n.bad + n.hold + n.warn ? F : D; return n[F] ? F : D;
+}
 function bindVerdictFilter() {
   const box = $('#ovVerdict'); if (!box || box._vdf) return; box._vdf = true;
   box.addEventListener('click', e => { const b = e.target.closest('[data-vdf]'); if (!b) return; e.stopPropagation();
-    S.vdF = b.dataset.vdf === S.vdF && b.dataset.vdf !== 'all' ? 'all' : b.dataset.vdf;
-    const T = $('#vdTable'); if (T) T.dataset.f = S.vdF;
+    const T = $('#vdTable'), cur = T ? T.dataset.f : 'all', def = T ? T.dataset.def : 'all', k = b.dataset.vdf;
+    S.vdF = k !== cur ? k : k === def ? 'all' : def;      // 같은 단추 다시 = 처음 보기 (처음 보기 단추면 전체)
+    if (T) { T.dataset.f = S.vdF; vdMarkFirst(T); }
     for (const x of $$('#ovVerdict [data-vdf]')) x.classList.toggle('on', x.dataset.vdf === S.vdF); });
 }
-function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; bindVerdictFilter(); renderTestInfo(); b.innerHTML = S.ev ? verdictHtml() : '<div class="hint">분석하면 합격 기준 대비 판정이 여기에 나옵니다.</div>'; }
+function renderVerdict() { const b = $('#ovVerdict'); if (!b) return; bindVerdictFilter(); renderTestInfo(); b.innerHTML = S.ev ? verdictHtml() : '<div class="hint">분석하면 합격 기준 대비 판정이 여기에 나옵니다.</div>'; vdMarkFirst($('#vdTable')); }
+// v0.76: 거른 뒤 구분(이륙 #1 …)마다 보이는 첫 줄에만 구분 이름 · 위 선 (묶음 첫 줄이 기준 없음이라 숨어도 이름이 남게)
+function vdMarkFirst(T) {
+  if (!T) return; let last = null;
+  for (const tr of T.querySelectorAll('tr.vdr')) { const ev = tr.querySelector('.vdev'), k = ev ? ev.textContent : '';
+    const show = getComputedStyle(tr).display !== 'none', f = show && k !== last; tr.classList.toggle('vdfirst', f); if (show) last = k; }
+}
 document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.ti; if (!k) return;
   testInfo()[k] = e.target.value.replace(/[<>&"]/g, '').slice(0, 80); saveLS('fta.testInfo', S.testInfo); tiSumTxt(); });
 document.addEventListener('change', e => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k) return;

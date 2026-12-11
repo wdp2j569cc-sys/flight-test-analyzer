@@ -64,6 +64,7 @@ function renderFlow() {
   const el = $('#flow'); if (!el) return; const { st, cur } = flowState();
   el.innerHTML = st.map((x, i) => `<button type="button" class="fstep${x.ok ? ' ok' : ''}${i === cur ? ' cur' : ''}${x.warn ? ' warn' : ''}${x.tone ? ' t-' + x.tone : ''}" data-flow="${x.k}"${i > cur && !x.ok && x.k !== 'open' && (x.k !== 'run' || !S.files.length) ? ' aria-disabled="true"' : ''}>`
     + `<i>${x.ok ? '✓' : i + 1}</i><span><b>${x.t}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span></button>${i < st.length - 1 ? '<em class="fsep"></em>' : ''}`).join('');
+  el.classList.toggle('done', !!(st[2] && st[2].ok));      // v0.76: 분석이 끝나면 작업 순서 줄을 얇게 (끝난 단계 설명 숨김, 확인할 것만 남김)
   renderNavBadges();
 }
 function flowGo(k) {
@@ -71,7 +72,8 @@ function flowGo(k) {
   if (k === 'map') { showTab('map'); return; }
   if (k === 'run') { if (!$('#btnRun').disabled) $('#btnRun').click(); return; }
   if (!(S.grid && S.ev)) return;
-  if (k === 'res') { showTab('ov'); const c = $('#ovVerdictCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (k === 'res') { S.vdF = 'issue'; showTab('ov'); renderVerdict();      // v0.76: 결과 확인 = 확인할 줄만 (없으면 처음 보기)
+    const c = $('#ovVerdictCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (k === 'rep') $('#btnReport').click();
 }
 // 사이드바 탭 옆 상태 표시: 개요 = 판정에서 확인할 개수(색 = 종합 판정), 품질 = 경고 수
@@ -249,7 +251,7 @@ let tl = { drag: null };
 function tlX(t, w) { const g = S.grid, t0 = g.t[0], t1 = g.t[g.N - 1]; return (t - t0) / Math.max(1e-9, t1 - t0) * w; }
 function tlT(x, w) { const g = S.grid, t0 = g.t[0], t1 = g.t[g.N - 1]; return t0 + Math.max(0, Math.min(1, x / w)) * (t1 - t0); }
 function drawTimeline() {
-  const cv = $('#tlCanvas'); if (!cv || !S.grid || !$('#timeline').classList.contains('on')) return;
+  const cv = $('#tlCanvas'); if (!cv || !S.grid || !$('#timeline').classList.contains('on') || document.body.classList.contains('tlfold')) return;
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
@@ -327,6 +329,7 @@ function bindChrome() {
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (loadLS('fta.theme', 'auto') === 'auto') { applyTheme(); if (S.grid) showTab(curTab); } });
   $('#btnRun').addEventListener('click', () => $('#btnApply').click());
   $('#tlAll').addEventListener('click', () => setView(null));
+  $('#tlFold').addEventListener('click', toggleTlFold);
   $('#tlMark').addEventListener('click', () => addMark(S.curT));
   $('#ovEvents').addEventListener('click', e => { const c = e.target.closest('[data-ev]'); if (!c) return; showTab('evt'); $('#evtSel').value = c.dataset.ev; renderEvt(); });
   $('#ovSys').addEventListener('click', e => { const r = e.target.closest('tr[data-t]'); if (r) setCursorTime(+r.dataset.t); });
@@ -354,8 +357,20 @@ function bindChrome() {
 
 /* ---------- 탭 ---------- */
 let curTab = 'map';
+// v0.76: 타임라인 접기 (탭마다 기억, 처음에는 개요 · 분석 도구만 접힘 — 결과가 위로 올라오게)
+function tlFoldSet() { return new Set(loadLS('fta.tlFold', ['ov', 'tool'])); }
+function applyTlFold(t = curTab) {
+  const on = tlFoldSet().has(t), was = document.body.classList.contains('tlfold'); document.body.classList.toggle('tlfold', on);
+  if (was && !on) requestAnimationFrame(() => drawTimeline());
+  const b = $('#tlFold'); if (b) { b.textContent = on ? '▾ 펴기' : '▴ 접기'; b.title = on ? '타임라인 펴기 (이 탭)' : '타임라인 접기 (이 탭, 다음에도 기억)'; b.setAttribute('aria-expanded', String(!on)); }
+}
+function toggleTlFold() {
+  const F = tlFoldSet(); if (F.has(curTab)) F.delete(curTab); else F.add(curTab);
+  saveLS('fta.tlFold', [...F]); applyTlFold();
+}
 function showTab(t, again) {
-  const tlWas = document.body.dataset.tab; curTab = t; document.body.dataset.tab = t;      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
+  const tlWas = document.body.dataset.tab; curTab = t; document.body.dataset.tab = t;
+  applyTlFold(t);      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
   if (tlWas && /^(map|icd|info)$/.test(tlWas) && !/^(map|icd|info)$/.test(t)) requestAnimationFrame(() => drawTimeline());
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.tab === t);
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;

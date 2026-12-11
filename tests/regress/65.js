@@ -21,15 +21,20 @@ module.exports = {
         o.kpi = [$('#ovKpis > div').querySelector('span').textContent, $('#ovKpis > div b').textContent === VD_ST[verdictOverall(n)][0]];
         const vis = () => $$('#vdTable tr.vdr').filter(tr => getComputedStyle(tr).display !== 'none').map(tr => tr.dataset.st);
         const all = vis().length;
+        // v0.76: 거른 뒤에도 구분(이륙 #1 …)마다 보이는 첫 줄에 이름 하나씩
+        const labs = () => { const V = $$('#vdTable tr.vdr').filter(tr => getComputedStyle(tr).display !== 'none'); const shown = V.map(tr => tr.querySelector('.vdev')).filter(e => e && getComputedStyle(e).display !== 'none').map(e => e.textContent); return [shown.length, new Set(V.map(tr => tr.querySelector('.vdev').textContent)).size, shown.length === new Set(shown).size]; };
+        o.labs = labs();
         $('#ovVerdict [data-vdf="issue"]').click(); const iss = vis();
         $('#ovVerdict [data-vdf="ok"]').click(); const ok = vis();
         $('#ovVerdict [data-vdf="ok"]').click(); const back = vis().length;          // 같은 단추 다시 = 전체
+        $('#ovVerdict [data-vdf="all"]').click(); const every = vis().length;
         $('#ovVerdict [data-vdf="issue"]').click(); renderVerdict(); const kept = [$('#vdTable').dataset.f, $('#ovVerdict [data-vdf="issue"]').classList.contains('on')];
-        o.filt = [all === n.ok + n.warn + n.bad + n.hold + n.na, iss.length === k && iss.every(s => ['bad', 'hold', 'warn'].includes(s)), ok.length === n.ok && ok.every(s => s === 'ok'), back === all, kept];
+        const J = n.ok + n.warn + n.bad + n.hold;      // v0.76: 처음 = 판정 있음 (기준 없음이 섞여 있으면)
+        o.filt = [all === (n.na && J ? J : J + n.na) && every === J + n.na, iss.length === k && iss.every(s => ['bad', 'hold', 'warn'].includes(s)), ok.length === n.ok && ok.every(s => s === 'ok'), back === all, kept];
         // 보고서용 판정 표는 거르지 않음 (단추 없음)
         o.rep = [/data-vdf/.test(verdictHtml(verdictRows(), { report: true })), /data-f=/.test(verdictHtml(verdictRows(), { report: true }))];
         // 시험 판정 카드 → 판정 요약 / 5단계 보고서
-        showTab('ts'); $('#ovKpis .vk') && showTab('ov'); $('#ovKpis .vk').click(); o.card = curTab;
+        showTab('ts'); $('#ovKpis .vk') && showTab('ov'); $('#ovKpis .vk').click(); o.card = curTab; o.cardF = [$('#vdTable').dataset.f, k ? 'issue' : $('#vdTable').dataset.def];
         window.open = () => null;   // 팝업 막힘 → 알림만
         $('#flow [data-flow="rep"]').click(); await sleep(100); o.f3 = flow();
         return o; });
@@ -38,9 +43,11 @@ module.exports = {
       is('분석 단계 누르면 분석 → 개요 · 결과 확인 ✓ · 다음 = 보고서 · 확인 필요 개수', r.f2, [['ok', 'ok', 'ok', 'ok', 'cur'], 'ov', true]);
       is('사이드바 개요 표시 = 확인 필요 개수 · 색 = 종합 판정', [r.badge[0], r.badge[1]], [r.badge[2] === '0' ? '✓' : r.badge[2], r.badge[3]]);
       is('개요 첫 카드 = 시험 판정', r.kpi, ['시험 판정', true]);
-      is('판정 거르기: 전체 · 확인 필요만 · 적합만 · 다시 누르면 전체 · 다시 그려도 유지', r.filt, [true, true, true, true, ['issue', true]]);
+      is('판정 거르기: 처음 = 판정 있음 · 확인 필요만 · 적합만 · 다시 누르면 처음 · 전체 · 다시 그려도 유지', r.filt, [true, true, true, true, ['issue', true]]);
       is('보고서 판정 표에는 거르기 단추 없음', r.rep, [false, false]);
+      is('판정 거른 뒤 구분마다 보이는 첫 줄에 이름 하나', [r.labs[0] === r.labs[1], r.labs[2]], [true, true]);
       is('시험 판정 카드 → 개요 판정', r.card, 'ov');
+      is('시험 판정 카드 → 판정 표는 확인할 줄만 (없으면 처음 보기)', r.cardF[0], r.cardF[1]);
       is('보고서 만들면 5단계 ✓', r.f3, ['ok', 'ok', 'ok', 'ok', 'ok']);
       is('JS 오류 없음', pe, []); await pg.close();
     }

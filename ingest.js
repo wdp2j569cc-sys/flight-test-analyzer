@@ -482,7 +482,7 @@ function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_N ? v 
 /* 비행구간 색 (라이트 = events.js PHASES, 다크 = 아래) · 이착륙 지점 표시 색 — v0.56 dataviz 검사 통과 (라이트 · 다크 각각) */
 const PH_DARK = ['#8e8e93', '#e57c20', '#e24d87', '#3f93f7', '#3db355', '#af64e0', '#48484a'];
 function phColor(pi) { return isDark() ? PH_DARK[pi] : PHASES[pi][2]; }
-function EVC() { return isDark() ? { R: '#3f93f7', L: '#e57c20', C: '#25aabe', A: '#af64e0', D: '#ed413b', E: '#98989d' } : { R: '#0a64d6', L: '#e06f00', C: '#00879e', A: '#8944ab', D: '#d70015', E: '#8e8e93' }; }
+function EVC() { return isDark() ? { R: '#3f93f7', L: '#e57c20', C: '#25aabe', A: '#af64e0', D: '#ff6159', E: '#98989d' } : { R: '#0a64d6', L: '#b35600', C: '#00879e', A: '#8944ab', D: '#d70015', E: '#8e8e93' }; }
 function sysModeStats() {
   const s = S.sig.sysmode; if (!s || !s.n) return null;
   if (s._stats) return s._stats;

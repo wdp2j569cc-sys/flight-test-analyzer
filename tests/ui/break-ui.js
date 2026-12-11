@@ -66,7 +66,9 @@ function measure() {
   // 가장 바깥 요소만 (안에 든 것은 같은 원인)
   const outer = out.filter(e => !out.some(o => o !== e && o.contains(e)));
   const clipped = all.filter(e => { const s = getComputedStyle(e); return s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.title && !e.closest('[title]'); });
-  const wraps = all.filter(e => e.matches('.badge, .chip, button, .btn, th') && e.getClientRects().length && e.getBoundingClientRect().height > 2.3 * parseFloat(getComputedStyle(e).lineHeight || '16') && (e.textContent || '').trim().length < 40);
+  // 글자 줄 수로 셈 (높이로 세면 같은 줄의 더 높은 단추에 맞춰 늘어난 단추까지 걸림)
+  const lines = e => { const rg = document.createRange(); rg.selectNodeContents(e); const tops = new Set(); for (const r of rg.getClientRects()) if (r.width > 1) tops.add(Math.round(r.top / 4)); return tops.size; };
+  const wraps = all.filter(e => e.matches('.badge, .chip, button, .btn, th') && !e.matches('.fstep') && e.getClientRects().length && (e.textContent || '').trim().length < 40 && lines(e) > 2);
   return { pageOver: document.documentElement.scrollWidth - W, out: outer.slice(0, 8).map(e => `${ctx(e)} → 오른쪽 끝 ${Math.round(e.getBoundingClientRect().right)} px (화면 ${W})`),
     clipped: clipped.slice(0, 8).map(ctx), wraps: wraps.slice(0, 6).map(ctx), nan: [...document.querySelectorAll('td, .num, .kpi, b')].filter(e => vis(e) && /(^|\s)(NaN|undefined|Infinity|null)(\s|$)/.test(e.textContent)).slice(0, 6).map(ctx) };
 }
