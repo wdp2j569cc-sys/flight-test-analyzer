@@ -14,7 +14,9 @@
     "soak": "node tests/reliability/soak.js",
     "sample": "node tests/longflight.js",
     "single": "node scripts/single-html.js",
-    "lock": "node scripts/lock-html.js"
+    "lock": "node scripts/lock-html.js",
+    "check": "node scripts/check.js",
+    "matlab": "node scripts/matlab-check.js"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

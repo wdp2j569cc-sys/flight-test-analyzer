@@ -1,4 +1,5 @@
 'use strict';
+const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
 /* 단위 시험 (v0.54, v0.55 에 사건 찾기 · 자세 · 한계 초과 · 판정 숫자 추가, 브라우저 없이 Node 만으로 몇 초): 자료를 인자로 받는 계산 함수를 손계산 값과 비교.
  * core.js · events.js · params.js · modea.js · verdict.js · redund.js · validity.js · limits.js · usar2.js · evtgeom.js · record.js · valid.js 를 index.html 과 같은 순서로 vm 안에 읽는다. 전역 S · 화면(document)은 일부러 두지 않음 —
  * 시험하는 함수가 S 나 화면을 건드리면 ReferenceError 로 바로 드러난다 (docs/architecture-review.md 안 B). */
@@ -15,9 +16,11 @@ function is(name, got, want, tol = 1e-9) {
   const ok = Array.isArray(want) ? Array.isArray(got) && got.length === want.length && want.every((w, i) => typeof w === 'number' ? near(got[i], w, tol) : got[i] === w)
     : typeof want === 'number' ? near(got, want, tol) : JSON.stringify(got) === JSON.stringify(want);
   if (ok) pass++; else fail++;
+  if (QUIET && ok) return;
+  if (QUIET && cur) { console.log(`\n■ ${cur}`); cur = ''; }
   console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}: ${JSON.stringify(got)}${ok ? '' : `  (기대 ${JSON.stringify(want)})`}`);
 }
-const section = t => { cur = t; console.log(`\n■ ${t}`); };
+const section = t => { cur = t; if (!QUIET) console.log(`\n■ ${t}`); };
 const throwsNoS = (name, fn) => { try { fn(); is(name, 'ok', 'ok'); } catch (e) { is(name, String(e.message), 'ok'); } };
 
 // 시험 자료 만들기: dt 0.1 s 시간축 · 북쪽으로 놓인 3000 m 활주로 (위도 1° = 111320 m 이라 시단 거리 = 그대로 m)

@@ -1,4 +1,5 @@
 'use strict';
+const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
 /* 동적 시험 — 무작위 입력(퍼징)·차분 시험: node tests/reliability/fuzz.js [반복 배수]
  *  A. 망가진 CSV: 줄 삭제·중복·잘림, 쓰레기 값, 극단값, 시간 역순·음수, 열 이름 중복, BOM/CRLF … → 멈추지 않고 끝나며, 결과가 서로 맞아야 함(불변식)
  *  B. 수식 해석기: 무작위 산술식은 JavaScript 계산과 같아야 하고, 무작위 글자는 오류로만 끝나야 함(멈춤·충돌 없음)
@@ -10,7 +11,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { makeFlight, toCsv, RUNWAYS } = require('../cases');
 const URL = 'file://' + path.resolve(__dirname, '..', '..', 'index.html');
-const K = +(process.argv[2] || 1);
+const K = +(process.argv.slice(2).find(a => !a.startsWith('-')) || 1);
 let seed = 20261129; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ri = n => Math.floor(rnd() * n), pick = a => a[ri(a.length)];
 const results = []; const ok = (name, cond, info = '') => results.push({ name, ok: !!cond, info });
 
@@ -197,7 +198,7 @@ function mangle(F) {
   }
   await browser.close();
   console.log('■ 퍼징·차분 시험 (씨앗 고정, 배수 ' + K + ')');
-  for (const x of results) console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.ok || !x.info ? '' : '\n        ' + x.info}`);
+  for (const x of results) if (!QUIET || !x.ok) console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.ok || !x.info ? '' : '\n        ' + x.info}`);
   const fail = results.filter(x => !x.ok).length;
   console.log(`\n합계: ${results.length - fail} 통과 / ${fail} 실패 (${((Date.now() - t00) / 1000).toFixed(0)} s)`);
   process.exit(fail ? 1 : 0);

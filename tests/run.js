@@ -1,4 +1,5 @@
 'use strict';
+const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
 /* 회귀 시험: node tests/run.js  (또는 npm test)
  * 정답을 아는 가상 자료로 판정·거리·시간·자정 넘김·파일 분할·여러 시간 열·공백·순서 뒤섞임·구분자·재현 확인을 검사한다.
  * v0.68 (docs/architecture-review.md 안 J): 사례는 tests/regress/NN.js 한 파일씩. 이 파일은 실행기 · 공통 검사(analyze · checkCore · contractMissing)만.
@@ -137,6 +138,7 @@ function pick(argv) {
   // 결과 표
   let last = '';
   for (const x of results) {
+    if (QUIET && x.ok) continue;
     if (x.c !== last) { console.log('\n■ ' + x.c); last = x.c; }
     const g = typeof x.got === 'number' ? x.got.toFixed(3) : JSON.stringify(x.got);
     const e = typeof x.exp === 'number' ? `${x.exp.toFixed(3)} ±${x.tol}` : JSON.stringify(x.exp);

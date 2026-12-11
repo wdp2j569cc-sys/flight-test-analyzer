@@ -1,26 +1,20 @@
 # MATLAB 연동 패키지(matlab/): GNU Octave 로 자체 시험(fta_selftest), Python 기준값 대조,
 # HTML → MATLAB 파일 없이 보내기 종단 시험(브라우저 → Octave 창)을 돌린다. (1회 약 4~5분)
-# matlab/ · mlink.js 가 바뀐 push·PR 에서만 돈다. 손으로 돌리려면 Actions → matlab → Run workflow.
+# matlab/ · 저장소 맨 위 *.js (예제 생성기 make_*.js 가 HTML 계산 파일을 여럿 읽음) 가 바뀐 push·PR 에서만 돈다. 손으로 돌리려면 Actions → matlab → Run workflow.
 name: matlab
 
 on:
   push:
     paths:
       - 'matlab/**'
-      - 'mlink.js'
-      - 'usar2.js'
-      - 'core.js'
-      - 'fuel.js'
-      - 'record.js'
+      - '*.js'
+      - 'scripts/matlab-*.js'
       - '.github/workflows/matlab.yml'
   pull_request:
     paths:
       - 'matlab/**'
-      - 'mlink.js'
-      - 'usar2.js'
-      - 'core.js'
-      - 'fuel.js'
-      - 'record.js'
+      - '*.js'
+      - 'scripts/matlab-*.js'
       - '.github/workflows/matlab.yml'
   workflow_dispatch:
 
@@ -63,5 +57,7 @@ jobs:
         run: node matlab/tests/make_usar2.js --check
       - name: 연료 예제가 지금 HTML 계산(fuel.js)과 같은지
         run: node matlab/tests/make_fuel.js --check
+      - name: 비행 성능 예제가 지금 HTML 계산(perf.js)과 같은지
+        run: node matlab/tests/make_perf.js --check
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
         run: node matlab/tests/link_e2e.js

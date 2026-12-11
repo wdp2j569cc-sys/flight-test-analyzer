@@ -1,4 +1,5 @@
 'use strict';
+const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
 /* 동적 시험 — 시스템(E2E) 시험: node tests/reliability/e2e.js
  * 사람이 쓰는 순서대로 모든 화면·버튼·메뉴를 눌러 보며, 어느 단계에서도 JS 오류가 없고 받은 파일이 비어 있지 않은지 확인한다.
  * (라이트·다크 두 번, 지도 타일은 시험용 서버 흉내) */
@@ -263,7 +264,7 @@ async function scenario(browser, theme) {
   await browser.close();
   console.log('■ 시스템(E2E) 시험');
   let last = '';
-  for (const r of results) { if (r.step !== last) last = r.step; console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  [${r.step.split(':')[0]}] ${r.name}${r.ok || !r.info ? '' : '\n        ' + r.info.slice(0, 400)}`); }
+  for (const r of results) { if (r.step !== last) last = r.step; if (!QUIET || !r.ok) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  [${r.step.split(':')[0]}] ${r.name}${r.ok || !r.info ? '' : '\n        ' + r.info.slice(0, 400)}`); }
   const fail = results.filter(x => !x.ok).length;
   console.log(`\n합계: ${results.length - fail} 통과 / ${fail} 실패 (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   fs.rmSync(TMP, { recursive: true, force: true });
