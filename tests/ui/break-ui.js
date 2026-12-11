@@ -57,7 +57,7 @@ const STATES = { demo: null, worst: worstFixture, empty: emptyFixture, many: man
 /* ---------- 재기 ---------- */
 function measure() {
   const W = innerWidth, ctx = el => { const id = el.id ? '#' + el.id : ''; const c = typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''; const p = el.closest('[id]'); return `${el.tagName.toLowerCase()}${id}${c}${p && p !== el ? ` (in #${p.id})` : ''} “${(el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 50)}”`; };
-  const scrollerAnc = el => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (/(auto|scroll)/.test(s.overflowX)) return a; } return null; };
+  const scrollerAnc = el => { for (let a = el.parentElement; a && a !== document.body && a.tagName !== 'MAIN'; a = a.parentElement) { const s = getComputedStyle(a); if (/(auto|scroll)/.test(s.overflowX)) return a; } return null; };
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && el.offsetParent !== null; };
   const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('.js-plotly-plot, svg, canvas, #breakUiBar') && vis(e));
   // 화면 밖 또는 자기 카드(.card) 밖으로 나간 요소 — .app 이 overflow:hidden 이라 페이지 가로 넘침으로는 안 보임

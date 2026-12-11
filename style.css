@@ -318,3 +318,38 @@ table.kpi tr:first-child th[colspan] { padding-top:4px; }
 table.kpi td { padding:3px 8px; }
 /* v0.70: 화면 설정이 분석 때와 다름 (다시 분석 알림) */
 #pendNote { margin:5px 0 0; font-size:12px; line-height:1.4; color:var(--warn); }
+/* v0.75.2: 최악 자료 점검(tests/ui/break-ui.js)에서 찾은 화면 깨짐 */
+/* 표 안 고르기 칸은 가장 긴 선택지만큼 넓어져 표를 카드 밖으로 밀어냄 (열 이름 185개 · 긴 ICD 이름) → 폭 제한, 선택지 글은 브라우저가 줄임 */
+td select { max-width:260px; text-overflow:ellipsis; }
+#fileTable td.fname { min-width:160px; max-width:340px; overflow-wrap:anywhere; }
+#fileTable td.num, #fileTable td:nth-child(2) { white-space:nowrap; }
+/* 상단 막대: 파일 정보 · 밝기 선택이 줄바꿈되며 넘치던 것 */
+#fileInfo { white-space:nowrap; }
+.seg { flex:none; } .seg button { white-space:nowrap; }
+.toolbar .btn { white-space:nowrap; flex:none; }
+@media (max-width:1300px) { .toolbar .lbl, #fileInfo { display:none; } }
+/* 긴 알림(분석 완료 · 경고)은 좁은 화면에서 작업 순서 줄 아래 한 줄로, 2줄까지만 (누르면 전체) */
+@media (max-width:1300px) { .flowbar { flex-wrap:wrap; } .flowbar #msg { flex-basis:100%; margin:0 14px 6px; } }
+.flowbar #msg.err:not(.full) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; }
+/* 휴대폰 (아이폰 세로 390 px 등): 왼쪽 메뉴 236 px 고정이라 본문이 154 px 만 남던 것 → 메뉴를 위쪽 가로 탭 줄로 */
+@media (max-width:700px) {
+  .app { flex-direction:column; height:100vh; height:100dvh; }
+  .sidebar { width:auto; flex-direction:row; align-items:center; padding:4px 6px; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .brand, .side-foot, .navsec, #tabs button kbd { display:none; }
+  #tabs { flex-direction:row; gap:2px; }
+  #tabs button { flex:none; white-space:nowrap; padding:6px 9px; }
+  .mainwrap { flex:1; min-height:0; }
+  .toolbar { height:auto; flex-wrap:wrap; padding:6px 10px; row-gap:6px; }
+  .toolbar h1 { display:none; }
+  .toolbar .sep { display:none; }
+  main { padding:10px 8px 14px; }
+  .card { padding:12px 10px; overflow-x:auto; }
+  .side { width:100%; position:static; }
+  .row { flex-direction:column; align-items:stretch; }
+  .flowbar .flow { overflow-x:auto; max-width:100%; }
+}
+/* 넓은 표: 카드 안에서 가로 · 세로 스크롤 (세로 높이를 막아 두어 표 머리글은 이 상자 위에 붙어 있음) */
+.hscroll { overflow:auto; max-height:75vh; }
+#infoMeta, #redBox, #tool-fuel .card, #tool-perf .card { overflow-x:auto; }
+.seg { max-width:100%; overflow-x:auto; }
+@media (max-width:700px) { .row { flex-wrap:nowrap; } .row > .card, .row > .side { width:auto !important; } }       /* 세로 배치에서 wrap 이면 줄 폭이 가장 넓은 내용만큼 커짐 */

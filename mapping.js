@@ -61,7 +61,7 @@ function guessMapping(fresh = false) {
 function renderFiles() {
   renderFlow();
   $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
-    S.files.map((F, fi) => `<tr><td>${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
+    S.files.map((F, fi) => `<tr><td class="fname" title="${esc(F.name)}">${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
       <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
@@ -394,7 +394,7 @@ function renderQuality() {
   const col = { 정상: '#248a3d', 주의: '#c93400', 경고: '#d70015' };
   $('#qualityBox').innerHTML = `<p>경고 <b style="color:${col.경고}">${Q.summary.warn}</b> · 주의 <b style="color:${col.주의}">${Q.summary.caution}</b> · 점검 ${Q.summary.items}항목</p>
     <table><tr><th>구분</th><th>대상</th><th>값</th><th>판정</th><th>내용</th></tr>` +
-    Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('') + '</table>' +
+    Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold;white-space:nowrap">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('') + '</table>' +
     '<p class="hint">기준: 시간 칸 빔 5% 초과·범위 밖 값·시간 역순·5 s 넘는 공백 = 경고 / 그 밖의 공백·같은 시각 중복·주기 흔들림 10% 초과·튐·교차 점검 불일치 = 주의.</p>';
 }
 

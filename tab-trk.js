@@ -268,6 +268,7 @@ function renderSideProfile(e, i0, i1) {
     xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[7], width: 1.6, dash: 'dash' } });
   const xs = idx.map(xOf).filter(isFinite); if (!xs.length) { note(div, '위치 값이 없습니다.'); return; }
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (!(x1 - x0 >= 1)) { note(div, '진행 거리를 구하지 못해 그리지 않습니다 (GS 값이 없거나 그 구간에서 움직임이 없음). 높이는 시간 그래프에서 보세요.'); return; }   // v0.75.2: 거리 축 −1~1 세로선만 그려지던 것
   const shapes = [], rAnn = [];
   if (isFinite(F.len)) {
     const w = rwyWidthOf(F.G, c);         // v0.64: 활주로 설정의 폭 (비우면 설정 rwyWidth)

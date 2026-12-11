@@ -282,9 +282,9 @@ function raGround(ra, gs) {
 /* ---------- 시각 표시 ---------- */
 function hms(x, d = 2) {
   if (!isFinite(x)) return '-';
-  const neg = x < 0; x = Math.abs(x);
-  const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x % 60;
-  return `${neg ? '-' : ''}${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
+  const neg = x < 0, q = Math.pow(10, d); x = Math.round(Math.abs(x) * q) / q;   // 먼저 표시 자리까지 반올림 (59.98 s → '00:01:00', 예전엔 '00:00:60')
+  const h = Math.floor(x / 3600), mi = Math.floor(x % 3600 / 60), s = x - 3600 * h - 60 * mi;
+  return `${neg && x > 0 ? '-' : ''}${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
 }
 function fmtT(t) {
   if (!isFinite(t)) return '-';
@@ -335,7 +335,7 @@ const sleep = ms => new Promise(r => { setTimeout(r, ms); });
 function stepIdx(a, b, max) { const st = Math.max(1, Math.ceil((b - a + 1) / max)), idx = []; for (let i = a; i <= b; i += st) idx.push(i); return idx; }
 function fmtSize(b) { return b >= 1 << 30 ? f(b / (1 << 30), 2) + ' GB' : b >= 1 << 20 ? f(b / (1 << 20), 1) + ' MB' : f(b / 1024, 0) + ' KB'; }
 function fmtClock(t) { return isFinite(t) ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400) : null; }
-function fmtDur(s) { if (!isFinite(s)) return '-'; s = Math.round(s * 10) / 10; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}시간 ${m}분 ${f(x, 0)}초` : m ? `${m}분 ${f(x, 1)}초` : `${f(x, 1)}초`; }
+function fmtDur(s) { if (!isFinite(s)) return '-'; s = Math.round(s * 10) / 10; if (s >= 3600) s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.round((s - 3600 * h - 60 * m) * 10) / 10; return h ? `${h}시간 ${m}분 ${f(x, 0)}초` : m ? `${m}분 ${f(x, 1)}초` : `${f(x, 1)}초`; }
 const safeName = n => String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150);
 const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !isFinite(+s)) s = "'" + s;     // Excel 수식으로 읽히지 않게
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

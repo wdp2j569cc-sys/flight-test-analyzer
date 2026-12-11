@@ -2,9 +2,11 @@
 /* 시험 판정 화면 (v0.68, modea.js 에서 떼어 냄 — 안 I): 판정 표 · TSV · 시험 정보 · 판정 거르기 · 판정 설정을 바꿨을 때 다시 그림 · 보고서 첫 쪽.
  * 판정 숫자는 verdict.js */
 function vdValTxt(r) { return r.val === null ? '-' : `${typeof r.val === 'number' ? r.val : esc(r.val)}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ' ' + esc(r.unit) : ''}`; }
+function vdNoEvents() { return !!(S.ev && !S.ev.TO.length && !S.ev.LD.length); }
 function verdictHtml(R = verdictRows(), { report = false } = {}) {
   if (!R.length) return '<div class="hint">판정할 이륙·착륙이 없습니다.</div>';
-  const n = verdictCount(R), o = verdictOverall(n), [ot, oc] = VD_ST[o];
+  // v0.75.2: 이착륙이 하나도 없으면 데이터 품질만으로 '적합' 이 되던 것 → 화면 · 보고서는 '판정 없음' (분석 기록의 종합 값은 그대로)
+  const n = verdictCount(R), o = vdNoEvents() ? 'na' : verdictOverall(n), [ot, oc] = vdNoEvents() ? ['판정 없음 (이착륙 0회)', VD_ST.na[1]] : VD_ST[o];
   // v0.46: 화면에서는 개수 칩이 거르기 단추 (누르면 그 판정만) — 보고서는 그대로 글자
   const F = report ? 'all' : vdFilt(n);
   const chip = k => report ? `<span class="vdchip" style="border-color:${VD_ST[k][1]};color:${VD_ST[k][1]}">${VD_ST[k][0]} <b>${n[k]}</b></span>`

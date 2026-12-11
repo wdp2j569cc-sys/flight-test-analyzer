@@ -50,6 +50,7 @@ section('core.js 기초 계산 (자료를 인자로)');
   is('sampleAt: 보간 0.5 s → 5 · 공백(8 s > 5 × 1 s) 안 → NaN · 시간축 밖 → NaN', [X.sampleAt(s, 0.5, { maxGap: 0 }, { dt: 0.1 }), X.sampleAt(s, 5, { maxGap: 0 }, { dt: 0.1 }), X.sampleAt(s, 11, { maxGap: 0 }, { dt: 0.1 })], [5, NaN, NaN]);
   is('sampleAt: maxGap 10 s 면 공백도 보간 → 60', X.sampleAt(s, 6, { maxGap: 10 }, { dt: 0.1 }), 60, 1e-9);
   is('parseTimeU · hms: 12:34:56.5 ↔ 45296.5 s', [X.parseTimeU('12:34:56.5', 1), X.hms(45296.5, 1)], [45296.5, '12:34:56.5']);
+  is('hms · fmtDur: 반올림 올림수 (59.98 s → 00:01:00, 예전엔 00:00:60)', [X.hms(3839.98, 0), X.hms(59.98, 1), X.hms(-0.4, 0), X.fmtDur(59.96), X.fmtDur(3599.96), X.fmtDur(3839.6)], ['01:04:00', '00:01:00.0', X.hms(0, 0), '1분 0.0초', '1시간 0분 0초', '1시간 4분 0초']);
   is('enumTable: 0x58 → 88 · "58" 둘 다 이름', [X.enumTable('0x58 이륙중지')[88], X.enumTable('0x58 이륙중지')[58]], ['이륙중지', '이륙중지']);
 }
 

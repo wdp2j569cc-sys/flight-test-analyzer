@@ -163,8 +163,8 @@ function renderOverview() {
   const maxSink = LD.length ? Math.max(...LD.map(e => isFinite(e.sink) ? e.sink : -Infinity)) : NaN;
   const nb = LD.reduce((a, e) => a + (e.bounce ? e.bounce.n : 0), 0);
   // v0.46: 맨 앞 = 시험 판정 (누르면 판정 요약으로). 다른 카드의 warn/bad 와 섞이지 않게 vk- 색 이름
-  const vn = verdictCount(verdictRows()), vo = verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
-  const vcard = `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${VD_ST[vo][0]}</b><i>${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
+  const vn = verdictCount(verdictRows()), noEv = !TO.length && !LD.length, vo = noEv ? 'na' : verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
+  const vcard = `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${noEv ? '판정 없음' : VD_ST[vo][0]}</b><i>${noEv ? '이착륙 0회 · ' : ''}${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
   $('#ovKpis').innerHTML = vcard + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])}`) +
     kp('비행', `${FL.length}회`, `총 비행시간 ${hms(ft, 0)}`) +
     kp('이륙 지상활주 (브레이크 해제~이륙)', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : `${f(TO[0].rollT, 1)} s`,

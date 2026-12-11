@@ -45,9 +45,9 @@
     <span id="fileInfo" class="hint"></span>
     <button class="btn" id="btnRun" disabled title="열 지정 적용 & 분석 (Ctrl+Enter)"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>분석</button>
     <div class="sep"></div>
-    <button class="btn sub" id="btnReport" disabled title="인쇄·PDF용 보고서"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>보고서</button>
-    <button class="btn sub" id="btnDeck" disabled title="그림·표를 골라 PowerPoint(.pptx) 발표 자료를 만듭니다"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg>발표 자료</button>
-    <div class="menu" id="mExport"><button class="btn sub" data-menu><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>내보내기</button>
+    <button class="btn sub" id="btnReport" disabled title="인쇄·PDF용 보고서"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><span class="lbl">보고서</span></button>
+    <button class="btn sub" id="btnDeck" disabled title="그림·표를 골라 PowerPoint(.pptx) 발표 자료를 만듭니다"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span class="lbl">발표 자료</span></button>
+    <div class="menu" id="mExport"><button class="btn sub" data-menu title="내보내기 (CSV · MATLAB · 분석 기록)"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">내보내기</span></button>
       <div class="pop">
         <button id="btnExpEv" disabled>이착륙 결과 CSV</button>
         <button id="btnExpMode" disabled>조종방식 요약 · 비행시간 CSV</button>
@@ -57,7 +57,7 @@
         <hr><button id="btnRecSave" disabled>분석 기록 저장 (재현용 .json)</button>
       </div>
     </div>
-    <button class="btn sub" id="btnLock" title="화면을 잠급니다 (열어 둔 자료는 그대로)">🔒 잠금</button>
+    <button class="btn sub" id="btnLock" title="화면을 잠급니다 (열어 둔 자료는 그대로)">🔒<span class="lbl"> 잠금</span></button>
     <div class="sep"></div>
     <div class="seg" id="themeSeg" title="화면 밝기">
       <button data-theme="auto" title="시스템 설정 따름">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button>
@@ -156,7 +156,7 @@
     <div class="fill">
       <div class="card">
         <h2>파일 <span class="hint">(고도·속도 등이 서로 다른 CSV에 있어도 됩니다. 각 파일의 시간 열로 한 시간축에 맞춥니다)</span></h2>
-        <table id="fileTable"></table>
+        <div class="hscroll"><table id="fileTable"></table></div>
         <p class="hint">시각 보정: 그 파일의 시간에 더할 초. 예) 이 파일 시간이 GPS 시각이고 다른 파일이 UTC면 -18. 시간 열 이름별로 기억합니다.</p>
         <label id="concatBox" style="margin-right:12px"><input type="checkbox" data-cfg="concatSame"> 열 구성이 같은 파일은 한 묶음으로 이어 붙이기 (시간대별로 나뉜 기록 파일)</label>
         <button class="btn sub" id="btnClear">모든 파일 제거</button>
@@ -180,7 +180,7 @@
             <b>분해능</b>: 열 값이 원시 카운트(정수)일 때 곱할 값(ESICD 의 resolution · LSB, 예: 레이더 고도계 0.25). 값 × 분해능 → 단위 칸의 단위로 봄. 이미 공학값이면 비우세요. 열 이름별로 기억하고(기체 프로필에도 같이 저장), <b>분해능 표 가져오기</b>로 ESICD Access 파일(.accdb · .mdb)이나 정리한 표(열 이름 · 분해능)를 한 번에 넣을 수 있습니다. 한 번 넣은 뒤 <b>분해능 표 내보내기</b>로 작은 CSV 를 남기거나 기체 프로필에 저장하면 원본을 다시 읽지 않아도 됩니다. ICD 사전이 있으면 같은 이름 항목의 값을 'ICD …' 단추나 위 'ICD 사전에서 분해능 불러오기' 로 넣을 수 있습니다.<br>
             <b>시간 열</b>: 기본은 그 파일의 시간 열. 같은 파일에 그 항목 전용 시간 열이 있으면 자동으로 고릅니다.</p></details>
         </div>
-        <table id="mapTable" class="mapT"></table>
+        <div class="hscroll"><table id="mapTable" class="mapT"></table></div>
         <div id="resList" class="hint" style="margin-top:4px"></div>
       </div>
       <div class="card">
@@ -560,7 +560,7 @@
   <div class="card">
     <h2>신호별 획득 주기</h2>
     <p class="hint">빈 칸을 제외한 실제 샘플로 계산한 값입니다. 주기 = 샘플 간격의 중앙값.</p>
-    <table id="infoTable"></table>
+    <div class="hscroll"><table id="infoTable"></table></div>
   </div>
 </section>
     </main>
