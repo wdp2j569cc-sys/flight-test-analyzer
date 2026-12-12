@@ -97,8 +97,8 @@ end
 title(a, sprintf('비행경로 %s (◆ 이륙, × 접지)', tiNo(D)));
 % 고도
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
-for kk = {'alt_msl', 'alt_wgs', 'radalt'}
-  if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', sigName(G, kk{1}), u); end %#ok<AGROW>
+for kk = {'alt_msl', 'alt_wgs', 'radalt'}     % 0.77.4: 같은 칸 2번째 선부터 점선 (HTML 과 같은 차례: 실선 · 점선 · 긴 점선 · 일점쇄선)
+  if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, dsh(numel(h) + 1), 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', sigName(G, kk{1}), u); end %#ok<AGROW>
 end
 evLines(a, D, G);
 if ~isempty(h), ftlegend(a, h, nm); end
@@ -106,7 +106,7 @@ ylabel(a, '고도 [m]'); title(a, '고도 – 시간');
 % 속도
 a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
 for kk = {'eas', 'cas', 'tas', 'gs'}
-  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sigName(G, kk{1}); end %#ok<AGROW>
+  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, dsh(numel(h) + 1), 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sigName(G, kk{1}); end %#ok<AGROW>
 end
 evLines(a, D, G);
 if ~isempty(h), ftlegend(a, h, nm); end
@@ -411,7 +411,7 @@ ax = mkAxes(parent, 2, 3);
 % (1) 속도
 a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc('gs'), 'DisplayName', 'GS'); L{end + 1} = 'GS';
-for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); H(end + 1) = plot(a, t, x(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
+for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); H(end + 1) = plot(a, t, x(idx) * 3.6, dsh(numel(H) + 1), 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
 Sp = fta_speeds(D, 'to', k);                                  % v0.60: 속도 · 가속도 숫자는 fta_speeds (HTML evSpeeds 와 같은 정의)
 rot = struct('i', Sp.iR, 'rate', Sp.rate, 'v', Sp.vr, 't', Sp.tR, 'src', Sp.src);
 info.rotation = rot; info.vlof = Sp.vlof; info.v15 = Sp.v15;
@@ -508,7 +508,7 @@ info.sinkTd = e.sink;
 % (3) 속도
 a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc('gs'), 'DisplayName', 'GS'); L{end + 1} = 'GS';
-for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), xx = fta_si(G, kk{1}); H(end + 1) = plot(a, t, xx(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
+for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), xx = fta_si(G, kk{1}); H(end + 1) = plot(a, t, xx(idx) * 3.6, dsh(numel(H) + 1), 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
 ftxaxis(a, X); tMarks(a, e, 'ld', T0, X.xr);
 text(0, spd(G, Td), vLab(G, 'Vtd', Td), 'Parent', a, 'FontSize', 9);
 ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
@@ -705,6 +705,10 @@ s = sprintf('%s #%d', iff(strcmp(type, 'to'), '이륙', '착륙'), k);
 no = tiNo(D); if ~isempty(no), s = [s ' · ' no]; end
 if ~isempty(what), s = [s '  ' what]; end
 end
+function s = dsh(j)     % 0.77.4: 같은 칸 j 번째 선 모양 = HTML plot.js DASHES (solid · dot · dash · dashdot)
+D4 = {'-', ':', '--', '-.'}; s = D4{mod(j - 1, 4) + 1};
+end
+
 function c = sigc(k)     % v0.76: 신호별 고정 색 (ftstyle)
 S = ftstyle(); if isfield(S.sig, k), c = S.sig.(k); else, c = [0.35 0.35 0.38]; end
 end
@@ -752,9 +756,9 @@ end
 pn = unique([S.panel]); np = numel(pn); info.panels = pn; info.signals = {S.key};
 ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      % 칸 사이를 좁게 (시간축 한 줄을 같이 씀)
 for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [0.07, 1 - 0.1 - p * h - (p - 1) * gy, 0.71, h], 'FontSize', 10); end   % v0.78: 오른쪽 여백 = 범례 (선을 가리지 않게)
-ST = ftstyle(); PAL = lines(8); DS = {'-', '--', ':', '-.'}; ci = 0;
+ST = ftstyle(); PAL = lines(8); ci = 0;
 for p = 1:np
-  a = ax(p); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); LG = {};
+  a = ax(p); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); LG = {}; pj = 0;     % 0.77.4: 선 모양은 칸 전체 차례 (HTML stackPlot 과 같게)
   for sd = 'LR'
     ss = S([S.panel] == pn(p) & [S.side] == sd); if isempty(ss), continue; end
     if sd == 'L', b = a; else
@@ -767,7 +771,7 @@ for p = 1:np
       if isempty(c), ci = ci + 1; c = PAL(mod(ci - 1, 8) + 1, :); end
       y = ss(j).y; yv = y;
       if strcmp(ss(j).key, 'mode'), [yv, tk, tl] = modeRank(D, y); end
-      H(end + 1) = plot(b, x, yv, DS{mod(j - 1, 4) + 1}, 'LineWidth', iff(any(strcmp(ss(j).key, {'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'})), 1.4, ST.lw), ...
+      pj = pj + 1; H(end + 1) = plot(b, x, yv, dsh(pj), 'LineWidth', iff(any(strcmp(ss(j).key, {'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'})), 1.4, ST.lw), ...
         'Color', c, 'DisplayName', ss(j).name); %#ok<AGROW>
       L{end + 1} = sprintf('%s%s', ss(j).name, iff(isempty(ss(j).unit), '', [' [' ss(j).unit ']'])); %#ok<AGROW>
     end

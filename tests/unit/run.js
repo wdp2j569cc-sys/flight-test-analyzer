@@ -152,6 +152,25 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
   is('0.77.2 matlab/fta_style.json = cfg.js 신호 고정 색 (다르면 node scripts/matlab-defaults.js)', JSON.stringify(MS), JSON.stringify(Object.fromEntries(Object.keys(SC).sort().map(k => [k, SP[SC[k]]]))));
   const co = ['alt_msl', 'radalt', 'alt_wgs', 'gs', 'tas', 'cas', 'agl', 'eas'].map(k => SC[k]);
   is('0.77.2 같이 그리는 고도 · 속도 8신호는 서로 다른 색 · 정풍 ≠ 측풍', [new Set(co).size, SC.head !== SC.cross], [8, true]);
+  // 0.77.4: 같은 칸에 그리는 신호끼리 색 구분 (OKLab ΔE×100, 색약 = Machado 2009 1형 · 2형 모의) — dataviz 색 검사와 같은 셈
+  const lin = h => [1, 3, 5].map(i => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const MAC = { p: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    d: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]] };
+  const lab = ([r, g, b]) => { const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q]; };
+  const sim = (h, k) => { const v = lin(h); return k ? MAC[k].map(r => Math.max(0, Math.min(1, r[0] * v[0] + r[1] * v[1] + r[2] * v[2]))) : v; };
+  const dE = (a, b, k) => { const x = lab(sim(a, k)), y = lab(sim(b, k)); return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  const lum = h => { const [r, g, b] = lin(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, cr = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const GRP = [['alt_msl', 'radalt', 'alt_wgs', 'agl'], ['gs', 'tas', 'cas', 'eas'], ['pitch', 'roll', 'hdg', 'q'], ['head', 'cross']], bad = [];
+  for (const [mode, bg] of [['light', '#ffffff'], ['dark', '#262628']]) {
+    const P = X.SERIES_COLORS[mode];
+    for (const g of GRP) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+      const a = P[SC[g[i]]], b = P[SC[g[j]]], cv = Math.min(dE(a, b, 'p'), dE(a, b, 'd')), nv = dE(a, b);
+      if (cv < 8 || nv < 15) bad.push(`${mode} ${g[i]}-${g[j]} 색약 ${cv.toFixed(1)} 정상 ${nv.toFixed(1)}`);
+    }
+    for (let i = 0; i < 8; i++) { if (cr(P[i], bg) < 3) bad.push(`${mode} ${P[i]} 대비 ${cr(P[i], bg).toFixed(2)}`); for (let j = i + 1; j < 8; j++) if (dE(P[i], P[j]) < 12) bad.push(`${mode} ${P[i]}-${P[j]} 정상 ${dE(P[i], P[j]).toFixed(1)}`); }
+  }
+  is('0.77.4 같은 칸 신호끼리 색약 ΔE ≥ 8 · 정상 ΔE ≥ 15, 8색 모두 정상 ΔE ≥ 12 · 바탕 대비 3:1 (라이트 · 다크)', bad, []);
   // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
   const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['verdict.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);

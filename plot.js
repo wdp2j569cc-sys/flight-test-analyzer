@@ -178,7 +178,7 @@ function spTraces(series, range, byMode) {
         }
         if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 2, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
       }
-    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 2, shape: s.disc ? 'hv' : 'linear', color: s.color } }));
+    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 2, shape: s.disc ? 'hv' : 'linear', color: s.color, dash: s.dash } }));     // 0.77.4: 선 모양도 (전에는 축 제목 ┅ 만 있고 선은 실선)
   }
   return { data, reduced };
 }
@@ -566,19 +566,19 @@ function stackPlot(div, series, opt = {}) {
   const firstY = [], pNice = [];
   panels.forEach((ps, pi) => {
     const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
-    let first = null;
+    let first = null, pj = 0;      // 0.77.4: 선 모양은 칸 전체에서 차례로 (왼쪽 · 오른쪽 축 첫 선이 둘 다 실선이 되지 않게)
     for (const a of [...pAx[pi].L, ...pAx[pi].R]) {
       yi++;
       const id = yi === 1 ? 'y' : 'y' + yi;
       const sers = ps.filter(x => (x.axis || 'L1') === a);
       // 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색·같은 모양이 겹치지 않게
-      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(j + lap) % DASHES.length]; });
+      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(pj++ + lap) % DASHES.length]; });
       const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
       // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
       const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
-      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[j % 4]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
+      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
       const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)

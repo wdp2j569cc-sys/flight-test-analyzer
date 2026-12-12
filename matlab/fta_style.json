@@ -1,19 +1,19 @@
 {
  "about": "HTML 그래프 신호별 고정 색 (cfg.js SIG_COLOR · SERIES_COLORS 라이트) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것",
  "sig": {
-  "agl": "#c2367a",
-  "alt_msl": "#0a64d6",
-  "alt_wgs": "#8944ab",
-  "cas": "#9a6b1c",
-  "cross": "#d70015",
-  "eas": "#e06f00",
-  "gs": "#d70015",
-  "hdg": "#8944ab",
-  "head": "#0a64d6",
-  "pitch": "#0a64d6",
-  "q": "#e06f00",
-  "radalt": "#1e8e3e",
-  "roll": "#d70015",
-  "tas": "#00879e"
+  "agl": "#920c68",
+  "alt_msl": "#005094",
+  "alt_wgs": "#823bcc",
+  "cas": "#ab7e00",
+  "cross": "#c14657",
+  "eas": "#7b4703",
+  "gs": "#c14657",
+  "hdg": "#823bcc",
+  "head": "#005094",
+  "pitch": "#005094",
+  "q": "#7b4703",
+  "radalt": "#2b890b",
+  "roll": "#c14657",
+  "tas": "#179998"
  }
 }

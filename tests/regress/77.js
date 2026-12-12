@@ -38,8 +38,9 @@ module.exports = {
       const tmp = document.createElement('div'); tmp.style.cssText = 'width:600px;height:300px'; $('#tab-evt').appendChild(tmp);
       stackPlot(tmp, [Object.assign(sigSeries('alt_msl', 'raw', null), { panel: 1, axis: 'L1' }), Object.assign(sigSeries('pitch', 'raw', null), { panel: 1, axis: 'R1' })], { height: 300 }); await wait(500);
       o.clash2 = [tmp.data[0].line.color === sigColor('alt_msl'), tmp.data.find(t => t.name === S.sig.pitch.label).line.color !== sigColor('alt_msl')];
+      const dsh = () => [tmp.data[0].line.dash, tmp.data.find(t => t.name === S.sig.pitch.label).line.dash]; o.dash = [dsh()];     // 0.77.4: 같은 칸 2번째 선 = 점선 (왼쪽 · 오른쪽 축이 달라도)
       stackPlot(tmp, [Object.assign(sigSeries('alt_msl', 'raw', null), { panel: 1, axis: 'L1' }), Object.assign(sigSeries('pitch', 'raw', null), { panel: 2, axis: 'L1' })], { height: 300 }); await wait(500);
-      o.clash2.push(tmp.data.find(t => t.name === S.sig.pitch.label).line.color === sigColor('pitch'));
+      o.clash2.push(tmp.data.find(t => t.name === S.sig.pitch.label).line.color === sigColor('pitch')); o.dash.push(dsh());
       Plotly.purge(tmp); tmp.remove();
       // 비행 성능: 연료 열 없음 → 순항 그래프 대신 안내 · 상승 그래프 표준일 = 테이프라인 한 벌
       o.perf = [!$('#perfCruPlot').data, /연료량/.test($('#perfCruPlot').textContent), ($('#perfClbPlot').data || []).filter(t => /고도 칸/.test(t.name)).length, ($('#perfClbPlot').data || []).some(t => t.name === '테이프라인')];
@@ -60,9 +61,10 @@ module.exports = {
     is('비행 성능: 연료 없음 → 순항 그래프 대신 안내 · 상승 그래프 표준일 = 테이프라인 한 벌', r.perf, [true, true, 1, false]);
     is('오른쪽 위가 찬 그래프: 범례가 빈 자리로 옮겨 가림 0 (그래프 안 그대로)', r.moved, [0, true, true]);
     is('모든 자리가 찬 그래프: 범례 오른쪽 밖 (그림 내보내기는 아래로 _auto)', r.out, [0, true, true]);
-    is('0.77.2 고정 색: 개요 고도 · 속도 = 시간 그래프 = 표 (해발 파랑 · RALT 초록 · EAS 주황 · GS 빨강)', [r.ovc, r.tsc], [r.want.slice(0, 4), r.want.slice(0, 4)]);
+    is('0.77.2 고정 색: 개요 고도 · 속도 = 시간 그래프 = 표 (해발 남색 · RALT 초록 · EAS 갈색 · GS 장밋빛 빨강)', [r.ovc, r.tsc], [r.want.slice(0, 4), r.want.slice(0, 4)]);
     is('0.77.2 고정 색: 이착륙 시간 그래프 GS · 피치, 바람 그래프 정풍 (MATLAB fta_style.json 과 같은 표)', [r.evc, r.wind], [[r.want[3], r.want[4]], r.want[5]]);
     is('0.77.2 같은 색 신호 둘 (해발 고도 · 피치): 한 칸이면 앞 것 고정 색 · 뒤 것 다른 색, 다른 칸이면 둘 다 고정 색', r.clash2, [true, true, true]);
+    is('0.77.4 선 모양: 같은 칸 2번째 선은 점선 (왼쪽 · 오른쪽 축이 달라도) · 다른 칸이면 둘 다 실선', r.dash, [['solid', 'dot'], ['solid', 'solid']]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   },
