@@ -22,7 +22,7 @@ function placeLegend(L, dark, line) {
   }
   const dom = (L.xaxis && L.xaxis.domain) || [0, 1];
   const title = L.legend && L.legend.title ? Object.assign({}, L.legend.title, { side: 'top' }) : undefined;
-  L.legend = Object.assign({}, L.legend, { orientation: 'v', x: pos === 'tl' ? dom[0] + 0.01 : dom[1] - 0.01, xanchor: pos === 'tl' ? 'left' : 'right', y: 0.99, yanchor: 'top',
+  L.legend = Object.assign({}, L.legend, { orientation: 'v', x: pos === 'tl' ? dom[0] + 0.01 : dom[1] - 0.01, xanchor: pos === 'tl' ? 'left' : 'right', y: 0.99, yanchor: 'top', _in: pos,     // _in: 그린 뒤 fitLegend 가 빈 자리로 옮김
     bgcolor: dark ? 'rgba(44,44,46,0.82)' : 'rgba(255,255,255,0.86)', bordercolor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)', borderwidth: 1 });
   if (title) L.legend.title = title;
 }

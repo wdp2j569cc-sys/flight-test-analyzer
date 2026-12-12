@@ -354,10 +354,12 @@ function renderEvtWind(e, i0, i1) {
     shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: 2 } });
     ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
   }
-  for (const m of eventMarks(e).filter(x => x.t >= T0 && x.t <= T1)) {
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, line: { color: m.color, width: 1.2, dash: 'dot' } });
-    ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1, xanchor: 'right', yanchor: 'top', textangle: -90 });
-  }
+  { const EV = eventMarks(e).filter(x => x.t >= T0 && x.t <= T1).sort((a, b) => a.t - b.t), lv = evtLabelLevels(EV, [T0, T1], div), step = evtLabelStep(div, EV);
+    EV.forEach((m, k) => {
+      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, line: { color: m.color, width: 1.2, dash: 'dot' } });
+      ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1 - lv[k] * step, xanchor: 'right', yanchor: 'top', textangle: -90,
+        bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
+    }); }
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']].filter(([v]) => isFinite(v) && v !== 0);
   for (const [v, ax, nm] of LIMS) {

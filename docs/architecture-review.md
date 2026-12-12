@@ -465,3 +465,11 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 ### 29.4 추천 순서
 
 1 → 2 → 3 (같은 날, HTML 만 · 숫자 안 바뀜, 사용자가 방금 MATLAB 에 요청한 '범례가 가리지 않게' 를 HTML 에도) → 4 (HTML · MATLAB 색 맞춤 — 색이 바뀌므로 확인 받고) → 6 → 5 · 7 → 9 → 8.
+
+### 29.5 진행 (0.77.1) — 안 1 · 2 · 3
+
+- **안 1**: `plot.js fitLegend` · `legendClash` · `occupiedPx`. `drawPlot` 으로 그린 그래프 중 `placeLegend` 가 그래프 안에 둔 범례(`legend._in`)만 옮김 — 그래프가 스스로 정한 범례 자리 · 항목이 많아 밖에 둔 범례는 그대로. 셈에서 세로 지점 선 · 바탕 칸(shapes)은 뺌 (MATLAB `ftmark` 와 같음). 확대 · 이동 뒤에는 다시 고르지 않음 (그릴 때 한 번).
+- **안 2**: `tool-perf.js` 순항 그래프 안내 · 상승 그래프 한 벌.
+- **안 3**: `evtLabelLevels` · `evtLabelStep` (plot.js) 을 `stackPlot` · `renderEvtWind` 가 같이 씀.
+- 시험: 회귀 사례 77. 숫자 기대값은 고치지 않음.
+- 다음: 안 4 (신호별 고정 색 HTML · MATLAB 한 벌) — 색이 바뀌므로 사용자 확인 뒤.

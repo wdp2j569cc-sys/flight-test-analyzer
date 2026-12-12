@@ -84,14 +84,17 @@ function renderPerf() {
 }
 function drawPerfPlots() {
   const P = S.perf, K = P.climb, F = K.fit, col = seriesPal(), L = (x, y) => ({ margin: { l: 60, r: 20, t: 10, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: x } }, yaxis: { title: { text: y } } });
-  if ($('#perfCruPlot')) drawPlot($('#perfCruPlot'), [{ type: 'scatter', mode: 'markers', name: '순항 구간', x: P.cruise.segs.map(s => s.tas), y: P.cruise.segs.map(s => s.srAir), text: P.cruise.segs.map(s => `${fmtT(s.t0)} · ${f(s.hp, 0)} m`), marker: { size: 10, color: col[0] } }],
-    L('TAS (km/h)', '비항속거리 (km/kg)'));
+  const cd = $('#perfCruPlot');
+  if (cd && !P.cruise.segs.some(s => isFinite(s.srAir) && isFinite(s.tas))) { cd.style.height = 'auto'; note(cd, '비항속거리를 구할 수 없어 그래프를 그리지 않았습니다 — 연료량(또는 연료 소모율) 열이 있어야 합니다.'); }
+  else if (cd) { clearNote(cd); drawPlot(cd, [{ type: 'scatter', mode: 'markers', name: '순항 구간', x: P.cruise.segs.map(s => s.tas), y: P.cruise.segs.map(s => s.srAir), text: P.cruise.segs.map(s => `${fmtT(s.t0)} · ${f(s.hp, 0)} m`), marker: { size: 10, color: col[0] } }],
+    L('TAS (km/h)', '비항속거리 (km/kg)')); }
   if ($('#perfClbPlot')) {
-    const tr = [{ type: 'scatter', mode: 'markers', name: '고도 칸 표준일', x: K.bins.map(b => b.rocStd), y: K.bins.map(b => b.h), marker: { size: 9, color: col[0] } },
-      { type: 'scatter', mode: 'markers', name: '테이프라인', x: K.bins.map(b => b.rocTape), y: K.bins.map(b => b.h), marker: { size: 7, color: col[2], symbol: 'diamond-open' } }];
+    const same = K.bins.every(b => !(isFinite(b.rocStd) && isFinite(b.rocTape)) || Math.abs(b.rocStd - b.rocTape) < 1e-6);    // 외기온도 없음 → 표준일 = 테이프라인 (점이 겹쳐 한 벌만)
+    const tr = [{ type: 'scatter', mode: 'markers', name: same ? '고도 칸 (표준일 = 테이프라인, 외기온도 없음)' : '고도 칸 표준일', x: K.bins.map(b => b.rocStd), y: K.bins.map(b => b.h), marker: { size: 9, color: col[0] } }];
+    if (!same) tr.push({ type: 'scatter', mode: 'markers', name: '테이프라인', x: K.bins.map(b => b.rocTape), y: K.bins.map(b => b.h), marker: { size: 7, color: col[2], symbol: 'diamond-open' } });
     if (F) { const top = isFinite(F.absolute) ? F.absolute : F.hTop; tr.push({ type: 'scatter', mode: 'lines', name: '직선 맞춤', x: [F.c0, F.c0 + F.c1 * top], y: [0, top], line: { color: col[1], width: 2, dash: 'dot' } });
       if (isFinite(F.service)) tr.push({ type: 'scatter', mode: 'markers+text', name: '실용 상승한도', x: [PERF_SERVICE_ROC], y: [F.service], text: [`${f(F.service, 0)} m`], textposition: 'middle right', marker: { size: 10, color: col[3], symbol: 'x' } }); }
-    drawPlot($('#perfClbPlot'), tr, L('상승률 (m/s)', '기압고도 (m)'));
+    drawPlot($('#perfClbPlot'), tr, Object.assign(L('상승률 (m/s)', '기압고도 (m)'), { showlegend: true }));
   }
   if ($('#perfEngRpm')) {
     const E = P.engine, x = E.map(e => e.thr);

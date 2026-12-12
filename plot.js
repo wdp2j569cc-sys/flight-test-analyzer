@@ -75,6 +75,15 @@ function decim(T, Y, a, b, gap = Infinity) {
   }
   return [X, V, true, R];
 }
+/* 지점 이름표 단 (0.77.1): 세로 글 이름표가 화면에서 글 폭(약 16 px)보다 가까우면 다음 단으로 — 그 단의 앞 이름표와도 떨어진 가장 위 단 (MATLAB ftmarks 와 같은 생각) */
+function evtLabelLevels(ev, r, div, px = 16) {
+  const W = Math.max(200, ((div && div.clientWidth) || 900) - 160), near = Math.max(1e-9, r[1] - r[0]) * px / W, last = [];
+  return ev.map(e => { let k = last.findIndex(t => e.t - t >= near); if (k < 0) k = last.length < 4 ? last.length : last.indexOf(Math.min(...last)); last[k] = e.t; return k; });
+}
+function evtLabelStep(div, ev) {      // 한 단 = 가장 긴 이름표 길이 + 여유 (그래프 높이에 대한 비율)
+  const H = Math.max(120, ((div && div.clientHeight) || 400) - 90), len = Math.max(30, ...ev.map(e => textW(String(e.label), 10))) + 8;
+  return Math.min(0.32, len / H);
+}
 function eventMarks(only) {
   const out = [];
   const add = (p, label, color) => { if (p) out.push({ t: p.t, label, color }); };
@@ -393,7 +402,61 @@ function drawPlot(div, data, layout) {
   if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
   { const g = new Set(); let n = 0; for (const t of data) if (t && t.name && t.showlegend !== false && !(t.legendgroup && g.has(t.legendgroup))) { n++; if (t.legendgroup) g.add(t.legendgroup); } layout._legN = n; }
   themeLayout(layout);
-  return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => bindLabelClick(div));
+  return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => { bindLabelClick(div); return fitLegend(div); });
+}
+/* 범례 자리 (0.77.1, MATLAB ftlegend 와 같은 규칙): 그래프 안 여섯 자리(위 · 아래 × 설정 쪽 · 반대쪽 · 가운데) 중
+ * 그린 점 · 선(점 사이까지) · 글과 겹치지 않는 곳. 빈 자리가 없으면 그래프 오른쪽 밖. 그래프 안에 둔 범례(placeLegend _in)만 */
+function legendClash(div) {           // 지금 범례 상자 안에 든 자료 점 · 글 수 (시험 · 고르기 공통)
+  const fl = div._fullLayout, g = div.querySelector('g.legend'); if (!fl || !fl.showlegend || !g) return 0;
+  const b = boxIn(div, g); return b ? occupiedPx(div).filter(p => inBox(p, b, 0)).length : 0;
+}
+function boxIn(div, el) { const r = el.getBoundingClientRect(), d = div.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { x0: r.left - d.left, y0: r.top - d.top, x1: r.right - d.left, y1: r.bottom - d.top } : null; }
+function inBox(p, b, pad) { return p[0] >= b.x0 - pad && p[0] <= b.x1 + pad && p[1] >= b.y0 - pad && p[1] <= b.y1 + pad; }
+function occupiedPx(div) {            // 그래프 안 픽셀 자리 [[x, y] …] — 선은 점 사이를 채움, 세로 지점 선 · 바탕 칸(shapes)은 셈에서 뺌
+  const fl = div._fullLayout, P = [];
+  for (const t of div._fullData || []) {
+    if (t.visible !== true || !/^scatter(gl)?$/.test(t.type) || !t.x || !t.y) continue;
+    const xa = fl[t.xaxis === 'x' || !t.xaxis ? 'xaxis' : 'xaxis' + t.xaxis.slice(1)], ya = fl[t.yaxis === 'y' || !t.yaxis ? 'yaxis' : 'yaxis' + t.yaxis.slice(1)];
+    if (!xa || !ya) continue;
+    const n = Math.min(t.x.length, t.y.length), sp = Math.max(1, Math.ceil(n / 2500)), line = /lines/.test(t.mode || '') && t.line && t.line.width !== 0;
+    let pu = NaN, pv = NaN;
+    for (let i = 0; i < n; i += sp) {
+      const u = xa._offset + toPx(xa, t.x[i]), v = ya._offset + toPx(ya, t.y[i]);
+      if (!isFinite(u) || !isFinite(v)) { pu = pv = NaN; continue; }
+      if (line && isFinite(pu)) { const k = Math.min(40, Math.ceil(Math.hypot(u - pu, v - pv) / 4)); for (let r = 1; r < k; r++) P.push([pu + (u - pu) * r / k, pv + (v - pv) * r / k]); }
+      P.push([u, v]); pu = u; pv = v;
+    }
+  }
+  for (const el of div.querySelectorAll('g.annotation, g.textpoint')) {
+    const b = boxIn(div, el); if (!b) continue;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) P.push([b.x0 + (b.x1 - b.x0) * i / 4, b.y0 + (b.y1 - b.y0) * j / 2]);
+  }
+  return P;
+}
+function fitLegend(div) {
+  const L = div.layout, lg = L && L.legend, fl = div._fullLayout;
+  if (!lg || !lg._in || div._is3d || !fl || !fl.showlegend || !div.offsetParent) return;
+  const g = div.querySelector('g.legend'), b = g && boxIn(div, g); if (!b) return;
+  const w = b.x1 - b.x0, h = b.y1 - b.y0, sz = fl._size, xa = fl.xaxis, ya = fl.yaxis; if (!sz || !xa || !ya) return;
+  const X0 = xa._offset, X1 = xa._offset + xa._length, Y0 = ya._offset, Y1 = ya._offset + ya._length, m = 6;
+  if (w > (X1 - X0) * 0.6 || h > (Y1 - Y0) * 0.7) return outsideLegend(div);
+  const P = occupiedPx(div), xs = { L: X0 + m, C: (X0 + X1 - w) / 2, R: X1 - w - m }, ys = { T: Y0 + m, B: Y1 - h - m };
+  const order = lg._in === 'tl' ? ['TL', 'TR', 'TC', 'BL', 'BR', 'BC'] : ['TR', 'TL', 'TC', 'BR', 'BL', 'BC'];
+  let best = null;
+  for (const c of order) {
+    const x = xs[c[1]], y = ys[c[0]], box = { x0: x, y0: y, x1: x + w, y1: y + h };
+    const n = P.filter(p => inBox(p, box, 3)).length;
+    if (!best || n < best.n) best = { n, x, y }; if (n === 0) break;
+  }
+  if (best.n > 0) return outsideLegend(div);
+  if (Math.abs(b.x0 - best.x) < 2 && Math.abs(b.y0 - best.y) < 2) return;
+  const nx = (best.x - sz.l) / sz.w, ny = 1 - (best.y - sz.t) / sz.h;
+  return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': nx, 'legend.xanchor': 'left', 'legend.y': ny, 'legend.yanchor': 'top' }));
+}
+function outsideLegend(div) {         // 빈 자리가 없음 → 오른쪽 밖 (항목이 많을 때와 같은 꼴, 그림 내보내기는 아래로)
+  const L = div.layout; Object.assign(L.legend, { _in: '', _auto: 1 });
+  return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': 1.02, 'legend.xanchor': 'left', 'legend.y': 1, 'legend.yanchor': 'top', 'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0,
+    'margin.r': Math.max((L.margin && L.margin.r) || 0, 150) }));
 }
 /* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
  * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
@@ -553,14 +616,13 @@ function stackPlot(div, series, opt = {}) {
     }
   }
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
-    const r0 = opt.range || tAll, near = Math.max(1e-9, r0[1] - r0[0]) * 0.022; let lastT = -Infinity, lvl = 0;
-    for (const e of [...(opt.events || [])].sort((a, b) => a.t - b.t)) {
+    const EV = [...(opt.events || [])].sort((a, b) => a.t - b.t), lv = evtLabelLevels(EV, opt.range || tAll, div), step = evtLabelStep(div, EV);
+    EV.forEach((e, k) => {
       shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.3, dash: 'dot' } }, vband(e.t, e.t)));
-      if (opt.evLabels === false) continue;
-      lvl = e.t - lastT < near ? (lvl + 1) % 3 : 0; lastT = e.t;
-      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lvl * 0.2, xanchor: 'right', yanchor: 'top', textangle: -90,
+      if (opt.evLabels === false) return;
+      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lv[k] * step, xanchor: 'right', yanchor: 'top', textangle: -90,
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
-    }
+    });
   }
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
