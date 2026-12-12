@@ -7,9 +7,12 @@ function [fig, info] = fta_plot(D, kind, type, k, varargin)
 %   fta_plot(D, 'perf', 'to', 1)        이륙 성능 해석 6칸 (Vr·회전·지상/공중 거리·가속도–속도 …)
 %   fta_plot(D, 'perf', 'ld', 1)        착륙 성능 해석 6칸 (접근 경로·강하율·감속도–속도 …)
 %   fta_plot(D, 'time', 'ld', 1)        대지속도·높이–시간, 대지속도–거리
+%   fta_plot(D, 'evtts', 'to', 1)       이착륙 시간 그래프 (HTML 이착륙 탭: 속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리)
+%   fta_plot(D, 'evtmap', 'to', 1)      구간 위치도 (위도·경도, 비행 구간 색, 지점 · 바퀴 떨어짐/접지)
 %   fta_plot(D, 'dispersion')           접지점 분산 ({D1, D2, ...} 로 여러 비행)
 %   fta_plot(D, 'all')                  위 그림 모두를 차례로 (이착륙마다)
 %
+%   이착륙 시간 그래프는 모두 같은 가로축 (fta_evtaxis: 그림 구간 · 이륙시작/접지 기준 · 같은 눈금 간격, HTML 과 같음).
 %   이름-값: 'Png', '파일.png' (저장, 'all' 이면 폴더), 'Visible', 'on'/'off'
 %   각 그림 설명은 fta_draw_graph 참고.
 if nargin < 3, type = 'to'; end
@@ -17,7 +20,7 @@ if nargin < 4, k = 1; end
 p = struct('Png', '', 'Visible', 'on');
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 if strcmp(kind, 'all'), [fig, info] = plotAll(D, p); return; end
-sz = struct('overview', [1400 820], 'side', [1100 760], 'wind', [1000 640], 'perf', [1500 880], 'time', [800 800], 'dispersion', [900 600]);
+sz = struct('overview', [1400 820], 'side', [1100 760], 'wind', [1000 640], 'perf', [1500 880], 'time', [800 800], 'dispersion', [900 600], 'evtts', [1300 1000], 'evtmap', [1000 760]);
 if isfield(sz, kind), wh = sz.(kind); else, wh = [1200 800]; end
 fig = figure('Name', winName(D, kind, type, k), 'NumberTitle', 'off', 'Color', 'w', 'Visible', p.Visible, 'Position', [60 60 wh]);
 info = fta_draw_graph(fig, D, kind, type, k);
@@ -36,8 +39,8 @@ end
 function [figs, info] = plotAll(D, p)
 figs = []; info = {};
 J = {'overview', '', 1; 'dispersion', '', 1};
-for j = 1:numel(D.takeoffs), J(end + 1, :) = {'perf', 'to', j}; J(end + 1, :) = {'side', 'to', j}; J(end + 1, :) = {'wind', 'to', j}; end %#ok<AGROW>
-for j = 1:numel(D.landings), J(end + 1, :) = {'perf', 'ld', j}; J(end + 1, :) = {'side', 'ld', j}; J(end + 1, :) = {'wind', 'ld', j}; end %#ok<AGROW>
+for j = 1:numel(D.takeoffs), J(end + 1, :) = {'perf', 'to', j}; J(end + 1, :) = {'side', 'to', j}; J(end + 1, :) = {'wind', 'to', j}; J(end + 1, :) = {'evtts', 'to', j}; J(end + 1, :) = {'evtmap', 'to', j}; end %#ok<AGROW>
+for j = 1:numel(D.landings), J(end + 1, :) = {'perf', 'ld', j}; J(end + 1, :) = {'side', 'ld', j}; J(end + 1, :) = {'wind', 'ld', j}; J(end + 1, :) = {'evtts', 'ld', j}; J(end + 1, :) = {'evtmap', 'ld', j}; end %#ok<AGROW>
 if ~isempty(p.Png) && ~exist(p.Png, 'dir'), mkdir(p.Png); end
 pre = ''; no = tiNo(D); if ~isempty(no), pre = [regexprep(no, '[^\w가-힣.-]+', '_') '_']; end      % v0.76: 파일 이름 앞에 시험 번호
 for q = 1:size(J, 1)
@@ -50,9 +53,9 @@ end
 
 function s = winName(D, kind, type, k)
 % v0.76: 창 이름 = 시험 번호 · 이착륙 · 그림 (작업 표시줄에서 여러 창을 알아보게)
-KN = struct('overview', '개요', 'side', '측면 프로필', 'wind', '바람 성분', 'perf', '이착륙 성능 해석', 'time', '대지속도·높이', 'dispersion', '접지점 분산');
+KN = struct('overview', '개요', 'side', '측면 프로필', 'wind', '바람 성분', 'perf', '이착륙 성능 해석', 'time', '대지속도·높이', 'dispersion', '접지점 분산', 'evtts', '시간 그래프', 'evtmap', '구간 위치도');
 if isfield(KN, kind), s = KN.(kind); else, s = kind; end
-if any(strcmp(kind, {'side', 'wind', 'perf', 'time'})), s = sprintf('%s #%d · %s', iff(strcmpi(type, 'to'), '이륙', '착륙'), k, s); end
+if any(strcmp(kind, {'side', 'wind', 'perf', 'time', 'evtts', 'evtmap'})), s = sprintf('%s #%d · %s', iff(strcmpi(type, 'to'), '이륙', '착륙'), k, s); end
 no = tiNo(D); if ~isempty(no), s = [no ' · ' s]; end
 end
 function s = tiNo(D)

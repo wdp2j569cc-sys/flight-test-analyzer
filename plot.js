@@ -24,6 +24,15 @@ function timeAxis(range) {
   if (range) a.range = range.map(tx);
   return a;
 }
+/* v0.77: 이착륙 그래프 가로축 — 기준(이륙시작 · 접지)부터 초로 눈금 (evtgeom.js evtT0On · relTickVals, MATLAB fta_evtaxis 와 같음)
+ * 자료의 x 는 그대로 tx(t) (커서 · 확대 · 표가 그대로 동작), 눈금 자리와 글만 기준 초로 */
+function relTicks(r, rel) {
+  const R = relTickVals(r[0] - rel.t, r[1] - rel.t);
+  return { tickmode: 'array', tickvals: R.vals.map(v => tx(rel.t + v)), ticktext: R.vals.map(v => String(v)), _step: R.step };
+}
+function evtXAxis(rel, range) {
+  return Object.assign(timeAxis(range), relTicks(range, rel), { title: { text: rel.label }, tickfont: { size: 10 } });
+}
 function modeAtTimes(T) {        // 각 시각의 조종방식(직전값)
   const ms = S.sig.mode, out = new Float64Array(T.length).fill(NaN);
   if (!ms) return out;
@@ -125,11 +134,13 @@ function sysModeValues() {             // 체계모드 기록값 종류 (그래�
   const set = new Set(); for (let i = 0; i < s.v.length && set.size < 50; i++) if (isFinite(s.v[i])) set.add(s.v[i]);
   return (s._vals = [...set].sort((a, b) => a - b));
 }
-function secTicks(r, fmt) {
+function secTicks(r, fmt, rel) {
   const span = r[1] - r[0], steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800];
   const st = steps.find(s => span / s <= 9) || 21600;
   const vals = [], text = [];
-  for (let t = Math.ceil(r[0] / st) * st; t <= r[1] + 1e-9; t += st) {
+  // v0.77: 이착륙 (rel) 은 위 눈금도 아래 공통 시간축 눈금과 같은 자리 (기준 + 간격의 배수)
+  const at = rel ? relTickVals(r[0] - rel.t, r[1] - rel.t).vals.map(v => rel.t + v) : null;
+  for (let t = at ? at[0] : Math.ceil(r[0] / st) * st, j = 0; at ? j < at.length : t <= r[1] + 1e-9; t = at ? at[++j] : t + st) {
     vals.push(tx(t));
     text.push(fmt === 'clock' ? hms(((t + S.cfg.tOffset) % 86400 + 86400) % 86400, st < 1 ? 1 : 0) : fmt === 'hms' ? '+' + hms(t - S.t0, st < 1 ? 1 : 0)
       : fmt === 'elapsed' ? `${+(t - S.t0).toFixed(st < 1 ? 1 : 0)} s` : `${f(cumKmAt(t), 2)} km`);
@@ -520,11 +531,11 @@ function stackPlot(div, series, opt = {}) {
   });
   // 아래 가로축 = 시간
   const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
-  const ta = timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;
+  const ta = opt.rel ? evtXAxis(opt.rel, opt.range || tAll) : timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;      // v0.77: 이착륙 = 공통 시간축
   layout.xaxis = ta;
   const tr0 = opt.range || tAll;
   if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
-    title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop));
+    title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
   // 조종방식 배경 · 이벤트 선
   const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
   if (opt.bands && S.modes) {
@@ -577,7 +588,8 @@ function stackPlot(div, series, opt = {}) {
       if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
       const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
       topDummy(rd, sp); bandLegend(rd, sp);
-      if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop), { range: [tx(rr[0]), tx(rr[1])] }); }
+      if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
+      if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       sp.busy = true; sp.drawn = r;
       plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {

@@ -369,7 +369,7 @@ function renderEvtWind(e, i0, i1) {
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
   const cd = cursorDeco(div._cur);
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.16, _keep: 1 },
-    xaxis: Object.assign(timeAxis([WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),
+    xaxis: Object.assign(evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
     yaxis: yax([0.54, 1], `정풍 ${WU.u} (10 m, − = 배풍)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (10 m, +우)`) });
   div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
   renderCursor(div);

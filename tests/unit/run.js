@@ -300,6 +300,17 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   is('evtPlotRangeOn 착륙: 진입 EOR − 216 m (시단 −216 m = 9.6 s) → 정지 30 s', [PL.from, PL.to, Tl(PL.i0), Tl(PL.i1)], ['진입 EOR − 216 m', '정지', 9.6, 30], 0.11);
 }
 
+section('evtgeom.js 이착륙 공통 시간축 (v0.77) — 기준 · 눈금 간격 (MATLAB fttick · fta_evtaxis 와 같은 표, fta_selftest 도 같은 값)');
+{
+  const st = [4, 9, 9.1, 30, 39.44, 71.1, 100, 400, 2000].map(X.timeStepOf);
+  is('timeStepOf: 구간 4 · 9 · 9.1 · 30 · 39.44 · 71.1 · 100 · 400 · 2000 s → 간격 0.5 · 1 · 2 · 5 · 5 · 10 · 15 · 60 · 300 s', st, [0.5, 1, 2, 5, 5, 10, 15, 60, 300]);
+  const R1 = X.relTickVals(-11.6, 59.5), R2 = X.relTickVals(-28.86, 10.58);
+  is('relTickVals 이륙 예제 [−11.6, 59.5] → 10 s 간격 −10 … 50', [R1.step, ...R1.vals], [10, -10, 0, 10, 20, 30, 40, 50]);
+  is('relTickVals 착륙 예제 [−28.86, 10.58] → 5 s 간격 −25 … 10', [R2.step, ...R2.vals], [5, -25, -20, -15, -10, -5, 0, 5, 10]);
+  const e = { type: 'to', pts: { R: { t: 100 }, L: { t: 118 } } }, eL = { type: 'ld', pts: { D: { t: 500 } } };
+  is('evtT0On: 이륙 = 이륙시작 · 없으면 이륙 · 착륙 = 접지', [X.evtT0On(e).name, X.evtT0On(e).t, X.evtT0On({ type: 'to', pts: { L: { t: 118 } } }).label, X.evtT0On(eL).t],
+    ['이륙시작', 100, '이륙 기준 시간 [s]', 500]);
+}
 section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토 §26)');
 {
   const J = x => JSON.stringify(x), C = require('../contract');

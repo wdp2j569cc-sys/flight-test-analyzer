@@ -5,8 +5,9 @@ function fig = fta_plot_event(D, type, k, varargin)
 %   fta_plot_event(D, 'ld', 1)        착륙 #1
 %   fta_plot_event(D, 'ld', 1, 'Before', 30, 'After', 20, 'Png', 'ld1.png')
 %
-%   D = fta_read(기록, 공통시간축CSV). 가로축 = 기준 지점(이륙 / 접지)부터의 초.
-p = struct('Before', 20, 'After', 20, 'Png', '', 'Visible', 'on');
+%   D = fta_read(기록, 공통시간축CSV). 가로축 = 이착륙 공통 시간축 (fta_evtaxis: 그림 구간, 이륙시작 / 접지 기준 초).
+%   'Before' · 'After' 를 주면 기준 지점 앞뒤 그 초만.
+p = struct('Before', [], 'After', [], 'Png', '', 'Visible', 'on');
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 if isempty(D.grid), error('fta:nogrid', '공통 시간축 CSV 가 필요합니다.'); end
 if strcmpi(type, 'to'), ttl = sprintf('이륙 #%d', k); else, ttl = sprintf('착륙 #%d', k); end

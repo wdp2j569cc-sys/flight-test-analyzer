@@ -241,13 +241,34 @@ check('활주로 기준 좌표 = HTML 기록의 지점 (시단 거리·편차 �
 same('활주로 기준: 진행 방향 시단', Fl.name, '활주로 03 시단');
 [figs, I] = fta_plot(D, 'all', '', 1, 'Visible', vis, 'Png', fullfile(tmp, 'graphs'));
 np = numel(dir(fullfile(tmp, 'graphs', '*.png')));
-check('그래프 모두 (개요·분산·이착륙마다 성능·측면·바람 = 8장) 파일', [numel(I), np], [8 8], 0);
+check('그래프 모두 (개요·분산·이착륙마다 성능·측면·바람·시간 그래프·구간 위치도 = 12장) 파일', [numel(I), np], [12 12], 0);
 pn = dir(fullfile(tmp, 'graphs', '*.png')); no0 = D.testInfo.no;
 nst = 0; for q = 1:numel(figs), sa = findall(figs(q), 'type', 'axes', 'tag', 'ftstamp'); tx = findall(sa, 'type', 'text');
   if numel(sa) == 1 && any(~cellfun(@isempty, strfind(get(tx, 'String'), no0))) && ~isempty(strfind(get(figs(q), 'Name'), no0)), nst = nst + 1; end, end
-check('v0.76 식별: 그림 파일 이름 · 창 제목 · 맨 위 머리줄에 시험 번호 (8장)', [sum(strncmp({pn.name}, [no0 '_'], numel(no0) + 1)), nst], [8 8], 0);
+check('v0.76 식별: 그림 파일 이름 · 창 제목 · 맨 위 머리줄에 시험 번호 (12장)', [sum(strncmp({pn.name}, [no0 '_'], numel(no0) + 1)), nst], [12 12], 0);
+% v0.77 공통 시간축: 이착륙마다 모든 시간 그래프 축이 같은 범위 · 같은 눈금 (HTML evtgeom.js 와 같은 표 — tests/unit 도 같은 값)
+check('v0.77 눈금 간격 표 (HTML timeStepOf 와 같음): 4 · 9 · 9.1 · 30 · 39.44 · 71.1 · 100 · 400 · 2000 s', arrayfun(@(v) fttick([0 v]), [4 9 9.1 30 39.44 71.1 100 400 2000]), [0.5 1 2 5 5 10 15 60 300], 0);
+[~, tk1] = fttick([-11.6 59.5]); [~, tk2] = fttick([-28.86 10.58]);
+check('v0.77 눈금 (HTML relTickVals 와 같음): [−11.6 59.5] → −10:10:50, [−28.86 10.58] → −25:5:10', [tk1 tk2], [-10:10:50 -25:5:10], 1e-9);
+Xt = fta_evtaxis(D, 'to', 1); Xl = fta_evtaxis(D, 'ld', 1);
+same('v0.77 기준: 이륙 = 이륙시작 · 착륙 = 접지', [Xt.label ' / ' Xl.label], '이륙시작 기준 시간 [s] / 접지 기준 시간 [s]');
+check('v0.77 기준 시각 = 기록 rollStart.t · touchdown.t, 구간 = HTML 기록 plotRange (1.5 표본 안)', [Xt.t0 - D.takeoffs(1).rollStart.t, Xl.t0 - D.landings(1).touchdown.t, ...
+  abs(Xt.xr + Xt.t0 - [D.takeoffs(1).plotRange.t0 D.takeoffs(1).plotRange.t1]) <= 1.5 * D.grid.dt, abs(Xl.xr + Xl.t0 - [D.landings(1).plotRange.t0 D.landings(1).plotRange.t1]) <= 1.5 * D.grid.dt], [0 0 1 1 1 1], 1e-9);
+nx = [0 0]; badq = {};
+for q = [3 5 6 8 10 11]
+  XQ = I{q}.xaxis; A = findobj(figs(q), 'type', 'axes', '-not', 'tag', 'legend', '-not', 'tag', 'ftright');
+  for a = A'
+    if ~isempty(strfind(get(get(a, 'XLabel'), 'String'), '기준 시간')) || isequal(get(a, 'XTick'), XQ.ticks)
+      xl = get(a, 'XLim'); if isequal(get(a, 'XTick'), XQ.ticks) && max(abs(xl - XQ.xr)) < 1e-9, nx(1) = nx(1) + 1; else, nx(2) = nx(2) + 1; badq{end + 1} = sprintf('%d', q); end %#ok<AGROW>
+    end
+  end
+end
+if nx(2) > 0, fprintf('    (다른 축: 그림 %s)\n', strjoin(unique(badq), ' ')); end
+check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금 — 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6), 다른 것 0', nx, [24 0], 0);
+check('v0.77 이착륙 시간 그래프: 칸 6 (속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리), 바퀴 떨어짐 3 · 접지 3', [numel(I{6}.panels), numel(I{11}.panels), numel(I{6}.wheels), numel(I{11}.wheels)], [6 6 3 3], 0);
+check('v0.77 구간 위치도: 지점 이륙 3 · 착륙 3, 바퀴 점 3 · 3', [I{7}.points, I{12}.points, I{7}.wheelPts, I{12}.wheelPts], [3 3 3 3], 0);
 close(figs);
-It = I{3}; Il = I{6};
+It = I{3}; Il = I{8};
 R1 = It.rotation;
 check('이륙: 회전 시점이 이륙시작과 이륙 사이 · 회전 속도 1~10 °/s', ...
   double([R1.i > D.takeoffs(1).rollStart.i, R1.i < D.takeoffs(1).liftoff.i, R1.rate > 1 && R1.rate < 10]), [1 1 1], 0);
@@ -257,7 +278,7 @@ check('이륙: 평균 가속도 = 이륙 GS / 지상활주 시간 (±10 %)', It.
 check('착륙: 접지 강하율 = 기록 · 감속도 평균 > 0', [Il.sinkTd, Il.decMean > 0], [D.landings(1).sink, 1], 1e-9);
 check('착륙: 착륙 거리 = 공중 거리 + 착륙 지상활주', Il.landingDist, Il.airDist + D.landings(1).rollGS, 1e-9);
 check('착륙: 활공각 편차 RMS 구함', double(isfinite(Il.glideDev.rms)), 1, 0);
-check('바람: 지점 3개마다 정풍·측풍 값', [numel(I{5}.wind), all(isfinite([I{8}.wind.head]))], [3 1], 0);
+check('바람: 지점 3개마다 정풍·측풍 값', [numel(I{5}.wind), all(isfinite([I{10}.wind.head]))], [3 1], 0);
 % --- 바람 (FAA AC 25-7D 9.5.2.3): 구간 · 10 m 보정 · 평균 · 돌풍 = HTML 기록 = Python 독립 구현
 for ty = {'to', 'ld'}
   Wm = fta_acwind(D, ty{1}, 1);

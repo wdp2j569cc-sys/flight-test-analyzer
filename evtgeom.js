@@ -6,6 +6,20 @@
  * 판정(modea.js) · 분석 기록(report.js) · 도구(tools.js) 가 쓰는 계산은 이 파일에 있고, 화면 파일에는 그리기만 남는다. */
 const EG_D2R = Math.PI / 180, EG_R2D = 180 / Math.PI;
 
+/* ---------- 이착륙 그래프 공통 시간축 (v0.77, 사용자 요청: 시간축 스케일 · 눈금이 그림마다 다르면 안 됨 — MATLAB fta_evtaxis · fttick 과 같음) ----------
+ * 이 이착륙의 모든 시간 그래프 = 그림 구간(evtPlotRangeOn) · 같은 기준(이륙 = 이륙시작, 없으면 이륙 · 착륙 = 접지) · 같은 눈금 간격 */
+const EVT_TSTEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+function evtT0On(e) {
+  const p = e.type === 'to' ? (e.pts.R && isFinite(e.pts.R.t) ? ['이륙시작', e.pts.R] : ['이륙', e.pts.L]) : ['접지', e.pts.D];
+  return { t: p[1].t, name: p[0], label: `${p[0]} 기준 시간 [s]` };
+}
+function timeStepOf(span) { return EVT_TSTEPS.find(s => span / s <= 9) || 7200; }     // (구간 ÷ 간격) ≤ 9 인 가장 작은 간격
+function relTickVals(x0, x1) {        // 기준부터 초 [x0, x1] 의 눈금 (0 을 지나는 간격의 배수)
+  const st = timeStepOf(x1 - x0), out = [];
+  for (let k = Math.ceil(x0 / st - 1e-9); k * st <= x1 + 1e-9; k++) out.push(+(k * st).toFixed(6) || 0);
+  return { step: st, vals: out };
+}
+
 /* ---------- 이착륙 경로 좌표 (v0.26) ----------
  * 진행 방향이 왼쪽 → 오른쪽이 되도록 활주로(또는 활주 방향) 기준으로 돌림: along = 진행 거리, cross = 중심선 편차 (+ 오른쪽).
  * 가로 0 = 쓴 활주로의 시단 (활주로가 없으면 이륙은 이륙 시작, 착륙은 접지) */

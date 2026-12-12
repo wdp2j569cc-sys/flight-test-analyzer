@@ -5,8 +5,9 @@ function fta_draw_event(ax, D, type, k, varargin)
 %     ax(1)  대지속도 – 시간 (기준 지점부터 초)
 %     ax(2)  높이 – 시간 (RALT · AGL = WGS84 − 활주로 중앙점 고도, fta_agl)
 %     ax(3)  (있으면) 대지속도 – 거리: 이륙은 이륙시작부터, 착륙은 접지부터 GS 적분 거리
-%   이름-값: 'Before', 20, 'After', 20 (초)
-p = struct('Before', 20, 'After', 20);
+%   가로축 (v0.77): 이착륙 공통 시간축 fta_evtaxis — 그림 구간 · 이륙시작(착륙은 접지) 기준 · 같은 눈금 간격.
+%   이름-값: 'Before', 'After' (초, 기준 지점 앞뒤) 를 주면 그 범위로 (주지 않으면 공통 시간축)
+p = struct('Before', [], 'After', []);
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 G = D.grid;
 for a = ax(:)', cla(a); end
@@ -22,15 +23,18 @@ else
   e = D.landings(k); P = {e.gate, '기준 높이', ST.pt.gate; e.touchdown, '접지', ST.pt.touchdown; e.rollEnd, '활주 끝', ST.pt.rollEnd}; ref = e.touchdown;
   d0 = e.touchdown.i; d1 = e.rollEnd.i;
 end
-t0 = G.t(ref.i);
-w = G.t >= t0 - p.Before & G.t <= t0 + p.After;
+X = fta_evtaxis(D, lower(type), k); t0 = X.t0;
+if ~isempty(p.Before) && ~isempty(p.After)          % 사용자가 범위를 정하면 그 범위 (눈금 간격 규칙은 같게)
+  X.xr = [-p.Before p.After]; [X.step, X.ticks] = fttick(X.xr);
+end
+w = G.t - t0 >= X.xr(1) - G.dt / 2 & G.t - t0 <= X.xr(2) + G.dt / 2;
 x = G.t(w) - t0;
 C = ST.sig.gs;
 
 hold(ax(1), 'on'); grid(ax(1), 'on');
 plot(ax(1), x, G.v.gs(w), 'LineWidth', ST.lw, 'Color', C, 'DisplayName', '대지속도');
 ylabel(ax(1), sprintf('대지속도 [%s]', G.unit.gs));
-xlim(ax(1), [-p.Before p.After]);
+ftxaxis(ax(1), X);
 marks(ax(1), P, t0);
 
 hold(ax(2), 'on'); grid(ax(2), 'on');
@@ -38,8 +42,7 @@ A = fta_agl(D, type, k); hl = {}; hh = [];                % v0.50: 높이는 RAL
 if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); hh(end + 1) = plot(ax(2), x, ra(w), 'LineWidth', ST.lw, 'Color', ST.sig.radalt, 'DisplayName', 'RALT'); hl{end + 1} = 'RALT'; end
 if ~isempty(A.h), hh(end + 1) = plot(ax(2), x, A.h(w), '--', 'LineWidth', ST.lw, 'Color', ST.sig.agl, 'DisplayName', 'AGL'); hl{end + 1} = sprintf('AGL (중앙 %.1f m)', A.elev); end
 ylabel(ax(2), '높이 [m]');
-xlabel(ax(2), sprintf('%s 기준 시간 [s]', P{2, 2}));
-xlim(ax(2), [-p.Before p.After]);
+ftxaxis(ax(2), X);
 marks(ax(2), P, t0);
 if ~isempty(hl), legend(ax(2), hh, hl, 'Location', 'northwest', 'FontSize', ST.legend); end
 

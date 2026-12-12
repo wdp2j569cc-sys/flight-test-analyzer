@@ -152,7 +152,7 @@ function renderEvt() {
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
   $('#evtTs')._cur = { pts: [] };
-  stackPlot($('#evtTs'), series, { bands: true, events: eventMarks(e).filter(m => m.t >= range[0] && m.t <= range[1]), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
+  stackPlot($('#evtTs'), series, { rel: evtT0On(e), bands: true, events: eventMarks(e).filter(m => m.t >= range[0] && m.t <= range[1]), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
     layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(16, p), ax]; }, del: k => { delete edit()[k]; } },
       () => { saveLS('fta.evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }
