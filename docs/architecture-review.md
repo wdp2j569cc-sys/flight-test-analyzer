@@ -473,3 +473,9 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - **안 3**: `evtLabelLevels` · `evtLabelStep` (plot.js) 을 `stackPlot` · `renderEvtWind` 가 같이 씀.
 - 시험: 회귀 사례 77. 숫자 기대값은 고치지 않음.
 - 다음: 안 4 (신호별 고정 색 HTML · MATLAB 한 벌) — 색이 바뀌므로 사용자 확인 뒤.
+
+### 29.6 진행 (0.77.2) — 안 4
+
+- 신호 → 색 표 `SIG_COLOR` 와 `SERIES_COLORS` 를 cfg.js 한 곳에, MATLAB 은 `matlab/fta_style.json` (설정 기본값 표와 같은 길: `scripts/matlab-defaults.js`, `--check` · 단위 시험이 다르면 알려 줌). §29.2 문제 2 · 11 (색 표 두 벌) 해결 — 눈금 표(`timeStepOf` · `fttick`)는 시험으로 같은 값을 확인하는 그대로.
+- 충돌 규칙은 칸 단위: 같은 칸 안에서만 색이 겹치지 않게 (칸이 다르면 축 제목으로 구분되어 같은 색이어도 혼동 없음 — 피치가 고도와 다른 칸에 있으면 파랑 그대로).
+- 다음 후보: 안 6 이착륙 탭 요약 카드 = 판정 항목 → 안 5 · 7 → 안 9 → 안 8.

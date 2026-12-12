@@ -261,11 +261,11 @@ function renderSideProfile(e, i0, i1) {
   const AT = e.type === 'to' ? atoSeg(e) : null, pIdx = AT ? idx.filter(i => i >= AT.a && i <= AT.b) : idx;      // v0.63: 이륙 평면 경로 = 자동이륙 방식 구간만
   if (!F.noPlan) data.push(...groupTraces(pIdx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: 3, xaxis: 'x', yaxis: 'y' }));
   if (V.radalt) data.push({ type: 'scatter', mode: 'lines', name: 'RALT (레이더 고도)', x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[0], width: 2 } });
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('radalt'), width: 2 } });
   if (AG) data.push({ type: 'scatter', mode: 'lines', name: `AGL (WGS84 − 활주로 중앙 ${f(AG.el.v, 1)} m)`, x: idx.map(xOf), y: idx.map(AG.f), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[7], width: 1.8, dash: 'dash' } });
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('agl'), width: 1.8, dash: 'dash' } });
   else if (hk) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면 (WGS84 고도 없음)`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: seriesPal()[7], width: 1.6, dash: 'dash' } });
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor(hk) || sigColor('agl'), width: 1.6, dash: 'dash' } });
   const xs = idx.map(xOf).filter(isFinite); if (!xs.length) { note(div, '위치 값이 없습니다.'); return; }
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
   if (!(x1 - x0 >= 1)) { note(div, '진행 거리를 구하지 못해 그리지 않습니다 (GS 값이 없거나 그 구간에서 움직임이 없음). 높이는 시간 그래프에서 보세요.'); return; }   // v0.75.2: 거리 축 −1~1 세로선만 그려지던 것
@@ -333,8 +333,9 @@ function renderEvtWind(e, i0, i1) {
   const X = WD.T.map(tx), data = [];
   const WU = EVT_WU;              // v0.50: 이착륙 바람은 늘 m/s (사용자 요청)
   const add = (Y, name, ax, color, dash, w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
-  if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', seriesPal()[0]); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', seriesPal()[0]); }
-  if (WD.est) { add(WD.est[0], '정풍 (기체 계산)', 'y', seriesPal()[7]); add(WD.est[1], '측풍 (기체 계산)', 'y2', seriesPal()[7]); }
+  // 0.77.2: 정풍 · 측풍 = 고정 색 (MATLAB 과 같음), 측정 열과 기체 계산이 둘 다 있으면 기체 계산은 끊은 선
+  if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', sigColor('head')); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', sigColor('cross')); }
+  if (WD.est) { const d = WD.meas ? 'dash' : undefined; add(WD.est[0], '정풍 (기체 계산)', 'y', sigColor('head'), d); add(WD.est[1], '측풍 (기체 계산)', 'y2', sigColor('cross'), d); }
   if (WD.tg) add(WD.tg, '정풍 (TAS − GS, 활주)', 'y', seriesPal()[1], 'dot');
   { const ak = evtAirKey(), V = S.grid.v, rawAdd = (Y, name, color, dash, unit) => { if (!Y.some(isFinite)) return;
       for (const ax of ['y', 'y2']) data.push({ type: 'scatter', mode: 'lines', name, legendgroup: name, showlegend: ax === 'y', x: X, y: Y, yaxis: ax, connectgaps: false,

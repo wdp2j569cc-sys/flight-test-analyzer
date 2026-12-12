@@ -2,7 +2,7 @@
 /* 회귀 사례 77 (0.77.1): 그래프 범례가 자료를 가리지 않음 · 빈 그래프 대신 안내 · 지점 이름표 겹침 없음. 실행기: tests/run.js
  * MATLAB 자체 시험의 ftlegend('clash') 와 같은 생각 — 범례 상자 안에 든 자료 점(선은 점 사이까지) · 글 수 = 0 */
 module.exports = {
-  id: '77', title: '77 범례 자리: 모든 탭 범례가 자료를 가리지 않음 · 꽉 찬 그래프는 밖으로 · 빈 순항 그래프 안내 · 지점 이름표 겹침 없음',
+  id: '77', title: '77 범례 자리 · 신호 고정 색: 모든 탭 범례가 자료를 가리지 않음 · 꽉 찬 그래프는 밖으로 · 빈 순항 그래프 안내 · 지점 이름표 겹침 없음',
   async run(T) {
     const { URL, is, browser } = T;
     const pg = await browser.newPage({ viewport: { width: 1500, height: 1400 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss());
@@ -28,6 +28,19 @@ module.exports = {
         }
         for (const id of ['tsPlot', 'evtTs', 'evtWind']) { const d = $('#' + id); if (d && d.offsetParent && tab !== 'info') { const [nb, nv] = evOverlap(d); if (nb) o.overlap.push(`${id}:${nb}/${nv}`); } }
       }
+      // 0.77.2 신호 고정 색: 개요 고도 · 속도 그래프와 시간 그래프 · 이착륙 시간 그래프에서 같은 신호 = 같은 색 (= cfg.js SIG_COLOR)
+      const colOf = (id, nm) => { const d = $('#' + id); const t = d && (d.data || []).find(x => x.name === nm); return t && t.line ? t.line.color : null; };
+      showTab('ov'); await wait(800); o.ovc = ['alt_msl', 'radalt', 'eas', 'gs'].map(k => colOf('ovAlt', S.sig[k].label));
+      showTab('ts'); await wait(800); o.tsc = ['alt_msl', 'radalt', 'eas', 'gs'].map(k => colOf('tsPlot', S.sig[k].label));
+      showTab('evt'); await wait(1200); o.evc = ['gs', 'pitch'].map(k => colOf('evtTs', S.sig[k].label)); o.wind = colOf('evtWind', '정풍 (기체 계산)');
+      o.want = ['alt_msl', 'radalt', 'eas', 'gs', 'pitch', 'head'].map(sigColor);
+      // 같은 색 신호 둘 (해발 고도 · 피치 = 파랑) 을 한 칸에 → 뒤 것은 다른 색
+      const tmp = document.createElement('div'); tmp.style.cssText = 'width:600px;height:300px'; $('#tab-evt').appendChild(tmp);
+      stackPlot(tmp, [Object.assign(sigSeries('alt_msl', 'raw', null), { panel: 1, axis: 'L1' }), Object.assign(sigSeries('pitch', 'raw', null), { panel: 1, axis: 'R1' })], { height: 300 }); await wait(500);
+      o.clash2 = [tmp.data[0].line.color === sigColor('alt_msl'), tmp.data.find(t => t.name === S.sig.pitch.label).line.color !== sigColor('alt_msl')];
+      stackPlot(tmp, [Object.assign(sigSeries('alt_msl', 'raw', null), { panel: 1, axis: 'L1' }), Object.assign(sigSeries('pitch', 'raw', null), { panel: 2, axis: 'L1' })], { height: 300 }); await wait(500);
+      o.clash2.push(tmp.data.find(t => t.name === S.sig.pitch.label).line.color === sigColor('pitch'));
+      Plotly.purge(tmp); tmp.remove();
       // 비행 성능: 연료 열 없음 → 순항 그래프 대신 안내 · 상승 그래프 표준일 = 테이프라인 한 벌
       o.perf = [!$('#perfCruPlot').data, /연료량/.test($('#perfCruPlot').textContent), ($('#perfClbPlot').data || []).filter(t => /고도 칸/.test(t.name)).length, ($('#perfClbPlot').data || []).some(t => t.name === '테이프라인')];
       // 일부러 만든 그래프: 오른쪽 위가 차 있음 → 다른 빈 자리 / 모든 자리가 차 있음 → 오른쪽 밖
@@ -47,6 +60,9 @@ module.exports = {
     is('비행 성능: 연료 없음 → 순항 그래프 대신 안내 · 상승 그래프 표준일 = 테이프라인 한 벌', r.perf, [true, true, 1, false]);
     is('오른쪽 위가 찬 그래프: 범례가 빈 자리로 옮겨 가림 0 (그래프 안 그대로)', r.moved, [0, true, true]);
     is('모든 자리가 찬 그래프: 범례 오른쪽 밖 (그림 내보내기는 아래로 _auto)', r.out, [0, true, true]);
+    is('0.77.2 고정 색: 개요 고도 · 속도 = 시간 그래프 = 표 (해발 파랑 · RALT 초록 · EAS 주황 · GS 빨강)', [r.ovc, r.tsc], [r.want.slice(0, 4), r.want.slice(0, 4)]);
+    is('0.77.2 고정 색: 이착륙 시간 그래프 GS · 피치, 바람 그래프 정풍 (MATLAB fta_style.json 과 같은 표)', [r.evc, r.wind], [[r.want[3], r.want[4]], r.want[5]]);
+    is('0.77.2 같은 색 신호 둘 (해발 고도 · 피치): 한 칸이면 앞 것 고정 색 · 뒤 것 다른 색, 다른 칸이면 둘 다 고정 색', r.clash2, [true, true, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   },

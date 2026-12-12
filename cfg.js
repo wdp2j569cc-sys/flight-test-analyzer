@@ -4,6 +4,15 @@
  *   view 1 = 결과에 영향 없는 표시용 (분석 기록 비교에서 뺌) · live 1 = 바꾸면 다시 분석 없이 바로 반영 · vd 1 = 바꾸면 판정 요약 다시 그림
  * 예전에 따로 있던 DEF_CFG · CFG_ENUM · CMP_SKIP · CFG_LABEL(valid.js) · cleanCfg 범위 줄 · modea.js 정규식 두 개를 모두 이 표에서 만든다.
  * 새 설정은 여기 한 줄만 넣으면 됨 (화면 칸은 index.html 에 data-cfg="키"). 화면(DOM)을 안 건드림. */
+// 흰 바탕·검은 바탕 모두에서 잘 보이는 색만 (v0.27: 연한 하늘색·노랑 → 청록·황토로), 이웃한 색은 색상이 멀게
+// v0.47 그래프 선 색 (dataviz 색 검사 통과: 밝기 · 채도 · 이웃 색약 구분 ΔE ≥ 9 · 정상 시각 ΔE ≥ 15 · 바탕 대비 3:1)
+// 파랑 → 초록 → 보라 → 빨강 → 청록 → 갈색 → 분홍 → 주황. 다크는 같은 색상각을 다크 바탕(#262628)에 맞춘 밝기로 — 같은 신호는 같은 색 계열
+const SERIES_COLORS = { light: ['#0a64d6', '#1e8e3e', '#8944ab', '#d70015', '#00879e', '#9a6b1c', '#c2367a', '#e06f00'],
+  dark: ['#3f93f7', '#3db355', '#af64e0', '#ed413b', '#25aabe', '#bc863e', '#e24d87', '#e57c20'] };
+/* 신호별 고정 색 (0.77.2): 같은 신호 = 어느 그래프 · HTML · MATLAB 에서나 같은 색. 값 = SERIES_COLORS 의 자리 (라이트 · 다크 각자 검사한 색).
+ * 자주 같이 그리는 고도 · 속도 여덟 신호는 서로 다른 색. 한 그래프에 같은 색 신호가 둘이면 뒤 것은 남은 색 (plot.js stackPlot).
+ * MATLAB 은 scripts/matlab-defaults.js 가 만든 matlab/fta_style.json 을 읽음 (private/ftstyle.m) — 여기만 고치고 다시 만들 것 */
+const SIG_COLOR = { alt_msl: 0, radalt: 1, alt_wgs: 2, gs: 3, tas: 4, cas: 5, agl: 6, eas: 7, pitch: 0, roll: 3, hdg: 2, q: 7, head: 0, cross: 3 };
 const WIND_HMIN = 1.524;     // 5 ft (AC 25-7D 3.1.5.2: 이보다 낮은 높이는 1/7 제곱 보정에 쓰지 않음)
 const CFG_SPEC = {
   enc: { d: 'utf-8', e: ['utf-8', 'euc-kr', 'utf-16le', 'utf-16be', 'windows-1252', 'shift_jis'], view: 1 },

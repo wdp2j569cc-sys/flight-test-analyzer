@@ -211,7 +211,7 @@ function renderModes() {
   // 타임라인 (시간 = 가로축): 위 고도, 아래 비행구간·조종방식 막대
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: seriesPal()[0], width: 2 }, xaxis: 'x', yaxis: 'y2' }); }
+  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: sigColor(alt), width: 2 }, xaxis: 'x', yaxis: 'y2' }); }
   for (const v of M.values) {
     const x = [], y = [];
     for (const sg of M.segs) if (sg.val === v) { x.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); y.push(modeName(v), modeName(v), null); }

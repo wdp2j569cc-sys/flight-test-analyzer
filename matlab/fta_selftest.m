@@ -270,6 +270,9 @@ check('v0.77 구간 위치도: 지점 이륙 3 · 착륙 3, 바퀴 점 3 · 3', 
 nlc = arrayfun(@(f) ftlegend('clash', f), figs);
 if any(nlc), fprintf('    (범례가 가리는 그림: %s)\n', mat2str(find(nlc))); end
 check('v0.77 범례: 그래프 12장 모두 범례가 선 · 점 · 이름표를 가리지 않음', sum(nlc), 0, 0);
+STq = ftstyle(); ngs = 0; nbad = 0;
+for f = figs(:)', for h = findobj(f, 'type', 'line')', dn = get(h, 'DisplayName'); if ischar(dn) && strcmp(dn, 'GS'), ngs = ngs + 1; nbad = nbad + any(abs(get(h, 'Color') - STq.sig.gs) > 1e-6); end, end, end
+check('0.77.2 신호 고정 색 = HTML (fta_style.json): GS #d70015 · EAS #e06f00 · RALT #1e8e3e · 정풍 #0a64d6, 그림 속 GS 선 모두 같은 색', [round(255 * [STq.sig.gs STq.sig.eas STq.sig.radalt STq.sig.head]), ngs > 0, nbad], [215 0 21 224 111 0 30 142 62 10 100 214 1 0], 0);
 close(figs);
 It = I{3}; Il = I{8};
 R1 = It.rotation;

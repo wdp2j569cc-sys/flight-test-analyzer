@@ -1,20 +1,16 @@
 function S = ftstyle()
-%FTSTYLE  그래프 공통 모양 (v0.76): 글자 크기 · 선 굵기 · 신호별 고정 색 · 지점 색.
+%FTSTYLE  그래프 공통 모양 (v0.76, 신호 색 0.77.2): 글자 크기 · 선 굵기 · 신호별 고정 색 · 지점 색.
 %   같은 신호는 어느 그림에서나 같은 색 (HTML 시간 그래프 색과 같은 계열) — 그림끼리 비교할 때 알아보기 쉽게.
 S.font = 10; S.title = 11; S.legend = 9; S.mark = 9; S.lw = 1.6;
-S.sig = struct( ...
-  'gs',      [0.039 0.392 0.839], ...   % 대지속도: 파랑
-  'eas',     [0.851 0.373 0.008], ...   % 대기속도 EAS: 주황
-  'cas',     [0.651 0.337 0.157], ...   % CAS: 갈색
-  'tas',     [0.000 0.529 0.620], ...   % TAS: 청록
-  'alt_msl', [0.039 0.392 0.839], ...   % 해발/기압 고도: 파랑
-  'alt_wgs', [0.537 0.267 0.671], ...   % WGS-84 고도: 보라
-  'radalt',  [0.118 0.557 0.243], ...   % 레이더 고도: 초록
-  'agl',     [0.851 0.373 0.008], ...   % AGL: 주황 (점선)
-  'pitch',   [0.039 0.392 0.839], ...   % 피치각: 파랑
-  'q',       [0.851 0.373 0.008], ...   % 피치 속도: 주황
-  'head',    [0.039 0.392 0.839], ...   % 정풍: 파랑
-  'cross',   [0.843 0.000 0.082]);      % 측풍: 빨강
+% 신호별 고정 색 (0.77.2): HTML 과 한 벌 — matlab/fta_style.json (scripts/matlab-defaults.js 가 cfg.js SIG_COLOR 로 만듦)
+%   GS 빨강 · EAS 주황 · CAS 갈색 · TAS 청록 · 해발 고도 파랑 · WGS-84 보라 · RALT 초록 · AGL 분홍 · 피치 파랑 · 정풍 파랑 · 측풍 빨강
+persistent SIG
+if isempty(SIG)
+  T = jsondecode(fta_readtext(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'fta_style.json')));
+  SIG = struct(); fn = fieldnames(T.sig);
+  for q = 1:numel(fn), h = T.sig.(fn{q}); SIG.(fn{q}) = [hex2dec(h(2:3)) hex2dec(h(4:5)) hex2dec(h(6:7))] / 255; end
+end
+S.sig = SIG;
 % 이착륙 지점 (pts 와 같은 순서 · 글자도 이 색이라 흰 바탕에서 읽히게 진하게)
 S.pt = struct('rollStart', [0.09 0.50 0.22], 'liftoff', [0.80 0.36 0.00], 'complete', [0.62 0.45 0.00], ...
   'gate', [0.50 0.20 0.80], 'touchdown', [0.80 0.10 0.10], 'rollEnd', [0.30 0.30 0.30]);

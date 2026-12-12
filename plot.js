@@ -97,12 +97,10 @@ function eventMarks(only) {
 function note(div, t) { Plotly.purge(div); div._spBound = div._lbBound = false; div.innerHTML = t ? `<p class="muted">${esc(t)}</p>` : ''; div.dataset.note = '1'; }
 function clearNote(div) { if (div.dataset.note) { div.innerHTML = ''; delete div.dataset.note; } }
 /* ===== 시간 그래프: 시간 = 가로축(아래, 위 보조 눈금 선택), 칸마다 왼쪽·오른쪽 세로축 여러 개 ===== */
-// 흰 바탕·검은 바탕 모두에서 잘 보이는 색만 (v0.27: 연한 하늘색·노랑 → 청록·황토로), 이웃한 색은 색상이 멀게
-// v0.47 그래프 선 색 (dataviz 색 검사 통과: 밝기 · 채도 · 이웃 색약 구분 ΔE ≥ 9 · 정상 시각 ΔE ≥ 15 · 바탕 대비 3:1)
-// 파랑 → 초록 → 보라 → 빨강 → 청록 → 갈색 → 분홍 → 주황. 다크는 같은 색상각을 다크 바탕(#262628)에 맞춘 밝기로 — 같은 신호는 같은 색 계열
-const SERIES_COLORS = { light: ['#0a64d6', '#1e8e3e', '#8944ab', '#d70015', '#00879e', '#9a6b1c', '#c2367a', '#e06f00'],
-  dark: ['#3f93f7', '#3db355', '#af64e0', '#ed413b', '#25aabe', '#bc863e', '#e24d87', '#e57c20'] };
+/* 그래프 선 색 SERIES_COLORS · 신호별 고정 색 SIG_COLOR 는 cfg.js (0.77.2 — MATLAB 색 표도 거기서 만듦) */
 const seriesPal = () => SERIES_COLORS[isDark() ? 'dark' : 'light'];
+/* 신호 고정 색 (0.77.2): 표에 있으면 그 색, 없으면 null (그래프마다 남은 색) */
+function sigColor(key) { const k = SIG_COLOR[key]; return k == null ? null : seriesPal()[k]; }
 const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4,
   wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6, sysmode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 };
@@ -561,6 +559,10 @@ function stackPlot(div, series, opt = {}) {
   const layout = { height, margin: { l: 66, r: nR ? 66 : 18, t: mt + (opt.legend ? 22 : 0), b: mb }, showlegend: !!opt.legend, legend: { orientation: 'h', x: 0, xanchor: 'left', y: 1, yanchor: 'bottom', _keep: 1 },
     shapes, annotations: ann, hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'x unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
   let yi = 0, ci = 0;
+  // 0.77.2: 표에 있는 신호는 고정 색 먼저 — 같은 칸에 같은 색이 이미 있으면 뒤 신호는 남은 색. 나머지는 그 칸에서 쓰이지 않은 색부터
+  const usedP = new Map(), usedOf = x => { const k = x.panel || 1; if (!usedP.has(k)) usedP.set(k, new Set()); return usedP.get(k); };
+  for (const x of series) if (x.color) usedOf(x).add(x.color);
+  for (const x of series) { const c = x.color ? null : sigColor(x.key), u = usedOf(x); if (c && !u.has(c)) { x.color = c; u.add(c); } }
   const firstY = [], pNice = [];
   panels.forEach((ps, pi) => {
     const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
@@ -570,7 +572,7 @@ function stackPlot(div, series, opt = {}) {
       const id = yi === 1 ? 'y' : 'y' + yi;
       const sers = ps.filter(x => (x.axis || 'L1') === a);
       // 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색·같은 모양이 겹치지 않게
-      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), c = ci++; x.color = P[c % P.length]; lap = Math.floor(c / P.length); } x.dash = DASHES[(j + lap) % DASHES.length]; });
+      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(j + lap) % DASHES.length]; });
       const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';

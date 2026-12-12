@@ -148,6 +148,10 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
   is('matlab/fta_defaults.json = cfg.js DEF_CFG (다른 키 없음)', diff, []);
   const MR = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_runways.json'), 'utf8')).runways;
   is('matlab/fta_runways.json = core.js RWY_PRESET (논산 · 포천, 다르면 node scripts/matlab-defaults.js)', JSON.stringify(MR), JSON.stringify(X.RWY_PRESET));
+  const MS = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_style.json'), 'utf8')).sig, SC = X.SIG_COLOR, SP = X.SERIES_COLORS.light;
+  is('0.77.2 matlab/fta_style.json = cfg.js 신호 고정 색 (다르면 node scripts/matlab-defaults.js)', JSON.stringify(MS), JSON.stringify(Object.fromEntries(Object.keys(SC).sort().map(k => [k, SP[SC[k]]]))));
+  const co = ['alt_msl', 'radalt', 'alt_wgs', 'gs', 'tas', 'cas', 'agl', 'eas'].map(k => SC[k]);
+  is('0.77.2 같이 그리는 고도 · 속도 8신호는 서로 다른 색 · 정풍 ≠ 측풍', [new Set(co).size, SC.head !== SC.cross], [8, true]);
   // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
   const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['verdict.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);

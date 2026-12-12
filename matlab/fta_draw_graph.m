@@ -160,9 +160,9 @@ title(a, sprintf('%s: 평면 경로 (0 = %s, 진행 방위 %s)', evTitle(D, type
 % 높이: RALT · AGL 만
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 L = {}; H = []; hn = {};
-if ~isempty(ra), H(end + 1) = plot(a, x, ra(idx), 'LineWidth', 2, 'Color', [0.1 0.45 0.91]); L{end + 1} = 'RALT (레이더 고도)'; hn{end + 1} = 'RALT'; end
+if ~isempty(ra), H(end + 1) = plot(a, x, ra(idx), 'LineWidth', 2, 'Color', sigc('radalt')); L{end + 1} = 'RALT (레이더 고도)'; hn{end + 1} = 'RALT'; end
 if ~isempty(A.h)
-  H(end + 1) = plot(a, x, A.h(idx), '--', 'LineWidth', 1.8, 'Color', [0.85 0.37 0.01]); L{end + 1} = sprintf('AGL (WGS84 − 활주로 중앙 %.1f m)', A.elev);
+  H(end + 1) = plot(a, x, A.h(idx), '--', 'LineWidth', 1.8, 'Color', sigc('agl')); L{end + 1} = sprintf('AGL (WGS84 − 활주로 중앙 %.1f m)', A.elev);
   hn{end + 1} = sprintf('AGL: 활주로 중앙 %.1f m %s', A.elev, iff(strcmp(A.src, '활주로 설정'), '입력', '추정'));
 elseif ~isempty(hk)
   H(end + 1) = plot(a, x, hx(idx), '--', 'LineWidth', 1.6, 'Color', [0.85 0.37 0.01]); L{end + 1} = sprintf('%s − 지면 (WGS84 고도 없음)', sigName(G, hk)); hn{end + 1} = L{end};
