@@ -267,6 +267,9 @@ if nx(2) > 0, fprintf('    (다른 축: 그림 %s)\n', strjoin(unique(badq), ' '
 check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금 — 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6), 다른 것 0', nx, [24 0], 0);
 check('v0.77 이착륙 시간 그래프: 칸 6 (속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리), 바퀴 떨어짐 3 · 접지 3', [numel(I{6}.panels), numel(I{11}.panels), numel(I{6}.wheels), numel(I{11}.wheels)], [6 6 3 3], 0);
 check('v0.77 구간 위치도: 지점 이륙 3 · 착륙 3, 바퀴 점 3 · 3', [I{7}.points, I{12}.points, I{7}.wheelPts, I{12}.wheelPts], [3 3 3 3], 0);
+nlc = arrayfun(@(f) ftlegend('clash', f), figs);
+if any(nlc), fprintf('    (범례가 가리는 그림: %s)\n', mat2str(find(nlc))); end
+check('v0.77 범례: 그래프 12장 모두 범례가 선 · 점 · 이름표를 가리지 않음', sum(nlc), 0, 0);
 close(figs);
 It = I{3}; Il = I{8};
 R1 = It.rotation;
@@ -434,6 +437,7 @@ Dz = Dq; Dz.grid.v = rmfield(Dz.grid.v, 'alt_msl');
 check('v0.75 비행 성능: 고도 열 없음 → []', isempty(fta_perf(Dz)), 1, 0);
 fp = fta_plot_perf(Pp, 'Png', fullfile(tmp, 'perf.png'), 'Quiet', true);
 check('v0.75 비행 성능 그래프: 4칸 (순항 · 상승 · 회전수 · 토크) · 그림 파일', [numel(findobj(fp, 'type', 'axes', '-not', 'tag', 'legend')), exist(fullfile(tmp, 'perf.png'), 'file') > 0], [4 1], 0);
+check('v0.77 범례: 비행 성능 그림 자료를 가리지 않음', ftlegend('clash', fp), 0, 0);
 txtP = evalc('fta_plot_perf(Pp, ''Visible'', ''off'', ''Png'', '''');');
 check('v0.75 비행 성능 표 출력: 순항 · 상승 칸 · 상승한도 (중량 환산) · 엔진', [~isempty(strfind(txtP, '순항 2 구간')), ~isempty(strfind(txtP, '상승 칸 14')), ~isempty(strfind(txtP, '실용 상승한도 2255 m')), ~isempty(strfind(txtP, '(중량 환산)')), ~isempty(strfind(txtP, '엔진 추세 4 칸'))], [1 1 1 1 1], 0);
 

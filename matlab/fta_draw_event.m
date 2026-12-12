@@ -44,7 +44,7 @@ if ~isempty(A.h), hh(end + 1) = plot(ax(2), x, A.h(w), '--', 'LineWidth', ST.lw,
 ylabel(ax(2), '높이 [m]');
 ftxaxis(ax(2), X);
 marks(ax(2), P, t0);
-if ~isempty(hl), legend(ax(2), hh, hl, 'Location', 'northwest', 'FontSize', ST.legend); end
+if ~isempty(hl), ftlegend(ax(2), hh, hl); end      % v0.78: 선 · 지점 이름표를 가리지 않는 자리
 
 if numel(ax) >= 3
   a = ax(3); hold(a, 'on'); grid(a, 'on');

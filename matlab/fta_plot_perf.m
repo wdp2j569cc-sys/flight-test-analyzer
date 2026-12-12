@@ -18,7 +18,7 @@ set(fig, 'DefaultAxesFontSize', 10, 'DefaultLineLineWidth', 1.6);      % v0.76: 
 
 ax = subplot(2, 2, 1); hold(ax, 'on'); grid(ax, 'on');
 cr = P.cruise;
-if ~isempty(cr), plot(ax, [cr.tas], [cr.srAir], 'o', 'Color', C1, 'MarkerFaceColor', C1, 'MarkerSize', 8, 'DisplayName', '순항 구간'); legend(ax, 'Location', bestLoc()); end
+if ~isempty(cr), plot(ax, [cr.tas], [cr.srAir], 'o', 'Color', C1, 'MarkerFaceColor', C1, 'MarkerSize', 8, 'DisplayName', '순항 구간'); end
 xlabel(ax, 'TAS [km/h]'); ylabel(ax, '비항속거리 [km/kg]'); title(ax, sprintf('순항 %d 구간', numel(cr)));
 
 ax = subplot(2, 2, 2); hold(ax, 'on'); grid(ax, 'on');
@@ -35,7 +35,6 @@ if ~isempty(B)
       text(ax, 0.508, F.service, sprintf('  %.0f m', F.service));
     end
   end
-  legend(ax, 'Location', bestLoc());
 end
 xlabel(ax, '상승률 [m/s]'); ylabel(ax, '기압고도 [m]'); title(ax, '상승 성능');
 
@@ -46,11 +45,11 @@ for s = 1:2
   if ~isempty(E)
     plot(ax, [E.thr], [E.([f{s} 'C'])], '-o', 'Color', C1, 'LineWidth', 2, 'MarkerFaceColor', C1, 'DisplayName', ['보정 ' labs{s}]);
     plot(ax, [E.thr], [E.(f{s})], 'o', 'Color', C2, 'MarkerSize', 8, 'DisplayName', labs{s});
-    legend(ax, 'Location', bestLoc());
   end
   xlabel(ax, '스로틀'); ylabel(ax, labs{s}); title(ax, ['엔진 추세: ' labs{s}]);
 end
 for a = findobj(fig, 'type', 'axes', '-not', 'tag', 'legend')', P0 = get(a, 'Position'); set(a, 'Position', P0 .* [1 0.96 1 0.96]); end
+for a = findobj(fig, 'type', 'axes', '-not', 'tag', 'legend')', lgAll(a); end      % 범례는 축 자리를 정한 뒤 (v0.78)
 if isstruct(p.D), ftstamp(fig, p.D, '비행 성능 (순항 · 상승 · 엔진)'); end
 fttips(fig);
 if ~isempty(p.Png), print(fig, p.Png, '-dpng', '-r150'); end
@@ -87,6 +86,8 @@ fprintf('\n 엔진 추세 %d 칸\n %8s %7s %8s %10s %10s %10s %10s\n', numel(P.e
 for e = P.engine, fprintf(' %8.1f %7.0f %8.0f %10.0f %10.0f %10.1f %10.1f\n', e.thr, e.sec, e.hp, e.rpm, e.rpmC, e.trq, e.trqC); end
 fprintf('\n');
 end
-function s = bestLoc()     % Octave 는 'best' 가 없음
-if exist('OCTAVE_VERSION', 'builtin') > 0, s = 'northeast'; else, s = 'best'; end
+
+function lgAll(ax)      % v0.78: 이름(DisplayName) 있는 선 모두 · 자료를 가리지 않는 자리 (ftlegend)
+H = findobj(ax, 'Type', 'line'); N = get(H, 'DisplayName'); if ~iscell(N), N = {N}; end
+k = ~cellfun(@isempty, N); H = flipud(H(k)); N = flipud(N(k)); ftlegend(ax, H, N);
 end

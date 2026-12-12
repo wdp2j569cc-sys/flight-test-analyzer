@@ -74,18 +74,19 @@ U = [S.rollU]; U(~isfinite(U)) = 0;
 h = []; nm = {};
 if any(to), h(end + 1) = errorbar(x(to), [S(to).rollGS], U(to), 'o-'); nm{end + 1} = '이륙 지상활주'; end
 if any(ld), h(end + 1) = errorbar(x(ld), [S(ld).rollGS], U(ld), 's-'); nm{end + 1} = '착륙 지상활주'; end
-ylabel('거리 [m] (± U95)'); title('지상활주 거리'); legend(h, nm, 'Location', 'best');
-set(gca, 'XTick', xt, 'XTickLabel', lab); xlim([0.5, numel(uf) + 0.5]);
+ylabel('거리 [m] (± U95)'); title('지상활주 거리');
+set(gca, 'XTick', xt, 'XTickLabel', lab); xlim([0.5, numel(uf) + 0.5]); ftlegend(gca, h, nm);
 subplot(2, 1, 2); hold on; grid on;
 if any(ld)
   sU = [S(ld).sinkU]; sU(~isfinite(sU)) = 0;
   h = errorbar(x(ld), [S(ld).sink], sU, 's-');
   sc = [S(ld).sinkCau]; h(2) = plot(x(ld), sc, '_', 'Color', [0.85 0.5 0], 'MarkerSize', 18, 'LineWidth', 2);   % 기록마다 설정의 주의 기준
   sl = [S(ld).sinkLim]; h(3) = plot(x(ld), sl, 'r_', 'MarkerSize', 18, 'LineWidth', 2);   % 기록마다 기준 세트의 부적합 기준 (Part 2 2.13 · FAA 3.05)
-  legend(h, {'접지 강하율', sprintf('주의 기준 (%s m/s)', strjoin(arrayfun(@(v) sprintf('%.2f', v), unique(sc), 'UniformOutput', false), ' · ')), sprintf('부적합 기준 (%s m/s)', strjoin(arrayfun(@(v) sprintf('%.2f', v), unique(sl), 'UniformOutput', false), ' · '))}, 'Location', 'best');
+  LGs = {'접지 강하율', sprintf('주의 기준 (%s m/s)', strjoin(arrayfun(@(v) sprintf('%.2f', v), unique(sc), 'UniformOutput', false), ' · ')), sprintf('부적합 기준 (%s m/s)', strjoin(arrayfun(@(v) sprintf('%.2f', v), unique(sl), 'UniformOutput', false), ' · '))};
 end
 ylabel('강하율 [m/s] (± U95)'); title('접지 강하율');
 set(gca, 'XTick', xt, 'XTickLabel', lab); xlim([0.5, numel(uf) + 0.5]);
+if any(ld), ftlegend(gca, h, LGs); end      % v0.78: 자료를 가리지 않는 자리
 if ~isempty(png), print(fig, png, '-dpng', '-r150'); fprintf('그림: %s\n', png); end
 end
 

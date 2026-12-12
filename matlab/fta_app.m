@@ -350,7 +350,7 @@ to = strcmp({S.type}, 'to'); ld = ~to; Uu = [S.rollU]; Uu(~isfinite(Uu)) = 0;
 h = []; nm = {};
 if any(to), h(end + 1) = errorbar(U.bax(1), x(to), [S(to).rollGS], Uu(to), 'o-'); nm{end + 1} = '이륙 지상활주'; end
 if any(ld), h(end + 1) = errorbar(U.bax(1), x(ld), [S(ld).rollGS], Uu(ld), 's-'); nm{end + 1} = '착륙 지상활주'; end
-legend(U.bax(1), h, nm, 'Location', 'best'); ylabel(U.bax(1), '거리 [m] (± U95)'); title(U.bax(1), '지상활주 거리');
+ylabel(U.bax(1), '거리 [m] (± U95)'); title(U.bax(1), '지상활주 거리');
 if any(ld)
   sU = [S(ld).sinkU]; sU(~isfinite(sU)) = 0;
   errorbar(U.bax(2), x(ld), [S(ld).sink], sU, 's-');
@@ -360,6 +360,7 @@ if any(ld)
 end
 ylabel(U.bax(2), '강하율 [m/s] (± U95)'); title(U.bax(2), '접지 강하율 (주황 막대 = 기록의 주의 기준 · 빨간 막대 = 부적합 기준: Part 2 2.13 · FAA 3.05)');
 for a = U.bax, set(a, 'XTick', 1:numel(uf), 'XTickLabel', lab); xlim(a, [0.5, numel(uf) + 0.5]); end
+ftlegend(U.bax(1), h, nm);      % v0.78: 자료를 가리지 않는 자리
 end
 
 function onSaveCompare(fig, file)

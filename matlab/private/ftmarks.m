@@ -12,8 +12,9 @@ for j = 1:numel(xs)
   r = find(xv - last > 0.11 * span, 1); if isempty(r), r = numel(last); end      % 비어 있는 줄 (가까우면 아래 줄로)
   last(r) = xv;
   if isempty(labs{q}), continue; end          % 이름 없이 선만 (여러 칸 그림의 아래 칸)
+  ha = 'left'; if xv > xl(1) + 0.86 * span, ha = 'right'; end      % 오른쪽 끝 가까이는 왼쪽으로 펼쳐 잘리지 않게 (v0.78)
   text(xv, yl(2) - (r - 1) * 0.085 * diff(yl), [' ' labs{q} ' '], 'Parent', a, 'FontSize', S.mark, 'Color', cols(q, :), ...
-    'VerticalAlignment', 'top', 'BackgroundColor', 'w', 'EdgeColor', cols(q, :), 'Margin', 1, 'Clipping', 'on', 'Tag', 'ftmark');
+    'VerticalAlignment', 'top', 'HorizontalAlignment', ha, 'BackgroundColor', 'w', 'EdgeColor', cols(q, :), 'Margin', 1, 'Clipping', 'on', 'Tag', 'ftmark');
 end
 ylim(a, yl);
 end

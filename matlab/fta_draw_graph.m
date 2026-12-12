@@ -101,7 +101,7 @@ for kk = {'alt_msl', 'alt_wgs', 'radalt'}
   if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', sigName(G, kk{1}), u); end %#ok<AGROW>
 end
 evLines(a, D, G);
-if ~isempty(h), legend(a, h, nm, 'Location', bestLoc(), 'FontSize', 9); end
+if ~isempty(h), ftlegend(a, h, nm); end
 ylabel(a, '고도 [m]'); title(a, '고도 – 시간');
 % 속도
 a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
@@ -109,7 +109,7 @@ for kk = {'eas', 'cas', 'tas', 'gs'}
   if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', sigName(G, kk{1})); nm{end + 1} = sigName(G, kk{1}); end %#ok<AGROW>
 end
 evLines(a, D, G);
-if ~isempty(h), legend(a, h, nm, 'Location', bestLoc(), 'FontSize', 9); end
+if ~isempty(h), ftlegend(a, h, nm); end
 ylabel(a, '속도 [km/h]'); xlabel(a, sprintf('경과 시간 [분] (0 = %s)', clockOf(G.t(1), D)));
 title(a, '속도 – 시간');
 try, linkaxes(ax(2:3), 'x'); catch, end %#ok<NOCOM>
@@ -184,7 +184,7 @@ yl = ylim(a); ylim(a, [min(0, yl(1)) yl(2)]);
 if isfinite(F.len)                                 % 활주로 양 끝 (EOR)
   for q = 0:1, xe = q * F.len; plot(ax(1), [xe xe], ylim(ax(1)), ':', 'Color', [0.5 0.5 0.5], 'HandleVisibility', 'off'); plot(a, [xe xe], ylim(a), ':', 'Color', [0.5 0.5 0.5], 'HandleVisibility', 'off'); end
 end
-legend(a, H, L, 'Location', bestLoc(), 'FontSize', 9);
+ftlegend(a, H, L);
 xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '높이 [m]');
 title(a, sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName));
 info.frame = F.check; info.len = F.len; info.hdg = F.hdg; info.width = w; info.planY = ylim(ax(1));
@@ -309,6 +309,7 @@ info.rangeMatch = rangeCheck(G, e, type, k, info.range);
 W = fta_acwind(D, type, k);
 idx = (i0:i1)'; t0 = X.t0; x = G.t(idx) - t0;
 ax = mkAxes(parent, 2, 1);
+for a = ax, P0 = get(a, 'Position'); set(a, 'Position', [P0(1) P0(2) P0(3) - 0.2 P0(4)]); end      % v0.78: 오른쪽 여백 = 범례
 K = 1 / 3.6;                                                 % km/h → m/s
 lab = {'정풍 [m/s, 10 m] (+ 앞에서, − = 배풍)', '측풍 [m/s, 10 m] (+ 오른쪽에서)'};
 Y = {W.head, W.cross}; M = [W.headMean, W.crossMean];
@@ -355,7 +356,7 @@ for q = 1:2
   if isempty(H)
     text(0.5, 0.5, '바람을 구할 자료가 없습니다 (풍속·풍향 열, 또는 TAS·GS·기수방위)', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
   else
-    legend(a, H, L, 'Location', bestLoc(), 'FontSize', 9);
+    ap = get(a, 'Position'); ftlegend(a, H, L, 'Out', ap(2) + ap(4));
   end
   info.legend{q} = L;
 end
@@ -381,7 +382,8 @@ patch([xa xb xb xa], [yl(1) yl(1) yl(2) yl(2)], [0.63 0.26 0.96], 'FaceAlpha', 0
 if isfinite(m)
   plot(a, [xa xb], [m m], '-', 'Color', [0.48 0.12 0.64], 'LineWidth', 2, 'HandleVisibility', 'off');
   if strcmp(unit, 'm/s'), tx = sprintf('평균 %.1f m/s', m); else, tx = wTxt(D, m, '평균 '); end
-  text(xb, m, [tx ' '], 'Parent', a, 'Color', [0.48 0.12 0.64], 'FontSize', 9, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom');
+  dy = 0.03 * diff(yl);
+  text(xb, m + dy, [tx ' '], 'Parent', a, 'Color', [0.48 0.12 0.64], 'FontSize', 9, 'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', 'BackgroundColor', [1 1 1], 'Margin', 1);
 end
 ylim(a, yl);
 end
@@ -416,7 +418,7 @@ info.rotation = rot; info.vlof = Sp.vlof; info.v15 = Sp.v15;
 ftxaxis(a, X); tMarks(a, e, 'to', T0, X.xr);
 if isfinite(rot.v), plot(a, rot.t - T0, rot.v, 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(rot.t - T0, rot.v, sprintf('  Vr %.0f%s', rot.v, iff(strcmp(rot.src, 'GS'), ' (GS)', '')), 'Parent', a, 'FontSize', 9); end
 text(G.t(Lf) - T0, spd(G, Lf), vLab(G, 'Vlof', Lf), 'Parent', a, 'FontSize', 9);
-legend(a, H, L, 'Location', 'northwest', 'FontSize', 9); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
+ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
 % (2) 피치
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 if isfield(G.v, 'pitch')
@@ -425,7 +427,7 @@ if isfield(G.v, 'pitch')
   if isfinite(rot.i), plot(a, G.t(rot.i) - T0, G.v.pitch(rot.i), 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); end
   info.pitchLof = G.v.pitch(Lf);
   ftxaxis(a, X); tMarks(a, e, 'to', T0, X.xr);
-  legend(a, [h1 h2], {'피치각 [°]', '피치 속도 [°/s]'}, 'Location', 'northwest', 'FontSize', 9);   % 범례는 마지막에 (Octave 자동 갱신 오류)
+  ftlegend(a, [h1 h2], {'피치각 [°]', '피치 속도 [°/s]'});   % 범례는 마지막에 (Octave 자동 갱신 오류)
 else
   text(0.5, 0.5, '피치각 열이 없습니다', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
 end
@@ -450,7 +452,7 @@ if isfinite(Sp.accMean)
   pf = Sp.accFit; xx = [min(gs(rr(ok))) max(gs(rr(ok)))] * 3.6;
   h2 = plot(a, xx, polyval(pf, xx), 'r-', 'LineWidth', 1.6);
   info.accFit = pf; info.accMean = Sp.accMean;
-  legend(a, [h1 h2], {'활주 중 (GS > 10 km/h)', sprintf('직선 맞춤: a = %.3f %+.5f·V', pf(2), pf(1))}, 'Location', bestLoc(), 'FontSize', 9);
+  ftlegend(a, [h1 h2], {'활주 중 (GS > 10 km/h)', sprintf('직선 맞춤: a = %.3f %+.5f·V', pf(2), pf(1))});
 end
 xlabel(a, '대지속도 [km/h]'); ylabel(a, '가속도 [m/s^2]');
 title(a, sprintf('가속도 – 속도 (평균 %s)', num2strNaN(getf(info, 'accMean'), '%.2f m/s^2')));
@@ -493,13 +495,14 @@ title(a, sprintf('접근 경로 (활공각 %g°, 조준점 %g m)', ga, aim));
 % (2) 강하율
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 sink = -cderiv(nmovmean(h, nrows(G, 0.5)), G.dt);
-plot(a, t, sink(idx), 'LineWidth', 1.6);
+hs1 = plot(a, t, sink(idx), 'LineWidth', 1.6);
 sc = cfgv(c, 'sinkCaution'); sw = fta_sink_limit(c);
-plot(a, [t(1) t(end)], [sc sc], '--', 'Color', [0.95 0.6 0]); plot(a, [t(1) t(end)], [sw sw], '--', 'Color', [0.85 0.19 0.15]);
+hs2 = plot(a, [t(1) t(end)], [sc sc], '--', 'Color', [0.95 0.6 0], 'LineWidth', 1.4); hs3 = plot(a, [t(1) t(end)], [sw sw], '--', 'Color', [0.85 0.19 0.15], 'LineWidth', 1.4);
 plot(a, 0, e.sink, 'o', 'MarkerFaceColor', 'r', 'Color', 'k');
 text(0, e.sink, sprintf('  접지 %.2f m/s', e.sink), 'Parent', a, 'FontSize', 9);
 ftxaxis(a, X); ylim(a, [-1 max(sw * 1.3, e.sink * 1.3)]);
-legend(a, {'강하율 (높이 미분, 0.5 s 평활)', sprintf('주의 %.2f', sc), sprintf('부적합 %.2f', sw)}, 'Location', 'northwest', 'FontSize', 9);
+tMarks(a, e, 'ld', T0, X.xr);
+ftlegend(a, [hs1 hs2 hs3], {'강하율 (높이 미분, 0.5 s 평활)', sprintf('주의 %.2f', sc), sprintf('부적합 %.2f', sw)});
 ylabel(a, '강하율 [m/s]'); title(a, '강하율 – 시간 (플레어)');
 info.sinkTd = e.sink;
 % (3) 속도
@@ -508,7 +511,7 @@ H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc('gs'), 'D
 for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), xx = fta_si(G, kk{1}); H(end + 1) = plot(a, t, xx(idx) * 3.6, 'LineWidth', 1.6, 'Color', sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
 ftxaxis(a, X); tMarks(a, e, 'ld', T0, X.xr);
 text(0, spd(G, Td), vLab(G, 'Vtd', Td), 'Parent', a, 'FontSize', 9);
-legend(a, H, L, 'Location', bestLoc(), 'FontSize', 9); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
+ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
 % (4) 피치 또는 nz
 a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 if isfield(G.v, 'nz')
@@ -555,7 +558,7 @@ plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
 if isempty(H), text(0.5, 0.5, '바람 자료 없음', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center');
 else
   ftxaxis(a, X); acBand(a, W, G, t0, W.crossMean, D, 'km/h', X.xr);
-  legend(a, H, L, 'Location', bestLoc(), 'FontSize', 9);
+  ftlegend(a, H, L);
 end
 ftxaxis(a, X); ylabel(a, '바람 [km/h, 10 m]');
 title(a, sprintf('바람 (AC 25-7D 구간: 정풍 %s · 측풍 %s · 돌풍 %s km/h)', num2strNaN(W.headMean, '%.1f'), num2strNaN(W.crossMean, '%.1f'), num2strNaN(W.gust, '%.1f')));
@@ -718,9 +721,6 @@ k = {'taxi', 'to_roll', 'to_air', 'air', 'appr', 'ld_roll', 'unk'};
 n = {'지상', '이륙 지상활주', '이륙 상승', '비행', '최종 접근', '착륙 지상활주', '미상'};
 c = [0.6 0.63 0.65; 0.91 0.44 0.04; 0.98 0.67 0; 0.26 0.52 0.96; 0.63 0.26 0.96; 0.85 0.19 0.15; 0.75 0.76 0.78];
 end
-function s = bestLoc()     % Octave 는 'best' 가 없음
-if exist('OCTAVE_VERSION', 'builtin') > 0, s = 'northeast'; else, s = 'best'; end
-end
 function s = wTxt(D, v, pre)
 % 풍속 글: km/h (분석 기록의 풍속 단위가 m/s 면 m/s 도) — v0.43 부터 kt 는 쓰지 않음
 if ~isfinite(v), s = '-'; return; end
@@ -751,7 +751,7 @@ elseif isfield(G.v, 'gs')                                 % 없으면 GS 적분 
 end
 pn = unique([S.panel]); np = numel(pn); info.panels = pn; info.signals = {S.key};
 ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      % 칸 사이를 좁게 (시간축 한 줄을 같이 씀)
-for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [0.075, 1 - 0.1 - p * h - (p - 1) * gy, 0.85, h], 'FontSize', 10); end
+for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [0.07, 1 - 0.1 - p * h - (p - 1) * gy, 0.71, h], 'FontSize', 10); end   % v0.78: 오른쪽 여백 = 범례 (선을 가리지 않게)
 ST = ftstyle(); PAL = lines(8); DS = {'-', '--', ':', '-.'}; ci = 0;
 for p = 1:np
   a = ax(p); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); LG = {};
@@ -781,7 +781,8 @@ for p = 1:np
   ftxaxis(a, X, p == np);
   if p < np, set(a, 'XTickLabel', {}); end
   evMarks(a, D, e, type, X, p == 1);
-  for q = 1:size(LG, 1), legend(LG{q, 1}, LG{q, 2}, LG{q, 3}, 'Location', LG{q, 4}, 'FontSize', 9); end   % 범례는 마지막에 (Octave 자동 갱신 오류)
+  ap = get(a, 'Position'); yt = ap(2) + ap(4);           % 범례는 마지막에 (Octave 자동 갱신 오류) · 축 오른쪽 바깥에 위에서부터 쌓음
+  for q = 1:size(LG, 1), lg = ftlegend(LG{q, 1}, LG{q, 2}, LG{q, 3}, 'Out', yt, 'Gap', 0.06); if ~isempty(lg), lp = get(lg, 'Position'); yt = lp(2) - 0.004; end, end
 end
 title(ax(1), evTitle(D, type, k, sprintf('시간 그래프 (가로 = %s, 그림 구간 %s → %s)', X.label, X.from, X.to)));
 info.wheels = wheelPts(D, e, type);
