@@ -313,6 +313,10 @@ details.axbox[open] > summary { margin-bottom:6px; }
 .kpis div.vt::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c, var(--line2)); }
 .kpis b small { font-size:12px; font-weight:500; color:var(--mu); letter-spacing:0; }
 .kpis div.vt i { color:var(--text); opacity:.8; }
+.kpis div.vt.vtgo { cursor:pointer; }
+.kpis div.vt.vtgo:hover, .kpis div.vt.vtgo:focus-visible { outline:2px solid var(--c, var(--line2)); outline-offset:-2px; }
+@keyframes vdflash { from { background:color-mix(in srgb, var(--c, #0066cc) 22%, transparent); } to { background:transparent; } }
+tr.vdflash > td { animation:vdflash 2.2s ease-out; }
 table.kpi th[colspan] { position:static; background:none; color:var(--text); font-size:12px; padding:14px 8px 4px; border-bottom:1.5px solid var(--line2); }
 table.kpi tr:first-child th[colspan] { padding-top:4px; }
 table.kpi td { padding:3px 8px; }

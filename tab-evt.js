@@ -160,23 +160,27 @@ function renderEvt() {
   renderEvtWind(e, i0, i1);
 }
 /* rwyTraces(): geo.js (공역 + 실제 폭 활주로) */
-/* v0.59: 이착륙 상세 맨 위 카드 — 이 이착륙의 판정 항목(값 · 기준 · 판정)과 판정 기준이 없는 핵심 숫자.
+/* v0.59: 이착륙 상세 맨 위 카드 — 이 이착륙의 판정 항목(값 · 기준 · 판정).
+ * 0.77.3: 판정 기준이 없는 항목도 카드로 (회색 띠 '기준 없음', 전에는 아래 결과 표에만) — 카드 = 개요 판정 표의 그 이착륙 줄과 같은 항목 (확인할 것부터).
+ *   카드를 누르면 개요 판정 표의 그 줄로 (숨긴 줄이면 '전체' 로 바꿔 보여 줌). 판정 항목이 하나도 없을 때만 핵심 거리 · 속도 카드
  * 판정은 왼쪽 색 띠 + 기호 + 글자 (색만으로 구분하지 않음), 숫자는 글자색 */
 const VD_ICON = { ok: '✓', warn: '!', bad: '✕', hold: '?', na: '–' };
 function evtVdTiles(e) {
-  const idx = (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), ORD = { bad: 0, hold: 1, warn: 2, ok: 3 };
-  const all = verdictRows().filter(r => r.type === e.type && r.idx === idx && r.val !== null);
-  const R = all.filter(r => r.st in ORD).sort((x, y) => ORD[x.st] - ORD[y.st]), nNa = all.length - R.length;     // 확인할 것부터, 기준 없는 항목은 아래 표에
-  const card = (lab, val, sub, col) => `<div class="vt"${col ? ` style="--c:${col}"` : ''}><span>${lab}</span><b>${val}</b><i>${sub}</i></div>`;
-  const have = new Set(R.map(r => r.item.split(' (')[0]));
-  const key = (e.type === 'to'
-    ? [['지상활주 거리', e.rollGS, 'm', 0], ['총 이륙거리', e.totGS, 'm', 0], ['이륙 GS', e.pts.L && e.pts.L.gs, 'km/h', 1]]
-    : [['접지 GS', e.pts.D && e.pts.D.gs, 'km/h', 1], ['착륙 지상활주 거리', e.rollGS, 'm', 0], ['착륙거리 (기준높이~정지)', e.stop ? e.stop.totGS : NaN, 'm', 0]])
-    .filter(([lab, v]) => Number.isFinite(v) && !have.has(lab));
-  return R.map(r => { const [t, col] = VD_ST[r.st];
-    return card(esc(r.item), `${r.val}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}`, `${VD_ICON[r.st]} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, col); }).join('') +
-    key.map(([lab, v, u, d]) => card(lab, `${f(v, d)} <small>${u}</small>`, '측정값', '')).join('') +
-    (nNa ? `<p class="hint vtna">판정 기준이 없는 항목 ${nNa}개(기체 제원 · 합격 기준을 넣으면 판정)는 아래 결과 표에 있습니다.</p>` : '');
+  const idx = (e.type === 'to' ? S.ev.TO : S.ev.LD).indexOf(e), ORD = { bad: 0, hold: 1, warn: 2, ok: 3, na: 4 };
+  const R = verdictRows().map((r, n) => Object.assign({ n }, r)).filter(r => r.type === e.type && r.idx === idx && r.val !== null)
+    .sort((x, y) => (ORD[x.st] ?? 5) - (ORD[y.st] ?? 5) || x.n - y.n);
+  const nNa = R.filter(r => r.st === 'na').length;
+  const card = (lab, val, sub, col, go) => `<div class="vt${go ? ' vtgo' : ''}"${col ? ` style="--c:${col}"` : ''}${go ? ` data-vdrow="${go}" role="button" tabindex="0" title="눌러서 개요 판정 표의 이 줄 보기"` : ''}><span>${lab}</span><b>${val}</b><i>${sub}</i></div>`;
+  if (!R.length) {        // 판정 항목이 없으면 핵심 숫자만
+    const key = e.type === 'to'
+      ? [['지상활주 거리', e.rollGS, 'm', 0], ['총 이륙거리', e.totGS, 'm', 0], ['이륙 GS', e.pts.L && e.pts.L.gs, 'km/h', 1]]
+      : [['접지 GS', e.pts.D && e.pts.D.gs, 'km/h', 1], ['착륙 지상활주 거리', e.rollGS, 'm', 0], ['착륙거리 (기준높이~정지)', e.stop ? e.stop.totGS : NaN, 'm', 0]];
+    return key.filter(([, v]) => Number.isFinite(v)).map(([lab, v, u, d]) => card(lab, `${f(v, d)} <small>${u}</small>`, '측정값', '')).join('');
+  }
+  return R.map(r => { const [t, col] = VD_ST[r.st] || VD_ST.na;
+    return card(esc(r.item), `${r.val}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}`,
+      `${VD_ICON[r.st] || '–'} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, col, `${r.type}:${r.idx}:${r.n}`); }).join('') +
+    (nNa ? `<p class="hint vtna">기준 없음 ${nNa}개는 기체 제원 · 합격 기준을 넣으면 판정됩니다 (개요 → 시험 판정 요약 → 합격 기준 바꾸기).</p>` : '');
 }
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };

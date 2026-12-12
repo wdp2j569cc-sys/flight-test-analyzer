@@ -80,11 +80,22 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
   if (cfgVd(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
+  const vr = t.closest('[data-vdrow]');
+  if (vr) { vdGoRow(vr.dataset.vdrow); return; }
   const go = t.closest('[data-vdgo]');
   if (go) { const [ty, i] = go.dataset.vdgo.split(':'); showTab('evt'); $('#evtSel').value = `${ty === 'to' ? 'to' : 'ld'}:${i}`; renderEvt(); return; }
   if (t.id === 'vdCopy') { navigator.clipboard.writeText(verdictTsv()).then(() => msg('판정 요약 표를 복사했습니다. Excel·한글에 붙여넣기 하세요.', 'ok'), () => msg('복사하지 못했습니다.', 'err')); return; }
   if (t.id === 'vdCrit') { showTab('map'); const d = $('#accBox'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 50); } }
 });
+/* 0.77.3: 이착륙 상세 판정 카드 → 개요 판정 표의 그 줄 (n = verdictRows 순서 = 표 줄 순서). 거르기로 숨어 있으면 '전체' 로 */
+function vdGoRow(key) {
+  const n = +key.split(':')[2]; showTab('ov');
+  const T = $('#vdTable'); if (!T) return;
+  const tr = T.querySelectorAll('tr.vdr')[n]; if (!tr) return;
+  if (getComputedStyle(tr).display === 'none') { S.vdF = 'all'; T.dataset.f = 'all'; vdMarkFirst(T); for (const x of $$('#ovVerdict [data-vdf]')) x.classList.toggle('on', x.dataset.vdf === 'all'); }
+  tr.scrollIntoView({ block: 'center' }); tr.classList.toggle('vdflash', false); void tr.offsetWidth; tr.classList.add('vdflash');
+}
+document.addEventListener('keydown', e => { const c = e.target && e.target.closest && e.target.closest('[data-vdrow]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); vdGoRow(c.dataset.vdrow); } });
 /* 보고서 첫 쪽: 시험 정보 · 판정 요약 · 서명란 */
 function verdictReportHtml() {
   const T = testInfo(), info = TI_FIELDS.filter(([k]) => !['author', 'reviewer', 'approver'].includes(k));
