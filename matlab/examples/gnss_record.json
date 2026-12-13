@@ -1,0 +1,112 @@
+{
+  "type": "flight-test-analysis-record",
+  "appVersion": "0.78.0",
+  "created": "2026-12-13T00:00:00.000Z",
+  "about": "v0.78 GNSS 품질 MATLAB 대조 예제 — matlab/tests/make_gnss.js 가 HTML gnss.js 로 만듦 (기록 칸은 GNSS · 이착륙 지점 · 열 이름만)",
+  "testInfo": {
+    "no": "FT-GNSS-01"
+  },
+  "profile": {
+    "cfg": {
+      "gnssMinSat": 6,
+      "gnssMaxHdop": 2,
+      "gnssMinDur": 1,
+      "uPos": 1.5
+    }
+  },
+  "results": {
+    "grid": {
+      "hz": 2,
+      "dt": 0.5,
+      "points": 2401,
+      "start": 40000,
+      "columns": {
+        "nsat": "GNSS 위성 수",
+        "hdop": "GNSS HDOP"
+      }
+    },
+    "takeoffs": [
+      {
+        "k": 1,
+        "rollStart": {
+          "i": 200,
+          "t": 40100
+        },
+        "liftoff": {
+          "i": 260,
+          "t": 40130
+        },
+        "complete": {
+          "i": 280,
+          "t": 40140
+        },
+        "gnss": {
+          "hdopMax": 1.4,
+          "satMin": 12,
+          "badDur": 0,
+          "uPos": 2.1
+        }
+      }
+    ],
+    "landings": [
+      {
+        "k": 1,
+        "gate": null,
+        "touchdown": {
+          "i": 1420,
+          "t": 40710
+        },
+        "rollEnd": {
+          "i": 1480,
+          "t": 40740
+        },
+        "gnss": {
+          "hdopMax": 3.2,
+          "satMin": 7,
+          "badDur": 20,
+          "uPos": 4.8
+        }
+      }
+    ],
+    "flights": [],
+    "gnss": {
+      "has": {
+        "nsat": true,
+        "hdop": true
+      },
+      "cover": 0.9917,
+      "satMin": 4,
+      "hdopMax": 3.2,
+      "hdopMean": 0.9657,
+      "badDur": 131,
+      "minSat": 6,
+      "maxHdop": 2,
+      "minDur": 1,
+      "segs": [
+        {
+          "t0": 40200,
+          "t1": 40206,
+          "dur": 6,
+          "satMin": 5,
+          "hdopMax": 0.8089
+        },
+        {
+          "t0": 40705,
+          "t1": 40730,
+          "dur": 25,
+          "satMin": 7,
+          "hdopMax": 3.2
+        },
+        {
+          "t0": 41000,
+          "t1": 41100,
+          "dur": 100,
+          "satMin": 4,
+          "hdopMax": null
+        }
+      ]
+    }
+  },
+  "verdict": [],
+  "missing": []
+}

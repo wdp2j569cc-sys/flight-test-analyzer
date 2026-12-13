@@ -59,5 +59,7 @@ jobs:
         run: node matlab/tests/make_fuel.js --check
       - name: 비행 성능 예제가 지금 HTML 계산(perf.js)과 같은지
         run: node matlab/tests/make_perf.js --check
+      - name: GNSS 예제가 지금 HTML 계산(gnss.js)과 같은지
+        run: node matlab/tests/make_gnss.js --check
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
         run: node matlab/tests/link_e2e.js

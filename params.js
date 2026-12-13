@@ -154,6 +154,13 @@ const PARAMS = [
   { key: 'rssi', label: '데이터링크 수신 세기', kind: 'cont', group: 'extra',
     strong: ['rssi', 'snr', 'linkq', 'lq', ['link', 'quality'], ['link', 'margin'], ['signal', 'strength'], ['rx', 'level'], ['link', 'rssi'], '수신세기', '신호세기', '링크품질', '수신감도'], weak: [],
     neg: ['cmd', 'gps', 'gnss', 'sat', 'cn0'] },
+  // GNSS 품질 (v0.78.0, gnss.js): 위성 수 · HDOP (PDOP 만 있으면 PDOP — HDOP 보다 크거나 같아 보수적)
+  { key: 'nsat', label: 'GNSS 위성 수', kind: 'cont', group: 'extra', range: [0, 99],
+    strong: ['nsat', 'nsats', 'numsat', 'numsats', 'satnum', 'satcount', 'sats', 'numsv', 'nsv', 'svs', ['num', 'sat'], ['num', 'sats'], ['sat', 'count'], ['sat', 'num'], ['sat', 'used'], ['sats', 'used'], ['gps', 'sats'], ['gnss', 'sats'], ['gps', 'nsat'], ['sv', 'count'], ['sv', 'used'], ['num', 'sv'], '위성수', '사용위성수', '가시위성수'], weak: [],
+    neg: ['snr', 'cn0', 'prn', 'elev', 'azim', 'az', 'id', 'cmd', '신호세기'] },
+  { key: 'hdop', label: 'GNSS HDOP', kind: 'cont', group: 'extra', range: [0, 100],
+    strong: ['hdop', ['gps', 'hdop'], ['gnss', 'hdop'], ['h', 'dop'], '수평정밀도저하'], weak: ['pdop', ['p', 'dop']],
+    neg: ['vdop', 'gdop', 'tdop', 'cmd'] },
   { key: 'wspd', label: '풍속', qty: 'speed', kind: 'cont', group: 'extra', range: [-1, 400],
     strong: ['windspeed', 'windspd', 'wspd', 'wndspd', 'ws', ['wind', 'speed'], ['wind', 'spd'], ['wind', 'vel'], ['wind', 'velocity'], '풍속'], weak: [],
     neg: ['dir', 'direction', 'cmd', 'gust', 'max', '풍향'] },

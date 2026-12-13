@@ -1,5 +1,5 @@
 'use strict';
-/* 회귀 사례 13 (v0.68 tests/run.js 에서 사례별로 떼어 냄 — 내용 · 기대값 그대로). 실행기: tests/run.js */
+/* 회귀 사례 13 (v0.68 tests/run.js 에서 사례별로 떼어 냄. v0.78: GPS_Num_Sat → GNSS 위성 수). 실행기: tests/run.js */
 module.exports = {
   id: '13', title: "13 열 이름 판단: 영문 계측 약어 (헷갈리는 열 포함)",
   async run(T) {
@@ -15,7 +15,7 @@ module.exports = {
         expect: { lat: 'GPS_Lat_deg', lon: 'GPS_Long_deg', alt_wgs: 'GPS_Alt_WGS84_ft', gs: 'GPS_GndSpd_kt', alt_msl: 'PressAlt_ft', radalt: 'RadarAlt_ft', cas: 'KCAS', tas: 'KTAS', mach: 'Mach',
           aoa: 'AOA_deg', aos: 'AOS_deg', pitch: 'Pitch_Att_deg', roll: 'Roll_Att_deg', hdg: 'Mag_Heading_deg', vs: 'Vert_Speed_fpm', nz: 'Nz_g', oat: 'OAT_degC', wow_n: 'WOW_NLG',
           wow_l: 'WOW_LMG', wow_r: 'WOW_RMG', brake: 'Brake_Release', mode: 'FCS_Mode', rpm: 'Eng1_N1_pct', trq: 'Eng1_Torque', thr: 'TLA_deg', elev: 'Elevator_Pos_deg',
-          ail: 'Aileron_Pos_deg', rud: 'Rudder_Pos_deg', eas: '' },
+          ail: 'Aileron_Pos_deg', rud: 'Rudder_Pos_deg', nsat: 'GPS_Num_Sat', eas: '' },   // v0.78: GNSS 위성 수
         units: { alt_wgs: 'ft', gs: 'kt', alt_msl: 'ft', radalt: 'ft', cas: 'kt', tas: 'kt', vs: 'ft/min', oat: '°C', aoa: 'deg' } },
       { file: 'fti_ko.csv', cols: [
         ['시간', '12:00:00.00'], ['GPS시각', '43200.0'], ['위도', '37.51'], ['경도', '127.02'], ['기압고도(m)', '150'], ['레이더고도(m)', '0.4'], ['대기속도(km/h)', '0'],

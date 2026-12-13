@@ -61,23 +61,30 @@ function resultsOn(D, X, miss = []) {
     takeoffs: ev.TO.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(U(e).rollU), tU: r(U(e).tU),
       wind: T(`results.takeoffs[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.takeoffs[${j}].attitude`, () => attRecOn(D, e)),
-      takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)) })),
+      takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)), ...gnssEvtRec(U(e)) })),
     landings: ev.LD.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
       sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(U(e).rollU), tU: r(U(e).tU), sinkU: r(U(e).sinkU),
       wind: T(`results.landings[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.landings[${j}].attitude`, () => attRecOn(D, e)), agl: aglRecOn(D, e),
-      plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)) })),
+      plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)), ...gnssEvtRec(U(e)) })),
     flights: flightListOn(ev).map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: D.modes ? Object.fromEntries(D.modes.values.map(v => [String(v), { name: X.modeName(v), seconds: r(D.modes.stat[v].tot), segments: D.modes.stat[v].n }])) : null,
     quality: D.quality ? D.quality.summary : null,
     redundancy: T('results.redundancy', () => X.redundancy()),
     fuel: T('results.fuel', () => fuelRecOn(D)),
     perf: T('results.perf', () => perfRecOn(D)),
+    ...(gn => gn ? { gnss: gn } : {})(T('results.gnss', () => gnssRecOn(D))),
     ...(vb => vb ? { dataValidity: vb } : {})(T('results.dataValidity', () => X.dataValidity())),
     ...(ex => ex ? { exceedances: ex } : {})(T('results.exceedances', () => X.exceedances())),
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),
   };
 }
 
+/* v0.78.0: 이착륙 활주 중 GNSS 품질 (위성 수 · HDOP 열이 있을 때만 칸이 생김) */
+function gnssEvtRec(u) {
+  const g = u && u.gnss; if (!g) return {};
+  const r = x => isFinite(x) ? +x.toFixed(4) : null;
+  return { gnss: { hdopMax: r(g.hdopMax), satMin: r(g.satMin), badDur: r(g.badDur), uPos: r(g.uPos) } };
+}
 /* 연료 소모 (v0.73): fuel.js fuelOn 의 표를 기록 칸으로. 유량 열이 없으면 null */
 function fuelRecOn(D) {
   const F = fuelOn(D); if (!F) return null;

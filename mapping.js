@@ -351,6 +351,19 @@ function computeQuality() {
     add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 지상활주 거리`, `GS 적분 ${f(e.rollGS, 1)} m / 직선 ${f(e.rollGeo, 1)} m (${dp > 0 ? '+' : ''}${f(dp, 1)}%)`,
       Math.abs(dp) > 5 ? '주의' : '정상', Math.abs(dp) > 5 ? 'GS 단위·시간 보정·위치 잡음 또는 휘어진 활주를 확인하세요.' : 'GS 적분과 위치 변화가 맞음');
   }
+  // v0.78.0 GNSS 품질 (gnss.js, 위성 수 · HDOP 열이 있을 때): 나쁜 구간이 이착륙 활주와 겹치면 경고 (위치로 본 거리 · 접지 위치에 영향)
+  const GQ = gnssOn(dataOf());
+  if (GQ) {
+    const nv = (x, d) => isFinite(x) ? f(x, d) : '-', rolls = [...S.ev.TO.map(e => [e.R, e.L, `이륙 #${e.k}`]), ...S.ev.LD.map(e => [e.D, e.E, `착륙 #${e.k}`])];
+    add('GNSS', '위성 수 · HDOP (자료 전체)', `위성 최소 ${nv(GQ.satMin, 0)} · HDOP 최대 ${nv(GQ.hdopMax, 1)} (평균 ${nv(GQ.hdopMean, 2)}) · 값 있는 칸 ${f(100 * GQ.cover, 0)}%`,
+      GQ.segs.length ? '주의' : '정상', GQ.segs.length ? `나쁜 구간 ${GQ.segs.length}곳, 합 ${f(GQ.badDur, 1)} s (위성 < ${GQ.minSat} 또는 HDOP > ${GQ.maxHdop}, ${S.cfg.gnssMinDur} s 이상)` : `위성 ${GQ.minSat}개 이상 · HDOP ${GQ.maxHdop} 이하 유지`);
+    for (const x of GQ.segs.slice(0, 30)) {
+      const hit = rolls.filter(([a, b]) => isFinite(a) && isFinite(b) && x.s <= Math.max(a, b) && x.e >= Math.min(a, b)).map(r => r[2]);
+      add('GNSS', `나쁜 구간 ${fmtT(x.t0)} ~ ${fmtT(x.t1)}`, `${f(x.dur, 1)} s · 위성 최소 ${nv(x.satMin, 0)} · HDOP 최대 ${nv(x.hdopMax, 1)}`, hit.length ? '경고' : '주의',
+        hit.length ? `${hit.join(' · ')} 활주와 겹침: 위경도로 본 직선거리 · 접지 위치를 믿기 어렵습니다 (GS 적분 거리를 쓰세요). 위치 불확도는 HDOP 만큼 커집니다.` : '이 동안 위치 · 위경도로 계산한 값(경로 · 공역)을 조심하세요.');
+    }
+    if (GQ.segs.length > 30) add('GNSS', `나쁜 구간 나머지 ${GQ.segs.length - 30}곳`, '', '주의', '분석 기록 results.gnss 에 모두 있습니다.');
+  }
   if (V.radalt && S.ev) {
     let onHigh = 0, airLow = 0;
     for (let i = 0; i < g.N; i++) {

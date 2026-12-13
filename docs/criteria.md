@@ -407,6 +407,18 @@
 | 기록 | `results.perf` (atmosphere · cruise[] · bestCruise · climb {segments · bins · ceiling} · descent[] · engine[], 숫자 4자리) |
 | MATLAB | `fta_perf` 가 공통 시간축으로 다시 계산 (공중 = 구간 열의 이륙 상승 · 비행 · 최종 접근), `fta_compare` 허용 범위는 `matlab/README.md` 4장, 표 · 그래프 `fta_plot_perf` |
 
+## 10m. GNSS 품질 (v0.78)
+
+| 항목 | 정의 |
+|---|---|
+| 열 | `GNSS 위성 수` (nsat · numsat · sats · numsv …) · `GNSS HDOP` (hdop, 약하게 pdop). 둘 중 하나만 있어도 됨 |
+| 나쁜 칸 | 위성 수 < `gnssMinSat` (6) 또는 HDOP > `gnssMaxHdop` (2). 두 값 모두 빈 칸이면 판단하지 않음 (판단한 칸 비율 = cover) |
+| 나쁜 구간 | 나쁜 칸이 `gnssMinDur` (1 s) 이상 이어진 곳. 길이 = 칸 수 × 공통 시간축 간격 |
+| 위치 불확도 | 위치 정확도 `uPos` 는 HDOP 1 기준 1σ. 이착륙 활주 동안 σ = `uPos` × max(1, 활주 중 최대 HDOP) (수평 오차 ≈ UERE × HDOP). GS 적분 ↔ 위경도 직선거리 대조에 씀. 활주 중 나쁜 칸이 있으면 불확도 메모에 알림 |
+| 자료 품질 표 | GNSS 줄 (나쁜 구간 있으면 주의), 구간마다 한 줄 — 이착륙 활주(이륙 활주 시작 ~ 이륙, 접지 ~ 정지)와 겹치면 경고, 아니면 주의 (30줄까지) |
+| 기록 | `results.gnss` (has · cover · satMin · hdopMax · hdopMean · badDur · minSat · maxHdop · minDur · segs[]), `takeoffs[] · landings[].gnss` (hdopMax · satMin · badDur · uPos). 열이 없으면 칸 없음 |
+| MATLAB | `fta_gnss` 가 공통 시간축으로 다시 계산, `fta_compare` 허용 0.001 (구간 수는 같아야 함) |
+
 ## 11. 재현 (분석 기록)
 
 분석 기록(.json)에 저장하는 것:

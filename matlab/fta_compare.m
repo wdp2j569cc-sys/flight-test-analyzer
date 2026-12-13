@@ -17,6 +17,7 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     비행 성능 (v0.75) 구간 수 · 칸 수는 같아야 함. 시각 2·dt + 0.01 s, 온도 차 0.01 °C, 밀도고도 0.5 m,
 %                    비항속거리 · 항속 · 상승률 · 보정 회전수 · 토크 0.001 + 0.2 %, 상승한도 1 m + 0.5 %
 %                    (같은 공통 시간축 · 같은 식 — 차이는 기록 4자리 반올림 · 전송 float32 정도)
+%     GNSS (v0.78)   구간 수 같아야 함. 위성 수 · HDOP · 시각 · 시간 · 위치 σ 0.001 (같은 공통 시간축 · 같은 식)
 %
 %   ok = 모든 항목이 범위 안이면 true.
 %   T  = 항목별 구조체 배열 (event, item, html, matlab, diff, tol, pass). MATLAB 에서는 표(table).
@@ -48,6 +49,7 @@ for j = 1:numel(D.landings)
 end
 if isfield(C, 'fuel') && ~isempty(C.fuel), T = fuelRows(T, D, C.fuel, dt); end
 if isfield(C, 'perf') && ~isempty(C.perf), T = perfRows(T, D, C.perf, dt); end
+if isfield(C, 'gnss') && ~isempty(C.gnss), T = gnssRows(T, D, C.gnss); end
 ok = all([T.pass]);
 
 if ~p.Quiet
@@ -145,6 +147,41 @@ for q = 1:min(numel(h), numel(M))
   end
 end
 end
+function T = gnssRows(T, D, Q)
+% v0.78: HTML 기록 results.gnss · takeoffs[].gnss · landings[].gnss ↔ fta_gnss
+R = D.record; if ~isfield(R, 'results'), return; end
+tl = 1e-3;
+if isfield(R.results, 'gnss') && isstruct(R.results.gnss)
+  H = R.results.gnss;
+  T = num(T, 'GNSS', '판단한 칸 비율', jnum(H, 'cover'), Q.cover, tl);
+  T = num(T, 'GNSS', '최소 위성 수', jnum(H, 'satMin'), Q.satMin, tl);
+  T = num(T, 'GNSS', '최대 HDOP', jnum(H, 'hdopMax'), Q.hdopMax, tl);
+  T = num(T, 'GNSS', '평균 HDOP', jnum(H, 'hdopMean'), Q.hdopMean, tl);
+  T = num(T, 'GNSS', '품질 나쁜 시간 [s]', jnum(H, 'badDur'), Q.badDur, tl);
+  sg = H.segs; if isstruct(sg), sg = num2cell(sg); end
+  T = num(T, 'GNSS', '나쁜 구간 수', numel(sg), numel(Q.segs), 0);
+  for q = 1:min(numel(sg), numel(Q.segs))
+    h = sg{q}; m = Q.segs(q); ev = sprintf('GNSS 구간 #%d', q);
+    T = num(T, ev, '시작 [s]', jnum(h, 't0'), m.t0, tl);
+    T = num(T, ev, '끝 [s]', jnum(h, 't1'), m.t1, tl);
+    T = num(T, ev, '최소 위성 수', jnum(h, 'satMin'), m.satMin, tl);
+    T = num(T, ev, '최대 HDOP', jnum(h, 'hdopMax'), m.hdopMax, tl);
+  end
+end
+L = {'takeoffs', '이륙'; 'landings', '착륙'};
+for s = 1:2
+  if ~isfield(R.results, L{s, 1}), continue; end
+  E = R.results.(L{s, 1}); if isstruct(E), E = num2cell(E); end
+  for j = 1:min(numel(E), numel(Q.(L{s, 1})))
+    if ~isstruct(E{j}) || ~isfield(E{j}, 'gnss') || ~isstruct(E{j}.gnss), continue; end
+    h = E{j}.gnss; m = Q.(L{s, 1})(j); ev = sprintf('%s #%d', L{s, 2}, m.k);
+    T = num(T, ev, '활주 중 최대 HDOP', jnum(h, 'hdopMax'), m.hdopMax, tl);
+    T = num(T, ev, '활주 중 GNSS 나쁜 시간 [s]', jnum(h, 'badDur'), m.badDur, tl);
+    T = num(T, ev, '활주 중 위치 σ [m]', jnum(h, 'uPos'), m.uPos, tl);
+  end
+end
+end
+
 function v = jnum(s, f)
 v = NaN;
 if isstruct(s) && isfield(s, f) && isnumeric(s.(f)) && isscalar(s.(f)), v = double(s.(f)); end

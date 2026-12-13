@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -360,8 +360,8 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
     J(C.fieldsMissing(X.recordOn(parts, { appVersion: '0.69.0', created: 'T' })).filter(p => !/^results\.(takeoffs|landings)\[\]\.plotRange\./.test(p)).sort()),
     J(['results.landings[].plotRange', 'results.takeoffs[].plotRange', 'results.takeoffs[].takeoffInfo']));
   is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
-  const EXF = ['fuel_record.json', 'perf_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 예제 (기록 칸 일부만 — 이름 검사에만)
-  is('연료 · 비행 성능 예제 기록: results.fuel · results.perf 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf'][i])))), J([[], []]));
+  const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS 예제 (기록 칸 일부만 — 이름 검사에만)
+  is('연료 · 비행 성능 · GNSS 예제 기록: results.fuel · results.perf · results.gnss 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss'][i])))), J([[], [], []]));
   is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX, ...EXF])), '{}');
 }
 
@@ -408,6 +408,27 @@ section('core.js 상태 신호 구간 modeSegsOn (v0.73.1, 검토 §27 안 1 —
   const J = x => JSON.stringify(x), sg = { t: [0, 1, 2, 3, NaN, 5, 6], v: [1, 1, 3, 3, 9, 1, NaN], n: 7 };
   is('값이 바뀌는 곳에서 나눔 · 끝 = 다음 값 시작 · 빈 값 건너뜀', J(X.modeSegsOn(sg).map(g => [g.v, g.t0, g.t1])), J([[1, 0, 2], [3, 2, 5], [1, 5, 5]]));
   is('신호 없음 · 빈 신호 → 빈 목록', J([X.modeSegsOn(null), X.modeSegsOn({ t: [], v: [], n: 0 })]), J([[], []]));
+}
+
+section('gnss.js GNSS 품질 · 나쁜 구간 · 위치 불확도 (v0.78.0) — 손계산');
+{
+  // 10 Hz, 20 s (200 칸): 위성 12 · HDOP 0.9 가 기본. 5.0 ~ 7.0 s 위성 4 (2 s), 12.0 ~ 12.5 s HDOP 3 (0.5 s, 최소 1 s 보다 짧음), 15.0 ~ 18.0 s HDOP 2.5 (3 s)
+  const N = 200, dt = 0.1, t = Float64Array.from({ length: N }, (_, i) => i * dt);
+  const ns = new Float64Array(N).fill(12), hd = new Float64Array(N).fill(0.9);
+  for (let i = 50; i < 70; i++) ns[i] = 4;
+  for (let i = 120; i < 125; i++) hd[i] = 3;
+  for (let i = 150; i < 180; i++) hd[i] = 2.5;
+  hd[100] = NaN;                                                                         // 빈칸은 판단에서 빠짐 (위성 수로는 좋음)
+  const cfg = Object.assign({}, X.DEF_CFG), D = { grid: { N, dt, t, v: { nsat: ns, hdop: hd } }, cfg };
+  const G = X.gnssOn(D);
+  is('나쁜 구간 2곳 (위성 4개 2 s · HDOP 2.5 3 s), 0.5 s 짧은 구간은 빠짐', JSON.stringify(G.segs.map(x => [x.t0, x.t1, x.dur, x.satMin, x.hdopMax].map(v => +v.toFixed(6)))), JSON.stringify([[5, 7, 2, 4, 0.9], [15, 18, 3, 12, 2.5]]));
+  is('전체: 위성 최소 4 · HDOP 최대 3 · 나쁜 시간 5 s · 값 있는 칸 100 %', [G.satMin, G.hdopMax, +G.badDur.toFixed(6), G.cover], [4, 3, 5, 1]);
+  const W = X.gnssWinOn(D, 140, 190);
+  is('창 14 ~ 19 s: HDOP 최대 2.5 → 위치 σ = 1.5 × 2.5 = 3.75 m · 나쁜 3 s', [W.hdopMax, W.satMin, +W.badDur.toFixed(6), +W.uPos.toFixed(6)], [2.5, 12, 3, 3.75]);
+  is('창 0 ~ 4 s: HDOP 0.9 < 1 → 위치 σ = 1.5 m 그대로', +X.gnssWinOn(D, 0, 40).uPos.toFixed(6), 1.5);
+  is('HDOP 열만 (HDOP 2.5 구간 1곳) · 위성 수 열만 (위성 4 구간 1곳) 있어도 됨, 둘 다 없으면 null', [X.gnssOn({ grid: { N, dt, t, v: { hdop: hd } }, cfg }).segs.length, X.gnssOn({ grid: { N, dt, t, v: { nsat: ns } }, cfg }).segs.length, X.gnssOn({ grid: { N, dt, t, v: {} }, cfg }), X.gnssWinOn({ grid: { N, dt, t, v: {} }, cfg }, 0, 9)], [1, 1, null, null]);
+  const R = X.gnssRecOn(D);
+  is('기록 results.gnss: 구간 2 · 기준 6 / 2 / 1 s', [R.segs.length, R.minSat, R.maxHdop, R.minDur, R.badDur], [2, 6, 2, 1, 5]);
 }
 
 section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 · 연료량 감소 (v0.73) — 손계산');

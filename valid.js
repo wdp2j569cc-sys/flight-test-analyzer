@@ -48,13 +48,16 @@ function eventUncOn(D, e) {
   if (!isTO) { sink = [[`높이 센서 정확도 ${f(c.uHt, 2)} m × √2 ÷ ${f(c.sinkWin, 1)} s`, Math.SQRT2 * c.uHt / c.sinkWin]]; sinkU = comb(sink); }
   // GS 적분 ↔ 위경도 직선: 위치 정확도로 본 직선거리 불확도와 합쳐 서로 맞는지
   let chk = null;
+  // v0.78.0 GNSS 품질: 활주 동안 최대 HDOP 로 위치 σ 를 키움 (uPos 는 HDOP 1 기준), 나쁜 구간이 있으면 알림
+  const gw = typeof gnssWinOn === 'function' ? gnssWinOn(D, a, b) : null, uPos = gw ? gw.uPos : c.uPos;
+  if (gw && gw.badDur > 0) notes.push(`활주 중 GNSS 품질 나쁨 ${f(gw.badDur, 1)} s (최소 위성 ${isFinite(gw.satMin) ? gw.satMin : '-'}개 · 최대 HDOP ${isFinite(gw.hdopMax) ? f(gw.hdopMax, 1) : '-'}). 위경도로 본 거리 · 위치는 믿기 어렵습니다`);
   if (isFinite(e.rollGS) && isFinite(e.rollGeo) && e.rollGeo > 20) {
-    const geoU = UNC_K * Math.sqrt(2 * c.uPos * c.uPos + ((P0 || dt) * v0 / SQ12) ** 2 + ((P1 || dt) * v1 / SQ12) ** 2);
+    const geoU = UNC_K * Math.sqrt(2 * uPos * uPos + ((P0 || dt) * v0 / SQ12) ** 2 + ((P1 || dt) * v1 / SQ12) ** 2);
     const lim = Math.hypot(rollU, geoU), d = e.rollGS - e.rollGeo;
     chk = { d, lim, geoU, ok: Math.abs(d) <= lim };
     if (!chk.ok) notes.push(`GS 적분과 직선거리 차이 ${f(d, 1)} m 가 두 불확도 합 ${f(lim, 1)} m 보다 큼. 활주 경로가 휘었거나 GS·위치 오류를 확인하세요`);
   }
-  return { roll, rollU, t, tU, sink, sinkU, chk, notes };
+  return { roll, rollU, t, tU, sink, sinkU, chk, notes, gnss: gw };
 }
 const uncTxt = (U, d = 1) => isFinite(U) ? ` ± ${f(U, d)}` : '';
 /* 이착륙 상세 표에 붙이는 행 */
@@ -66,6 +69,7 @@ function evtUncRows(e) {
   for (const [n, x] of u.roll) row(`<span class="hint">└ ${esc(n)}</span>`, `<span class="hint">${f(x, 2)} m</span>`);
   row(e.type === 'to' ? '이륙 시각' : '접지 시각', `${fmtT(e.type === 'to' ? e.pts.L.t : e.pts.D.t)} ± ${f(u.tU, 3)} s`);
   if (u.sink) row('접지 강하율', `${f(e.sink, 2)} ± ${f(u.sinkU, 2)} m/s`);
+  if (u.gnss) row('GNSS (활주 중)', `위성 최소 ${isFinite(u.gnss.satMin) ? u.gnss.satMin : '-'} · HDOP 최대 ${isFinite(u.gnss.hdopMax) ? f(u.gnss.hdopMax, 1) : '-'} → 위치 σ ${f(u.gnss.uPos, 2)} m`);
   if (u.chk) row('GS 적분 ↔ 직선거리', `${u.chk.ok ? '<span style="color:var(--ok)">일치</span>' : '<span style="color:var(--bad)">불일치</span>'} (차이 ${f(u.chk.d, 1)} m, 허용 ${f(u.chk.lim, 1)} m)`);
   for (const n of u.notes) R.push(`<tr><td colspan="2" class="hint">⚠ ${esc(n)}</td></tr>`);
   return R;

@@ -85,6 +85,7 @@ fta_demo              % 예제 자료로 한 바퀴
 7. 강하율 판정 기준이 기록의 기준 세트를 따르는지(Part 2 = 2.13 m/s · FAA = 3.05 m/s), 이중 계통 기록(v0.40, `examples/red_record.json`)을 읽어 HTML 과 같은 결과인지.
 8. v0.74 연료 소모 (`fta_fuel`): HTML `fuel.js` 로 만든 예제(`examples/fuel_record.json` · `fuel_grid.csv`, `tests/make_fuel.js`)를 다시 계산해 기록과 29 항목이 허용 범위 안인지, 지상 점검 때 켠 자동이륙을 비행 전체에 넣지 않는지, 360 L/h · 35 °C 손계산.
 9. v0.75 비행 성능 (`fta_perf`): HTML `perf.js` 로 만든 예제(`examples/perf_record.json` · `perf_grid.csv`, `tests/make_perf.js` — EAS 만 · 수직 속도 없음 · 외기 · 중량 환산)를 다시 계산해 기록과 85 항목이 허용 범위 안인지, 손계산(상승률 5 − 0.002h → 실용 상승한도 2246 m · 절대 2500 m, 보정 회전수 2000 · 보정 토크 100), 표 출력 · 그래프 4칸(`fta_plot_perf`).
+10. v0.78 GNSS 품질 (`fta_gnss`): HTML `gnss.js` 로 만든 예제(`examples/gnss_record.json` · `gnss_grid.csv`, `tests/make_gnss.js`)를 다시 계산해 기록과 24 항목이 허용 범위 안인지, 한 칸(0.5 s) 짜리는 구간이 아닌지, 활주 중 위치 σ 손계산(1.5 × 1.4 · 1.5 × 3.2), 열 없음 → `[]`, HDOP 열만 있을 때.
 
 ## 2. HTML 에서 파일로 내보내기 (파일을 쓸 수 있을 때)
 
@@ -153,6 +154,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `[R, T] = fta_runways(D)` | v0.63 **활주로 — HTML 과 연동**: HTML 활주로 칸의 값(측량값으로 고친 값 포함)은 분석 기록 설정에 같이 와서 `fta_receive` · `fta_read` · `fta_profile` 결과(또는 기록 · 프로필 파일 이름)로 꺼냄. `T` = 내장 활주로와 양 끝 · 길이 · 방위 차이. `R = fta_runways()` = **내장 논산 · 포천** (포천 G-217 04/22 · 논산 G-536 11L/29R · 11R/29L, HTML '논산 · 포천 활주로 넣기' 와 같은 값 — `fta_runways.json` 은 HTML core.js 에서 `node scripts/matlab-defaults.js` 로 만듦, 공개 자료 약 ±10 m). `D = fta_runways(D, 'add')` = 기록에 없는 내장 활주로만 더함. 출력 없이 부르면 표. 창(`fta_app`) 위 막대에도 받은 활주로 이름 |
 | `R = fta_verdict_table(D, 'ld', 1)` | v0.60 이착륙 하나의 성능 · 판정 표(창 [이착륙] 탭과 같음)를 창 없이 n×3 셀로 |
 | `F = fta_fuel(D)` | v0.74 **연료 소모율 (JP-8)**: 공통 시간축의 연료 유량(L/h) · 연료 온도로 kg/h, 비행 전체 · 체계모드별 평균 kg/h · 소모량 · 좌우 연료량 감소 · 차이, 연료량으로 본 15 °C 밀도 (HTML `fuel.js` 와 같은 정의, 4장). `'Rho15', 820` 으로 15 °C 밀도 바꿔 보기. `fta_recompute` 가 `C.fuel` 로 넣고 `fta_compare` 가 기록 `results.fuel` 과 줄마다 비교 |
+| `Q = fta_gnss(D)` | v0.78 **GNSS 품질**: 위성 수 < `gnssMinSat` 또는 HDOP > `gnssMaxHdop` 인 칸이 `gnssMinDur` 초 이상 이어진 구간 · 최소 위성 · 최대 · 평균 HDOP, 이착륙 활주 중 위치 σ = `uPos` × max(1, 최대 HDOP) (HTML `gnss.js` 와 같은 정의). `fta_recompute` 가 `C.gnss` 로 넣고 `fta_compare` 가 기록 `results.gnss` · 이착륙 `gnss` 와 비교 (두 열 모두 없으면 `[]`) |
 | `P = fta_perf(D)` | v0.75 **비행 성능**: ① 대기 상태(표준대기 온도 차 · 밀도비 σ · 밀도고도) ② 순항 구간 비항속거리(공기 · 땅) · 남은 연료로 항속 시간 · 거리 ③ 고도 칸별 표준일 · 중량 환산 상승률, 직선 맞춤 실용 · 절대 상승한도, 하강률 · 활공비 ⑥ 스로틀 고정 칸별 보정 회전수 N/√θ · 보정 토크 Q/δ (HTML `perf.js` 와 같은 정의, 4장). `fta_recompute` 가 `C.perf` 로 넣고 `fta_compare` 가 기록 `results.perf` 와 구간 · 칸마다 비교 |
 | `fta_plot_perf(P)` | v0.75 비행 성능 표를 명령 창에 쓰고 그래프 4칸(비항속거리 – TAS · 고도 – 상승률 + 맞춤선 · 회전수 / 토크 – 스로틀). `'Png', 'perf.png'` 로 저장, `'Quiet', true` 면 표 없이 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |

@@ -162,7 +162,11 @@ const CFG_SPEC = {
   // 불확도: 센서 정확도(1σ) — 기체 센서 사양으로 바꿀 것
   uGs: { d: 0.36, l: 'GS 센서 정확도(km/h, 1σ)' },
   uHt: { d: 0.15, l: '높이 센서 정확도(m, 1σ)' },
-  uPos: { d: 1.5, l: '위치 정확도(m, 1σ)' },
+  uPos: { d: 1.5, l: '위치 정확도(m, 1σ, HDOP 1 기준)' },
+  // GNSS 품질 (v0.78.0, gnss.js): 위성 수가 적거나 HDOP 가 큰 구간 = 나쁨. 위치 불확도는 uPos × max(1, 그 구간 최대 HDOP)
+  gnssMinSat: { d: 6, r: [3, 30], l: 'GNSS 최소 위성 수' },
+  gnssMaxHdop: { d: 2, r: [0.5, 50], l: 'GNSS 최대 HDOP' },
+  gnssMinDur: { d: 1, r: [0, 60], l: 'GNSS 나쁜 구간 최소 길이(s)' },
   valUtime: { d: 0.05 },
   valUdist: { d: 5 },
   valUsink: { d: 0.1 },

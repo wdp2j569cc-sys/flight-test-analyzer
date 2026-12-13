@@ -444,6 +444,22 @@ check('v0.77 범례: 비행 성능 그림 자료를 가리지 않음', ftlegend(
 txtP = evalc('fta_plot_perf(Pp, ''Visible'', ''off'', ''Png'', '''');');
 check('v0.75 비행 성능 표 출력: 순항 · 상승 칸 · 상승한도 (중량 환산) · 엔진', [~isempty(strfind(txtP, '순항 2 구간')), ~isempty(strfind(txtP, '상승 칸 14')), ~isempty(strfind(txtP, '실용 상승한도 2255 m')), ~isempty(strfind(txtP, '(중량 환산)')), ~isempty(strfind(txtP, '엔진 추세 4 칸'))], [1 1 1 1 1], 0);
 
+% --- v0.78: GNSS 품질 (fta_gnss) — HTML gnss.js 가 만든 예제 (tests/make_gnss.js) 와 같은 값
+Dg = fta_read(fullfile(here, 'examples', 'gnss_record.json'), fullfile(here, 'examples', 'gnss_grid.csv'));
+Qg = fta_gnss(Dg);
+check('v0.78 GNSS: 나쁜 구간 3 (위성 5 · HDOP 3.2 · 위성 4, 한 칸 0.5 s 는 뺌) · 나쁜 시간 131 s · 판단 못 한 칸 10 s', [numel(Qg.segs), Qg.badDur, Qg.cover], [3, 131, 1 - 20 / 2401], 1e-9);
+check('v0.78 GNSS: 이륙 활주 HDOP 1.4 → σ = 1.5 × 1.4 · 착륙 활주 HDOP 3.2 · 나쁨 20 s → σ = 1.5 × 3.2', [Qg.takeoffs(1).uPos, Qg.landings(1).badDur, Qg.landings(1).uPos], [2.1, 20, 4.8], 1e-9);
+Dg2 = Dg; Dg2.takeoffs = Dg.takeoffs([]); Dg2.landings = Dg.landings([]);
+[okG, Tg] = fta_compare(Dg2, struct('takeoffs', struct([]), 'landings', struct([]), 'gnss', Qg), 'Quiet', true);
+if istable_(Tg), nT = height(Tg); else, nT = numel(Tg); end
+check('v0.78 GNSS ↔ HTML 기록 results.gnss · 이착륙 gnss: 24 항목 모두 허용 범위 안', [okG nT], [1 24], 0);
+mg = contract_missing(Dg.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('v0.78 GNSS: 기록 약속 results.gnss · 이착륙 gnss 빠짐 없음', strjoin(mg(~cellfun('isempty', strfind(mg, 'gnss'))), ','), '');
+Dg3 = Dg; Dg3.grid.v = rmfield(Dg3.grid.v, {'nsat', 'hdop'});
+check('v0.78 GNSS: 위성 수 · HDOP 열 없음 → []', isempty(fta_gnss(Dg3)), 1, 0);
+Dg4 = Dg; Dg4.grid.v = rmfield(Dg4.grid.v, 'nsat'); Dg4.cfg.gnssMaxHdop = 5; Qg4 = fta_gnss(Dg4);
+check('v0.78 GNSS: HDOP 열만 · 기준 HDOP 5 → 나쁜 구간 없음, 착륙 σ 는 그대로 HDOP 배', [numel(Qg4.segs), Qg4.badDur, Qg4.landings(1).uPos, Qg4.has.nsat], [0, 0, 4.8, 0], 1e-9);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;
