@@ -1,0 +1,138 @@
+{
+  "type": "flight-test-analysis-record",
+  "appVersion": "0.79.0",
+  "created": "2026-12-13T00:00:00.000Z",
+  "about": "v0.79 시험 계획 대비 실적 MATLAB 대조 예제 — matlab/tests/make_plan.js 가 HTML plan.js 로 만듦 (기록 칸은 계획 · 열 이름 · 설정만)",
+  "testInfo": {
+    "no": "FT-PLAN-01"
+  },
+  "profile": {
+    "cfg": {
+      "testPlan": "# v0.79 예제 계획\n시험점,고도(m),속도(km/h),시간(s),고도허용(m),속도허용(km/h),조종방식\nTP-1,1000,200,60,,,\nTP-2,1000,220,120,,,\nTP-3,1500,260,60,,,5\nTP-4,1500,260,30,,,3\nTP-5,2500,200,,,,\nX,abc,1,,,,",
+      "planAltTol": 30,
+      "planSpdTol": 5,
+      "planMinDur": 10,
+      "planSpd": "auto"
+    }
+  },
+  "results": {
+    "grid": {
+      "hz": 2,
+      "dt": 0.5,
+      "points": 3001,
+      "start": 50000,
+      "columns": {
+        "alt_msl": "기압고도[m]",
+        "eas": "EAS[km/h]",
+        "mode": "비행조종방식"
+      }
+    },
+    "takeoffs": [],
+    "landings": [],
+    "flights": [],
+    "plan": {
+      "altSignal": "alt_msl",
+      "spdSignal": "eas",
+      "done": 2,
+      "short": 1,
+      "none": 2,
+      "errors": [
+        "7번째 줄: 고도 · 속도가 숫자가 아님"
+      ],
+      "points": [
+        {
+          "id": "TP-1",
+          "alt": 1000,
+          "spd": 200,
+          "altTol": 30,
+          "spdTol": 5,
+          "dur": 60,
+          "mode": null,
+          "status": "완료",
+          "t0": 50391,
+          "t1": 50550,
+          "best": 159,
+          "altMean": 999.8117,
+          "spdMean": 200.0769,
+          "total": 228,
+          "nearT": 50440,
+          "nearK": 0.0051
+        },
+        {
+          "id": "TP-2",
+          "alt": 1000,
+          "spd": 220,
+          "altTol": 30,
+          "spdTol": 5,
+          "dur": 120,
+          "mode": null,
+          "status": "부족",
+          "t0": 50550,
+          "t1": 50650,
+          "best": 100,
+          "altMean": 998.8151,
+          "spdMean": 219.9199,
+          "total": 100,
+          "nearT": 50570.5,
+          "nearK": 0.0413
+        },
+        {
+          "id": "TP-3",
+          "alt": 1500,
+          "spd": 260,
+          "altTol": 30,
+          "spdTol": 5,
+          "dur": 60,
+          "mode": 5,
+          "status": "완료",
+          "t0": 50900,
+          "t1": 51000,
+          "best": 100,
+          "altMean": 1500.652,
+          "spdMean": 259.941,
+          "total": 100,
+          "nearT": 50945,
+          "nearK": 0.0177
+        },
+        {
+          "id": "TP-4",
+          "alt": 1500,
+          "spd": 260,
+          "altTol": 30,
+          "spdTol": 5,
+          "dur": 30,
+          "mode": 3,
+          "status": "미실시",
+          "t0": null,
+          "t1": null,
+          "best": 0,
+          "altMean": null,
+          "spdMean": null,
+          "total": 0,
+          "nearT": 51110.5,
+          "nearK": 11.8
+        },
+        {
+          "id": "TP-5",
+          "alt": 2500,
+          "spd": 200,
+          "altTol": 30,
+          "spdTol": 5,
+          "dur": 10,
+          "mode": null,
+          "status": "미실시",
+          "t0": null,
+          "t1": null,
+          "best": 0,
+          "altMean": null,
+          "spdMean": null,
+          "total": 0,
+          "nearT": 50824.5,
+          "nearK": 33.1667
+        }
+      ]
+    }
+  },
+  "verdict": [],
+  "missing": []
+}

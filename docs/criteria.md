@@ -419,6 +419,18 @@
 | 기록 | `results.gnss` (has · cover · satMin · hdopMax · hdopMean · badDur · minSat · maxHdop · minDur · segs[]), `takeoffs[] · landings[].gnss` (hdopMax · satMin · badDur · uPos). 열이 없으면 칸 없음 |
 | MATLAB | `fta_gnss` 가 공통 시간축으로 다시 계산, `fta_compare` 허용 0.001 (구간 수는 같아야 함) |
 
+## 10n. 시험 계획 대비 실적 (v0.79)
+
+| 항목 | 정의 |
+|---|---|
+| 계획 | CSV 글 (설정 `testPlan`). 첫 줄 머리를 이름으로 찾음: 시험점(id · no · tp · 번호) · 고도(alt · h) · 속도(spd · eas · cas · tas · v) · 시간(dur · hold · time) · 고도허용 · 속도허용 · 조종방식(mode). 허용 칸을 먼저 봄. 쉼표 · 탭 · 세미콜론, # 줄은 설명, 500 점까지 |
+| 신호 | 고도 = `alt_msl` → 없으면 `alt_wgs`. 속도 = `planSpd` (auto = EAS → CAS → TAS) |
+| 상자 | 공중(지상/공중 상태 = 공중) · \|고도 − 계획\| ≤ 고도허용 (`planAltTol` 30 m) · \|속도 − 계획\| ≤ 속도허용 (`planSpdTol` 5 km/h) · 조종방식 값이 있으면 같은 값 |
+| 결과 | 상자 안 칸이 이어진 가장 긴 구간 ≥ 시간 (`planMinDur` 10 s) → 완료, 0 < 길이 < 시간 → 부족, 없음 → 미실시 (고도 · 속도 신호가 없으면 '신호 없음', 미실시로 셈). 같은 길이면 앞 구간 |
+| 가까운 정도 | k = max(\|Δ고도\|/고도허용, \|Δ속도\|/속도허용) 가 가장 작은 공중 칸 (k ≤ 1 이면 상자 안) |
+| 기록 | `results.plan` (altSignal · spdSignal · done · short · none · errors · points[]: 계획 · 허용 · 결과 · t0 · t1 · best · altMean · spdMean · total · nearT · nearK) |
+| MATLAB | `fta_plan` (같은 식, 공중 = 구간 열이 이륙 상승 · 비행 · 최종 접근), `fta_compare` 결과 글자 같음 · 숫자 0.001, 그림 `fta_plot_plan` |
+
 ## 11. 재현 (분석 기록)
 
 분석 기록(.json)에 저장하는 것:

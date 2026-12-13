@@ -73,6 +73,7 @@ function resultsOn(D, X, miss = []) {
     fuel: T('results.fuel', () => fuelRecOn(D)),
     perf: T('results.perf', () => perfRecOn(D)),
     ...(gn => gn ? { gnss: gn } : {})(T('results.gnss', () => gnssRecOn(D))),
+    ...(pl => pl ? { plan: pl } : {})(T('results.plan', () => planRecOn(D))),
     ...(vb => vb ? { dataValidity: vb } : {})(T('results.dataValidity', () => X.dataValidity())),
     ...(ex => ex ? { exceedances: ex } : {})(T('results.exceedances', () => X.exceedances())),
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),

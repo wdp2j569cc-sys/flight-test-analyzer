@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -360,8 +360,8 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
     J(C.fieldsMissing(X.recordOn(parts, { appVersion: '0.69.0', created: 'T' })).filter(p => !/^results\.(takeoffs|landings)\[\]\.plotRange\./.test(p)).sort()),
     J(['results.landings[].plotRange', 'results.takeoffs[].plotRange', 'results.takeoffs[].takeoffInfo']));
   is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
-  const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS 예제 (기록 칸 일부만 — 이름 검사에만)
-  is('연료 · 비행 성능 · GNSS 예제 기록: results.fuel · results.perf · results.gnss 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss'][i])))), J([[], [], []]));
+  const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json', 'plan_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS · v0.79 시험 계획 예제 (기록 칸 일부만 — 이름 검사에만)
+  is('연료 · 비행 성능 · GNSS · 시험 계획 예제 기록: results.fuel · perf · gnss · plan 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss', 'results.plan'][i])))), J([[], [], [], []]));
   is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX, ...EXF])), '{}');
 }
 
@@ -429,6 +429,28 @@ section('gnss.js GNSS 품질 · 나쁜 구간 · 위치 불확도 (v0.78.0) — 
   is('HDOP 열만 (HDOP 2.5 구간 1곳) · 위성 수 열만 (위성 4 구간 1곳) 있어도 됨, 둘 다 없으면 null', [X.gnssOn({ grid: { N, dt, t, v: { hdop: hd } }, cfg }).segs.length, X.gnssOn({ grid: { N, dt, t, v: { nsat: ns } }, cfg }).segs.length, X.gnssOn({ grid: { N, dt, t, v: {} }, cfg }), X.gnssWinOn({ grid: { N, dt, t, v: {} }, cfg }, 0, 9)], [1, 1, null, null]);
   const R = X.gnssRecOn(D);
   is('기록 results.gnss: 구간 2 · 기준 6 / 2 / 1 s', [R.segs.length, R.minSat, R.maxHdop, R.minDur, R.badDur], [2, 6, 2, 1, 5]);
+}
+
+section('plan.js 시험 계획 대비 실적 (v0.79.0) — 손계산');
+{
+  const J = x => JSON.stringify(x);
+  const p = X.planParse('# 설명 줄\n시험점,고도(m),속도(km/h),시간(s),고도허용,속도허용,조종방식\nA,1000,200,,,,\nB;1500;250;20;50;10;3\nC,abc,200\n');
+  is('계획 읽기: 머리 이름으로 칸 찾기 · 쉼표 · 세미콜론 · # 줄 · 숫자 아닌 줄은 오류', J([p.pts.map(x => [x.id, x.alt, x.spd, x.dur, x.altTol, x.spdTol, x.mode]), p.errs.length]),
+    J([[['A', 1000, 200, null, null, null, null], ['B', 1500, 250, 20, 50, 10, 3]], 1]));
+  is('영문 머리 (alt_tol 을 alt 보다 먼저) · 고도 칸 없으면 오류 · 빈 글 → 점 없음', J([X.planParse('id,alt,eas,alt_tol\nX,10,20,5').pts[0].altTol, X.planParse('id,eas\nX,1').errs.length, X.planParse('').pts.length]), J([5, 1, 0]));
+  // 1 Hz 600 s: 0 ~ 100 지상, 공중 고도 1000 (100 ~ 300 s) → 1500 (300 ~ 600 s), EAS 200 → 250 (420 s 부터)
+  const N = 601, t = Float64Array.from({ length: N }, (_, i) => i), st = new Int8Array(N).map((_, i) => i < 100 ? 1 : 0);
+  const alt = Float64Array.from(t, x => x < 300 ? 1000 : 1500), eas = Float64Array.from(t, x => x < 420 ? 200 : 250), mode = Float64Array.from(t, x => x < 450 ? 3 : 5);
+  const plan = '시험점,고도,속도,시간,조종방식\nA,1000,200,60,\nB,1500,250,60,3\nC,1500,250,60,\nD,3000,300,10,';
+  const D = { grid: { N, dt: 1, t, v: { alt_msl: alt, eas, mode } }, st, cfg: Object.assign({}, X.DEF_CFG, { testPlan: plan }) };
+  const P = X.planOn(D), row = id => P.rows.find(r => r.id === id);
+  is('A: 공중 100 ~ 300 s (200 s, 지상 칸 뺌) → 완료 · 평균 1000 / 200', J([row('A').status, row('A').best.dur, row('A').best.t0, row('A').best.alt, row('A').best.spd]), J(['완료', 200, 100, 1000, 200]));
+  is('B: 조종방식 3 인 420 ~ 450 s 만 (30 s < 60 s) → 부족 · C: 방식 무관 420 ~ 601 s → 완료', J([row('B').status, row('B').best.dur, row('C').status, row('C').best.dur]), J(['부족', 30, '완료', 181]));
+  is('D: 상자에 안 들어감 → 미실시 · 가장 가까운 k = max(1500/30, 50/5) = 50 · 합계 완료 2 부족 1 미실시 1', J([row('D').status, row('D').near.k, P.done, P.short, P.none]), J(['미실시', 50, 2, 1, 1]));
+  is('속도 신호: EAS 없으면 CAS · 설정 planSpd = tas 인데 없으면 신호 없음', J([X.planSigs({ v: { alt_wgs: 1, cas: 1 } }, { planSpd: 'auto' }), X.planOn({ grid: D.grid, st, cfg: Object.assign({}, D.cfg, { planSpd: 'tas' }) }).rows[0].status]),
+    J([{ h: 'alt_wgs', v: 'cas' }, '신호 없음']));
+  const R = X.planRecOn(D);
+  is('기록 results.plan: 4점 · 신호 · A 완료 t0 100 · 계획 없음 → null', J([R.points.length, R.altSignal, R.spdSignal, R.points[0].status, R.points[0].t0, X.planRecOn({ grid: D.grid, st, cfg: X.DEF_CFG })]), J([4, 'alt_msl', 'eas', '완료', 100, null]));
 }
 
 section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 · 연료량 감소 (v0.73) — 손계산');

@@ -324,14 +324,14 @@ async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(hi
 async function histSave() { await idbPut('history', TOOL.hist); }
 
 /* ==================== 화면 ==================== */
-const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['fuel', '연료 소모'], ['perf', '비행 성능'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
+const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['fuel', '연료 소모'], ['perf', '비행 성능'], ['plan', '시험 계획 · 비행 범위'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
 function renderTool() {
   $('#toolSeg').innerHTML = SUBS.map(([k, n]) => `<button data-sub="${k}"${TOOL.sub === k ? ' class="on"' : ''}>${n}</button>`).join('');
   for (const [k] of SUBS) $('#tool-' + k).style.display = TOOL.sub === k ? '' : 'none';
   const need = !S.grid && TOOL.sub !== 'cmp' && TOOL.sub !== 'ux';
   $('#toolNeed').style.display = need ? '' : 'none';
   if (need) return;
-  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, fuel: renderFuel, perf: renderPerf, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
+  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, fuel: renderFuel, perf: renderPerf, plan: renderPlan, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
 }
 const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '') + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
 

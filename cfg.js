@@ -167,6 +167,12 @@ const CFG_SPEC = {
   gnssMinSat: { d: 6, r: [3, 30], l: 'GNSS 최소 위성 수' },
   gnssMaxHdop: { d: 2, r: [0.5, 50], l: 'GNSS 최대 HDOP' },
   gnssMinDur: { d: 1, r: [0, 60], l: 'GNSS 나쁜 구간 최소 길이(s)' },
+  // 시험 계획 대비 실적 (v0.79.0, plan.js): 계획 CSV 글 · 시험점마다 비우면 쓰는 허용 · 최소 시간 · 속도 신호
+  testPlan: { d: '', n: 20000, l: '시험 계획 (CSV)' },
+  planAltTol: { d: 30, r: [0.1, 5000], l: '시험 계획: 고도 허용(± m)' },
+  planSpdTol: { d: 5, r: [0.1, 500], l: '시험 계획: 속도 허용(± km/h)' },
+  planMinDur: { d: 10, r: [0, 3600], l: '시험 계획: 최소 유지 시간(s)' },
+  planSpd: { d: 'auto', e: ['auto', 'eas', 'cas', 'tas'], l: '시험 계획: 속도 신호' },
   valUtime: { d: 0.05 },
   valUdist: { d: 5 },
   valUsink: { d: 0.1 },
@@ -205,7 +211,7 @@ function cleanCfg(c0) {
   if (c0 && typeof c0 === 'object' && c0.acSpdKmh === undefined)        // v0.42 이전 설정: 기체 제원 속도가 kt → km/h
     for (const k of ['acVs0', 'acVs1', 'acVmc', 'acVref']) if (c[k] > 0) c[k] = +(c[k] * 1.852).toFixed(1);
   c.acSpdKmh = true;
-  for (const k of ['modeTable', 'sysTable']) c[k] = c[k].replace(/[<>&"]/g, '');
+  for (const k of ['modeTable', 'sysTable', 'testPlan']) c[k] = c[k].replace(/[<>&"]/g, '');
   if (!/^https?:\/\/[^\s"<>]+$/.test(c.tileUrl)) c.tileUrl = /^\s*$/.test(c.tileUrl) ? '' : DEF_CFG.tileUrl;
   c.tileAttr = name(c.tileAttr).slice(0, 200);
   c.gcsLat = numTxt(c.gcsLat); c.gcsLon = numTxt(c.gcsLon);

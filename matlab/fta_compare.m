@@ -17,6 +17,7 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     비행 성능 (v0.75) 구간 수 · 칸 수는 같아야 함. 시각 2·dt + 0.01 s, 온도 차 0.01 °C, 밀도고도 0.5 m,
 %                    비항속거리 · 항속 · 상승률 · 보정 회전수 · 토크 0.001 + 0.2 %, 상승한도 1 m + 0.5 %
 %                    (같은 공통 시간축 · 같은 식 — 차이는 기록 4자리 반올림 · 전송 float32 정도)
+%     시험 계획 (v0.79) 점 수 · 결과 글자 같아야 함. 유지 시간 · 시작 · 끝 · 평균 · 가까운 정도 0.001 (같은 공통 시간축 · 같은 식)
 %     GNSS (v0.78)   구간 수 같아야 함. 위성 수 · HDOP · 시각 · 시간 · 위치 σ 0.001 (같은 공통 시간축 · 같은 식)
 %
 %   ok = 모든 항목이 범위 안이면 true.
@@ -50,6 +51,7 @@ end
 if isfield(C, 'fuel') && ~isempty(C.fuel), T = fuelRows(T, D, C.fuel, dt); end
 if isfield(C, 'perf') && ~isempty(C.perf), T = perfRows(T, D, C.perf, dt); end
 if isfield(C, 'gnss') && ~isempty(C.gnss), T = gnssRows(T, D, C.gnss); end
+if isfield(C, 'plan') && ~isempty(C.plan), T = planRows(T, D, C.plan); end
 ok = all([T.pass]);
 
 if ~p.Quiet
@@ -147,6 +149,27 @@ for q = 1:min(numel(h), numel(M))
   end
 end
 end
+function T = planRows(T, D, P)
+% v0.79: HTML 기록 results.plan ↔ fta_plan
+R = D.record; if ~isfield(R, 'results') || ~isfield(R.results, 'plan') || ~isstruct(R.results.plan), return; end
+H = R.results.plan; tl = 1e-3;
+pt = H.points; if isstruct(pt), pt = num2cell(pt); end
+T = num(T, '시험 계획', '시험점 수', numel(pt), numel(P.rows), 0);
+T = num(T, '시험 계획', '완료 수', jnum(H, 'done'), P.done, 0);
+T = num(T, '시험 계획', '계획 읽기 오류 수', numel(H.errors), numel(P.errs), 0);
+for q = 1:min(numel(pt), numel(P.rows))
+  h = pt{q}; m = P.rows(q); ev = ['계획 ' m.id];
+  T = txt(T, ev, '결과', fstr(h, 'status'), m.status);
+  T = num(T, ev, '가장 긴 유지 [s]', jnum(h, 'best'), m.best, tl);
+  T = num(T, ev, '시작 [s]', jnum(h, 't0'), m.t0, tl);
+  T = num(T, ev, '끝 [s]', jnum(h, 't1'), m.t1, tl);
+  T = num(T, ev, '평균 고도 [m]', jnum(h, 'altMean'), m.altMean, tl);
+  T = num(T, ev, '평균 속도 [km/h]', jnum(h, 'spdMean'), m.spdMean, tl);
+  T = num(T, ev, '상자 안 합계 [s]', jnum(h, 'total'), m.total, tl);
+  T = num(T, ev, '가장 가까운 정도 k', jnum(h, 'nearK'), m.nearK, tl);
+end
+end
+
 function T = gnssRows(T, D, Q)
 % v0.78: HTML 기록 results.gnss · takeoffs[].gnss · landings[].gnss ↔ fta_gnss
 R = D.record; if ~isfield(R, 'results'), return; end
