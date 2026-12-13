@@ -579,10 +579,12 @@ section('pipeline.js 다시 계산 순서 (v0.82)');
   const { D: F0 } = FL, DF = Object.assign({}, F0, { cfg: Object.assign({}, X.DEF_CFG, F0.cfg, { excTable: 'roll, -5, 5, 0' }) }), evF = X.computeEventsOn(DF);
   const gL = grid(40, () => {}), tL = new Float64Array(300).map((_, i) => 5 + i * 0.1), eL = { type: 'ld', pts: { D: { t: 5 } }, D: 50, E: 250, stop: null, bounce: { n: 1 }, rwy: X.rwyGeomOf(RWY), dir: 1 };
   const DL = { grid: gL, sig: { pitch: sig(tL, tL.map((t, i) => 3 * Math.sin(i / 6))), hdg: sig(tL, tL.map((t, i) => (350 + i / 5) % 360)) }, cfg: Object.assign({}, X.DEF_CFG, cfg0), st: null };
-  const R = { unc: new Set(), att: new Set(), dyn: new Set(), exc: new Set() }, put = (n, u) => u.forEach(k => R[n].add(k));
+  const R = { unc: new Set(), att: new Set(), dyn: new Set(), exc: new Set(), acw: new Set() }, put = (n, u) => u.forEach(k => R[n].add(k));
   for (const e of [...evF.TO, ...evF.LD]) { put('unc', used(DF, d => X.eventUncOn(d, e))); put('att', used(DF, d => X.evAttitudeOn(e, d))); put('dyn', used(DF, d => X.ldDynOn(e, d))); }
   put('dyn', used(DL, d => X.ldDynOn(eL, d))); put('att', used(DL, d => X.evAttitudeOn(eL, d))); put('exc', used(DF, d => X.excResultOn(d)));
-  is('계산 기억 표 PIPE_MEMOS: 불확도 · 자세 · 착륙 거동 · 한계 초과가 읽는 설정 키가 모두 표에 있음', Object.keys(R).map(n => [...R[n]].filter(k => !M[n].includes(k)).join() || 'ok'), ['ok', 'ok', 'ok', 'ok']);
+  for (const e of [...evF.TO, ...evF.LD]) put('acw', used(DF, d => X.acWindCalc(d, e)));
+  is('계산 기억 표 PIPE_MEMOS: 불확도 · 자세 · 착륙 거동 · 한계 초과 · 이착륙 바람이 읽는 설정 키가 모두 표에 있음', Object.keys(R).map(n => [...R[n]].filter(k => !M[n].includes(k)).join() || 'ok'), ['ok', 'ok', 'ok', 'ok', 'ok']);
+  is('바람 기억 표 acw: 이착륙 바람 계산이 읽는 키 = 표 (빠진 것도 남는 것도 없음)', [...R.acw].sort(), [...M.acw].sort());
   is('착륙 거동이 자기 편차 hdgVar 를 읽음 (0.82.0 까지 기억 키에서 빠짐)', R.dyn.has('hdgVar'), true);
   let n = 0; const own = {}, fn = () => ++n, c = Object.assign({}, X.DEF_CFG), D1 = { grid: gL, sig: {}, cfg: c, st: null };
   X.pipeMemo(own, 'unc', D1, fn); X.pipeMemo(own, 'unc', D1, fn); const a = n;

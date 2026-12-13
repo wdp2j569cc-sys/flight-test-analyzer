@@ -196,15 +196,9 @@ function cma(A, k) {                // 가운데 이동평균 (±k 표본, 빈 �
   for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) if (isFinite(A[j])) { s += A[j]; m++; } if (m * 2 >= w) out[i] = s / m; }
   return out;
 }
-/* v0.68 (검토 F5): 판정 · 기록 · 도구 · 그래프가 이착륙마다 4~5번 부르므로 e._acw 에 기억.
- * 같은 공통 시간축 · 같은 바람 설정(gustSec · windH · windAdsH · toRef)일 때만 다시 씀 — 설정을 바꾸면 새로 계산 */
-function acWindOn(dat, e) {
-  const key = ['gustSec', 'windH', 'windAdsH', 'toRef'].map(k => dat.cfg[k]).join('|'), M = e._acw;
-  if (M && M.grid === dat.grid && M.key === key) return M.v;
-  const v = acWindCalc(dat, e);
-  Object.defineProperty(e, '_acw', { value: { grid: dat.grid, key, v }, configurable: true, writable: true, enumerable: false });
-  return v;
-}
+/* v0.68 (검토 F5): 판정 · 기록 · 도구 · 그래프가 이착륙마다 4~5번 부르므로 기억.
+ * v0.82.2: 기억 규칙은 pipeline.js pipeMemo 한 곳 (표 PIPE_MEMOS.acw = gustSec · toRef · windAdsH · windH) — 설정을 바꾸면 새로 계산 */
+function acWindOn(dat, e) { return pipeMemo(e, 'acw', dat, d => acWindCalc(d, e)); }
 function acWindCalc(dat, e) {
   const g = dat.grid, AWin = acWinOn(dat, e), gs = Math.min(30, Math.max(1, +dat.cfg.gustSec || 3)), k = Math.max(1, Math.round(gs / g.dt / 2));
   const i0 = Math.max(0, AWin.a - k), i1 = Math.min(g.N - 1, AWin.b + k), WD = evtWindOn(dat, e, i0, i1);

@@ -35,6 +35,7 @@ const PIPE_MEMOS = {
   att: ['hdgVar'],                                        // limits.js evAttitudeOn
   dyn: ['hdgVar', 'porpAmp'],                             // usar2.js ldDynOn
   exc: ['excTable'],                                      // limits.js excResultOn
+  acw: ['gustSec', 'toRef', 'windAdsH', 'windH'],         // evtgeom.js acWindCalc (이착륙 바람, AC 25-7D; v0.82.2)
 };
 const PIPE_MEMO = new WeakMap();      // 기억 주인(사건 e · 전역 S) → { 이름: { g, s, st, k, v } } (사건 객체에 칸을 더하지 않아 기록 · JSON 에 안 섞임)
 function pipeMemo(owner, name, D, fn) {

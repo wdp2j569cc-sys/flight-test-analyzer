@@ -525,7 +525,7 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 - 다음 단계 (한 번에 하나, 각각 숫자 그대로 또는 고친 결함만):
 - **0.82.1 (다음 단계 1 · 4)**: `pipeMemo(owner, name, D, fn)` · 표 `PIPE_MEMOS` (unc · att · dyn · exc). 읽는 설정 키를 단위 시험이 추적. 고친 결함: 불확도가 설정을 안 따라감, 착륙 거동 기억 키에 hdgVar 빠짐.
   1. (0.82.1 끝) `e._unc` 를 표 기준 기억으로.
-  2. 바람 키를 `derived` 단계에 걸기 (`windChannels` 가 실제로 읽는지 먼저 확인).
+  2. (0.82.2 끝) 바람 키: `windChannels` 는 바람 설정을 읽지 않음 → 단계 연결 필요 없음. 대신 바람 기억 `e._acw` 를 `pipeMemo` (표 acw)로.
   3. 판정 기준 키 처리(`tab-verdict.js`) · 성능 키 · 사용자 식 · 공역을 `recalc` 로.
   4. (0.82.1 끝) `e._att` · `e._dyn` · `S._exc` 를 같은 기억 규칙으로. 남은 것: 바람 `e._acw` (`evtgeom.js acWindOn`).
   5. 표 일관성 시험 넓히기: `CFG_SPEC` 의 모든 `live` 키가 단계 · 기억 · '화면만' 가운데 하나에 걸림.
