@@ -65,11 +65,11 @@ else
   fprintf(' 대기: 외기온도 열 없음. 표준대기 온도로 봄\n');
 end
 fprintf(' TAS: %s · 상승률: %s\n', iff(isempty(P.tasSource), '없음', P.tasSource), P.rocSource);
-fprintf('\n 순항 %d 구간\n %-19s %7s %8s %8s %8s %9s %9s %9s %8s %9s\n', numel(P.cruise), '시각 [s]', '시간', '고도', 'TAS', 'kg/h', '비항속', '남은 연료', '항속 h', '항속 km', '중량');
+fprintf('\n 1. 순항 %d 구간\n %-19s %7s %8s %8s %8s %9s %9s %9s %8s %9s\n', numel(P.cruise), '시각 [s]', '시간', '고도', 'TAS', 'kg/h', '비항속', '남은 연료', '항속 h', '항속 km', '중량');
 for c = P.cruise
   fprintf(' %9.1f~%-9.1f %7.0f %8.0f %8.1f %8.1f %9.3f %9.1f %9.2f %8.0f %9.0f\n', c.t0, c.t1, c.dur, c.hp, c.tas, c.kgh, c.srAir, c.fuel, c.endur, c.range, c.w);
 end
-fprintf('\n 상승 칸 %d (상승 구간 %d)\n %-13s %6s %8s %10s %9s %9s\n', numel(P.climb.bins), numel(P.climb.segments), '고도 칸 [m]', '시간', '평균 고도', '테이프라인', '표준일', '중량 환산');
+fprintf('\n 2. 상승 칸 %d (상승 구간 %d)\n %-13s %6s %8s %10s %9s %9s\n', numel(P.climb.bins), numel(P.climb.segments), '고도 칸 [m]', '시간', '평균 고도', '테이프라인', '표준일', '중량 환산');
 for b = P.climb.bins
   fprintf(' %5.0f~%-7.0f %6.0f %8.0f %10.2f %9.2f %9.2f\n', b.lo, b.hi, b.sec, b.h, b.rocTape, b.rocStd, b.rocW);
 end
@@ -80,9 +80,9 @@ if isstruct(F)
 else
   fprintf(' 상승한도: 고도 칸이 3개 넘어야 맞춤\n');
 end
-fprintf('\n 하강 %d 구간\n', numel(P.descent));
+fprintf('\n 3. 하강 %d 구간\n', numel(P.descent));
 for d = P.descent, fprintf(' %9.1f~%-9.1f %6.0f s  %6.0f → %6.0f m  강하율 %.2f m/s · 활공비 %.1f\n', d.t0, d.t1, d.dur, d.h0, d.h1, d.rate, d.glide); end
-fprintf('\n 엔진 추세 %d 칸\n %8s %7s %8s %10s %10s %10s %10s\n', numel(P.engine), '스로틀', '시간', '고도', '회전수', '보정 회전수', '토크', '보정 토크');
+fprintf('\n 4. 엔진 추세 %d 칸\n %8s %7s %8s %10s %10s %10s %10s\n', numel(P.engine), '스로틀', '시간', '고도', '회전수', '보정 회전수', '토크', '보정 토크');
 for e = P.engine, fprintf(' %8.1f %7.0f %8.0f %10.0f %10.0f %10.1f %10.1f\n', e.thr, e.sec, e.hp, e.rpm, e.rpmC, e.trq, e.trqC); end
 fprintf('\n');
 end

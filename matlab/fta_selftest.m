@@ -104,7 +104,7 @@ check('이중 계통: 합친 EAS 150 s = #1 144 · 250 s = #2 147, 원본 #1·#2
 % --- 3c) v0.44 기록: 속도 km/h · 풍속 단위 m/s · 레이더 고도 원시 카운트 × 분해능 0.25 (공통 시간축 CSV 는 이미 곱한 값) ----
 D4 = fta_read(fullfile(ex, 'v44_record.json'), 'auto'); C4 = fta_recompute(D4);
 check('v0.44 기록: HTML 결과와 허용 범위 안', double(fta_compare(D4, C4, 'Quiet', true)), 1, 0);
-check('v0.44 기록: MATLAB 속도(fta_speeds) = HTML — VR 133.2 · VLOF 144 · V15m 144 km/h', [C4.takeoffs(1).vr C4.takeoffs(1).vlof C4.takeoffs(1).v15], [133.2 144 144], 0.5);
+check('v0.44 기록: MATLAB 속도(fta_speeds) = HTML: VR 133.2 · VLOF 144 · V15m 144 km/h', [C4.takeoffs(1).vr C4.takeoffs(1).vlof C4.takeoffs(1).v15], [133.2 144 144], 0.5);
 % 손 계산 VR (v0.60, fta_speeds): CAS = 10·t m/s, 피치 0° → 10 s 부터 2 °/s, 이륙 15 s
 %   앞쪽 절반(0~7.5 s) 피치 중앙값 0 + vrPitch 1° = 1° 를 넘는 점 = 10.5 s (행 사이 보간) → VR = 105 m/s = 378 km/h
 th = (0:0.1:20)'; Gh = struct('N', numel(th), 'dt', 0.1, 't', th, 'hz', 10);
@@ -264,7 +264,7 @@ for q = [3 5 6 8 10 11]
   end
 end
 if nx(2) > 0, fprintf('    (다른 축: 그림 %s)\n', strjoin(unique(badq), ' ')); end
-check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금 — 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6), 다른 것 0', nx, [24 0], 0);
+check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금, 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6), 다른 것 0', nx, [24 0], 0);
 check('v0.77 이착륙 시간 그래프: 칸 6 (속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리), 바퀴 떨어짐 3 · 접지 3', [numel(I{6}.panels), numel(I{11}.panels), numel(I{6}.wheels), numel(I{11}.wheels)], [6 6 3 3], 0);
 check('v0.77 구간 위치도: 지점 이륙 3 · 착륙 3, 바퀴 점 3 · 3', [I{7}.points, I{12}.points, I{7}.wheelPts, I{12}.wheelPts], [3 3 3 3], 0);
 nlc = arrayfun(@(f) ftlegend('clash', f), figs);
@@ -419,7 +419,7 @@ Dp = fta_read(fullfile(here, 'examples', 'perf_record.json'), fullfile(here, 'ex
 Pp = fta_perf(Dp);
 [okP, Tp] = fta_compare(Dp, struct('takeoffs', struct([]), 'landings', struct([]), 'perf', Pp), 'Quiet', true);
 if istable_(Tp), nP = height(Tp); else, nP = numel(Tp); end
-check('v0.75 비행 성능 ↔ HTML 기록 results.perf: 대기 · 순항 2 · 상승 · 칸 14 · 상승한도 · 하강 · 엔진 4 — 85 항목 모두 허용 범위 안', [okP nP], [1 85], 0);
+check('v0.75 비행 성능 ↔ HTML 기록 results.perf: 대기 · 순항 2 · 상승 · 칸 14 · 상승한도 · 하강 · 엔진 4, 85 항목 모두 허용 범위 안', [okP nP], [1 85], 0);
 check('v0.75 비행 성능: 상승한도 (중량 환산) · 최대 비항속 TAS · 공중 표준대기 온도 차 = HTML (기록 4자리 안)', ...
   [Pp.climb.ceiling.service Pp.climb.ceiling.absolute Pp.climb.ceiling.weightCorrected Pp.bestCruise Pp.atmosphere.isaDevMean], [2255.1154 2490.9042 1 200 8.074], 2e-4);
 same('v0.75 비행 성능: TAS · 상승률 근거', [Pp.tasSource ' / ' Pp.rocSource], 'EAS ÷ √σ / 기압고도 미분 (±1 s)');

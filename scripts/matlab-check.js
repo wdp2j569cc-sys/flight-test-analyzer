@@ -14,6 +14,7 @@ const STEPS = [
   ['성능 예제', ...node(['matlab/tests/make_perf.js', '--check'])],
   ['GNSS 예제', ...node(['matlab/tests/make_gnss.js', '--check'])],
   ['시험 계획 예제', ...node(['matlab/tests/make_plan.js', '--check'])],
+  ['공문서 표기 (MATLAB 글)', ...node(['matlab/tests/ofc_check.js'])],
   ['Octave 자체 시험', has('xvfb-run') ? 'xvfb-run' : 'octave-cli',
     [...(has('xvfb-run') ? ['-a', '-s', '-screen 0 1600x1000x24', 'octave-cli'] : []), '--eval', 'ok = fta_selftest(); exit(~ok)'],
     { cwd: path.join(ROOT, 'matlab'), need: 'octave-cli' }],

@@ -4,7 +4,7 @@ here = fileparts(mfilename('fullpath'));
 
 % 1) HTML 이 내보낸 분석 기록 + 공통 시간축 CSV 읽기
 D = fta_read(fullfile(here, 'examples', 'sample_record.json'), 'auto');
-fprintf('시험 %s (%s), 이륙 %d · 착륙 %d, HTML v%s\n', D.testInfo.no, D.testInfo.date, ...
+fprintf('시험 %s (%s), 이륙 %d · 착륙 %d, HTML v%s\n', D.testInfo.no, ftdate(D.testInfo.date), ...
   numel(D.takeoffs), numel(D.landings), D.appVersion);
 
 % 2) 판정 요약 (HTML 개요 탭과 같은 표)
