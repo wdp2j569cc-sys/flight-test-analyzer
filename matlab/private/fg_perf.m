@@ -107,6 +107,7 @@ hs2 = plot(a, [t(1) t(end)], [sc sc], '--', 'Color', [0.95 0.6 0], 'LineWidth', 
 plot(a, 0, e.sink, 'o', 'MarkerFaceColor', 'r', 'Color', 'k');
 text(0, e.sink, sprintf('  접지 %.2f m/s', e.sink), 'Parent', a, 'FontSize', 9);
 ftxaxis(a, X); ylim(a, [-1 max(sw * 1.3, e.sink * 1.3)]);
+yl = ylim(a); ftcrit(a, xlim(a), sc, sw, [1 0.58 0]); ftcrit(a, xlim(a), sw, yl(2), [1 0.23 0.19]); ylim(a, yl);      % 0.80.2 판정 기준 띠: 주의 ~ 부적합 주황, 부적합 넘음 빨강 (HTML 착륙 수직속도 칸과 같음)
 fg_tMarks(a, e, 'ld', T0, X.xr);
 ftlegend(a, [hs1 hs2 hs3], {'강하율 (높이 미분, 0.5 s 평활)', sprintf('주의 %.2f', sc), sprintf('부적합 %.2f', sw)});
 ylabel(a, '강하율 [m/s]'); title(a, '강하율 – 시간 (플레어)');

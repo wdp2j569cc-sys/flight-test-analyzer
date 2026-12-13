@@ -133,7 +133,7 @@ function renderEvt() {
     if (lo.length) {        // 앞뒤 8 % + 활주로 폭, 최소 300 m (직선 활주만 있으면 가로 범위가 0 에 가까워 활주로가 잘림)
       const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45);
       const pad = (x, y, k) => { const mid = (x + y) / 2, h = Math.max((y - x) * 0.58, (wm + 40) / k, 150 / k); return [mid - h, mid + h]; };
-      lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo), kx); lay.yaxis.range = pad(Math.min(...la), Math.max(...la), ky); lay.yaxis.constrain = lay.xaxis.constrain = 'domain'; }
+      lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo), kx); lay.yaxis.range = pad(Math.min(...la), Math.max(...la), ky); lay.yaxis.constrain = lay.xaxis.constrain = 'range'; }     // 0.80.2: 'domain' 이면 남북 활주로에서 그림 폭이 칸의 1/3 → 범위를 넓혀 칸을 채움 (범례 · 눈금 자리)
     mapImages(lay);
     clearNote($('#evtTrk'));
     drawPlot($('#evtTrk'), tr, lay);
@@ -151,6 +151,13 @@ function renderEvt() {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
+  { const v = series.find(x => x.key === 'vs'), k = v && (/^m\/s$/i.test(v.unit || '') ? 1 : /^(ft\/min|fpm)$/i.test(v.unit || '') ? 196.85 : 0);
+    if (e.type === 'ld' && k) {      // 0.80.2 착륙 수직속도 칸: 강하율 주의 · 부적합 띠 (판정 줄 '강하율' 과 같은 기준, verdict.js sinkLim)
+      const cau = +S.cfg.sinkCaution * k, war = sinkLim() * k;
+      if (isFinite(cau) && isFinite(war) && war > cau) v.crit = [
+        { lo: -war, hi: -cau, color: 'rgba(255,149,0,0.10)', label: `강하율 주의 ${f(cau / k, 2)} m/s`, ya: 'bottom' },
+        { lo: -Infinity, hi: -war, color: 'rgba(255,59,48,0.10)', label: `부적합 ${f(war / k, 2)} m/s`, ya: 'top' }];
+    } }
   $('#evtTs')._cur = { pts: [] };
   stackPlot($('#evtTs'), series, { rel: evtT0On(e), bands: true, events: eventMarks(e).filter(m => m.t >= range[0] && m.t <= range[1]), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop });
   { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };

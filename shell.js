@@ -16,7 +16,8 @@ function placeLegend(L, dark, line) {
   const pos = S.cfg.legendPos || 'tr', nLeg = L._legN || 0; delete L._legN;
   if (L.legend && L.legend._keep) { delete L.legend._keep; return; }      // 칸이 여러 개라 그래프 안에 두면 선을 가림 → 아래에 둠
   if (pos === 'out' || L.showlegend === false) return;
-  if (nLeg > 6 && !L.scene) {          // v0.56: 항목이 많으면 그래프 안 범례가 선을 가림 → 오른쪽 밖
+  const isMap = !!(L.yaxis && L.yaxis.scaleanchor);      // 0.80.2: 지도(가로세로 비 고정)는 항목이 많아도 경로 옆 빈 자리에 (fitLegend, 없으면 밖)
+  if (nLeg > 6 && !L.scene && !isMap) {          // v0.56: 항목이 많으면 그래프 안 범례가 선을 가림 → 오른쪽 밖
     L.legend = Object.assign({}, L.legend, { orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)', borderwidth: 0, _auto: 1 });     // _auto: 그림 내보내기는 예전처럼 아래로 (pptx.js figTidy)
     L.margin = Object.assign({}, L.margin, { r: Math.max((L.margin && L.margin.r) || 0, 140) }); return;
   }
@@ -36,14 +37,15 @@ function themeLayout(L) {
   L.hoverlabel = Object.assign({ bgcolor: dark ? 'rgba(44,44,46,0.96)' : 'rgba(255,255,255,0.97)', bordercolor: dark ? '#48484a' : '#d1d1d6', font: { color: fg, family: L.font.family, size: 11.5 } }, L.hoverlabel || {});
   placeLegend(L, dark, line);
   if (L.legend) L.legend.font = Object.assign({}, L.legend.font || {}, { color: fg });
+  if (L.legend && L.legend.orientation !== 'h' && L.legend.tracegroupgap === undefined) L.legend.tracegroupgap = 2;      // 0.80.2: 항목마다 묶음(legendgroup)이면 Plotly 기본 10 px 틈 → 범례가 길어져 빈 자리에 못 들어가던 것
   if (L.title && typeof L.title === 'object') L.title.font = Object.assign({}, L.title.font || {}, { color: fg });
   if (!Object.keys(L).some(k => /^[xy]axis\d*$/.test(k)) && !L.scene) { L.xaxis = {}; L.yaxis = {}; }
   for (const k of Object.keys(L)) if (/^[xy]axis\d*$/.test(k) && L[k]) {
     const a = L[k]; a.gridcolor = grid; a.zerolinecolor = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'; if (!a.linecolor || a.linecolor === '#c7c7cc' || a.linecolor === '#505055') a.linecolor = line;
-    if (a.ticks === undefined) a.ticks = ''; if (a.title && typeof a.title === 'object') a.title.standoff = a.title.standoff ?? 6;
+    if (a.ticks === undefined) a.ticks = ''; if (a.exponentformat === undefined) a.exponentformat = 'power'; if (a.title && typeof a.title === 'object') a.title.standoff = a.title.standoff ?? 6;     // 0.80.2 exponentformat: 800n · 2µ 같은 SI 접두어 대신 10의 거듭제곱 (단위 km/h · m 와 헷갈림)
     if (!a._colored) { a.tickfont = Object.assign({}, a.tickfont || {}, { color: fg }); if (a.title && typeof a.title === 'object') a.title.font = Object.assign({}, a.title.font || {}, { color: fg }); }
   }
-  if (L.scene) for (const k of ['xaxis', 'yaxis', 'zaxis']) { L.scene[k] = Object.assign({}, L.scene[k] || {}, { gridcolor: grid, color: fg, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }); }
+  if (L.scene) for (const k of ['xaxis', 'yaxis', 'zaxis']) { L.scene[k] = Object.assign({ exponentformat: 'power' }, L.scene[k] || {}, { gridcolor: grid, color: fg, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }); }
   return L;
 }
 

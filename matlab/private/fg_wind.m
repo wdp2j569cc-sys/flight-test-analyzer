@@ -18,7 +18,7 @@ Y = {W.head, W.cross}; M = [W.headMean, W.crossMean];
 ak = ''; for q = {'cas', 'eas', 'tas'}, if isfield(G.v, q{1}), ak = q{1}; break; end, end
 if ~isempty(ak), air = fta_si(G, ak) * 3.6 / 10; else, air = []; end
 if strcmp(type, 'ld') && isfield(G.v, 'radalt'), ral = fta_si(G, 'radalt') / 10; else, ral = []; end
-LIM = {cfgv(c, 'wlHead'), 1, '정풍 제한'; -cfgv(c, 'wlTail'), 1, '배풍 제한'; cfgv(c, 'wlCross'), 2, '측풍 제한'; -cfgv(c, 'wlCross'), 2, ''};
+ST = ftstyle(); LIM = {cfgv(c, 'wlHead'), 1, '정풍 제한'; -cfgv(c, 'wlTail'), 1, '배풍 제한'; cfgv(c, 'wlCross'), 2, '측풍 제한'; -cfgv(c, 'wlCross'), 2, ''};
 info.limits = [];
 for q = 1:2
   a = ax(q); hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
@@ -38,6 +38,7 @@ for q = 1:2
     H(end + 1) = plot(a, x, ral(idx), '--', 'LineWidth', 1, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'RALT × 10 (m)'; %#ok<AGROW>
   end
   plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
+  dm = dmax(Y{q}, idx, K); if q == 1, dm = max(dm, dmax(W.tg, idx, K)); else, dm = max(dm, dmax(W.gustSeries, idx, K)); end
   yl = ylim(a);
   for r = 1:size(LIM, 1)
     v = LIM{r, 1}; if LIM{r, 2} ~= q || ~(abs(v) > 0), continue; end
@@ -47,7 +48,9 @@ for q = 1:2
   ylim(a, yl);
   for r = 1:size(LIM, 1)
     v = LIM{r, 1}; if LIM{r, 2} ~= q || ~(abs(v) > 0), continue; end
-    plot(a, [x(1) x(end)], [v v], '-', 'Color', [1 0.23 0.19], 'LineWidth', 1.5, 'HandleVisibility', 'off');
+    plot(a, [x(1) x(end)], [v v], '--', 'Color', [1 0.23 0.19], 'LineWidth', ST.lwRef, 'HandleVisibility', 'off');      % 0.80.1 기준선 굵기 · 끊은 선 (HTML 과 같음)
+    m = min(max(abs(v) * 1.12, dm), max(abs(yl)));      % 0.80.2: 제한 넘는 쪽 옅은 빨강 띠 — 높이는 바람 자료 최대까지 (×10 줄은 빼고, HTML 과 같음)
+    ftcrit(a, [x(1) x(end)], min(v, sign(v) * m), max(v, sign(v) * m), [1 0.23 0.19]);
     nm = LIM{r, 3}; if isempty(nm), nm = '측풍 제한'; end
     text(x(end), v, sprintf('%s %+g m/s ', nm, v), 'Parent', a, 'Color', [1 0.23 0.19], 'FontSize', 9, 'HorizontalAlignment', 'right', 'VerticalAlignment', iff(v > 0, 'bottom', 'top'));
   end
@@ -73,6 +76,12 @@ for q = 1:size(P, 1)
   info.wind(end + 1) = struct('point', P{q, 2}, 'head', W.head(p.i), 'cross', W.cross(p.i));
 end
 info.ac = rmfield(W, {'head', 'cross', 'tg', 'gustSeries'});
+end
+
+function m = dmax(y, idx, K)
+% 바람 자료 |값| 최대 (없으면 0)
+m = 0; if isempty(y) || numel(y) < max(idx), return; end
+w = abs(y(idx) * K); w = w(isfinite(w)); if ~isempty(w), m = max(w); end
 end
 
 function s = srcName(src)

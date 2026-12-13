@@ -80,6 +80,11 @@ function evtLabelLevels(ev, r, div, px = 16) {
   const W = Math.max(200, ((div && div.clientWidth) || 900) - 160), near = Math.max(1e-9, r[1] - r[0]) * px / W, last = [];
   return ev.map(e => { let k = last.findIndex(t => e.t - t >= near); if (k < 0) k = last.length < 4 ? last.length : last.indexOf(Math.min(...last)); last[k] = e.t; return k; });
 }
+/* 0.80.2: 세로 이름표는 선 왼쪽에 붙임 — 그래프 왼쪽 끝 16 px 안이면 오른쪽으로 (세로축 눈금 · 제목과 겹치던 것) */
+function evtLabelAnchor(t, r, div) {
+  const W = Math.max(200, ((div && div.clientWidth) || 900) - 160);
+  return (t - r[0]) / Math.max(1e-9, r[1] - r[0]) * W < 16 ? 'left' : 'right';
+}
 function evtLabelStep(div, ev) {      // 한 단 = 가장 긴 이름표 길이 + 여유 (그래프 높이에 대한 비율)
   const H = Math.max(120, ((div && div.clientHeight) || 400) - 90), len = Math.max(30, ...ev.map(e => textW(String(e.label), 10))) + 8;
   return Math.min(0.32, len / H);
@@ -653,6 +658,15 @@ function stackPlot(div, series, opt = {}) {
   const tr0 = opt.range || tAll;
   if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
     title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
+  // 0.80.2 판정 기준 띠: 신호마다 crit = [{ lo, hi, color, label }] (자료 단위). 그 신호 축에 옅은 색 띠 + 오른쪽 끝 작은 이름 — 판정 근거가 그림에서 바로
+  for (const x of series) for (const b of x.crit || []) {
+    let mn = Infinity, mx = -Infinity; for (const y of x.Y) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; }
+    if (!isFinite(mn)) continue;
+    const lo = isFinite(b.lo) ? b.lo : Math.min(mn, b.hi), hi = isFinite(b.hi) ? b.hi : Math.max(mx, b.lo);      // 끝없는 쪽은 자료 끝까지 (세로 범위를 넓히지 않게)
+    if (!(hi > lo)) continue;
+    shapes.push({ type: 'rect', xref: 'x', yref: x.ax, x0: tx(tr0[0]), x1: tx(tr0[1]), y0: lo, y1: hi, layer: 'below', fillcolor: b.color, line: { width: 0 }, name: 'crit' });
+    if (b.label) ann.push({ name: 'crit', text: b.label, showarrow: false, font: { size: 9.5, color: MUT() }, xref: 'x', yref: x.ax, x: tx(tr0[1]), y: isFinite(b.hi) ? b.hi : b.lo, xanchor: 'right', yanchor: b.ya || (isFinite(b.hi) ? 'top' : 'bottom') });
+  }
   // 조종방식 배경 · 이벤트 선
   const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
   if (opt.bands && S.modes) {
@@ -674,7 +688,7 @@ function stackPlot(div, series, opt = {}) {
     EV.forEach((e, k) => {
       shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t)));     // 0.80.1: 자료 선 아래 · 흐리게
       if (opt.evLabels === false) return;
-      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lv[k] * step, xanchor: 'right', yanchor: 'top', textangle: -90,
+      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lv[k] * step, xanchor: evtLabelAnchor(e.t, opt.range || tAll, div), yanchor: 'top', textangle: -90,
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
     });
   }

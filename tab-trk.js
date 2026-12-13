@@ -361,17 +361,21 @@ function renderEvtWind(e, i0, i1) {
   }
   for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (bOn && st && isFinite(st.mean)) {
     shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: LINE_W.ref } });
-    ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: xb, y: st.mean * WU.k, xanchor: 'right', yanchor: 'bottom' });
+    ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: tx((Math.max(AW.ta, T0) + Math.min(AW.tb, T1)) / 2), y: st.mean * WU.k, xanchor: 'center', yanchor: 'bottom',
+      bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });      // 0.80.2: 구간 가운데 (끝은 이륙완료 · 50 ft 세로선과 겹침)
   }
-  { const EV = eventMarks(e).filter(x => x.t >= T0 && x.t <= T1).sort((a, b) => a.t - b.t), lv = evtLabelLevels(EV, [T0, T1], div), step = evtLabelStep(div, EV);
+  { const EV = evtMerge(eventMarks(e).filter(x => x.t >= T0 && x.t <= T1)),      // 0.80.2: 2 s 안 이벤트 합침 (시간 그래프와 같게)
+      lv = evtLabelLevels(EV, [T0, T1], div), step = evtLabelStep(div, EV);
     EV.forEach((m, k) => {
       shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, layer: 'below', opacity: 0.6, line: { color: m.color, width: LINE_W.aux, dash: 'dot' } });
-      ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1 - lv[k] * step, xanchor: 'right', yanchor: 'top', textangle: -90,
+      ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1 - lv[k] * step, xanchor: evtLabelAnchor(m.t, [T0, T1], div), yanchor: 'top', textangle: -90,
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
     }); }
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']].filter(([v]) => isFinite(v) && v !== 0);
   for (const [v, ax, nm] of LIMS) {
+    { let m = Math.abs(v) * 1.12; for (const d of data) if ((d.yaxis || 'y') === ax && !d._scaled) for (const y of d.y) if (isFinite(y)) m = Math.max(m, Math.abs(y));      // 0.80.2: 제한 넘는 쪽 = 옅은 빨강 띠 (자료 끝까지, 세로 범위를 넓히지 않게)
+      shapes.push({ type: 'rect', xref: 'x', yref: ax, x0: X[0], x1: X[X.length - 1], y0: v, y1: Math.sign(v) * m, layer: 'below', fillcolor: 'rgba(255,59,48,0.08)', line: { width: 0 }, name: 'crit' }); }
     shapes.push({ type: 'line', xref: 'paper', yref: ax, x0: 0, x1: 1, y0: v, y1: v, line: { color: '#ff3b30', width: LINE_W.ref, dash: 'dash' } });
     ann.push({ text: `${nm} ${f(Math.abs(v), 1)} m/s`, showarrow: false, font: { size: 10.5, color: FG() }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
   }
