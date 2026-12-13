@@ -45,7 +45,7 @@ function renderEvt() {
       kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
       for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
-    if (typeof attSec === 'function') attSec(e, sec, kv);
+    attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), L = usarLims();
       sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
       kv(`기수 들기 VR (USAR 51(a)${isFinite(L.vr.v) ? ' ≥ ' + L.vr.v : ''})`, S.sig.pitch ? (isFinite(sp.vr) ? `${f(sp.vr, 1)} · ${fmtT(sp.tR)} (피치 +${c.vrPitch}°)` : '피치가 안 들려 못 찾음') : '피치각 열 없음', 'km/h');
@@ -72,7 +72,7 @@ function renderEvt() {
     kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, `${f(e.sink, 2)}${sinkTag(e.sink)}`, 'm/s');
     if (S.sig.nz) kv('접지 하중 (접지 −0.5~+1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
     kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
-    { const dy = typeof ldDyn === 'function' ? ldDyn(e) : null;          // USAR 75(c) (usar2.js, v0.52)
+    { const dy = ldDyn(e);          // USAR 75(c) (usar2.js, v0.52)
       if (dy && dy.porp) kv(`퍼포이징 (피치 ±${dy.porp.amp}° 오르내림)`, `${dy.porp.swings}번 = ${dy.porp.cycles}주기, 최대 ${f(dy.porp.maxPP, 1)}°`);
       if (dy && dy.gloop) kv('지상 루프 (기수 변화율 / 활주로 방향 차이 최대)', `${f(dy.gloop.rate, 1)} °/s / ${f(dy.gloop.dev, 1)}°`); }
     for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 접지`, e.wh[k] ? `${fmtT(e.wh[k].t)} (접지 +${f(e.wh[k].t - e.pts.D.t, 2)} s)` : '-');
@@ -86,7 +86,7 @@ function renderEvt() {
       kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
       for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
       const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
-    if (typeof attSec === 'function') attSec(e, sec, kv);
+    attSec(e, sec, kv);
     if (usarOn()) { const sp = evSpeeds(e), dc = dirCtl(e);
       sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
       kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'km/h');

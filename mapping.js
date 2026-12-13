@@ -101,7 +101,7 @@ function renderMapping() {
     const cls = S.map[fd.key] || gsSum ? '' : need ? 'miss' : fd.group === 'core' && !spare ? 'muted' : 'opt';
     return `<tr class="${cls}"><td>${fd.label}${fd.unit ? ` <span class="muted">[${fd.unit}]</span>` : ''}</td>
       <td><select data-map="${fd.key}">${headerOptions(S.map[fd.key])}</select></td>
-      <td>${units}</td><td class="rescol">${typeof resCell === 'function' ? resCell(fd.key) : ''}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
+      <td>${units}</td><td class="rescol">${resCell(fd.key)}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
   $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
@@ -117,9 +117,9 @@ function renderMapping() {
   renderReady();
   renderExtraList();
   renderPreview();
-  if (typeof renderRed === 'function') renderRed();
-  if (typeof renderVb === 'function') renderVb();
-  if (typeof renderResList === 'function') renderResList();
+  renderRed();
+  renderVb();
+  renderResList();
 }
 /* 열 지정 보기: 못 찾은 추가 항목 숨김 · 항목별 시간 열 숨김 (체크하면 보임) */
 function mapView() {
@@ -151,7 +151,7 @@ function renderExtraList() {
   for (const [fi, F] of S.files.entries()) {
     if (!isRep(F)) continue;
     for (const h of F.headers) {
-      const ds = typeof icdDescLabel === 'function' ? icdDescLabel(h) : '';
+      const ds = icdDescLabel(h);
       if (q && !h.toLowerCase().includes(q) && !ds.toLowerCase().includes(q)) continue;
       const r = ref(fi, h);
       const asg = FIELDS.find(fd => S.map[fd.key] === r);
@@ -177,7 +177,7 @@ function cfgToUI() {
   $('#enc').value = S.cfg.enc;
   renderRunwayUI();
   renderProfileUI();
-  if (typeof windUnitLabels === 'function') windUnitLabels();
+  windUnitLabels();
 }
 const RWY_F = [['name', '메모(비행장)', '포천'], ['lat1', '1번 끝 위도', '37.8638'], ['lon1', '1번 끝 경도', '127.1760'], ['lat2', '2번 끝 위도', ''], ['lon2', '2번 끝 경도', ''], ['n1', '1→2 방향 이름', '자동'], ['n2', '2→1 방향 이름', '자동'], ['elev', '중앙점 WGS84 고도(m)', '측량값 (AGL 기준)'], ['width', '활주로 폭(m)', '비우면 설정값']];
 function renderRunwayUI() {
@@ -307,7 +307,7 @@ async function applyProfile(p) {
 /* ---------- 데이터 품질 점검 ---------- */
 /* 품질 점검 (화면 쪽, v0.82.6): S 로 자료 D 를 만들어 quality.js qualityOn 을 부름 */
 function qualityIcdLim(k) {      // ICD 최소 · 최대 (ICD 단위 → 분석 단위로 바꿔 비교)
-  const r0 = k.startsWith('x:') ? k.slice(2) : S.map[k], ie = r0 && typeof icdOfRef === 'function' ? icdOfRef(r0) : null;
+  const r0 = k.startsWith('x:') ? k.slice(2) : S.map[k], ie = r0 ? icdOfRef(r0) : null;
   if (!(ie && isFinite(ie.lo) && isFinite(ie.hi) && ie.hi > ie.lo)) return null;
   const fd = FIELD[k], iu = icdUnit(ie.u, ie);   // ICD 최소·최대는 ICD 단위 (없으면 CSV 단위와 같다고 봄)
   const cv = fd && fd.qty ? (iu && iu[0] === fd.qty && UNITS[fd.qty].list[iu[1]]) || (S.umap[k] && UNITS[fd.qty].list[S.umap[k]]) || [1, 0] : [1, 0];
@@ -316,7 +316,7 @@ function qualityIcdLim(k) {      // ICD 최소 · 최대 (ICD 단위 → 분석 
 }
 function qualityData() {
   return Object.assign(dataOf(), { ev: S.ev, modes: S.modes, emptySig: S.emptySig, fmt: fmtT, icdLim: qualityIcdLim, airspace: airspaceCheck,
-    extra: [typeof redQuality === 'function' && redQuality, typeof vbQuality === 'function' && vbQuality].filter(Boolean) });
+    extra: [redQuality, vbQuality] });
 }
 function computeQuality() { S.quality = qualityOn(qualityData()); }
 function renderQuality() {
@@ -359,7 +359,7 @@ function renderVb() {
   const box = $('#vbBox'); if (!box) return;
   if (!S.files.length) { box.innerHTML = ''; return; }
   const name = r => { const u = unref(r); return u ? (S.files.filter(isRep).length > 1 ? `${groupName(u.F)}: ` : '') + u.h : ''; };
-  const P = typeof redPairs === 'function' ? redPairs() : {}, items = [];
+  const P = redPairs(), items = [];
   for (const fd of FIELDS) {
     const r = S.map[fd.key]; if (!r || !unref(r)) continue;
     items.push([fd.key, r]);

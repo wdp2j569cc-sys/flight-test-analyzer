@@ -455,7 +455,7 @@ function speedUnitFix() {
 /* ---------- 이착륙 ---------- */
 function computeEvents() {              // 화면 자료(S)로 사건 찾기 → S.ev (계산은 events.js computeEventsOn)
   S.ev = computeEventsOn(dataOf());
-  if (typeof extraEvents === 'function') extraEvents();          // 이륙 포기 · 복행 (usar2.js, v0.52)
+  extraEvents();          // 이륙 포기 · 복행 (usar2.js, v0.52)
 }
 
 /* 접지 강하율 판정 표시: 주의 6 ft/s(1.83 m/s, AC 25-7 시험 평균 목표) · 경고 10 ft/s(3.05 m/s, 구조 설계 강하율) */
@@ -467,12 +467,12 @@ function sinkTag(v) {
 /* ---------- 조종방식 ---------- */
 function modeName(v) {
   if (!isFinite(v)) return '(없음)';
-  const ie = typeof icdEnumOf === 'function' ? icdEnumOf('mode') : null;
+  const ie = icdEnumOf('mode');
   return S.modeNames[v] || S.sig.mode?.labels?.[v] || (ie && ie[v]) || (S.modeEnum && STANAG_MODES[v]) || enumTable(S.cfg.modeTable)[v] || (S.modeEnum && stanagModeName(v)) || `방식 ${v}`;
 }
 function sysModeName(v) {               // 체계모드
   if (!isFinite(v)) return '(없음)';
-  const ie = typeof icdEnumOf === 'function' ? icdEnumOf('sysmode') : null;
+  const ie = icdEnumOf('sysmode');
   return S.sig.sysmode?.labels?.[v] || (ie && ie[v]) || enumTable(S.cfg.sysTable)[v] || `모드 ${v}`;
 }
 function rollRefTxt(e) { return rollRefTxtOn(e, dataOf()); }     // 계산은 verdict.js rollRefTxtOn (v0.74.1)

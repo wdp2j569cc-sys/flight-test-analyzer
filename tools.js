@@ -291,7 +291,7 @@ function correctEvent(e) {
   let hs = 0, os = 0, n = 0, no = 0; for (let i = ia; i <= ib; i++) { if (H && isFinite(H[i])) { hs += H[i]; n++; } if (V.oat && isFinite(V.oat[i])) { os += V.oat[i]; no++; } }
   const hT = n ? hs / n : 0, oT = no ? os / no : NaN, sigT = isaSigma(hT, oT), sigS = isaSigma(+c.paS || 0, c.tS === '' ? NaN : +c.tS);
   const kRho = Math.pow(sigT / sigS, to ? +c.nRhoTO : +c.nRhoLD);
-  const W = typeof evWeight === 'function' ? evWeight(e) : { w: NaN }, wT = +c.wT > 0 ? +c.wT : W.w, wS = +c.wS, kWt = wT > 0 && wS > 0 ? Math.pow(wS / wT, to ? +c.nWtTO : +c.nWtLD) : 1;
+  const W = evWeight(e), wT = +c.wT > 0 ? +c.wT : W.w, wS = +c.wS, kWt = wT > 0 && wS > 0 ? Math.pow(wS / wT, to ? +c.nWtTO : +c.nWtLD) : 1;
   return { e, S0, Vg: P.gs, wind: w, Vw: Vw * 3.6, windSrc: isFinite(man) ? '직접 입력' : w && isFinite(w.head) ? `AC 25-7D 구간 평균 10 m (${w.win}, ${fmtT(w.t0)}~${fmtT(w.t1)})` : '없음(0)',
     kWind, kSlope, kRho, kWt, wT, wTsrc: +c.wT > 0 ? '직접 입력' : isFinite(W.w) ? '자료 (기준중량 + 연료 + 제빙액)' : '없음', hT, oT, sigT, sigS, Sc: S0 * kWind * kSlope * kRho * kWt };
 }

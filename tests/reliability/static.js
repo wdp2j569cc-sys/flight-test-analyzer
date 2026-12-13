@@ -5,6 +5,8 @@
  *  3) 파일 사이 전역 이름 충돌 (모든 파일이 같은 전역 공간을 씀 — 뒤에 읽힌 파일이 앞 파일의 함수를 덮어씀)
  *  4) 화면 HTML 주입 경로 점검: innerHTML·outerHTML·document.write 에 들어가는 값마다 esc() 등으로 처리됐는지 추적
  *  5) 코드 실행 함수(eval · new Function · setTimeout 문자열) 사용
+ *  6) 숨은 선택 의존 (v0.82.9): `typeof X === 'function'` 은 아래 OPTIONAL 에 이유가 있는 것만. 브라우저에서는 모든 파일이 있으므로
+ *     화면 파일은 바로 부름 (파일이 빠지면 no-undef · 이 검사에서 잡힘). OPTIONAL 이름도 앱 파일 어딘가에 정의돼 있어야 함
  * 결과: tests/reliability/out/static.json, 화면 요약. 기준을 넘는 결함이 있으면 종료 코드 1. */
 const fs = require('fs'), path = require('path');
 const { Linter } = require('eslint');
@@ -137,12 +139,25 @@ const loc = Object.fromEntries(FILES.map(f => { const L = src[f].split('\n'); co
 const cx = fnStats.map(x => x.complexity).sort((a, b) => a - b);
 const pct = q => cx[Math.min(cx.length - 1, Math.floor(q * cx.length))];
 const over = fnStats.filter(x => x.complexity > LIMITS.complexity).sort((a, b) => b.complexity - a.complexity);
+// 6) 숨은 선택 의존: 남겨 둘 이유가 있는 것만 (Node 계산 문맥 = tests/unit · matlab/tests/make_*.js 가 일부 파일만 읽음)
+const OPTIONAL = {
+  'geo.js:idbPut': 'icd.js 는 Node 계산 문맥(단위 · MATLAB 예제)에 없음', 'geo.js:idbGet': 'icd.js 는 Node 계산 문맥에 없음',
+  'params.js:icdFindEx': 'icd.js 는 Node 계산 문맥에 없음', 'redund.js:colStats': 'redund.js 만 읽는 문맥 대비 (params.js)',
+  'redund.js:fieldConv': 'report.js 는 Node 계산 문맥에 없음', 'validity.js:colStats': 'validity.js 만 읽는 문맥 대비 (params.js)',
+  'valid.js:gnssWinOn': 'make_fuel · make_perf 는 gnss.js 없이 valid.js 를 읽음', 'ingest.js:Worker': '브라우저 기능 확인 (Worker 없는 환경)' };
+const BROWSER_OPT = new Set(['Worker']), optSeen = new Set(), hidden = [];
+for (const f of FILES) src[f].split('\n').forEach((l, i) => { for (const m of l.matchAll(/typeof\s+([A-Za-z_$][\w$]*)\s*===\s*'function'/g)) {
+  const k = `${f}:${m[1]}`; if (OPTIONAL[k]) optSeen.add(k); else hidden.push(`${f}:${i + 1} ${m[1]}`); } });
+const defined = n => FILES.some(f => new RegExp(`^(async\\s+)?function\\s+${n}\\b|^(const|let|var)\\s+${n}\\b`, 'm').test(src[f]));
+for (const k of Object.keys(OPTIONAL)) { const n = k.split(':')[1];
+  if (!optSeen.has(k)) hidden.push(`${k} — OPTIONAL 목록에만 있고 코드에는 없음 (목록에서 빼세요)`);
+  else if (!BROWSER_OPT.has(n) && !defined(n)) hidden.push(`${k} — 앱 파일 어디에도 정의가 없음`); }
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
 const result = { when: new Date().toISOString(), files: FILES, loc, limits: LIMITS,
   functions: { n: fnStats.length, mean: +(cx.reduce((a, b) => a + b, 0) / cx.length).toFixed(2), median: pct(0.5), p90: pct(0.9), max: cx[cx.length - 1], over: over.length, overList: over },
-  lint: { errors, warns, metric: metricMsgs }, collisions, sinks: sinks.length, unknownHtml: unknown, newHtml, execUse };
+  lint: { errors, warns, metric: metricMsgs }, collisions, optional: [...optSeen], hidden, sinks: sinks.length, unknownHtml: unknown, newHtml, execUse };
 fs.writeFileSync(path.join(OUT, 'static.json'), JSON.stringify(result, null, 1));
 
 console.log('■ 정적 시험');
@@ -158,4 +173,5 @@ console.log(`  파일 사이 전역 이름 충돌: ${collisions.length}건`); fo
 console.log(`  HTML 주입 지점 ${sinks.length}곳 · 자동으로 escape 확인 못 한 값 ${unknown.length}개 → 사람 검토 끝난 값 ${unknown.length - newHtml.length}개, 새로 검토할 값 ${newHtml.length}개`);
 for (const u of newHtml) console.log(`    ✖ ${u.file}:${u.line} ${u.expr}  (${u.sink})`);
 console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? execUse.join(', ') : '없음'}`);
-process.exit(errors.length || collisions.length || newHtml.length || execUse.length ? 1 : 0);
+console.log(`  숨은 선택 의존(typeof X === 'function'): 이유 있는 것 ${optSeen.size}곳, 목록 밖 ${hidden.length}곳`); for (const h of hidden) console.log(`    ✖ ${h}`);
+process.exit(errors.length || collisions.length || hidden.length || newHtml.length || execUse.length ? 1 : 0);

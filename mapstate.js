@@ -25,7 +25,7 @@ function mappingOf() {
     map: Object.fromEntries(Object.entries(S.map).map(([k, r]) => [k, name(r)])),
     tmap: Object.fromEntries(Object.entries(S.tmap).map(([k, r]) => [k, name(r)])),
     units: Object.fromEntries(Object.entries(S.umap || {}).filter(([k]) => S.map[k])),
-    res: typeof resTab === 'function' ? cleanRes(resTab()) : prev.res,          // 열 분해능 (icd.js) — 빠뜨리면 다시 열 때 사라짐
+    res: cleanRes(resTab()),          // 열 분해능 (icd.js) — 빠뜨리면 다시 열 때 사라짐
     extras: S.extras.map(name),
     map2: Object.fromEntries(Object.entries(S.red2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),
     mapv: Object.fromEntries(Object.entries(S.val2 || {}).map(([k, r]) => [k, r === 'none' ? 'none' : name(r)]).filter(([, v]) => v)),

@@ -32,7 +32,7 @@ async function runAnalysis() {
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
     const noOv = anaNoOverlap();
     buildGrid();
-    if (typeof raGridMask === 'function') raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
+    raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
     recalc({ data: true });             // v0.82: 이착륙 → 연료 · 성능 → 계산 신호 → 모드 → 품질 (v0.82.7 순서) (순서는 pipeline.js 표 한 곳)
     anaAfter();
     anaDoneMsg(t0, dayNote, noOv);
@@ -61,13 +61,13 @@ function anaPlan() {                 // 읽을 열 계획: 열 지정 항목 · 
   }
   for (const r of S.extras) {
     const u = unref(r); if (!u || Object.values(S.map).includes(r)) continue;
-    const ie = typeof icdFind === 'function' ? icdFind(u.h) : null, sc = typeof colScale === 'function' ? colScale(r) : null;
+    const ie = icdFind(u.h), sc = colScale(r);
     const lab = u.h + (ie && ie.d ? ` · ${ie.d.length > 24 ? ie.d.slice(0, 23) + '…' : ie.d}` : '');
     plan.push({ key: 'x:' + r, F: u.F, ci: u.ci, tci: anaTimeIdx(u, ''), kind: ie && ie.e ? 'disc' : 'cont', label: S.files.length > 1 ? `${lab} (${u.F.name})` : lab, unit: ie && ie.u ? ie.u : '',
       conv: sc ? { k: sc, from: scaleTxt(r, sc) } : null });
   }
-  if (typeof redPlan === 'function') redPlan(plan, anaTimeIdx);      // 이중 계통: 짝 열 · 선택 신호 (redund.js)
-  if (typeof vbPlan === 'function') vbPlan(plan, anaTimeIdx);        // 유효 비트 열 (validity.js)
+  redPlan(plan, anaTimeIdx);      // 이중 계통: 짝 열 · 선택 신호 (redund.js)
+  vbPlan(plan, anaTimeIdx);        // 유효 비트 열 (validity.js)
   return plan;
 }
 function anaTtPlan(plan) {           // 한 파일(묶음) 안에서 시간 열을 여러 개 쓰면, 기본 시간 열(없으면 가장 많이 쓴 열)과의 관계도 읽음

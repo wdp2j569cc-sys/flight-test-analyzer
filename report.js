@@ -111,7 +111,7 @@ function resultsSummary(miss = []) {
 /* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */
 function fieldConv(fd, r) {
   let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
-  const sc = typeof colScale === 'function' ? colScale(r) : null;
+  const sc = colScale(r);
   if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(r, sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
   return cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null;
 }

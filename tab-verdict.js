@@ -66,7 +66,7 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     const old = S.cfg.windUnit, v = e.target.value === 'ms' ? 'ms' : 'kmh';
     if (old !== v && +S.cfg.accXwind > 0) { cfgSet({ accXwind: +(+S.cfg.accXwind * (v === 'ms' ? 1 / 3.6 : 3.6)).toFixed(v === 'ms' ? 4 : 2) });   /* m/s 는 4자리 → 되돌려도 같은 km/h */ const a = $('[data-cfg="accXwind"]'); if (a) a.value = S.cfg.accXwind; }
     cfgSet({ windUnit: v }); windUnitLabels();
-    if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
+    if (S.ev && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
   if (cfgLive(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
     const v = e.target.value; cfgSet({ [k]: k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v) });
@@ -75,9 +75,9 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
   if (k === 'windH' || k === 'windAdsH' || k === 'gustSec') {   // 바람 (AC 25-7D): 분석을 다시 돌리지 않고 바로 반영 (탐지와 무관)
     const x = parseFloat(e.target.value), d = DEF_CFG[k], lim = WIND_LIM[k];
     cfgSet({ [k]: isFinite(x) ? Math.min(lim[1], Math.max(lim[0], x)) : d }); e.target.value = S.cfg[k];
-    if (S.ev && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
+    if (S.ev && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
-  if (cfgVd(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && typeof renderEvt === 'function' && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
+  if (cfgVd(k)) setTimeout(() => { if (S.ev) renderVerdict(); if (S.ev && (k === 'hdgVar' || /^(lo|td)/.test(k)) && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt(); }, 60); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t || !t.closest) return;
   const vr = t.closest('[data-vdrow]');

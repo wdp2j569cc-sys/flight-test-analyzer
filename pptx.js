@@ -34,9 +34,9 @@ function dataUrlBytes(u) { const b = atob(u.slice(u.indexOf(',') + 1)); const a 
 function saveBlob(name, blob) {
   const nm = safeName(name), a = document.createElement('a'), url = URL.createObjectURL(blob);
   a.href = url; a.download = nm; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a);
-  try { a.click(); } catch (e) { if (typeof msg === 'function') msg(`저장하지 못했습니다: ${e.message}`, 'err'); return; }
+  try { a.click(); } catch (e) { msg(`저장하지 못했습니다: ${e.message}`, 'err'); return; }
   setTimeout(() => a.remove(), 2000); setTimeout(() => URL.revokeObjectURL(url), 600000);
-  if (typeof msg === 'function') msg(`저장: ${nm} (${blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB'}). 브라우저 다운로드 목록(Ctrl+J)에서 확인하세요.`, 'ok');
+  msg(`저장: ${nm} (${blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB'}). 브라우저 다운로드 목록(Ctrl+J)에서 확인하세요.`, 'ok');
 }
 
 /* ---------- PowerPoint ---------- */

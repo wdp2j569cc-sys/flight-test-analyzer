@@ -52,7 +52,7 @@ function themeLayout(L) {
 /* ---- 작업 순서 표시줄 (v0.46): 열기 → 열 지정 → 분석 → 결과 확인 → 보고서. 지금 할 일을 강조, 누르면 그 단계로 ---- */
 function flowState() {
   const has = S.files.length > 0, done = !!(S.grid && S.ev);
-  const n = done && typeof verdictRows === 'function' ? verdictCount(verdictRows()) : null, o = n ? verdictOverall(n) : '';
+  const n = done ? verdictCount(verdictRows()) : null, o = n ? verdictOverall(n) : '';
   const miss = has && !done ? $$('#mapReady .no').length : 0;
   const st = [
     { k: 'open', t: '자료 열기', d: has ? `${S.files.length}개 파일` : 'CSV · Excel', ok: has },
@@ -84,7 +84,7 @@ function renderNavBadges() {
     if (!txt) { if (e) e.hidden = true; return; }
     if (!e) { e = document.createElement('em'); b.insertBefore(e, b.querySelector('kbd')); }
     e.hidden = false; e.className = 'nb nb-' + tone; e.textContent = txt; e.title = tip; };
-  const done = !!(S.grid && S.ev), n = done && typeof verdictRows === 'function' ? verdictCount(verdictRows()) : null;
+  const done = !!(S.grid && S.ev), n = done ? verdictCount(verdictRows()) : null;
   if (n) { const o = verdictOverall(n), k = n.bad + n.hold + n.warn; put('ov', k ? String(k) : '✓', o, `종합 판정: ${VD_ST[o][0]}${k ? ` · 확인 필요 ${k}개` : ''}`); } else put('ov', '');
   const Q = done && S.quality; put('info', Q && Q.summary.warn ? String(Q.summary.warn) : '', 'bad', Q ? `품질 경고 ${Q.summary.warn}개` : '');
 }
