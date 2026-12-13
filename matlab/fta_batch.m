@@ -68,7 +68,7 @@ lab = cellfun(@(f) ifempty(S(find(strcmp({S.file}, f), 1)).testNo, f), uf, 'Unif
 x = rid(:)' + ([S.k] - 1) * 0.12;
 xt = 1:numel(uf);
 fig = figure('Name', '비행시험 추세', 'Color', 'w');
-subplot(2, 1, 1); hold on; grid on;
+subplot(2, 1, 1); hold on; ftgrid(gca);
 to = strcmp({S.type}, 'to'); ld = ~to;
 U = [S.rollU]; U(~isfinite(U)) = 0;
 h = []; nm = {};
@@ -76,7 +76,7 @@ if any(to), h(end + 1) = errorbar(x(to), [S(to).rollGS], U(to), 'o-'); nm{end + 
 if any(ld), h(end + 1) = errorbar(x(ld), [S(ld).rollGS], U(ld), 's-'); nm{end + 1} = '착륙 지상활주'; end
 ylabel('거리 [m] (± U95)'); title('지상활주 거리');
 set(gca, 'XTick', xt, 'XTickLabel', lab); xlim([0.5, numel(uf) + 0.5]); ftlegend(gca, h, nm);
-subplot(2, 1, 2); hold on; grid on;
+subplot(2, 1, 2); hold on; ftgrid(gca);
 if any(ld)
   sU = [S(ld).sinkU]; sU(~isfinite(sU)) = 0;
   h = errorbar(x(ld), [S(ld).sink], sU, 's-');

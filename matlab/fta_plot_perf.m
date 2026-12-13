@@ -16,12 +16,12 @@ nm = '비행 성능'; if isstruct(p.D) && isfield(p.D, 'testInfo') && isfield(p.
 fig = figure('Name', nm, 'NumberTitle', 'off', 'Color', 'w', 'Visible', p.Visible, 'Position', [80 80 1100 800]);
 set(fig, 'DefaultAxesFontSize', 10, 'DefaultLineLineWidth', 1.6);      % v0.76: 글자 · 선 키움
 
-ax = subplot(2, 2, 1); hold(ax, 'on'); grid(ax, 'on');
+ax = subplot(2, 2, 1); hold(ax, 'on'); ftgrid(ax);
 cr = P.cruise;
 if ~isempty(cr), plot(ax, [cr.tas], [cr.srAir], 'o', 'Color', C1, 'MarkerFaceColor', C1, 'MarkerSize', 8, 'DisplayName', '순항 구간'); end
 xlabel(ax, 'TAS [km/h]'); ylabel(ax, '비항속거리 [km/kg]'); title(ax, sprintf('순항 %d 구간', numel(cr)));
 
-ax = subplot(2, 2, 2); hold(ax, 'on'); grid(ax, 'on');
+ax = subplot(2, 2, 2); hold(ax, 'on'); ftgrid(ax);
 B = P.climb.bins; F = P.climb.ceiling;
 if ~isempty(B)
   plot(ax, [B.rocStd], [B.h], 'o', 'Color', C1, 'MarkerFaceColor', C1, 'DisplayName', '고도 칸 표준일');
@@ -41,7 +41,7 @@ xlabel(ax, '상승률 [m/s]'); ylabel(ax, '기압고도 [m]'); title(ax, '상승
 E = P.engine;
 labs = {'회전수', '토크'}; f = {'rpm', 'trq'};
 for s = 1:2
-  ax = subplot(2, 2, 2 + s); hold(ax, 'on'); grid(ax, 'on');
+  ax = subplot(2, 2, 2 + s); hold(ax, 'on'); ftgrid(ax);
   if ~isempty(E)
     plot(ax, [E.thr], [E.([f{s} 'C'])], '-o', 'Color', C1, 'LineWidth', 1.5, 'MarkerFaceColor', C1, 'DisplayName', ['보정 ' labs{s}]);
     plot(ax, [E.thr], [E.(f{s})], 'o', 'Color', C2, 'MarkerSize', 8, 'DisplayName', labs{s});

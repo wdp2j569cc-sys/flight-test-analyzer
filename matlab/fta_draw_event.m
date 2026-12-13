@@ -31,13 +31,13 @@ w = G.t - t0 >= X.xr(1) - G.dt / 2 & G.t - t0 <= X.xr(2) + G.dt / 2;
 x = G.t(w) - t0;
 C = ST.sig.gs;
 
-hold(ax(1), 'on'); grid(ax(1), 'on');
+hold(ax(1), 'on'); ftgrid(ax(1));
 plot(ax(1), x, G.v.gs(w), 'LineWidth', ST.lw, 'Color', C, 'DisplayName', '대지속도');
 ylabel(ax(1), sprintf('대지속도 [%s]', G.unit.gs));
 ftxaxis(ax(1), X);
 marks(ax(1), P, t0);
 
-hold(ax(2), 'on'); grid(ax(2), 'on');
+hold(ax(2), 'on'); ftgrid(ax(2));
 A = fta_agl(D, type, k); hl = {}; hh = [];                % v0.50: 높이는 RALT 와 AGL (WGS84 − 활주로 중앙점 고도) 만
 if isfield(G.v, 'radalt'), ra = fta_si(G, 'radalt'); hh(end + 1) = plot(ax(2), x, ra(w), 'LineWidth', ST.lw, 'Color', ST.sig.radalt, 'DisplayName', 'RALT'); hl{end + 1} = 'RALT'; end
 if ~isempty(A.h), hh(end + 1) = plot(ax(2), x, A.h(w), '--', 'LineWidth', ST.lw, 'Color', ST.sig.agl, 'DisplayName', 'AGL'); hl{end + 1} = sprintf('AGL (중앙 %.1f m)', A.elev); end
@@ -47,7 +47,7 @@ marks(ax(2), P, t0);
 if ~isempty(hl), ftlegend(ax(2), hh, hl); end      % v0.78: 선 · 지점 이름표를 가리지 않는 자리
 
 if numel(ax) >= 3
-  a = ax(3); hold(a, 'on'); grid(a, 'on');
+  a = ax(3); hold(a, 'on'); ftgrid(a);
   if isfinite(d0) && isfinite(d1) && d1 > d0
     gs = fta_si(G, 'gs'); s = gs(d0:d1); ok = isfinite(s);
     if sum(ok) >= 2

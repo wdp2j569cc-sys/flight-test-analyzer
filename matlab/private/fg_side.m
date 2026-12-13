@@ -12,7 +12,7 @@ idx = (i0:i1)';
 x = F.along(idx);
 ax = fg_mkAxes(parent, 2, 1);
 % 평면 경로
-a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(1); hold(a, 'on'); ftgrid(a); box(a, 'on');
 w = cfgv(c, 'rwyWidth'); if isfield(F, 'width') && F.width > 0, w = F.width; end     % v0.64: 활주로마다 폭
 if isfinite(F.len)
   patch([0 F.len F.len 0], [-w -w w w] / 2, [0.78 0.79 0.8], 'Parent', a, 'EdgeColor', [0.5 0.52 0.55]);
@@ -32,7 +32,7 @@ end
 ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
 title(a, sprintf('%s: 평면 경로 (0 = %s, 진행 방위 %s)', fg_evTitle(D, type, k, ''), F.name, fg_num2strNaN(F.hdg, '%.0f°')));
 % 높이: RALT · AGL 만
-a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(2); hold(a, 'on'); ftgrid(a); box(a, 'on');
 L = {}; H = []; hn = {};
 if ~isempty(ra), H(end + 1) = plot(a, x, ra(idx), 'LineWidth', 1.5, 'Color', fg_sigc('radalt')); L{end + 1} = 'RALT (레이더 고도)'; hn{end + 1} = 'RALT'; end
 if ~isempty(A.h)

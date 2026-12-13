@@ -24,7 +24,7 @@ ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      
 for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [0.07, 1 - 0.1 - p * h - (p - 1) * gy, 0.71, h], 'FontSize', 10); end   % v0.78: 오른쪽 여백 = 범례 (선을 가리지 않게)
 ST = ftstyle(); PAL = lines(8); ci = 0;
 for p = 1:np
-  a = ax(p); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); LG = {}; pj = 0;     % 0.77.4: 선 모양은 칸 전체 차례 (HTML stackPlot 과 같게)
+  a = ax(p); hold(a, 'on'); ftgrid(a); box(a, 'on'); LG = {}; pj = 0;     % 0.77.4: 선 모양은 칸 전체 차례 (HTML stackPlot 과 같게)
   for sd = 'LR'
     ss = S([S.panel] == pn(p) & [S.side] == sd); if isempty(ss), continue; end
     if sd == 'L', b = a; else

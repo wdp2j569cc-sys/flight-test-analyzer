@@ -15,7 +15,7 @@ gs = fta_si(G, 'gs');
 [h, hname] = evheight(D, e, 'to');
 ax = fg_mkAxes(parent, 2, 3);
 % (1) 속도
-a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+a = ax(1); hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.5, 'Color', fg_sigc('gs'), 'DisplayName', 'GS'); L{end + 1} = 'GS';
 for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); H(end + 1) = plot(a, t, x(idx) * 3.6, fg_dsh(numel(H) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
 Sp = fta_speeds(D, 'to', k);                                  % v0.60: 속도 · 가속도 숫자는 fta_speeds (HTML evSpeeds 와 같은 정의)
@@ -26,7 +26,7 @@ if isfinite(rot.v), plot(a, rot.t - T0, rot.v, 'o', 'MarkerFaceColor', 'g', 'Col
 text(G.t(Lf) - T0, spd(G, Lf), vLab(G, 'Vlof', Lf), 'Parent', a, 'FontSize', 9, 'VerticalAlignment', 'bottom');
 ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
 % (2) 피치
-a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(2); hold(a, 'on'); ftgrid(a); box(a, 'on');
 if isfield(G.v, 'pitch')
   q = pitchRate(G);
   h1 = plot(a, t, G.v.pitch(idx), 'LineWidth', 1.5, 'Color', fg_sigc('pitch'), 'DisplayName', '피치각'); h2 = plot(a, t, q(idx), '--', 'LineWidth', 1.5, 'Color', fg_sigc('q'), 'DisplayName', '피치 속도');
@@ -39,7 +39,7 @@ else
 end
 title(a, sprintf('피치각 – 시간 (회전 %s, 이륙 피치 %s)', fg_num2strNaN(rot.rate, '%.1f °/s'), fg_num2strNaN(getf(info, 'pitchLof'), '%.1f°')));
 % (3) 높이–거리
-a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(3); hold(a, 'on'); ftgrid(a); box(a, 'on');
 dist = fg_cumGS(gs, G.dt, R, idx);
 plot(a, dist, h(idx), 'LineWidth', 1.5);
 hh = cfgv(c, 'toHeight'); plot(a, [min(dist) max(dist)], [hh hh], ':', 'Color', [0.4 0.4 0.4]);
@@ -50,7 +50,7 @@ if isfinite(info.airDist), text(dL, hh, sprintf(' 공중 %.0f m', info.airDist),
 xlim(a, [min(0, min(dist)) max(dist)]);
 xlabel(a, '이륙시작부터 거리 [m]'); ylabel(a, ['높이 [m] (' hname ')']); title(a, sprintf('높이 – 거리 (%g m 까지 %.0f m)', hh, e.totalGS));
 % (4) 가속도–속도
-a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(4); hold(a, 'on'); ftgrid(a); box(a, 'on');
 acc = Sp.acc; rr = Sp.accRows;                            % 출발·이륙 순간의 평활 끝 효과 뺀 행 (fta_speeds)
 h1 = plot(a, gs(rr) * 3.6, acc(rr), '.', 'MarkerSize', 6);
 ok = isfinite(gs(rr)) & isfinite(acc(rr)) & gs(rr) * 3.6 > 10;
@@ -63,7 +63,7 @@ end
 xlabel(a, '대지속도 [km/h]'); ylabel(a, '가속도 [m/s^2]');
 title(a, sprintf('가속도 – 속도 (평균 %s)', fg_num2strNaN(getf(info, 'accMean'), '%.2f m/s^2')));
 % (5) 거리–시간
-a = ax(5); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(5); hold(a, 'on'); ftgrid(a); box(a, 'on');
 plot(a, t, dist, 'LineWidth', 1.5); ftxaxis(a, X); fg_tMarks(a, e, 'to', T0, X.xr);
 ylabel(a, '거리 [m]'); title(a, sprintf('거리 – 시간 (지상활주 %.1f s)', e.rollTime));
 % (6) 바람
@@ -87,7 +87,7 @@ gs = fta_si(G, 'gs');
 F = fta_frame(D, 'ld', k);
 ax = fg_mkAxes(parent, 2, 3);
 % (1) 접근 경로
-a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(1); hold(a, 'on'); ftgrid(a); box(a, 'on');
 x = F.along(idx); plot(a, x, h(idx), 'LineWidth', 1.5);
 ga = cfgv(c, 'gsAngle'); aim = cfgv(c, 'gsAim');
 if ~F.noPlan
@@ -99,7 +99,7 @@ fg_ptMarks(a, e, 'ld', F, h, 1, G.N);
 xlabel(a, sprintf('진행 거리 [m] (0 = %s)', F.name)); ylabel(a, ['높이 [m] (' hname ')']);
 title(a, sprintf('접근 경로 (활공각 %g°, 조준점 %g m)', ga, aim));
 % (2) 강하율
-a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(2); hold(a, 'on'); ftgrid(a); box(a, 'on');
 sink = -cderiv(nmovmean(h, nrows(G, 0.5)), G.dt);
 hs1 = plot(a, t, sink(idx), 'LineWidth', 1.5);
 sc = cfgv(c, 'sinkCaution'); sw = fta_sink_limit(c);
@@ -112,14 +112,14 @@ ftlegend(a, [hs1 hs2 hs3], {'강하율 (높이 미분, 0.5 s 평활)', sprintf('
 ylabel(a, '강하율 [m/s]'); title(a, '강하율 – 시간 (플레어)');
 info.sinkTd = e.sink;
 % (3) 속도
-a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+a = ax(3); hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
 H(end + 1) = plot(a, t, gs(idx) * 3.6, 'LineWidth', 1.5, 'Color', fg_sigc('gs'), 'DisplayName', 'GS'); L{end + 1} = 'GS';
 for kk = {'cas', 'eas'}, if isfield(G.v, kk{1}), xx = fta_si(G, kk{1}); H(end + 1) = plot(a, t, xx(idx) * 3.6, fg_dsh(numel(H) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', upper(kk{1})); L{end + 1} = upper(kk{1}); end, end
 ftxaxis(a, X); fg_tMarks(a, e, 'ld', T0, X.xr);
 text(0, spd(G, Td), vLab(G, 'Vtd', Td), 'Parent', a, 'FontSize', 9);
 ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
 % (4) 피치 또는 nz
-a = ax(4); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(4); hold(a, 'on'); ftgrid(a); box(a, 'on');
 if isfield(G.v, 'nz')
   plot(a, t, G.v.nz(idx), 'LineWidth', 1.5); ylabel(a, 'nz [g]');
   w = max(1, Td - nrows(G, 0.5)):min(G.N, Td + nrows(G, 1)); info.nzPeak = max(G.v.nz(w));
@@ -136,7 +136,7 @@ else
 end
 ftxaxis(a, X); fg_tMarks(a, e, 'ld', T0, X.xr);
 % (5) 감속도–속도
-a = ax(5); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = ax(5); hold(a, 'on'); ftgrid(a); box(a, 'on');
 Sp = fta_speeds(D, 'ld', k);                                  % v0.60: 감속도는 fta_speeds
 if ~isempty(Sp.decRows)
   rr = Sp.decRows; plot(a, gs(rr) * 3.6, Sp.dec(rr), '.', 'MarkerSize', 6);
@@ -156,7 +156,7 @@ end
 
 function windPanel(a, D, type, k, idx, X)
 G = D.grid; W = fta_acwind(D, type, k); t0 = X.t0; x = G.t(idx) - t0;
-hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
 if any(isfinite(W.head(idx))), H(end + 1) = plot(a, x, W.head(idx), 'LineWidth', 1.5, 'Color', fg_sigc('head'), 'DisplayName', '정풍'); L{end + 1} = '정풍'; end
 if any(isfinite(W.cross(idx))), H(end + 1) = plot(a, x, W.cross(idx), 'LineWidth', 1.5, 'Color', fg_sigc('cross'), 'DisplayName', '측풍'); L{end + 1} = '측풍 (+ 오른쪽에서)'; end
 if any(isfinite(W.gustSeries(idx))), H(end + 1) = plot(a, x, W.gustSeries(idx), '--', 'LineWidth', 1.5, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('측풍 %g s 이동평균', W.gustSec); end

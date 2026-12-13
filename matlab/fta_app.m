@@ -336,7 +336,7 @@ for q = 1:numel(S)
 end
 set(U.batchTable, 'Data', T);
 set(U.batchText, 'String', sprintf('%s: 분석 기록 %d개, 이착륙 %d건 (요약 CSV: fta_batch_summary.csv)', folder, numel(files), numel(S)));
-for a = U.bax, cla(a); hold(a, 'on'); grid(a, 'on'); end
+for a = U.bax, cla(a); hold(a, 'on'); ftgrid(a); end
 if isempty(S), return; end
 uf = {}; rid = zeros(1, numel(S));
 for q = 1:numel(S)

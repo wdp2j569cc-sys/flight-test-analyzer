@@ -10,7 +10,7 @@ for d = 1:numel(Ds)
     if isfinite(p.along) && isfinite(p.cross), P(end + 1, :) = [p.along p.cross]; lab{end + 1} = sprintf('%s #%d', fg_tiNo(D), D.landings(j).k); end %#ok<AGROW>
   end
 end
-ax = fg_mkAxes(parent, 1, 1); a = ax(1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+ax = fg_mkAxes(parent, 1, 1); a = ax(1); hold(a, 'on'); ftgrid(a); box(a, 'on');
 patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.09 0.5 0.22], 'FaceAlpha', 0.08, 'EdgeColor', [0.09 0.5 0.22], 'LineStyle', '--', 'Parent', a);
 plot(a, [min(0, aim - 2 * bl), aim + 2 * bl], [0 0], '-', 'Color', [0.55 0.55 0.55]);
 info.n = size(P, 1); info.inside = NaN; info.mean = [NaN NaN]; info.sd = [NaN NaN];
@@ -18,7 +18,7 @@ if info.n
   in = abs(P(:, 1) - aim) <= bl & abs(P(:, 2)) <= bc;
   plot(a, P(in, 1), P(in, 2), 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.09 0.5 0.22]);
   plot(a, P(~in, 1), P(~in, 2), 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.85 0.19 0.15]);
-  for q = 1:info.n, text(P(q, 1), P(q, 2), ['  ' lab{q}], 'Parent', a, 'FontSize', 9, 'VerticalAlignment', 'bottom'); end
+  xl = xlim(a); for q = 1:info.n, ha = 'left'; lb = ['  ' lab{q}]; if P(q, 1) > xl(1) + 0.8 * diff(xl), ha = 'right'; lb = [lab{q} '  ']; end, text(P(q, 1), P(q, 2), lb, 'Parent', a, 'FontSize', 10, 'VerticalAlignment', 'bottom', 'HorizontalAlignment', ha); end      % 0.80.1 보강: 오른쪽 끝 이름표 잘림 → 왼쪽으로
   info.inside = 100 * mean(in); info.mean = mean(P, 1);
   if info.n > 1, info.sd = std(P, 0, 1); plot(a, info.mean(1), info.mean(2), 'o', 'MarkerSize', 12, 'LineWidth', 2, 'Color', [0.1 0.45 0.91]); end
   if info.n > 2

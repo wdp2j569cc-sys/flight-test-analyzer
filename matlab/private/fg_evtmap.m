@@ -2,7 +2,7 @@ function info = fg_evtmap(parent, D, type, k, info)
 %FG_EVTMAP  fta_draw_graph 의 그림 '구간 위치도' (0.79.2 + MATLAB 구조 — fta_draw_graph.m 에서 떼어 냄 — 내용 그대로).
 %   구간 위치도 (v0.77, HTML 이착륙 탭 '구간 위치 (색=비행구간)')
 G = D.grid; e = fg_ev(D, type, k); X = fta_evtaxis(D, type, k); idx = (X.i0:X.i1)';
-a = fg_mkAxes(parent, 1, 1); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
+a = fg_mkAxes(parent, 1, 1); hold(a, 'on'); ftgrid(a); box(a, 'on');
 info.wheels = fg_wheelPts(D, e, type);
 if ~(isfield(G.v, 'lat') && isfield(G.v, 'lon')) || ~any(isfinite(G.v.lat(idx)))
   axis(a, 'off'); text(0.5, 0.5, '위도·경도 없음', 'Parent', a, 'Units', 'normalized', 'HorizontalAlignment', 'center'); return;
@@ -39,9 +39,9 @@ info.points = n; info.wheelPts = nw;
 lat0 = median(LA); ky = 111320; kx = ky * cosd(lat0); wm = max(45, cfgv(D.cfg, 'rwyWidth'));
 pad = @(v, kk) mean([min(v) max(v)]) + [-1 1] * max([(max(v) - min(v)) * 0.58, (wm + 40) / kk, 150 / kk]);
 xlim(a, pad(LO, kx)); ylim(a, pad(LA, ky)); set(a, 'DataAspectRatio', [1 cosd(lat0) 1]);
-legend(a, H, L, 'Location', 'eastoutside', 'FontSize', 9);
 xlabel(a, '경도 [°]'); ylabel(a, '위도 [°]');
 title(a, fg_evTitle(D, type, k, sprintf('구간 위치 (색 = 비행 구간, %s → %s)', X.from, X.to)));
+ftlegend(a, H, L);      % 0.80.1 보강: 오른쪽 바깥 고정 → 경로가 지나지 않는 빈 자리 (지도 축은 실제 그림 상자 기준)
 end
 
 function d = hv(la1, lo1, la2, lo2)    % 두 점 거리 [m] (HTML core.js hav 와 같음)

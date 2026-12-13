@@ -21,7 +21,7 @@ if strcmp(type, 'ld') && isfield(G.v, 'radalt'), ral = fta_si(G, 'radalt') / 10;
 LIM = {cfgv(c, 'wlHead'), 1, '정풍 제한'; -cfgv(c, 'wlTail'), 1, '배풍 제한'; cfgv(c, 'wlCross'), 2, '측풍 제한'; -cfgv(c, 'wlCross'), 2, ''};
 info.limits = [];
 for q = 1:2
-  a = ax(q); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
+  a = ax(q); hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
   if any(isfinite(Y{q}(idx)))
     H(end + 1) = plot(a, x, Y{q}(idx) * K, 'LineWidth', 1.5, 'Color', [0.1 0.45 0.91]); L{end + 1} = srcName(iff(q == 1, W.headSrc, W.crossSrc)); %#ok<AGROW>
   end

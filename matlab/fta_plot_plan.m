@@ -14,7 +14,7 @@ if ~p.Quiet, printTable(P); end
 nm = '시험 계획 · 비행 범위'; if isstruct(p.D) && isfield(p.D, 'testInfo') && isfield(p.D.testInfo, 'no'), nm = [p.D.testInfo.no ' · ' nm]; end
 fig = figure('Name', nm, 'NumberTitle', 'off', 'Color', 'w', 'Visible', p.Visible, 'Position', [80 80 1000 720]);
 set(fig, 'DefaultAxesFontSize', 10, 'DefaultLineLineWidth', 1.6);
-ax = axes('Parent', fig); hold(ax, 'on'); grid(ax, 'on'); box(ax, 'on');
+ax = axes('Parent', fig); hold(ax, 'on'); ftgrid(ax); box(ax, 'on');
 k = P.air & isfinite(P.H) & isfinite(P.V);
 st = max(1, floor(nnz(k) / 20000));                  % 점이 많으면 솎음 (그림만)
 ix = find(k); ix = ix(1:st:end);
