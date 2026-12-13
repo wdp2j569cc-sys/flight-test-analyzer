@@ -22,8 +22,8 @@ Sp = fta_speeds(D, 'to', k);                                  % v0.60: 속도 ·
 rot = struct('i', Sp.iR, 'rate', Sp.rate, 'v', Sp.vr, 't', Sp.tR, 'src', Sp.src);
 info.rotation = rot; info.vlof = Sp.vlof; info.v15 = Sp.v15;
 ftxaxis(a, X); fg_tMarks(a, e, 'to', T0, X.xr);
-if isfinite(rot.v), plot(a, rot.t - T0, rot.v, 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(rot.t - T0, rot.v, sprintf('  Vr %.0f%s', rot.v, iff(strcmp(rot.src, 'GS'), ' (GS)', '')), 'Parent', a, 'FontSize', 9); end
-text(G.t(Lf) - T0, spd(G, Lf), vLab(G, 'Vlof', Lf), 'Parent', a, 'FontSize', 9);
+if isfinite(rot.v), plot(a, rot.t - T0, rot.v, 'o', 'MarkerFaceColor', 'g', 'Color', 'k'); text(rot.t - T0, rot.v, sprintf('  Vr %.0f%s', rot.v, iff(strcmp(rot.src, 'GS'), ' (GS)', '')), 'Parent', a, 'FontSize', 9, 'VerticalAlignment', 'top'); end   % 0.80: Vr 아래 · Vlof 위 (겹치지 않게)
+text(G.t(Lf) - T0, spd(G, Lf), vLab(G, 'Vlof', Lf), 'Parent', a, 'FontSize', 9, 'VerticalAlignment', 'bottom');
 ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간 (Vr 회전 · Vlof 이륙)');
 % (2) 피치
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
@@ -45,8 +45,8 @@ plot(a, dist, h(idx), 'LineWidth', 1.6);
 hh = cfgv(c, 'toHeight'); plot(a, [min(dist) max(dist)], [hh hh], ':', 'Color', [0.4 0.4 0.4]);
 dL = dist(Lf - i0 + 1); plot(a, [dL dL], ylim(a), '--', 'Color', [0.91 0.44 0.04]);
 info.groundRoll = e.rollGS; info.airDist = e.totalGS - e.rollGS;
-text(dL / 2, hh, sprintf('지상 %.0f m', e.rollGS), 'Parent', a, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 9);
-if isfinite(info.airDist), text(dL + info.airDist / 2, hh, sprintf('공중 %.0f m', info.airDist), 'Parent', a, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 9); end
+text(dL, hh, sprintf('지상 %.0f m ', e.rollGS), 'Parent', a, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', 'FontSize', 9);
+if isfinite(info.airDist), text(dL, hh, sprintf(' 공중 %.0f m', info.airDist), 'Parent', a, 'HorizontalAlignment', 'left', 'VerticalAlignment', 'bottom', 'FontSize', 9); end
 xlim(a, [min(0, min(dist)) max(dist)]);
 xlabel(a, '이륙시작부터 거리 [m]'); ylabel(a, ['높이 [m] (' hname ')']); title(a, sprintf('높이 – 거리 (%g m 까지 %.0f m)', hh, e.totalGS));
 % (4) 가속도–속도

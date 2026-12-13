@@ -81,7 +81,7 @@ function filesChanged(note) {
   S.sig = {}; S.grid = null; S.tsSel = null;
   guessMapping();
   renderMapping();
-  $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length;
+  $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
   $('#timeline').classList.remove('on'); S.view = null; S.curT = NaN;
   S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
   for (const b of $$('#tabs button')) b.disabled = !['map', 'icd', 'tool'].includes(b.dataset.tab);

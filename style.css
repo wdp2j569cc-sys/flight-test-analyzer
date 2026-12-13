@@ -381,3 +381,35 @@ html[data-theme="dark"] .fstep.cur { color:var(--ac2); }
 .modeKey:empty { display:none; }
 .modeKey .mk { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .modeKey .mk i { display:inline-block; width:18px; height:4px; border-radius:2px; }
+
+/* 0.80 (디자인 평가 1): 파일을 열기 전에는 끌어 놓기 칸만 — 설정 칸 · 열 지정 · 유효 비트 칸은 파일을 연 뒤 (또는 '분석 설정 먼저 보기') */
+body.noFiles:not(.cfgFirst) #cfgBox, body.noFiles #tab-map > .row > .fill > .card:not(:first-child), body.noFiles #tab-map > .row > .fill > .card:first-child > :not(.hscroll) { display:none; }
+body.noFiles #tab-map .drop { padding:64px 24px; } body.noFiles #tab-map .drop h3 { font-size:20px; }
+body.cfgFirst #btnCfgFirst { box-shadow:inset 0 0 0 2px var(--ac); }
+.cfgFind input { font:inherit; font-size:13px; color:var(--text); background:var(--field); border:1px solid var(--field-bd); border-radius:8px; padding:6px 10px 6px 30px; min-height:30px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238e8e93' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:10px 50%; }
+.cfgFind input:focus { outline:none; border-color:var(--ac); box-shadow:0 0 0 3.5px var(--ring); }
+button.btn:disabled { opacity:.6; }
+/* 0.80: 열 지정 '높음' 은 옅게 — 확인할 줄(보통 · 직접 · 못 찾음)만 눈에 띄게 */
+.conf.ok { background:transparent !important; color:var(--mu); box-shadow:inset 0 0 0 1px var(--line2); }
+/* 0.80 (디자인 평가 3): 이착륙 판정 카드 — 판정이 있을 때만 왼쪽 색 띠, 기준 없음 안내는 카드 위 한 줄 + 바로 가기 */
+.kpis div.vt::before { background:var(--c, transparent); }
+#evtVd .vtna { grid-column:1 / -1; order:-1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0; padding:8px 12px; border-radius:10px; background:var(--hover); font-size:13px; color:var(--text); }
+#evtVd .vtna span { flex:1 1 260px; }
+/* 0.80 (디자인 평가 2): 휴대폰 — 탭은 아래 고정 막대 (아이콘 + 짧은 이름, 옆으로 밀면 더), 도구 막대 한 줄,
+   작업 순서는 지금 단계 · 확인할 단계만 이름, 타임라인 설명 글 숨김 (타임라인은 기본 접힘: shell.js tlFoldSet) */
+@media (max-width:700px) {
+  .sidebar { order:2; border-bottom:0; border-top:1px solid var(--line); padding:2px 4px calc(2px + env(safe-area-inset-bottom));
+    -webkit-mask-image:linear-gradient(90deg, #000 88%, transparent); mask-image:linear-gradient(90deg, #000 88%, transparent); }
+  #tabs button { flex-direction:column; gap:1px; padding:4px 8px; font-size:10.5px; min-width:58px; }
+  #tabs button span { white-space:nowrap; }
+  .toolbar { flex-wrap:nowrap; overflow-x:auto; }
+  .toolbar #themeSeg, .toolbar .grow { display:none; }
+  .flow .fstep:not(.cur):not(.warn):not(.t-warn):not(.t-bad):not(.t-hold) > span { display:none; }
+  .flow .fsep { flex-basis:10px; }
+  #timeline #tlNow { display:none; }
+}
+/* 0.80: 기준 없음 안내 글자 크기 · 이착륙 결과 표 항목 이름이 세 줄로 접히지 않게 · 끌어 놓기 칸은 넓게 */
+#evtVd .vtna b { font-size:inherit; font-weight:600; }
+#evtKpi td:first-child, #evtKpi th:first-child { width:58%; }
+body.noFiles #tab-map > .row { justify-content:center; } body.noFiles #tab-map > .row > .fill { flex:0 1 960px; max-width:960px; margin:24px auto 0; }

@@ -316,10 +316,11 @@ function renderSideProfile(e, i0, i1) {
     yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [-cm, cm], fixedrange: true, title: { text: '중심선 편차 (m, + 오른쪽)' }, zeroline: false, visible: !F.noPlan },
     yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '높이 (m)' } },
     annotations: [
-      ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b> (${e.type === 'to' ? '이륙' : '착륙'} #${e.k}, 색 = 조종방식${AT ? ', 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? `, 진행 방위 ${f(F.hdg, 0)}°` : ''})${rwyTxt}`, font: { size: 12 } }, ...rAnn]),
-      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b> (${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}`, font: { size: 12 } }] };
+      ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:10.5px;color:${MUTED()}">${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
+      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:10.5px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
+const MUTED = () => isDark() ? '#98989d' : '#6e6e73';      // 0.80: 그림 제목 옆 설명 글 색 (대비 4.5:1 이상)
 /* ---------- 이착륙 바람 (v0.26, v0.35 AC 25-7D) — 계산은 evtgeom.js (v0.65), 여기는 껍데기 ---------- */
 function evtHeight(e) { return evtHeightOn(evtDat(), e); }
 function evtWind(e, i0, i1) { return evtWindOn(evtDat(), e, i0, i1); }

@@ -51,7 +51,7 @@ U.info = uicontrol('Parent', top, 'Style', 'text', 'Units', 'normalized', 'Posit
   'HorizontalAlignment', 'left', 'FontSize', 9, 'BackgroundColor', bg);
 
 % --- 왼쪽: 이착륙 목록 · 종합 판정 -----------------------------------------
-left = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0.005 0.01 0.175 0.92], 'Title', '이착륙', 'FontSize', 10, 'BackgroundColor', 'w');
+left = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0.005 0.01 0.19 0.92], 'Title', '이착륙', 'FontSize', 10, 'BackgroundColor', 'w');
 U.list = uicontrol('Parent', left, 'Style', 'listbox', 'Units', 'normalized', 'Position', [0.04 0.36 0.92 0.62], ...
   'FontSize', 11, 'String', {}, 'Callback', @(s, ~) selectEvent(fig, get(s, 'Value')));
 U.overall = uicontrol('Parent', left, 'Style', 'text', 'Units', 'normalized', 'Position', [0.04 0.27 0.92 0.07], ...
@@ -63,8 +63,8 @@ U.counts = uicontrol('Parent', left, 'Style', 'text', 'Units', 'normalized', 'Po
 TABS = {'perf', '이착륙 성능'; 'graph', '그래프'; 'verdict', '판정 요약'; 'cmp', 'HTML ↔ MATLAB'; 'batch', '여러 비행'};
 for q = 1:size(TABS, 1)
   U.tabBtn(q) = uicontrol('Parent', fig, 'Style', 'togglebutton', 'String', TABS{q, 2}, 'Units', 'normalized', ...
-    'Position', [0.185 + (q - 1) * 0.095, 0.895, 0.093, 0.035], 'FontSize', 10, 'Callback', @(~, ~) showTab(fig, TABS{q, 1}));
-  U.panel.(TABS{q, 1}) = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0.185 0.01 0.81 0.88], 'BackgroundColor', 'w', 'Visible', 'off');
+    'Position', [0.2 + (q - 1) * 0.095, 0.895, 0.093, 0.035], 'FontSize', 10, 'Callback', @(~, ~) showTab(fig, TABS{q, 1}));
+  U.panel.(TABS{q, 1}) = uipanel('Parent', fig, 'Units', 'normalized', 'Position', [0.2 0.01 0.795 0.88], 'BackgroundColor', 'w', 'Visible', 'off');
 end
 
 % [이착륙 성능]: 왼쪽 표, 오른쪽 그래프 3개
@@ -72,7 +72,7 @@ P = U.panel.perf;
 U.perfTitle = uicontrol('Parent', P, 'Style', 'text', 'Units', 'normalized', 'Position', [0.01 0.94 0.4 0.05], ...
   'String', '', 'FontSize', 13, 'FontWeight', 'bold', 'HorizontalAlignment', 'left', 'BackgroundColor', 'w');
 U.perfTable = uitable('Parent', P, 'Units', 'normalized', 'Position', [0.01 0.01 0.4 0.92], ...
-  'ColumnName', {'항목', '값', '판정'}, 'ColumnWidth', {210, 170, 80}, 'RowName', [], 'Data', cell(0, 3), 'FontSize', 10);
+  'ColumnName', {'항목', '값', '판정'}, 'ColumnWidth', {190, 205, 80}, 'RowName', [], 'Data', cell(0, 3), 'FontSize', 10);
 U.ax(1) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.73 0.5 0.24]);
 U.ax(2) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.43 0.5 0.22]);
 U.ax(3) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.07 0.5 0.24]);
@@ -251,8 +251,9 @@ setappdata(fig, 'C', C);
 
 % 위 막대: 시험 정보
 ti = D.testInfo;
+if isempty(D.grid), gtx = '공통 시간축 CSV 없음 (표만 보임)'; else, gtx = sprintf('공통 시간축 %d Hz · %d 행', D.grid.hz, D.grid.N); end      % 0.80: iff 는 두 값을 다 계산 → 시간축 없을 때 오류였음
 s = sprintf('시험 %s  ·  %s  ·  %s  ·  %s  ·  목적: %s\n%s  ·  HTML v%s  ·  %s', fstr(ti, 'no'), fstr(ti, 'date'), fstr(ti, 'ac'), fstr(ti, 'site'), fstr(ti, 'purpose'), ...
-  shortName(D.file), D.appVersion, iff(isempty(D.grid), '공통 시간축 CSV 없음 (표만 보임)', sprintf('공통 시간축 %d Hz · %d 행', D.grid.hz, D.grid.N)));
+  shortName(D.file), D.appVersion, gtx);
 Rw = fta_runways(D);                                % v0.63: HTML 활주로 설정 (기록과 같이 옴)
 if isempty(Rw), s = sprintf('%s\n활주로: 없음 (HTML 설정 > 활주로)', s); else, s = sprintf('%s\n활주로 (HTML 설정): %s', s, strjoin({Rw.label}, ' · ')); end
 set(U.info, 'String', s);
@@ -419,17 +420,17 @@ end
 
 function s = evLabel(D, nm, tc)
 V = D.verdict; if ~isempty(V), V = V(strcmp({V.ev}, nm)); end
-[ov, n] = vdoverall(V); sym = struct('a', '✔', 'b', '●', 'c', '✖', 'd', '◐', 'e', '–');
+[ov, n] = vdoverall(V); sym = struct('a', '✔', 'b', '▲', 'c', '✖', 'd', '?', 'e', '–');      % 0.80: 주의 ▲ · 보류 ? (모양만으로도 구분)
 k = find(strcmp(ov, {'적합', '주의', '부적합', '판정 보류', '기준 없음'})); f = fieldnames(sym);
-s = sprintf('%s  %s   %s', sym.(f{k}), nm, tc);
-iss = n(1) + n(2) + n(3); if iss, s = sprintf('%s   (확인 %d)', s, iss); end
+s = sprintf('%s %s  %s', sym.(f{k}), nm, tc);
+iss = n(1) + n(2) + n(3); if iss, s = sprintf('%s · 확인 %d', s, iss); end      % 0.80: 목록 폭 안에 들게
 end
 function s = mark(v)
 switch v
   case '적합', s = '✔ 적합';
   case '부적합', s = '✖ 부적합';
-  case '주의', s = '● 주의';
-  case '판정 보류', s = '◐ 판정 보류';
+  case '주의', s = '▲ 주의';
+  case '판정 보류', s = '? 판정 보류';
   otherwise, s = v;
 end
 end

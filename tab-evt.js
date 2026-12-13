@@ -179,8 +179,9 @@ function evtVdTiles(e) {
   }
   return R.map(r => { const [t, col] = VD_ST[r.st] || VD_ST.na;
     return card(esc(r.item), `${r.val}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}`,
-      `${VD_ICON[r.st] || '–'} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, col, `${r.type}:${r.idx}:${r.n}`); }).join('') +
-    (nNa ? `<p class="hint vtna">기준 없음 ${nNa}개는 기체 제원 · 합격 기준을 넣으면 판정됩니다 (개요 → 시험 판정 요약 → 합격 기준 바꾸기).</p>` : '');
+      `${VD_ICON[r.st] || '–'} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, r.st === 'na' ? '' : col, `${r.type}:${r.idx}:${r.n}`); }).join('') +      // 기준 없음 = 색 띠 없음
+    (nNa ? `<p class="vtna"><span>판정 기준이 없는 항목 <b>${nNa}개</b> — 기체 제원 · 합격 기준을 넣으면 합격 · 부적합으로 판정됩니다.</span>`
+      + `<button class="btn sub" onclick="showTab('ov'); setTimeout(() => $('#vdCrit').click(), 60)">합격 기준 넣기</button></p>` : '');      // 0.80: 카드 위 한 줄 안내 + 바로 가기
 }
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };

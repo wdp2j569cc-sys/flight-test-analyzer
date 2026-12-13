@@ -4,6 +4,8 @@ function ftmarks(a, x, labs, cols, sty)
 if nargin < 5, sty = ':'; end
 if isempty(x), return; end
 S = ftstyle(); yl = ylim(a); xl = xlim(a); span = max(diff(xl), eps);
+u0 = get(a, 'Units'); set(a, 'Units', 'pixels'); pp = get(a, 'Position'); set(a, 'Units', u0);      % 0.80: 줄 간격 = 글자 높이 (낮은 칸에서 이름표가 겹치던 것)
+step = max(0.085, (S.mark + 7) / max(pp(4), 1));
 [xs, o] = sort(x(:)'); last = -Inf(1, 4);
 for j = 1:numel(xs)
   q = o(j); xv = xs(j); if ~isfinite(xv), continue; end
@@ -13,7 +15,7 @@ for j = 1:numel(xs)
   last(r) = xv;
   if isempty(labs{q}), continue; end          % 이름 없이 선만 (여러 칸 그림의 아래 칸)
   ha = 'left'; if xv > xl(1) + 0.86 * span, ha = 'right'; end      % 오른쪽 끝 가까이는 왼쪽으로 펼쳐 잘리지 않게 (v0.78)
-  text(xv, yl(2) - (r - 1) * 0.085 * diff(yl), [' ' labs{q} ' '], 'Parent', a, 'FontSize', S.mark, 'Color', cols(q, :), ...
+  text(xv, yl(2) - (r - 1) * step * diff(yl), [' ' labs{q} ' '], 'Parent', a, 'FontSize', S.mark, 'Color', cols(q, :), ...
     'VerticalAlignment', 'top', 'HorizontalAlignment', ha, 'BackgroundColor', 'w', 'EdgeColor', cols(q, :), 'Margin', 1, 'Clipping', 'on', 'Tag', 'ftmark');
 end
 ylim(a, yl);
