@@ -293,6 +293,22 @@ function fmtT(t) {
   return f(t - S.t0, 2) + ' s';
 }
 
+/* 공문서 날짜 표기 (v0.81, 행정업무운영 편람): 연 · 월 · 일 대신 마침표, 앞 0 없음 '2026. 12. 4.', 시각은 24시각제 '13:05'.
+ * x = Date · ISO 글('2026-12-04', '2026-12-04T04:05:00Z' → 지역 시각) · 이미 '2026. 12. 4.' 꼴. 날짜 꼴이 아니면 받은 글 그대로 (시험 정보 칸은 아무 글이나 쓸 수 있음).
+ * 다시 읽는 자료(분석 기록 · CSV · 프로필 JSON)는 ISO 그대로 두고 화면 · 보고서에 보일 때만 이것을 씀 */
+function ofcDate(x, withTime) {
+  const p2 = n => String(n).padStart(2, '0');
+  let d = x instanceof Date ? x : null;
+  if (!d) {
+    const s = String(x ?? '').trim(), m = s.match(/^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?(?:(?:T|\s+)(\d{1,2}):(\d{2}))?/);
+    if (!m) return s;
+    if (/T\d.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) d = new Date(s);
+    else return `${+m[1]}. ${+m[2]}. ${+m[3]}.` + (withTime && m[4] ? ` ${p2(m[4])}:${m[5]}` : '');
+  }
+  if (isNaN(d)) return '';
+  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` + (withTime ? ` ${p2(d.getHours())}:${p2(d.getMinutes())}` : '');
+}
+
 /* ---------- 찾기 ---------- */
 /* 상태 신호(방식 · 체계모드)의 원본 샘플에서 값이 바뀌는 곳마다 나눈 구간 (v0.73.1: fuel.js · ingest.js sysModeStats 가 같이 씀). 끝 = 다음 값이 시작한 시각 (마지막은 마지막 샘플) */
 function modeSegsOn(s) {

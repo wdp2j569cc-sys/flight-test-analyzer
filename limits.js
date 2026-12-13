@@ -58,7 +58,7 @@ function attRowsOn(row, nm, e, D) {
   const lo = optNum(c.tdPitchMin), hi = optNum(c.tdPitchMax), Rr = optNum(c.tdRollMax), Cr = optNum(c.tdCrabMax);
   if (has('pitch')) {
     const st = !isFinite(a.pitch) || (!isFinite(lo) && !isFinite(hi)) ? 'na' : (isFinite(lo) && a.pitch < lo) || (isFinite(hi) && a.pitch > hi) ? 'bad' : 'ok';
-    row(nm, e, '접지 피치각', a.pitch, NaN, '°', isFinite(lo) || isFinite(hi) ? `${isFinite(lo) ? lo : '-∞'} ~ ${isFinite(hi) ? hi : '∞'}°` : '-', st, '앞바퀴 먼저 닿음(하한) · 꼬리 닿음(상한) (설정)');
+    row(nm, e, '접지 피치각', a.pitch, NaN, '°', isFinite(lo) || isFinite(hi) ? `${isFinite(lo) ? lo : '-∞'}~${isFinite(hi) ? hi : '∞'}°` : '-', st, '앞바퀴 먼저 닿음(하한) · 꼬리 닿음(상한) (설정)');
   }
   if (has('roll')) row(nm, e, '접지 롤각 (절대값)', Math.abs(a.roll), NaN, '°', isFinite(Rr) ? `≤ ${Rr}°` : '-', up(Math.abs(a.roll), Rr), `날개끝 여유 (설정) · 접근 기준높이~접지 최대 ${degTxt(a.maxRoll.v)}`);
   if (has('hdg')) row(nm, e, '접지 크랩각 (기수 − 지면 궤적, 절대값)', Math.abs(a.crab), NaN, '°', isFinite(Cr) ? `≤ ${Cr}°` : '-', up(Math.abs(a.crab), Cr),
@@ -129,7 +129,7 @@ function excResult() {
   return R;
 }
 const EXC_PHN = { all: '전체', air: '공중', ground: '지상' };
-function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'} ~ ${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
+function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'}~${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
 /* 판정 요약 줄 */
 function excRowsOn(R, D) {
   for (const L of D.exc ? D.exc() : excResultOn(D)) {

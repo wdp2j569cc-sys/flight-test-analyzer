@@ -354,7 +354,7 @@ function bindRecordUI() {
       renderMapping();
       const need = rec.files.filter(rf => rf.used).map(rf => rf.name), have = S.files.map(F => F.name);
       const miss = need.filter(n => !have.includes(n));
-      msg(`분석 기록(${rec.created.slice(0, 16).replace('T', ' ')}, 버전 ${rec.appVersion})의 설정을 적용했습니다. ` + (miss.length ? `기록의 파일을 여세요: ${miss.join(', ')}. ` : '') + '"열 지정 적용 & 분석"을 누르면 기록과 결과를 비교합니다.', 'ok');
+      msg(`분석 기록(${ofcDate(rec.created, true)}, 버전 ${rec.appVersion})의 설정을 적용했습니다. ` + (miss.length ? `기록의 파일을 여세요: ${miss.join(', ')}. ` : '') + '"열 지정 적용 & 분석"을 누르면 기록과 결과를 비교합니다.', 'ok');
     } catch (er) { msg('분석 기록 오류: ' + er.message, 'err'); }
     e.target.value = '';
   });

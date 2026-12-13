@@ -17,7 +17,7 @@ function renderPlan() {
   const tbl = P && P.rows.length ? `<div style="overflow:auto"><table id="planTbl"><tr><th>시험점</th><th class="num">고도 m</th><th class="num">속도 km/h</th><th class="num">± 고도</th><th class="num">± 속도</th><th class="num">필요 s</th><th>조종방식</th>
       <th>결과</th><th>가장 긴 구간</th><th class="num">유지 s</th><th class="num">평균 고도</th><th class="num">평균 속도</th><th class="num">상자 안 합계 s</th><th>가장 가까이 간 때</th></tr>` +
     P.rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.id)}</td><td class="num">${f(r.alt, 0)}</td><td class="num">${f(r.spd, 1)}</td><td class="num">${f(r.altTol, 0)}</td><td class="num">${f(r.spdTol, 1)}</td><td class="num">${f(r.dur, 0)}</td>
-      <td>${isFinite(r.mode) ? esc(String(r.mode)) : '-'}</td><td style="white-space:nowrap"><b style="color:var(--${PLAN_ST[r.status]})">${r.status}</b></td><td>${r.best ? `${hm(r.best.t0)} ~ ${hm(r.best.t1)}` : '-'}</td>
+      <td>${isFinite(r.mode) ? esc(String(r.mode)) : '-'}</td><td style="white-space:nowrap"><b style="color:var(--${PLAN_ST[r.status]})">${r.status}</b></td><td>${r.best ? `${hm(r.best.t0)}~${hm(r.best.t1)}` : '-'}</td>
       <td class="num">${r.best ? f(r.best.dur, 1) : '-'}</td><td class="num">${r.best ? f(r.best.alt, 0) : '-'}</td><td class="num">${r.best ? f(r.best.spd, 1) : '-'}</td><td class="num">${f(r.total, 1)}</td>
       <td>${r.near ? `${hm(r.near.t)} (Δ고도 ${f(planZ0(r.near.dAlt, 0.5), 0)} m · Δ속도 ${f(planZ0(r.near.dSpd, 0.05), 1)} km/h)` : '-'}</td></tr>`).join('') + '</table></div>' : '';
   el.innerHTML = `<div class="card"><h2>시험 계획 대비 실적 <span class="hint">계획 시험점(고도 · 속도)마다 공중에서 허용 상자 안에 머문 가장 긴 구간 ≥ 필요 시간이면 완료, 짧으면 부족, 없으면 미실시</span>

@@ -66,7 +66,7 @@ function renderFiles() {
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
       <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
-      <td class="muted">${F.range ? `${fmtT(F.range[0])} ~ ${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
+      <td class="muted">${F.range ? `${fmtT(F.range[0])}~${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
       <div>또는 위 <b>열기</b>(Ctrl+O)로 고르세요. 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
@@ -275,7 +275,7 @@ function renderProfileUI() {
   const P = profiles(), cur = loadLS('fta.profileCur', '');
   $('#profSel').innerHTML = '<option value="">(선택)</option>' + Object.keys(P).sort().map(n => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
   $('#profName').value = cur;
-  $('#profInfo').textContent = cur && P[cur] ? `적용 중: ${cur}${Number.isInteger(P[cur].rev) ? ` 판 ${P[cur].rev}` : ''} (저장 ${P[cur].saved ? P[cur].saved.slice(0, 16).replace('T', ' ') : '-'})` : '';
+  $('#profInfo').textContent = cur && P[cur] ? `적용 중: ${cur}${Number.isInteger(P[cur].rev) ? ` 판 ${P[cur].rev}` : ''} (저장 ${P[cur].saved ? ofcDate(P[cur].saved, true) : '-'})` : '';
 }
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
@@ -378,7 +378,7 @@ function computeQuality() {
       GQ.segs.length ? '주의' : '정상', GQ.segs.length ? `나쁜 구간 ${GQ.segs.length}곳, 합 ${f(GQ.badDur, 1)} s (위성 < ${GQ.minSat} 또는 HDOP > ${GQ.maxHdop}, ${S.cfg.gnssMinDur} s 이상)` : `위성 ${GQ.minSat}개 이상 · HDOP ${GQ.maxHdop} 이하 유지`);
     for (const x of GQ.segs.slice(0, 30)) {
       const hit = rolls.filter(([a, b]) => isFinite(a) && isFinite(b) && x.s <= Math.max(a, b) && x.e >= Math.min(a, b)).map(r => r[2]);
-      add('GNSS', `나쁜 구간 ${fmtT(x.t0)} ~ ${fmtT(x.t1)}`, `${f(x.dur, 1)} s · 위성 최소 ${nv(x.satMin, 0)} · HDOP 최대 ${nv(x.hdopMax, 1)}`, hit.length ? '경고' : '주의',
+      add('GNSS', `나쁜 구간 ${fmtT(x.t0)}~${fmtT(x.t1)}`, `${f(x.dur, 1)} s · 위성 최소 ${nv(x.satMin, 0)} · HDOP 최대 ${nv(x.hdopMax, 1)}`, hit.length ? '경고' : '주의',
         hit.length ? `${hit.join(' · ')} 활주와 겹침: 위경도로 본 직선거리 · 접지 위치를 믿기 어렵습니다 (GS 적분 거리를 쓰세요). 위치 불확도는 HDOP 만큼 커집니다.` : '이 동안 위치 · 위경도로 계산한 값(경로 · 공역)을 조심하세요.');
     }
     if (GQ.segs.length > 30) add('GNSS', `나쁜 구간 나머지 ${GQ.segs.length - 30}곳`, '', '주의', '분석 기록 results.gnss 에 모두 있습니다.');

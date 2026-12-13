@@ -789,7 +789,7 @@ function renderTsStats(series, r) {
       <td class="num"><b>${n ? d(m) : '-'}</b></td><td class="num">${n ? d(mn) : '-'}</td><td class="num">${n ? d(mx) : '-'}</td><td class="num">${n ? f(sd, 3) : '-'}</td>
       <td class="num">${n ? d(v0) : '-'}</td><td class="num">${n ? d(v1) : '-'}</td><td class="num">${n && s.key !== 'mode' ? f(v1 - v0, 3) : ''}</td></tr>`;
   });
-  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>구간 통계</b><span class="pill">${fmtT(r[0])} ~ ${fmtT(r[1])} · ${fmtDur(r[1] - r[0])}</span>
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>구간 통계</b><span class="pill">${fmtT(r[0])}~${fmtT(r[1])} · ${fmtDur(r[1] - r[0])}</span>
     <button class="btn sub" id="tsStatCopy">표 복사</button></div>
     <table id="tsStatTable"><tr><th>신호</th><th class="num">샘플</th><th class="num">평균</th><th class="num">최소</th><th class="num">최대</th><th class="num">표준편차</th><th class="num">시작</th><th class="num">끝</th><th class="num">변화(끝−시작)</th></tr>${rows.join('')}</table>`;
   $('#tsStatCopy').onclick = () => copyTables(['#tsStatTable']);

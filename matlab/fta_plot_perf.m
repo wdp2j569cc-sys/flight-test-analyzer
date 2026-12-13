@@ -60,7 +60,7 @@ function printTables(P)
 a = P.atmosphere;
 fprintf('\n 비행 성능 (fta_perf, HTML perf.js 와 같은 정의 — 고도 = 기압고도로 봄)\n');
 if a.oat
-  fprintf(' 대기: 공중 표준대기 온도 차 평균 %.1f °C (%.1f ~ %.1f) · 최고 밀도고도 %.0f m\n', a.isaDevMean, a.isaDevMin, a.isaDevMax, a.densAltMax);
+  fprintf(' 대기: 공중 표준대기 온도 차 평균 %.1f °C (%.1f~%.1f) · 최고 밀도고도 %.0f m\n', a.isaDevMean, a.isaDevMin, a.isaDevMax, a.densAltMax);
 else
   fprintf(' 대기: 외기온도 열 없음 — 표준대기 온도로 봄\n');
 end

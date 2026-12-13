@@ -117,7 +117,7 @@ function setView(r, from) {
   S.view = r && r[1] - r[0] > 0.2 ? [Math.min(r[0], r[1]), Math.max(r[0], r[1])] : null;
   S.viewVer++;
   drawTimeline(); tsRangeIn();
-  $('#tlInfo').innerHTML = S.view ? `구간 <b>${fmtT(S.view[0])} ~ ${fmtT(S.view[1])}</b> (${fmtDur(S.view[1] - S.view[0])}) · 모든 그래프에 적용 · 더블클릭/Esc = 전체`
+  $('#tlInfo').innerHTML = S.view ? `구간 <b>${fmtT(S.view[0])}~${fmtT(S.view[1])}</b> (${fmtDur(S.view[1] - S.view[0])}) · 모든 그래프에 적용 · 더블클릭/Esc = 전체`
     : '';                 // v0.56: 안내 글은 값 줄(tlNow) · 캔버스 title 로
   if (from === 'ts' || from === 'init') return;     // 시간 그래프 확대에서 온 것은 그 그래프가 이미 그 구간, init = 분석 직후(방금 그림)
   if (curTab === 'ts') { S.tsRange = S.view; renderTs(); }
@@ -169,7 +169,7 @@ function renderOverview() {
   // v0.46: 맨 앞 = 시험 판정 (누르면 판정 요약으로). 다른 카드의 warn/bad 와 섞이지 않게 vk- 색 이름
   const vn = verdictCount(verdictRows()), noEv = !TO.length && !LD.length, vo = noEv ? 'na' : verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
   const vcard = `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${noEv ? '판정 없음' : VD_ST[vo][0]}</b><i>${noEv ? '이착륙 0회 · ' : ''}${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
-  $('#ovKpis').innerHTML = vcard + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])}`) +
+  $('#ovKpis').innerHTML = vcard + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])}`) +
     kp('비행', `${FL.length}회`, `총 비행시간 ${hms(ft, 0)}`) +
     kp('이륙 지상활주 (브레이크 해제~이륙)', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : `${f(TO[0].rollT, 1)} s`,
       isFinite(TO[0].totGS) ? `이륙완료까지 ${f(TO[0].totGS, 0)} m` : '', rollRefTxt(TO[0]).ok ? '' : '⚠ ' + rollRefTxt(TO[0]).txt].filter(Boolean).join(' · ') : '', TO.some(e => !rollRefTxt(e).ok) ? 'warn' : '') +
@@ -218,7 +218,7 @@ function renderOverview() {
   { const FH = flightSummaryHtml(); $('#ovFlights').innerHTML = FH || '<div class="hint">이륙이 없습니다 (지상 시험이거나 공중에서 시작한 자료).</div>'; $('#ovFlCopy').hidden = !FH; }
   // 체계모드: 모드별 유지 시간 + 구간별 시작·종료
   const SH = sysModeHtml();
-  $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)} ~ ${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 위에서 아래로 = 수행한 순서, 비행 경과 = 첫 이륙(비행 시작) 기준. 흐린 행 = 비행 전·후. 행을 누르면 그 시각으로 커서가 갑니다.</div>
+  $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)}~${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 위에서 아래로 = 수행한 순서, 비행 경과 = 첫 이륙(비행 시작) 기준. 흐린 행 = 비행 전·후. 행을 누르면 그 시각으로 커서가 갑니다.</div>
     <div style="max-height:420px;overflow:auto">${SH.seg}</div><details style="margin-top:8px"><summary>모드별 합계 (유지 시간 · 횟수)</summary>${SH.sum}</details>` : '<div class="hint">체계모드 열이 없습니다.</div>';
   renderMarks();
   // 품질

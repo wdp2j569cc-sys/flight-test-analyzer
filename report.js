@@ -33,7 +33,7 @@ async function makeReport() {
       ['자동이륙 방식', c.atoMode === '' ? '-' : modeName(+c.atoMode)], ['GS 기준값', c.rollGs + ' km/h'], ['이륙완료', `${c.toRef === 'radalt' ? '레이더 고도' : '해발고도 상승량'} ${c.toHeight} m`],
       ['착륙 접근 기준 높이', c.ldHeight + ' m'], ['착륙활주 끝', `GS < ${c.stopGs} km/h`], ['접지 강하율 구간', c.sinkWin + ' s'], ['강하율 주의 / 경고', `${c.sinkCaution} / ${c.sinkWarn} m/s`], ['하드랜딩 의심 / 완전 정지', `nz ≥ ${c.nzHard} g / GS < ${c.fullStopGs} km/h`], ['활공각 / 조준점', `${c.gsAngle}° / ${c.gsAim} m`],
       ['공통 시간축', `${S.grid.hz} Hz (${c.gridHz ? '지정' : '자동'})`], ['활주로', allRunways().map(G => `${G.label} (${f(G.len, 0)} m)`).join(', ') || '-']];
-    const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>비행시험 분석 보고서 - ${esc(base())}</title><style>
+    const html = ofcOutline(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>비행시험 분석 보고서 - ${esc(base())}</title><style>
       body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#1d1d1f;max-width:1050px;margin:20px auto;padding:0 16px}
       h1{font-size:20px;border-bottom:2px solid #1d1d1f;padding-bottom:6px} h2{font-size:15px;margin-top:26px;border-left:4px solid #007aff;padding-left:8px} h3{font-size:13px} h2,h3{page-break-after:avoid;break-after:avoid}
       table{border-collapse:collapse;margin:6px 0;width:auto} th,td{border:1px solid #c0c4ca;padding:3px 8px;text-align:left;vertical-align:top;word-break:keep-all} th{background:#f1f3f4}
@@ -46,16 +46,16 @@ async function makeReport() {
       .ev{margin-top:10px} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
       .bar button{font-size:13px;padding:6px 14px;margin-right:6px} @media print{.bar{display:none} body{margin:0}} .ok{color:#248a3d} .bad{color:#d70015} .cau{color:#c93400}
       .vdhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .vdall{color:#fff;font-weight:700;padding:3px 10px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact} .vdchip{border:1.5px solid;border-radius:12px;padding:1px 8px}
-      .vdtab tr.vdfirst td{border-top:2px solid #8e8e93} .vdtab small{color:#8e8e93} .sign{margin-top:10px} .sign td{width:120px;height:26px} .ti th{width:90px} .ti td{min-width:160px}
+      .rptEnd{margin-top:14px;padding-left:1em} .vdtab tr.vdfirst td{border-top:2px solid #8e8e93} .vdtab small{color:#8e8e93} .sign{margin-top:10px} .sign td{width:120px;height:26px} .ti th{width:90px} .ti td{min-width:160px}
     </style></head><body>
     <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';document.body.appendChild(a);a.click();})()">HTML 파일로 저장</button></div>
     <h1>비행시험 분석 보고서</h1>
     <table><tr><th>자료</th><td>${S.files.filter(F => F.range).map(F => esc(F.name)).join(', ')}</td></tr>
-      <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])} ~ ${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
+      <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])}~${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
       <tr><th>기체 프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr>
-      <tr><th>보고서 작성</th><td>${new Date().toLocaleString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
+      <tr><th>보고서 작성</th><td>${ofcDate(new Date(), true)} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
       <tr><th>기본값과 다른 판정 설정</th><td>${cfgDiff().map(x => esc(`${x.name} ${x.cur}`)).join(', ') || '없음 (모두 기본값)'}</td></tr>
-      <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, 7장)` : '-'}</td></tr></table>
+      <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, '분석 정보' 장)` : '-'}</td></tr></table>
     ${verdictReportHtml()}
     <h2>1. 비행시간</h2>${flights}
     <h2>2. 이륙·착륙 결과 요약</h2>
@@ -65,7 +65,7 @@ async function makeReport() {
       : `<tr><td>착륙 #${e.k}</td><td>${fmtT(e.pts.D.t)}</td><td>${e.rwy ? esc(e.rwy.label) : '-'}</td><td class="num">${f(e.rollGS, 1)}${uncTxt(eventUnc(e).rollU)}</td><td class="num">${f(e.rollT, 2)}</td><td>${isFinite(e.pts.D.along) ? `접지 ${f(e.pts.D.along, 1)} m / ${f(e.pts.D.cross, 1)} m` : '-'}</td><td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
     ${tdReportHtml()}
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
-    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작 ~ 종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
+    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작~종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
     ${S.fuel ? `<h3>연료 소모 (비행 전체 · 체계모드별, 연료량 감소 비교)</h3>${fuelHtml(S.fuel, 'rFuelTbl')}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도)', 'half')}</div>${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분', 'half')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
@@ -75,7 +75,8 @@ async function makeReport() {
       <h3>신호와 열</h3><table><tr><th>신호</th><th>열</th><th>시간 열</th><th class="num">샘플</th><th class="num">주기</th></tr>${Object.values(S.sig).map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.col)}</td><td>${esc(x.tcol)}</td><td class="num">${x.n.toLocaleString()}</td><td class="num">${f(x.hz, 2)} Hz</td></tr>`).join('')}</table>
       <h3>데이터 품질 점검</h3><table><tr><th>구분</th><th>대상</th><th>값</th><th>판정</th><th>내용</th></tr>${Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td class="${r.status === '경고' ? 'bad' : r.status === '주의' ? 'cau' : 'ok'}">${r.status}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>
       <p class="hint">같은 결과를 다시 얻으려면: 분석기에서 "분석 기록 열기"로 함께 저장한 분석 기록(.json)을 열고 위 파일로 분석하면 결과가 같은지 자동으로 확인합니다.</p></div>
-    </body></html>`;
+    <p class="rptEnd" id="rptEnd">끝.</p>
+    </body></html>`);
     w.document.open(); w.document.write(html); w.document.close();
     msg('보고서를 새 창에 만들었습니다. 그 창에서 "인쇄 / PDF로 저장"을 누르세요.', 'ok');
   } catch (e) {
@@ -85,6 +86,19 @@ async function makeReport() {
     if (wasDark) applyTheme();
     showTab(back); if (evtVal) { $('#evtSel').value = evtVal; if (back === 'evt') renderEvt(); }
   }
+}
+
+/* 보고서 항목 기호 (v0.81, 행정업무운영 편람 항목 구분): 큰 제목 h2 = 1. 2. 3. …, 그 아래 h3 = 가. 나. 다. …, h4 = 1) 2) …
+ * 순서는 보고서에 실제로 들어간 제목대로 다시 매김 (선택 장 '시험점 · 메모' 등이 빠지거나 들어가도 번호가 비지 않게). 제목에 붙어 있던 번호는 지움 */
+const OFC_GA = '가나다라마바사아자차카타파하';
+function ofcOutline(html) {
+  let n2 = 0, n3 = 0, n4 = 0;
+  return html.replace(/<h([234])(\s[^>]*)?>(?:\s*\d+\.\s+)?/g, (m, lv, at) => {
+    const tag = `<h${lv}${at || ''}>`;
+    if (lv === '2') { n2++; n3 = n4 = 0; return `${tag}${n2}. `; }
+    if (lv === '3') { n3++; n4 = 0; return `${tag}${n2 ? (OFC_GA[n3 - 1] || n3) + '. ' : ''}`; }
+    n4++; return `${tag}${n4}) `;
+  });
 }
 
 /* ---------- 분석 기록: 무엇으로(파일 지문) 어떻게(버전·설정) 계산했는지 남기고, 다시 열어 같은 결과가 나오는지 확인 ---------- */

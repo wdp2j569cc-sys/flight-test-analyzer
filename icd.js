@@ -463,7 +463,7 @@ function renderIcd() {
   if (!$('#tab-icd')) return;
   const D = ICD.dict;
   $('#icdState').innerHTML = D
-    ? `<b>${esc(D.files.map(f => f.name).join(', ') || '(가져온 사전)')}</b> · 파라미터 <b>${D.list.length.toLocaleString()}</b>개 · 열거값 묶음 ${D.nEnumGroups || 0}개 · 만든 때 ${esc((D.made || '').replace('T', ' ').slice(0, 16))}
+    ? `<b>${esc(D.files.map(f => f.name).join(', ') || '(가져온 사전)')}</b> · 파라미터 <b>${D.list.length.toLocaleString()}</b>개 · 열거값 묶음 ${D.nEnumGroups || 0}개 · 만든 때 ${esc(ofcDate(D.made || '', true))}
        ${ICD.saved === false ? ' · <span class="bad">브라우저에 저장하지 못함(파일로 저장하세요)</span>' : ' · 이 PC에 저장됨(다음에 자동으로 씀)'}`
     : '불러온 ICD 사전이 없습니다.';
   $('#icdSaveJson').disabled = $('#icdClear').disabled = !D;

@@ -346,7 +346,7 @@ function renderCalc() {
     ${F.map((fm, i) => { const s = S.sig['f:' + fm.name], er = TOOL.fxErr && TOOL.fxErr[fm.name];
       return `<tr><td><input type="checkbox" data-fon="${i}"${fm.on !== false ? ' checked' : ''}></td><td><input type="text" data-fname="${i}" value="${esc(fm.name)}" style="width:130px"></td>
       <td><input type="text" data-funit="${i}" value="${esc(fm.unit || '')}" style="width:60px"></td><td><input type="text" data-fexpr="${i}" value="${esc(fm.expr)}" style="width:100%;font-family:monospace"></td>
-      <td>${er ? `<span style="color:var(--bad)">${esc(er)}</span>` : s ? (() => { const st = segStats('f:' + fm.name, 0, S.grid.N - 1); return `<span class="hint">${f(st.min, 3)} ~ ${f(st.max, 3)} · 평균 ${f(st.mean, 3)}</span>`; })() : ''}</td>
+      <td>${er ? `<span style="color:var(--bad)">${esc(er)}</span>` : s ? (() => { const st = segStats('f:' + fm.name, 0, S.grid.N - 1); return `<span class="hint">${f(st.min, 3)}~${f(st.max, 3)} · 평균 ${f(st.mean, 3)}</span>`; })() : ''}</td>
       <td><button class="lnk" data-fdel="${i}">✕</button></td></tr>`; }).join('')}</table>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="fxApply">계산</button><button class="btn sub" id="fxAdd">＋ 새 채널</button>
       <span class="hint" style="align-self:center">예:</span>${FX_EXAMPLES.map(([n, u, x], i) => `<button class="btn sub" data-fex="${i}" title="${esc(x)}">${n}</button>`).join('')}</div>

@@ -180,7 +180,7 @@
   "tool-valid.js|u",
   "tool-valid.js|v",
   "tool-valid.js|x[1]",
-  "tools.js|(() => { const st = segStats('f:' + fm.name, 0, S.grid.N - 1); return `<span class=\"hint\">${f(st.min, 3)} ~ ${",
+  "tools.js|(() => { const st = segStats('f:' + fm.name, 0, S.grid.N - 1); return `<span class=\"hint\">${f(st.min, 3)}~${f(",
   "tools.js|Object.keys(S.sig)",
   "tools.js|R.band",
   "tools.js|a",

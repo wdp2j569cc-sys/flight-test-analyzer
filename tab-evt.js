@@ -70,7 +70,7 @@ function renderEvt() {
     kv('접지 위도 / 경도', `${f(e.pts.D.lat, 6)} / ${f(e.pts.D.lon, 6)}`);
     kv('접지 GS / EAS', `${f(e.pts.D.gs, 1)} / ${f(e.pts.D.eas, 1)}`, 'km/h');
     kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, `${f(e.sink, 2)}${sinkTag(e.sink)}`, 'm/s');
-    if (S.sig.nz) kv('접지 하중 (접지 −0.5 ~ +1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
+    if (S.sig.nz) kv('접지 하중 (접지 −0.5~+1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
     kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
     { const dy = typeof ldDyn === 'function' ? ldDyn(e) : null;          // USAR 75(c) (usar2.js, v0.52)
       if (dy && dy.porp) kv(`퍼포이징 (피치 ±${dy.porp.amp}° 오르내림)`, `${dy.porp.swings}번 = ${dy.porp.cycles}주기, 최대 ${f(dy.porp.maxPP, 1)}°`);
@@ -81,7 +81,7 @@ function renderEvt() {
     kv('지상활주 시간', f(e.rollT, 2), 's');
     kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
     kv(`완전 정지 (GS < ${c.fullStopGs} km/h 1 s, 활주 끝 뒤 20 s 안)`, e.stop ? `${fmtT(e.stop.t)} · 접지~정지 ${f(e.stop.rollGS, 1)} m` : '없음 (택시로 이어짐)');
-    if (e.stop) kv(`착륙거리 (기준높이 ~ 완전 정지, ${usarOn() ? 'USAR 75' : '14 CFR 25.125'} 방식)`, f(e.stop.totGS, 1), 'm');
+    if (e.stop) kv(`착륙거리 (기준높이~완전 정지, ${usarOn() ? 'USAR 75' : '14 CFR 25.125'} 방식)`, f(e.stop.totGS, 1), 'm');
     { const Wt = evWeight(e); if (Wt.parts.length || Wt.base > 0) { sec(`중량 (${e.type === 'to' ? '이륙 시작' : '접지'} 시각, kg)`);
       kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
       for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
@@ -91,7 +91,7 @@ function renderEvt() {
       sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
       kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'km/h');
       kv('접지', f(sp.vtd, 1), 'km/h');
-      if (dc) kv(`접지 ~ GS ${f(dc.gs50, 0)} km/h(50 %) 최대 중심선 편차 (USAR 233(b))`, isFinite(dc.max) ? `${dc.max >= 0 ? '우' : '좌'} ${f(Math.abs(dc.max), 1)}${dc.reached ? '' : ' (50 % 까지 못 줄음)'}` : '-', 'm'); }
+      if (dc) kv(`접지~GS ${f(dc.gs50, 0)} km/h(50 %) 최대 중심선 편차 (USAR 233(b))`, isFinite(dc.max) ? `${dc.max >= 0 ? '우' : '좌'} ${f(Math.abs(dc.max), 1)}${dc.reached ? '' : ' (50 % 까지 못 줄음)'}` : '-', 'm'); }
     if (G) {
       sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
       kv('접지 지점', rp(e.pts.D));
@@ -151,10 +151,10 @@ function renderEvt() {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
-  { const v = series.find(x => x.key === 'vs'), k = v && (/^m\/s$/i.test(v.unit || '') ? 1 : /^(ft\/min|fpm)$/i.test(v.unit || '') ? 196.85 : 0);
+  { const vsx = series.find(x => x.key === 'vs'), k = vsx && (/^m\/s$/i.test(vsx.unit || '') ? 1 : /^(ft\/min|fpm)$/i.test(vsx.unit || '') ? 196.85 : 0);
     if (e.type === 'ld' && k) {      // 0.80.2 착륙 수직속도 칸: 강하율 주의 · 부적합 띠 (판정 줄 '강하율' 과 같은 기준, verdict.js sinkLim)
       const cau = +S.cfg.sinkCaution * k, war = sinkLim() * k;
-      if (isFinite(cau) && isFinite(war) && war > cau) v.crit = [
+      if (isFinite(cau) && isFinite(war) && war > cau) vsx.crit = [
         { lo: -war, hi: -cau, color: 'rgba(255,149,0,0.10)', label: `강하율 주의 ${f(cau / k, 2)} m/s`, ya: 'bottom' },
         { lo: -Infinity, hi: -war, color: 'rgba(255,59,48,0.10)', label: `부적합 ${f(war / k, 2)} m/s`, ya: 'top' }];
     } }
@@ -265,9 +265,9 @@ function flightSummary() {
 function flightSummaryHtml() {
   const R = flightSummary(); if (!R.length) return '';
   const c = (v, d) => `<td class="num">${f(v, d)}</td>`;
-  return `<table class="mt" id="ovFlTable"><tr><th>비행</th><th>이륙 ~ 접지</th><th class="num">비행시간</th><th class="num">최대 고도 m<br><small>(이륙점 위)</small></th><th class="num">최대 RA m</th>
+  return `<table class="mt" id="ovFlTable"><tr><th>비행</th><th>이륙~접지</th><th class="num">비행시간</th><th class="num">최대 고도 m<br><small>(이륙점 위)</small></th><th class="num">최대 RA m</th>
     <th class="num">최대 EAS<br>km/h</th><th class="num">최대 GS<br>km/h</th><th class="num">최대 상승률<br>m/s</th><th class="num">최대 강하율<br>m/s</th><th class="num">이륙 활주 m</th><th class="num">착륙 활주 m</th><th class="num">접지 강하율 m/s</th></tr>` +
-    R.map(r => `<tr><td>${r.k}</td><td>${fmtT(r.t0)} ~ ${r.end ? '<span class="muted">자료 끝</span>' : fmtT(r.t1)}</td><td class="num">${hms(r.dur, 0)}</td>
+    R.map(r => `<tr><td>${r.k}</td><td>${fmtT(r.t0)}~${r.end ? '<span class="muted">자료 끝</span>' : fmtT(r.t1)}</td><td class="num">${hms(r.dur, 0)}</td>
       <td class="num" title="${fmtT(r.hT)}">${f(r.hMax, 0)} <small class="muted">(${f(r.hAgl, 0)})</small></td>${c(r.ra, 0)}${c(r.eas, 0)}${c(r.gs, 0)}${c(r.up, 1)}${c(r.dn, 1)}${c(r.toRoll, 0)}${c(r.ldRoll, 0)}${c(r.sink, 2)}</tr>`).join('') + '</table>';
 }
 /* 조종방식 구간을 [a, b] 시각 범위로 자름 */
@@ -283,8 +283,8 @@ function mtRanges() {
   const g = S.grid, R = [{ label: '전체 기록', a: g.t[0], b: g.t[g.N - 1] + g.dt }];
   for (const fl of flightList()) {
     const b = isFinite(fl.t1) ? fl.t1 : g.t[g.N - 1] + g.dt;
-    R.push({ label: `비행 #${fl.k} 공중 (이륙 ${fmtT(fl.t0)} ~ ${isFinite(fl.t1) ? '접지 ' + fmtT(fl.t1) : '자료 끝'})`, a: fl.t0, b });
-    if (isFinite(fl.r1)) R.push({ label: `비행 #${fl.k} 활주 포함 (${fmtT(fl.r0)} ~ ${fmtT(fl.r1)})`, a: fl.r0, b: fl.r1 });
+    R.push({ label: `비행 #${fl.k} 공중 (이륙 ${fmtT(fl.t0)}~${isFinite(fl.t1) ? '접지 ' + fmtT(fl.t1) : '자료 끝'})`, a: fl.t0, b });
+    if (isFinite(fl.r1)) R.push({ label: `비행 #${fl.k} 활주 포함 (${fmtT(fl.r0)}~${fmtT(fl.r1)})`, a: fl.r0, b: fl.r1 });
   }
   return R;
 }
@@ -317,11 +317,11 @@ function renderModeTimes() {
     const mine = iv.filter(x => x.val === v), sum = mine.reduce((a, x) => a + x.dur, 0);
     const shown = mine.filter(x => x.dur >= minD); hidden += mine.length - shown.length;
     return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span><b>${esc(modeName(v))}</b></td>
-      <td>${shown.map(x => `${fmtT(x.t0)} ~ ${fmtT(x.t1)} <span class="muted">(${hms(x.dur, 1)})</span>`).join('<br>') || '<span class="muted">(짧은 구간만)</span>'}</td>
+      <td>${shown.map(x => `${fmtT(x.t0)}~${fmtT(x.t1)} <span class="muted">(${hms(x.dur, 1)})</span>`).join('<br>') || '<span class="muted">(짧은 구간만)</span>'}</td>
       <td class="num">${mine.length}</td><td class="num"><b>${hms(sum, 1)}</b></td><td class="num">${f(100 * sum / span, 1)}%</td></tr>`;
   });
   const sumAll = iv.reduce((a, x) => a + x.dur, 0);
-  box.innerHTML = `<table class="mt" id="mtTable"><tr><th>비행조종방식</th><th>사용 시각 (시작 ~ 끝, 지속)</th><th class="num">구간 수</th><th class="num">사용 시간 합</th><th class="num">비율</th></tr>${rows.join('')}
+  box.innerHTML = `<table class="mt" id="mtTable"><tr><th>비행조종방식</th><th>사용 시각 (시작~끝, 지속)</th><th class="num">구간 수</th><th class="num">사용 시간 합</th><th class="num">비율</th></tr>${rows.join('')}
     <tr><th>합계</th><th>${esc(r.label)}</th><th class="num">${iv.length}</th><th class="num">${hms(sumAll, 1)}</th><th class="num">${f(100 * sumAll / span, 1)}%</th></tr></table>` +
     (hidden ? `<p class="hint">${minD}초 미만 짧은 구간 ${hidden}개는 목록에서만 숨겼습니다(합계에는 포함).</p>` : '') +
     (sumAll < span - 0.5 ? `<p class="hint">조종방식 기록이 없는 시간 ${hms(span - sumAll, 1)}은 합계에서 빠집니다.</p>` : '');
@@ -354,7 +354,7 @@ function renderInfo() {
   $('#infoTable').innerHTML = `<tr><th>신호</th><th>값 열</th><th>시간 열</th><th class="num">샘플 수</th><th class="num">주기 (Hz)</th><th class="num">간격 중앙값 (s)</th><th class="num">최대 공백 (s)</th><th>시작</th><th>끝</th></tr>` +
     Object.values(S.sig).map(s => `<tr><td>${esc(s.label)}</td><td>${esc(s.col)}</td><td>${esc(s.tcol)}</td><td class="num">${s.n.toLocaleString()}</td>
       <td class="num">${f(s.hz, 2)}</td><td class="num">${f(s.mdt, 4)}</td><td class="num">${f(s.maxGap, 2)}</td><td>${fmtT(s.t[0])}</td><td>${fmtT(s.t[s.n - 1])}</td></tr>`).join('') +
-    `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])} ~ ${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
+    `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])}~${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
   $('#infoMeta').insertAdjacentHTML('beforeend', `<p class="hint" id="drawDiag">그리기 상태: 그리기 ${DIAG.draws.toLocaleString()}번 · 겹친 요청 합침 ${DIAG.merged.toLocaleString()} · 빠진 선 다시 그림 ${DIAG.retried.toLocaleString()} · 다시 그려도 실패 ${DIAG.failed.toLocaleString()} · 오류 뒤 탭 복구 ${DIAG.rebuilt.toLocaleString()} · 탭 열 때 고쳐 그림 ${DIAG.tabFix.toLocaleString()}` +
     (DIAG.errors.length ? '<br>최근 오류: ' + esc(DIAG.errors.slice(-5).join(' / ')) : '') + '</p>');
 }

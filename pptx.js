@@ -332,9 +332,9 @@ async function makeDeck(kind = 'pptx') {
   const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
   try {
     msg('발표 자료 만드는 중… (그림을 다시 그리느라 잠시 걸립니다)');
-    if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])} ~ ${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
+    if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
       `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
-      `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${new Date().toLocaleDateString('ko-KR')} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
+      `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${ofcDate(new Date())} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
     if (sel.verdict) {
       const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];
       const rows = V.map(r => [r.ev, r.item, r.val === null ? '-' : `${r.val}${r.U !== null ? ' ± ' + r.U : ''}${r.unit ? ' ' + r.unit : ''}`, r.lim, VD_ST[r.st][0]]);
@@ -406,7 +406,7 @@ async function makeDeck(kind = 'pptx') {
         : { head: ['결과'], rows: [['모든 점검 항목 정상']] } }, 'quality'); }
     if (!slides.length) throw new Error('고른 항목이 없습니다.');
     const name = base() + (kind === 'pptx' ? '_발표자료.pptx' : '_그림.zip');
-    const meta = { title, footer: `${title} · ${new Date().toLocaleDateString('ko-KR')}` };
+    const meta = { title, footer: `${title} · ${ofcDate(new Date())}` };
     const blob = kind === 'pptx' ? await buildPptx(slides, meta) : zipBlob(files);
     saveBlob(name, blob);
     msg(kind === 'pptx' ? `발표 자료를 만들었습니다: 슬라이드 ${meta.count || slides.length}장 (${name}). 그림은 흰 바탕·큰 글자, 표는 PowerPoint 표로 고칠 수 있습니다.` : `그림 ${files.filter(x => /png$/.test(x.name)).length}장과 표(CSV)를 묶어 저장했습니다 (${name}).`, 'ok');

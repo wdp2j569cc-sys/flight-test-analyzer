@@ -31,12 +31,12 @@ function verdictTsv(R = verdictRows()) {
 function testInfo() { return S.testInfo || (S.testInfo = testInfoOn(loadLS('fta.testInfo', {}))); }
 function renderTestInfo() {
   const box = $('#testInfo'); if (!box) return; const T = testInfo();
-  box.innerHTML = TI_FIELDS.map(([k, nm]) => `<label>${nm} <input type="text" data-ti="${k}" value="${esc(T[k] || '')}" maxlength="80"${k === 'date' ? ' placeholder="예: 2026-12-05"' : ''}></label>`).join('');
+  box.innerHTML = TI_FIELDS.map(([k, nm]) => `<label>${nm} <input type="text" data-ti="${k}" value="${esc(T[k] || '')}" maxlength="80"${k === 'date' ? ' placeholder="예: 2026. 12. 5."' : ''}></label>`).join('');
   tiSumTxt();
 }
 function tiSumTxt() {             // v0.56: 접은 시험 정보 칸 요약 (번호 · 일자 · 채운 칸 수)
   const T = testInfo(), sm = $('#tiSum'); if (!sm) return; const n = TI_FIELDS.filter(([k]) => T[k]).length;
-  sm.textContent = n ? [T.no, T.date, `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음. 눌러서 넣으면 보고서와 분석 기록에 들어갑니다';
+  sm.textContent = n ? [T.no, ofcDate(T.date), `${n}/${TI_FIELDS.length}칸`].filter(Boolean).join(' · ') : '비어 있음. 눌러서 넣으면 보고서와 분석 기록에 들어갑니다';
 }
 // 판정 거르기 (화면만): 고른 판정이 0개가 되면 전체로
 // v0.76: 처음(고르지 않음) = 기준 없음이 섞여 있으면 '판정 있음', 아니면 전체. def = 처음 값만
@@ -99,7 +99,7 @@ document.addEventListener('keydown', e => { const c = e.target && e.target.close
 /* 보고서 첫 쪽: 시험 정보 · 판정 요약 · 서명란 */
 function verdictReportHtml() {
   const T = testInfo(), info = TI_FIELDS.filter(([k]) => !['author', 'reviewer', 'approver'].includes(k));
-  return `<h2>시험 판정 요약</h2><table class="ti">${[0, 2, 4].map(i => `<tr>${info.slice(i, i + 2).map(([k, nm]) => `<th>${nm}</th><td>${esc(T[k] || '')}</td>`).join('')}</tr>`).join('')}</table>
+  return `<h2>시험 판정 요약</h2><table class="ti">${[0, 2, 4].map(i => `<tr>${info.slice(i, i + 2).map(([k, nm]) => `<th>${nm}</th><td>${esc(k === 'date' ? ofcDate(T[k]) : T[k] || '')}</td>`).join('')}</tr>`).join('')}</table>
     ${verdictHtml(verdictRows(), { report: true })}
     <table class="sign"><tr><th></th><th>작성</th><th>검토</th><th>승인</th></tr><tr><th>이름</th><td>${esc(T.author || '')}</td><td>${esc(T.reviewer || '')}</td><td>${esc(T.approver || '')}</td></tr>
     <tr><th>서명</th><td></td><td></td><td></td></tr><tr><th>일자</th><td></td><td></td><td></td></tr></table>`;

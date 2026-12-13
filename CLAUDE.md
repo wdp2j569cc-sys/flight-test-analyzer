@@ -7,6 +7,12 @@
 - 시험 결과 수치가 바뀌면 `README.md` 시험 표와 `docs/reliability-report.md` 를 갱신하고, 버전을 올리면 `docs/changes.md` 에 적는다.
 - 한 번에 돌리기: `npm run check -- --accept-html` (static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만 보이고 처음 실패에서 멈춤, 모든 줄은 `--verbose`). 개별 시험도 `FTA_QUIET=1` 이면 실패 줄 · 합계만 보인다.
 
+# 화면 · 보고서 글 (공문서 표기, v0.81)
+
+- 날짜는 `ofcDate()` (MATLAB `ftdate`) 로 `2026. 12. 4.`, 시각은 24시각제 `13:05`. 쌍점은 앞말에 붙이고(`기준: 값`), 물결표는 앞뒤를 붙인다(`09:00~11:00`).
+- 보고서 제목 번호는 `ofcOutline` 이 매긴다 (`1.` → `가.` → `1)`, 끝에 `끝.`) — 제목에 번호를 직접 쓰지 않는다.
+- 다시 읽어 들이는 자료(분석 기록 · CSV · 프로필 JSON)는 ISO `2026-12-04` 그대로. 회귀 사례 84 가 모든 탭 · 보고서를 검사한다.
+
 # MATLAB 패키지 (`matlab/`)
 
 - `matlab/` 를 바꾸거나, MATLAB 이 따라 하는 HTML 계산 파일(`core.js` · `cfg.js` · `usar2.js` · `fuel.js` · `perf.js` · `record.js` · `mlink.js` 등)을 바꾸면 `npm run matlab` 을 통과시킨 뒤 커밋한다 (기본값 표 · 예제 3종 `--check` → Octave 자체 시험 → 연동 e2e). GitHub Actions `matlab.yml` 도 `matlab/**` · 맨 위 `*.js` 가 바뀌면 같은 단계를 돈다.

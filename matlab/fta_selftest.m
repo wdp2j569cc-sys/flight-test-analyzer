@@ -351,6 +351,7 @@ Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);
 check('v0.50 바람 제한 빨간 선: −8 −5 8 15 m/s', Iw.limits, [-8 -5 8 15], 0);
 Pc = findall(fv, 'Tag', 'ftcrit'); yc = cell2mat(arrayfun(@(h) [min(get(h, 'YData')) max(get(h, 'YData'))], Pc(:), 'UniformOutput', false));
 check('v0.80.2 바람 기준 띠 4개 · 각각 제한선에서 바깥쪽 (|안쪽 끝| = 제한)', [numel(Pc), sort(min(abs(yc), [], 2))'], [4 5 8 8 15], 1e-9);
+check('v0.81 공문서 날짜 표기 (= HTML ofcDate): 2026. 12. 4. · 24시각제 · 날짜 아닌 글 그대로', double([strcmp(ftdate('2026-12-04'), '2026. 12. 4.'), strcmp(ftdate(datenum(2026, 1, 5, 9, 5, 0), true), '2026. 1. 5. 09:05'), strcmp(ftdate('2026-12-04T13:07', true), '2026. 12. 4. 13:07'), strcmp(ftdate('12월 첫 주'), '12월 첫 주')]), [1 1 1 1], 0);
 check('v0.66 착륙 바람 그림 구간 = 경로 · 높이 그림 구간 (진입 EOR − 216 m → 끝) · HTML plotRange 대조 통과', [Iw.range.i0 Iw.range.i1 double(isequal(Iw.rangeMatch, true))], [Is.range.i0 Is.range.i1 1], 0);
 check('v0.66 착륙 바람 그림 가로 범위 = 그 구간 (접지 기준 s)', Iw.xrange, D.grid.t([Is.range.i0 Is.range.i1])' - D.grid.t(D.landings(1).touchdown.i), 1e-9);
 fw = figure('Visible', vis); Iwt = fta_draw_graph(fw, D, 'wind', 'to', 1); Ist = fta_draw_graph(figure('Visible', vis), D, 'side', 'to', 1); close all;
@@ -394,7 +395,7 @@ check('v0.51 프로필 설정으로 그래프: 바람 제한 빨간 선 −8 −
 Df = fta_read(fullfile(here, 'examples', 'fuel_record.json'), fullfile(here, 'examples', 'fuel_grid.csv'));
 Ff = fta_fuel(Df);
 same('v0.74 연료: 비행 전체 근거 = 이착륙에 이어진 자동이륙 · 자동착륙 구간', Ff.window.basis, 'mode');
-check('v0.74 연료: 시작 = 이륙에 이어진 자동이륙 구간 (지상 점검 100 ~ 104 s 는 안 씀) · 끝 = 착륙에 이어진 자동착륙 구간 다음 칸', [Ff.window.t0 Ff.window.t1], [30250.5 32160.5], 1e-9);
+check('v0.74 연료: 시작 = 이륙에 이어진 자동이륙 구간 (지상 점검 100~104 s 는 안 씀) · 끝 = 착륙에 이어진 자동착륙 구간 다음 칸', [Ff.window.t0 Ff.window.t1], [30250.5 32160.5], 1e-9);
 Df2 = Df; Df2.takeoffs = Df.takeoffs([]); Df2.landings = Df.landings([]);
 [okF, Tf] = fta_compare(Df2, struct('takeoffs', struct([]), 'landings', struct([]), 'fuel', Ff), 'Quiet', true);
 if istable_(Tf), nT = height(Tf); else, nT = numel(Tf); end
@@ -404,7 +405,7 @@ check('v0.74 연료: 연료량으로 본 15 °C 밀도 = HTML 809.7117', Ff.rho1
 mf = contract_missing(Df.record, fta_readtext(fullfile(here, 'fta_contract.json')));
 same('v0.74 연료: 기록 약속 results.fuel 빠짐 없음 (window.end → xEnd 이름 바뀜 처리)', strjoin(mf(strncmp(mf, 'results.fuel', 12)), ','), '');
 F8 = fta_fuel(Df, 'Rho15', 820);
-check('v0.74 연료: Rho15 820 → 소모량이 ρ820/ρ800 (25 °C 근처) 만큼 늘어남 (2.4 ~ 2.6 %)', [F8.rho15, F8.rows(1).kg / Ff.rows(1).kg > 1.024 && F8.rows(1).kg / Ff.rows(1).kg < 1.026], [820 1], 1e-12);
+check('v0.74 연료: Rho15 820 → 소모량이 ρ820/ρ800 (25 °C 근처) 만큼 늘어남 (2.4~2.6 %)', [F8.rho15, F8.rows(1).kg / Ff.rows(1).kg > 1.024 && F8.rows(1).kg / Ff.rows(1).kg < 1.026], [820 1], 1e-12);
 % 손계산: 360 L/h · 35 °C 한 시간 → 360 × ρ(35) / 1000, ρ(35) = 800·exp(−a·20·(1 + 0.8·a·20)), a = 594.5418/800²
 Gh = struct('t', (0:3600)', 'N', 3601, 'dt', 1, 'hz', 1, 'v', struct('ff', 360 * ones(3601, 1), 'fuel_t', 35 * ones(3601, 1), 'sysmode', ones(3601, 1)), 'unit', struct('ff', 'L/h'));
 Dh = struct('grid', Gh, 'cfg', struct('fuelRho15', 800), 'takeoffs', struct([]), 'landings', struct([]), 'record', struct());
@@ -435,7 +436,7 @@ Dq = struct('grid', struct('t', tq, 'N', 2701, 'dt', 1, 'hz', 1, 'v', Vq, 'unit'
 Pq = fta_perf(Dq);
 check('v0.75 비행 성능 손계산: 상승률 = 5 − 0.002h → 실용 상승한도 (5 − 0.508)/0.002 = 2246 m · 절대 2500 m · 외삽', ...
   [Pq.climb.ceiling.service Pq.climb.ceiling.absolute Pq.climb.ceiling.extrapolated numel(Pq.climb.bins)], [2246 2500 1 14], 1e-6);
-check('v0.75 비행 성능 손계산: 순항 1 구간 (1201 ~ 2399 s) · 연료 없음 → 비항속 NaN · 하강 3 m/s · 활공비 (160/3.6)/3', ...
+check('v0.75 비행 성능 손계산: 순항 1 구간 (1201~2399 s) · 연료 없음 → 비항속 NaN · 하강 3 m/s · 활공비 (160/3.6)/3', ...
   [numel(Pq.cruise) Pq.cruise(1).t0 Pq.cruise(1).t1 isnan(Pq.cruise(1).srAir) Pq.descent(1).rate Pq.descent(1).glide], [1 1201 2399 1 3 160 / 3.6 / 3], 1e-9);
 check('v0.75 비행 성능 손계산: 엔진 스로틀 20 · 60 · 90 · 보정 회전수 2000 · 보정 토크 100', [[Pq.engine.thr]; [Pq.engine.rpmC]; [Pq.engine.trqC]], [20 60 90; 2000 2000 2000; 100 100 100], 1e-6);
 Dz = Dq; Dz.grid.v = rmfield(Dz.grid.v, 'alt_msl');

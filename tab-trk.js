@@ -67,7 +67,7 @@ function flightRanges() {
   for (const e of S.ev.TO) {
     const ld = S.ev.LD.find(l => l.D > e.L);
     const a = Math.max(0, e.R - m), b = ld ? Math.min(g.N - 1, ld.E + m) : g.N - 1;
-    out.push({ label: `비행 #${e.k} (${fmtT(g.t[a])} ~ ${fmtT(g.t[b])})`, a, b });
+    out.push({ label: `비행 #${e.k} (${fmtT(g.t[a])}~${fmtT(g.t[b])})`, a, b });
   }
   return out;
 }
@@ -75,7 +75,7 @@ function flightRanges() {
 function selectWholeRange() { const sel = $('#trkRange'); fillRangeSel(sel); const i = [...sel.options].findIndex(o => o.textContent === '전체'); if (i >= 0) sel.value = String(i); }
 function fillRangeSel(sel) {
   const v = sel.value, R = flightRanges();
-  if (S.view) { const { a, b } = viewIdx(); R.unshift({ label: `타임라인 선택 구간 (${fmtT(S.grid.t[a])} ~ ${fmtT(S.grid.t[b])})`, a, b }); }
+  if (S.view) { const { a, b } = viewIdx(); R.unshift({ label: `타임라인 선택 구간 (${fmtT(S.grid.t[a])}~${fmtT(S.grid.t[b])})`, a, b }); }
   sel.innerHTML = R.map((r, i) => `<option value="${i}">${esc(r.label)}</option>`).join('');
   if (sel._ver !== S.viewVer) { sel.value = '0'; sel._ver = S.viewVer; }       // 타임라인 구간이 바뀌면 그것을 고름
   else if (v && +v < R.length) sel.value = v;
@@ -407,13 +407,13 @@ function windTableHtml(e, AW, WD, j0) {
   const gx = AW.cross ? AW.cross.gust : NaN;
   return `<table class="mt" id="evtWindTable"><tr><th>지점</th><th>시각</th><th class="num">정풍 ${esc(WU.u)}</th><th class="num">측풍 ${esc(WU.u)} (+ 오른쪽에서)</th><th class="num">정풍 TAS−GS ${esc(WU.u)}</th></tr>` +
     P.filter(([k]) => pt(k)).map(([k, nm]) => { const t = pt(k).t; return `<tr><td>${nm}</td><td>${fmtT(t)}</td><td class="num">${kt(AT(t, which, 0))}</td><td class="num">${kt(AT(t, which, 1))}</td><td class="num">${kt(AT(t, 'tg'))}</td></tr>`; }).join('') +
-    `<tr><td><b>AC 25-7D 구간 평균</b><br><small class="muted">${esc(AW.W.aName)} → ${esc(AW.W.bName)}</small></td><td>${fmtT(AW.ta)} ~ ${fmtT(AW.tb)}</td>` +
+    `<tr><td><b>AC 25-7D 구간 평균</b><br><small class="muted">${esc(AW.W.aName)} → ${esc(AW.W.bName)}</small></td><td>${fmtT(AW.ta)}~${fmtT(AW.tb)}</td>` +
     `<td class="num">${kt(AW.head && AW.head.mean)}</td><td class="num">${kt(AW.cross && AW.cross.mean)}</td><td class="num">${kt(acStatOf(AW, WD, j0))}</td></tr>` +
     `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>` +
     `<tr><td><b>AFM 표기</b> (돌풍 포함)</td><td></td><td></td><td class="num">${isFinite(gx) ? `<b>${f(Math.abs(gx) * WU.k, 1)} ${esc(WU.u)} (Gust included)</b>` : '-'}</td><td></td></tr></table>` +
     `<div class="hint" style="margin-top:4px">모든 값은 <b>10 m 높이로 보정</b> (V × (10/H)<sup>1/7</sup>, AC 25-7D 3.1.5: 풍속계 ${f(S.cfg.windH, 1)} m · 기체 값은 높이 + ${f(S.cfg.windAdsH, 1)} m, 5 ft 미만은 5 ft). ` +
     `평균 구간 = AC 25-7D Chg 1 9.5.2.3.5 (이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 평균 = ∫V dt / 유효 자료 시간 (9.5.2.3.7)` +
-    `${AW.cross && AW.cross.cover < 0.95 ? `, 유효 자료 ${f(AW.cross.cover * 100, 0)} % (${fmtT(AW.cross.t0)} ~ ${fmtT(AW.cross.t1)})` : ''}${AW.W.ok ? '' : ' · <b>50 ft 지점을 찾지 못해 다른 지점으로 대신함</b>'}. ` +
+    `${AW.cross && AW.cross.cover < 0.95 ? `, 유효 자료 ${f(AW.cross.cover * 100, 0)} % (${fmtT(AW.cross.t0)}~${fmtT(AW.cross.t1)})` : ''}${AW.W.ok ? '' : ' · <b>50 ft 지점을 찾지 못해 다른 지점으로 대신함</b>'}. ` +
     `기준 방위 ${isFinite(WD.hd) ? f(WD.hd, 0) + '°' : '없음 (측풍 계산 안 됨)'} (${WD.F && WD.F.name ? esc(WD.F.name) + ' 방향' : ''}) · 측풍: ${AW.crossSrc ? WIND_SRC[AW.crossSrc] : '없음'} · 정풍: ${AW.headSrc ? WIND_SRC[AW.headSrc] : '없음'}` +
     `${AW.crossSrc === 'est' ? '. AC 9.5.2.3.3·4 는 상용 관성·GPS 장비의 바람 출력을 인정하지 않고 TAS−GS 를 기수방위·항적·옆미끄럼으로 나눈 계산은 인정함 (옆미끄럼각 열이 있으면 반영, TAS > 60 km/h 에서만)' : ''}</div>`;
 }

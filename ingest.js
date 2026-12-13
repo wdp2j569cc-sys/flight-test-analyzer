@@ -509,7 +509,7 @@ function sysModeHtml(maxRows = 300, bars = true) {
   const seq = []; let ei = 0;       // 이벤트 행은 그 시각이 든 모드 구간 바로 뒤
   while (ei < evs.length && rows.length && evs[ei].t < rows[0].t0) seq.push({ ev: evs[ei++] });
   rows.forEach((g, i) => { seq.push({ g, i }); const nx = rows[i + 1] ? rows[i + 1].t0 : Infinity; while (ei < evs.length && evs[ei].t < nx) seq.push({ ev: evs[ei++] }); });
-  const strip = `<div class="seqbar" title="체계모드 순서 (가로 = 시간)">` + M.segs.map(g => `<span style="flex:${Math.max(1e-3, g.t1 - g.t0)};background:${sysColor(g.v)}" title="${esc(sysModeName(g.v))} ${fmtT(g.t0)} ~ ${fmtT(g.t1)}"></span>`).join('') + '</div>';
+  const strip = `<div class="seqbar" title="체계모드 순서 (가로 = 시간)">` + M.segs.map(g => `<span style="flex:${Math.max(1e-3, g.t1 - g.t0)};background:${sysColor(g.v)}" title="${esc(sysModeName(g.v))} ${fmtT(g.t0)}~${fmtT(g.t1)}"></span>`).join('') + '</div>';
   const seg = (bars ? strip : '') + `<table class="seqT"><tr><th class="num">순서</th><th>체계모드</th><th>시작</th><th>종료</th><th class="num">유지 시간</th><th class="num">전체 대비</th><th class="num" title="비행 시작(첫 이륙) 기준 경과 시간">비행 경과</th></tr>` +
     seq.map(r => r.ev ? `<tr class="seqev"><td></td><td colspan="2" style="color:${r.ev.c};font-weight:600">${r.ev.txt}</td><td>${fmtT(r.ev.t)}</td><td></td><td></td><td class="num">${el(r.ev.t)}</td></tr>`
       : `<tr data-t="${r.g.t0}" class="seq-${where(r.g)}"><td class="num">${r.i + 1}</td><td>${sw(r.g.v)}${esc(sysModeName(r.g.v))}</td><td>${fmtT(r.g.t0)}</td><td>${fmtT(r.g.t1)}</td><td class="num">${hms(r.g.t1 - r.g.t0, 1)}</td><td class="num">${f(100 * (r.g.t1 - r.g.t0) / tot, 1)}%</td><td class="num">${el(r.g.t0)}</td></tr>`).join('') + '</table>' +

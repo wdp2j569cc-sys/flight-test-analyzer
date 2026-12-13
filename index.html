@@ -137,7 +137,7 @@
     <div class="card"><h2>비행경로 <span class="hint">오른쪽 그래프나 위 타임라인에 마우스를 올리면 그 시각의 위치가 ● 로 표시됩니다</span></h2><div id="ovMap" class="plot" style="height:460px"></div></div>
     <div class="card"><h2>고도 · 속도 <span class="hint">(시간 = 가로축)</span></h2><div id="ovAxEd" class="axeds"></div><div id="ovAlt" class="plot" style="height:460px"></div></div>
   </div>
-  <div class="card"><h2>비행별 요약 <span class="hint">(이륙 ~ 접지 동안 최대값 · 상승/강하율은 1 초 앞뒤 고도 차로)</span> <button class="btn sub" id="ovFlCopy" style="float:right">표 복사</button></h2><div id="ovFlights" style="overflow:auto"></div></div>
+  <div class="card"><h2>비행별 요약 <span class="hint">(이륙~접지 동안 최대값 · 상승/강하율은 1 초 앞뒤 고도 차로)</span> <button class="btn sub" id="ovFlCopy" style="float:right">표 복사</button></h2><div id="ovFlights" style="overflow:auto"></div></div>
   <!-- v0.32: 두 줄로 쌓아 빈 칸 없이 (왼쪽 = 이착륙·시험점·품질, 오른쪽 = 조종방식·체계모드) -->
   <div class="grid2 stack2">
     <div class="col">
@@ -341,7 +341,7 @@
           <label>연료량 감소를 볼 때 앞뒤 중앙값(초) <input type="number" data-cfg="fuelGaugeWin" min="0" max="120" step="1"></label>
           <label class="chk"><input type="checkbox" data-cfg="fuelRhoGauge"> 연료량 감소로 구한 15 °C 밀도를 계산에 씀</label>
           <div class="hint">엔진 연료 유량(L/h)에 연료 온도의 밀도를 곱해 kg/h 로 바꿉니다. 밀도는 ASTM D1250 제트 연료 표(54B) 식으로 15 °C 밀도에서 구합니다.
-            기본 800 kg/m³ 은 JP-8 대표값이고 규격(MIL-DTL-83133) 범위는 775 ~ 840 이라 소모량이 몇 % 달라질 수 있습니다. 급유한 연료의 시험 성적서 값이 있으면 그 값을 넣으세요.
+            기본 800 kg/m³ 은 JP-8 대표값이고 규격(MIL-DTL-83133) 범위는 775~840 이라 소모량이 몇 % 달라질 수 있습니다. 급유한 연료의 시험 성적서 값이 있으면 그 값을 넣으세요.
             비행 전체는 자동이륙(분석 설정의 자동이륙 방식 기록값) 처음부터 자동착륙 마지막까지이고, 두 칸이 비면 조종방식 이름표의 "자동이륙" · "자동착륙" 값을 씁니다. 결과는 도구 탭 "연료 소모" 에 있습니다.</div>
         </details>
         <details class="fs" data-fs="WOW (전륜·좌우 주륜)"><summary>WOW (전륜·좌우 주륜)</summary>
