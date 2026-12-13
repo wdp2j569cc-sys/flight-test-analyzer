@@ -4,12 +4,14 @@
  * pipePlan 은 순수 함수 (Node 단위 시험), recalc 는 화면 쪽 입구. 단계 몸체는 지금 함수를 그대로 부른다 (숫자 바뀜 없음).
  * 새 설정 키가 어느 단계를 다시 돌려야 하면 그 단계의 cfg 에 넣는다. 아무 단계도 안 가진 키는 지금처럼 화면만 다시 그림 · 다시 분석 알림. */
 const PIPE_STAGES = [
-  { name: 'derived', after: [], cfg: [], run: () => { computeDerived(); } },        // 계산 신호 (바람 · 연료 · 성능 1차 · 사용자 식)
-  { name: 'events', after: ['derived'], cfg: ['atoMode'], run: () => { computeEvents(); } },
-  { name: 'fuel', after: ['events'], cfg: [], run: () => { fuelRefresh(); perfRefresh(); } },   // 연료 · 성능은 이착륙(공중 구간) 뒤에 한 번 더
+  // 계산 신호 (바람 · 연료 · 성능 1차 · 사용자 식). 이착륙 · 모드 · 품질은 원래 신호만 읽으므로 뒤에 걸지 않음 (v0.82.3: 사용자 식만 바꾸면 이 단계만)
+  { name: 'derived', after: [], cfg: ['formulas'], run: () => { computeDerived(); } },
+  { name: 'events', after: [], cfg: ['atoMode'], run: () => { computeEvents(); } },
+  { name: 'fuel', after: ['events'], cfg: [], run: () => { fuelRefresh(); } },        // 연료 · 성능은 이착륙(공중 구간) 뒤에 한 번 더
+  { name: 'perf', after: ['events'], cfg: ['cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'], run: () => { perfRefresh(); } },   // 성능 탭 입력 (cfg.js '성능:')
   { name: 'tools', after: ['derived'], cfg: [], data: 1, run: () => { TOOL.steady = TOOL.track = null; } },   // 새 자료일 때만
   { name: 'modes', after: ['events'], cfg: [], run: () => { computeModes(); } },
-  { name: 'quality', after: ['events', 'modes'], cfg: [], run: () => { computeQuality(); } },
+  { name: 'quality', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); } },
 ];
 /* change = { data: true } (새로 읽은 신호) | { cfg: ['키', ...] } → 다시 돌릴 단계 이름 (표 순서) */
 function pipePlan(change, stages = PIPE_STAGES) {

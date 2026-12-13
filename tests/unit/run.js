@@ -565,13 +565,19 @@ section('perf.js 비행 성능: 대기 상태 · 순항 · 상승 · 하강 · �
 section('pipeline.js 다시 계산 순서 (v0.82)');
 {
   const P = c => X.pipePlan(c);
-  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['derived', 'events', 'fuel', 'tools', 'modes', 'quality']);
-  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 모드 → 품질 (계산 신호 · 도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'modes', 'quality']);
+  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['derived', 'events', 'fuel', 'perf', 'tools', 'modes', 'quality']);
+  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 모드 → 품질 (계산 신호 · 도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'perf', 'modes', 'quality']);
+  is('v0.82.3: 사용자 식 → 계산 신호만 · 성능 입력(cruVs) → 성능만 · 공역 → 품질만', [P({ cfg: ['formulas'] }), P({ cfg: ['cruVs'] }), P({ cfg: ['airspaces'] })].map(x => x.join()), ['derived', 'perf', 'quality']);
+  { const sp = vm.runInContext('CFG_SPEC', ctx), perfK = Object.keys(sp).filter(k => /^성능:/.test(sp[k].l || '')), st = X.PIPE_STAGES, onStage = new Set(st.flatMap(s => s.cfg)), memoK = new Set(Object.values(X.PIPE_MEMOS).flat());
+    is('성능 단계 키 = cfg.js 의 \'성능:\' 설정 전부', st.find(s => s.name === 'perf').cfg.slice().sort(), perfK.sort());
+    // 설정 키 분류 일관성: 단계를 다시 돌리는 키는 화면에서 바로 반영(live · view)이거나 지정 화면(atoMode · formulas)에서만 바뀜 — 다시 분석 알림 키와 섞이지 않음
+    is('단계 키는 모두 live · view 이거나 지정 화면 키 (atoMode · formulas)', [...onStage].filter(k => !(sp[k] && (sp[k].live || sp[k].view)) && !['atoMode', 'formulas'].includes(k)), []);
+    is('기억 키는 모두 CFG_SPEC 에 있음', [...memoK].filter(k => !(k in sp)), []); }
   is('판정 기준 키(accToRoll)만 바꿈: 다시 돌릴 단계 없음 (화면만 다시 그림)', P({ cfg: ['accToRoll'] }), []);
   is('빈 변경 · 없는 변경: 없음', JSON.stringify([P({}), P(null)]), '[[],[]]');
   const S0 = X.PIPE_STAGES, names = S0.map(s => s.name), spec = vm.runInContext('CFG_SPEC', ctx);
-  is('단계 표: 이름 겹침 없음 · after 는 앞 단계만 · cfg 키는 모두 CFG_SPEC 에 있음',
-    [new Set(names).size === names.length, S0.every((s, i) => s.after.every(a => names.indexOf(a) > -1 && names.indexOf(a) < i)), S0.every(s => s.cfg.every(k => k in spec))], [true, true, true]);
+  is('단계 표: 이름 겹침 없음 · after 는 앞 단계만 · cfg 키는 모두 CFG_SPEC 에 있음 (사용자 식 formulas 는 cfg.js cleanCfg 가 따로 다룸)',
+    [new Set(names).size === names.length, S0.every((s, i) => s.after.every(a => names.indexOf(a) > -1 && names.indexOf(a) < i)), S0.every(s => s.cfg.every(k => k in spec || k === 'formulas'))], [true, true, true]);
   const log = [], st = [{ name: 'a', after: [], cfg: ['x'], run: () => log.push('a') }, { name: 'b', after: ['a'], cfg: [], run: () => log.push('b') }, { name: 'c', after: [], cfg: ['y'], run: () => log.push('c') }];
   is('recalc: 고른 단계만 표 순서대로 부르고 이름을 돌려줌', JSON.stringify([X.recalc({ cfg: ['x'] }, st), log]), '[["a","b"],["a","b"]]');
   // v0.82.1 계산 기억: 각 계산이 실제로 읽는 설정 키(Proxy 로 추적) ⊆ PIPE_MEMOS 표 — 빠뜨리면 설정을 바꿔도 낡은 결과가 남음
