@@ -565,9 +565,9 @@ section('perf.js 비행 성능: 대기 상태 · 순항 · 상승 · 하강 · �
 section('pipeline.js 다시 계산 순서 (v0.82)');
 {
   const P = c => X.pipePlan(c);
-  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['derived', 'events', 'fuel', 'perf', 'tools', 'modes', 'quality']);
-  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 모드 → 품질 (계산 신호 · 도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'perf', 'modes', 'quality']);
-  is('v0.82.3: 사용자 식 → 계산 신호만 · 성능 입력(cruVs) → 성능만 · 공역 → 품질만', [P({ cfg: ['formulas'] }), P({ cfg: ['cruVs'] }), P({ cfg: ['airspaces'] })].map(x => x.join()), ['derived', 'perf', 'quality']);
+  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['events', 'fuel', 'perf', 'derived', 'tools', 'modes', 'quality']);
+  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 계산 신호(식이 ff_kg 를 볼 수 있음) → 모드 → 품질 (도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'perf', 'derived', 'modes', 'quality']);
+  is('v0.82.3: 사용자 식 → 계산 신호만 · 성능 입력(cruVs) → 성능 · 계산 신호(v0.82.7: 식이 p:* 를 볼 수 있음) · 공역 → 품질만', [P({ cfg: ['formulas'] }), P({ cfg: ['cruVs'] }), P({ cfg: ['airspaces'] })].map(x => x.join()), ['derived', 'perf,derived', 'quality']);
   { const sp = vm.runInContext('CFG_SPEC', ctx), perfK = Object.keys(sp).filter(k => /^성능:/.test(sp[k].l || '')), st = X.PIPE_STAGES, onStage = new Set(st.flatMap(s => s.cfg)), memoK = new Set(Object.values(X.PIPE_MEMOS).flat());
     is('성능 단계 키 = cfg.js 의 \'성능:\' 설정 전부', st.find(s => s.name === 'perf').cfg.slice().sort(), perfK.sort());
     // 설정 키 분류 일관성: 단계를 다시 돌리는 키는 화면에서 바로 반영(live · view)이거나 지정 화면(atoMode · formulas)에서만 바뀜 — 다시 분석 알림 키와 섞이지 않음

@@ -56,6 +56,12 @@ module.exports = {
       // v0.82.5: 다시 분석할 때도 신호 고치기는 시간축 없이 (전에는 이전 분석의 시간축을 받음 → 처음 분석과 값 고정 기준이 다를 수 있음)
       { const f0 = sigFixOn, seen = []; window.sigFixOn = D => { seen.push(D.grid); return f0(D); };
         try { await runAnalysis(); } finally { window.sigFixOn = f0; } o.refix = [seen.length, seen[0] === null, !!S.grid]; }
+      // v0.82.7: 사용자 식은 이착륙을 찾은 뒤의 연료 유량(ff_kg)을 봄. 처음 여는 파일(S.ev 없음) + 연료량으로 본 밀도(비행 전체 구간에 따름)로 확인
+      { cfgSet({ fuelRhoGauge: true, formulas: [{ name: 'ffk', unit: 'kg/h', expr: 'ff_kg', on: true }] }); cfgToUI(); S.ev = null;
+        const log = [], W = {}; for (const n of ['computeEvents', 'fuelRefresh', 'computeDerived']) { W[n] = window[n]; window[n] = (...x) => { log.push(n + (n === 'fuelRefresh' ? (S.ev ? '+ev' : '-ev') : '')); return W[n](...x); }; }
+        try { await runAnalysis(); } finally { Object.assign(window, W); } o.fxOrder = log.join(' ');
+        const a = S.grid.v['f:ffk'], b = S.grid.v.ff_kg; let d = 0, n = 0; if (a && b) for (let i = 0; i < b.length; i++) if (isFinite(b[i])) { n++; d = Math.max(d, Math.abs(a[i] - b[i])); }
+        o.fx = [!!a, n > 0, d < 1e-9, S.fuel.rhoSrc]; cfgSet({ fuelRhoGauge: false, formulas: [] }); cfgToUI(); }
       return o;
     }, KGH);
     is('분석 설정에 연료 소모 칸 4개 (15 °C 밀도 · 게이지 창 · 자동착륙 값 · 연료량 밀도 쓰기)', r.ui, [true, true, true, true]);
@@ -63,6 +69,8 @@ module.exports = {
     is('이착륙 탭 자동이륙 구간 · 마지막 착륙의 자동착륙 구간을 찾음 (끝은 접지 뒤)', r.tab, [true, true, true]);
     is('비행 전체 = 첫 이륙에 이어진 2(자동이륙) 구간 시작 (이착륙 탭과 같은 칸) ~ 마지막 착륙에 이어진 9(자동착륙) 구간 끝', r.win, ['mode', 2, 9, true, true]);
     is('v0.82.1: 불확도 · 착륙 거동 — 같은 설정이면 기억, uGs · hdgVar 를 바꾸면 다시 계산', r.memo, [true, true, true, true]);
+    is('v0.82.7: 분석 순서 = 이착륙 → 연료(이착륙 있음) 한 번 → 계산 신호 · 사용자 식 (전에는 이착륙 전에 연료를 한 번 더, 이전 이착륙 또는 없음으로)', r.fxOrder, 'computeEvents fuelRefresh+ev computeDerived');
+    is('v0.82.7: 사용자 식이 보는 연료 유량 = 이착륙을 찾은 뒤의 최종 ff_kg (처음 여는 파일 · 연료량 밀도)', r.fx, [true, true, true, 'gauge']);
     is('v0.82.5: 다시 분석해도 신호 고치기는 이전 시간축 없이 (처음 분석과 같은 기준)', r.refix, [1, true, true]);
     is('v0.82: 자동이륙 방식을 바꾸면 연료도 다시 계산 (새 기준 7 → 되돌린 2, 처음 값과 같음)', r.ato, [true, 7, 2, true]);
     is('이륙 전 지상에서 자동이륙을 잠깐 켰다 꺼도 비행 전체 시작 그대로', r.early, [true, true, 'mode']);

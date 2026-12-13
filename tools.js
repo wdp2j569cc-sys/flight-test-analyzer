@@ -107,14 +107,15 @@ function derivedAdd(key, v, label, unit, col) {
   g.v[key] = arr;
   S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n };
 }
-/* 계산 채널 + 바람 채널을 S.sig·공통 시간축에 더함 (분석할 때마다, 수식을 바꿀 때마다) */
+/* 계산 채널 + 바람 채널을 S.sig·공통 시간축에 더함 (분석할 때마다, 수식을 바꿀 때마다).
+ * v0.82.7: 연료(ff_kg) · 성능(p:*) 계산 신호는 각자(fuelRefresh · perfRefresh)가 이착륙을 찾은 뒤 만들고, 여기서는 지우지 않음
+ * → 사용자 식이 최종 연료 유량 · 성능 신호를 봄 (전에는 이착륙 전에 한 번 더 만든 1차 값). 순서는 pipeline.js 표 */
+const DERIVED_KEEP = k => k === 'ff_kg' || k.startsWith('p:');
 function computeDerived() {
   const g = S.grid; if (!g) return;
-  for (const k of Object.keys(S.sig)) if (S.sig[k].derived) { delete S.sig[k]; delete g.v[k]; }
+  for (const k of Object.keys(S.sig)) if (S.sig[k].derived && !DERIVED_KEEP(k)) { delete S.sig[k]; delete g.v[k]; }
   const add = derivedAdd;
   windChannels(add);
-  fuelRefresh();
-  perfRefresh();
   TOOL.fxErr = {};
   for (const fm of S.cfg.formulas || []) {
     if (!fm || !fm.name || !fm.expr || fm.on === false) continue;
