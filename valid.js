@@ -21,8 +21,8 @@ function wowPeriod() { return wowPeriodOn(dataOf()); }
 const comb = comps => UNC_K * Math.sqrt(comps.reduce((a, c) => a + (isFinite(c[1]) ? c[1] * c[1] : 0), 0));
 const ms = kmh => isFinite(kmh) ? Math.abs(kmh) / 3.6 : 0;
 /* 한 이벤트의 불확도.  rollU: 지상활주 거리(GS 적분), tU: 이륙/접지 시각, sinkU: 강하율, chk: GS 적분 ↔ 위경도 직선 거리 일치
- * v0.72 (검토 §26 2단계): D = {grid, sig, cfg} 만 읽는 계산 eventUncOn — 전역 S 를 읽지 않음. eventUnc(e) 는 S 자료로 부르고 e._unc 에 담아 둠 */
-function eventUnc(e) { return e._unc || (e._unc = eventUncOn(dataOf(), e)); }
+ * v0.72 (검토 §26 2단계): D = {grid, sig, cfg} 만 읽는 계산 eventUncOn — 전역 S 를 읽지 않음. eventUnc(e) 는 S 자료로 부르고 pipeline.js pipeMemo 로 기억 */
+function eventUnc(e) { return pipeMemo(e, 'unc', dataOf(), D => eventUncOn(D, e)); }     // v0.82.1: 불확도 설정을 바꾸면 다시 (전에는 처음 값 그대로)
 function eventUncOn(D, e) {
   const c = D.cfg, dt = D.grid.dt, Pw = wowPeriodOn(D), notes = [], perOf = k => sigPeriodOn(D.sig, k);
   const isTO = e.type === 'to';

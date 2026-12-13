@@ -46,6 +46,10 @@ module.exports = {
       // v0.82: 이착륙 탭 자동이륙 방식(atoMode)을 바꾸면 연료도 다시 (pipeline.js; 전에는 이착륙 · 모드 · 품질만 다시 해서 S.fuel 이 이전 기준 그대로)
       { const F0 = S.fuel; S.cfg.atoMode = '7'; recompute(['atoMode']); o.ato = [S.fuel !== F0, S.fuel.window.ato];
         S.cfg.atoMode = '2'; recompute(['atoMode']); o.ato.push(S.fuel.window.ato, S.fuel.rows[0].kgh === fl.kgh); }
+      // v0.82.1: 불확도 · 착륙 거동 기억은 읽는 설정이 바뀌면 다시 (전에는 불확도는 처음 값 그대로, 착륙 거동은 hdgVar 를 안 봄)
+      { const e = S.ev.TO[0], l = S.ev.LD[0], u0 = eventUnc(e), g0 = S.cfg.uGs, h0 = S.cfg.hdgVar, d0 = ldDyn(l);
+        o.memo = [eventUnc(e) === u0, ldDyn(l) === d0]; S.cfg.uGs = (+g0 || 0) + 5; S.cfg.hdgVar = (+h0 || 0) + 3;
+        o.memo.push(eventUnc(e) !== u0, ldDyn(l) !== d0); S.cfg.uGs = g0; S.cfg.hdgVar = h0; }
       // 유량 열을 빼면: 표 없음 · 안내 · 기록 null
       S.sig.ff && (delete S.grid.v.ff); fuelRefresh(); renderTool();
       o.none = [S.fuel, !!$('#fuelTbl'), /연료 유량 열이 없습니다/.test($('#tool-fuel').textContent), analysisRecord().results.fuel, !!S.sig.ff_kg];
@@ -55,6 +59,7 @@ module.exports = {
     is('열 자동 판단: 유량 L/h · 연료 온도 °C · 연료량 좌/우 · 체계모드', r.map, ['fcc.csv: FUEL_FLOW_LPH L/h', 'fcc.csv: FUEL_TEMP_C °C', 'fcc.csv: FUEL_QTY_L_kg ', 'fcc.csv: FUEL_QTY_R_kg ', 'fcc.csv: SYS_MODE ']);
     is('이착륙 탭 자동이륙 구간 · 마지막 착륙의 자동착륙 구간을 찾음 (끝은 접지 뒤)', r.tab, [true, true, true]);
     is('비행 전체 = 첫 이륙에 이어진 2(자동이륙) 구간 시작 (이착륙 탭과 같은 칸) ~ 마지막 착륙에 이어진 9(자동착륙) 구간 끝', r.win, ['mode', 2, 9, true, true]);
+    is('v0.82.1: 불확도 · 착륙 거동 — 같은 설정이면 기억, uGs · hdgVar 를 바꾸면 다시 계산', r.memo, [true, true, true, true]);
     is('v0.82: 자동이륙 방식을 바꾸면 연료도 다시 계산 (새 기준 7 → 되돌린 2, 처음 값과 같음)', r.ato, [true, 7, 2, true]);
     is('이륙 전 지상에서 자동이륙을 잠깐 켰다 꺼도 비행 전체 시작 그대로', r.early, [true, true, 'mode']);
     is('비행 전체: 360 L/h × ρ(35 °C) = kg/h · 소모량 = kg/h × 시간 (0.01 kg 안) · 자료 비율 1 · 온도 35 · 밀도 ρ(35)',

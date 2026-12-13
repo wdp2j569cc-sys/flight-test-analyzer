@@ -574,6 +574,23 @@ section('pipeline.js 다시 계산 순서 (v0.82)');
     [new Set(names).size === names.length, S0.every((s, i) => s.after.every(a => names.indexOf(a) > -1 && names.indexOf(a) < i)), S0.every(s => s.cfg.every(k => k in spec))], [true, true, true]);
   const log = [], st = [{ name: 'a', after: [], cfg: ['x'], run: () => log.push('a') }, { name: 'b', after: ['a'], cfg: [], run: () => log.push('b') }, { name: 'c', after: [], cfg: ['y'], run: () => log.push('c') }];
   is('recalc: 고른 단계만 표 순서대로 부르고 이름을 돌려줌', JSON.stringify([X.recalc({ cfg: ['x'] }, st), log]), '[["a","b"],["a","b"]]');
+  // v0.82.1 계산 기억: 각 계산이 실제로 읽는 설정 키(Proxy 로 추적) ⊆ PIPE_MEMOS 표 — 빠뜨리면 설정을 바꿔도 낡은 결과가 남음
+  const M = X.PIPE_MEMOS, used = (D, fn) => { const u = new Set(); fn(Object.assign({}, D, { cfg: new Proxy(D.cfg, { get: (o, k) => { if (typeof k === 'string') u.add(k); return o[k]; } }) })); return u; };
+  const { D: F0 } = FL, DF = Object.assign({}, F0, { cfg: Object.assign({}, X.DEF_CFG, F0.cfg, { excTable: 'roll, -5, 5, 0' }) }), evF = X.computeEventsOn(DF);
+  const gL = grid(40, () => {}), tL = new Float64Array(300).map((_, i) => 5 + i * 0.1), eL = { type: 'ld', pts: { D: { t: 5 } }, D: 50, E: 250, stop: null, bounce: { n: 1 }, rwy: X.rwyGeomOf(RWY), dir: 1 };
+  const DL = { grid: gL, sig: { pitch: sig(tL, tL.map((t, i) => 3 * Math.sin(i / 6))), hdg: sig(tL, tL.map((t, i) => (350 + i / 5) % 360)) }, cfg: Object.assign({}, X.DEF_CFG, cfg0), st: null };
+  const R = { unc: new Set(), att: new Set(), dyn: new Set(), exc: new Set() }, put = (n, u) => u.forEach(k => R[n].add(k));
+  for (const e of [...evF.TO, ...evF.LD]) { put('unc', used(DF, d => X.eventUncOn(d, e))); put('att', used(DF, d => X.evAttitudeOn(e, d))); put('dyn', used(DF, d => X.ldDynOn(e, d))); }
+  put('dyn', used(DL, d => X.ldDynOn(eL, d))); put('att', used(DL, d => X.evAttitudeOn(eL, d))); put('exc', used(DF, d => X.excResultOn(d)));
+  is('계산 기억 표 PIPE_MEMOS: 불확도 · 자세 · 착륙 거동 · 한계 초과가 읽는 설정 키가 모두 표에 있음', Object.keys(R).map(n => [...R[n]].filter(k => !M[n].includes(k)).join() || 'ok'), ['ok', 'ok', 'ok', 'ok']);
+  is('착륙 거동이 자기 편차 hdgVar 를 읽음 (0.82.0 까지 기억 키에서 빠짐)', R.dyn.has('hdgVar'), true);
+  let n = 0; const own = {}, fn = () => ++n, c = Object.assign({}, X.DEF_CFG), D1 = { grid: gL, sig: {}, cfg: c, st: null };
+  X.pipeMemo(own, 'unc', D1, fn); X.pipeMemo(own, 'unc', D1, fn); const a = n;
+  X.pipeMemo(own, 'unc', Object.assign({}, D1, { cfg: Object.assign({}, c, { accToRoll: 1 }) }), fn); const b = n;
+  X.pipeMemo(own, 'unc', Object.assign({}, D1, { cfg: Object.assign({}, c, { uGs: 9 }) }), fn); const d = n;
+  X.pipeMemo(own, 'unc', Object.assign({}, D1, { cfg: Object.assign({}, c, { uGs: 9 }), grid: grid(1, () => {}) }), fn); const e = n;
+  X.pipeMemoDrop(own); X.pipeMemo(own, 'unc', Object.assign({}, D1, { cfg: Object.assign({}, c, { uGs: 9 }), grid: grid(1, () => {}) }), fn);
+  is('pipeMemo: 같으면 기억 · 표 밖 키(accToRoll)는 기억 · uGs 바꿈 → 다시 · 시간축 바뀜 → 다시 · 버림 → 다시', [a, b, d, e, n], [1, 1, 2, 3, 4]);
 }
 
 section('전역 S · 화면 없이 돎');

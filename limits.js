@@ -40,10 +40,7 @@ function evAttitudeOn(e, D) {   // 이륙(부양)·착륙(접지) 순간 자세�
   }
   return a;
 }
-function evAttitude(e) {
-  if (e._att && e._att.g === S.grid && e._att.var === S.cfg.hdgVar) return e._att;
-  return (e._att = evAttitudeOn(e, dataOf()));
-}
+function evAttitude(e) { return pipeMemo(e, 'att', dataOf(), D => evAttitudeOn(e, D)); }     // 기억 규칙은 pipeline.js (v0.82.1)
 const degTxt = v => isFinite(v) ? `${v > 0 ? '+' : ''}${f(v, 1)}°` : '-';
 /* 판정 요약 줄 (verdictRowsOn 의 row) — 자료 D 만 읽음 (D.att 가 있으면 화면 기억) */
 function attRowsOn(row, nm, e, D) {
@@ -122,12 +119,7 @@ function excRunOn(L, grid, st) {   // 한계 한 줄 L 을 공통 시간축 grid
   return { n: eps.length, eps };
 }
 function excResultOn(D) { return D.grid ? excParse(D.cfg.excTable || '').map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRunOn(L, D.grid, D.st))) : []; }
-function excResult() {
-  if (S._exc && S._exc.g === S.grid && S._exc.txt === S.cfg.excTable && S._exc.ev === S.ev) return S._exc.R;
-  const R = excResultOn(dataOf());
-  S._exc = { g: S.grid, txt: S.cfg.excTable, ev: S.ev, R };
-  return R;
-}
+function excResult() { return pipeMemo(S, 'exc', dataOf(), excResultOn); }
 const EXC_PHN = { all: '전체', air: '공중', ground: '지상' };
 function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'}~${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
 /* 판정 요약 줄 */

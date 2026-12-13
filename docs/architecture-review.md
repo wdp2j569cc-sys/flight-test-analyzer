@@ -523,9 +523,10 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 
 - **0.82.0 (1단계)**: `pipeline.js` — `PIPE_STAGES` 표(이름 · after · cfg · 몸체는 지금 함수 그대로), `pipePlan(change)`, `recalc(change)`. `runAnalysis` 끝과 `recompute(['atoMode'])` 가 이 입구를 씀 → 자동이륙 방식을 바꾸면 연료 · 성능도 다시. 처음 분석 숫자 그대로. 단위 +6, 회귀 사례 75 +1.
 - 다음 단계 (한 번에 하나, 각각 숫자 그대로 또는 고친 결함만):
-  1. `e._unc` 를 표 기준 기억으로 (uGs · uHt · uPos · sinkWin 이 바뀌면 다시) — 확인된 결함.
+- **0.82.1 (다음 단계 1 · 4)**: `pipeMemo(owner, name, D, fn)` · 표 `PIPE_MEMOS` (unc · att · dyn · exc). 읽는 설정 키를 단위 시험이 추적. 고친 결함: 불확도가 설정을 안 따라감, 착륙 거동 기억 키에 hdgVar 빠짐.
+  1. (0.82.1 끝) `e._unc` 를 표 기준 기억으로.
   2. 바람 키를 `derived` 단계에 걸기 (`windChannels` 가 실제로 읽는지 먼저 확인).
   3. 판정 기준 키 처리(`tab-verdict.js`) · 성능 키 · 사용자 식 · 공역을 `recalc` 로.
-  4. `e._att` · `e._dyn` · `S._exc` 를 같은 기억 규칙으로.
+  4. (0.82.1 끝) `e._att` · `e._dyn` · `S._exc` 를 같은 기억 규칙으로. 남은 것: 바람 `e._acw` (`evtgeom.js acWindOn`).
   5. 표 일관성 시험 넓히기: `CFG_SPEC` 의 모든 `live` 키가 단계 · 기억 · '화면만' 가운데 하나에 걸림.
 - 따로 볼 것 (숫자가 바뀔 수 있어 별도 단계): `sigFixOn` 이 새 시간축을 만들기 전에 이전 `S.grid` 를 받음 (`analyze.js`), 사용자 식이 이전 분석의 이착륙으로 만든 1차 연료 유량을 봄.

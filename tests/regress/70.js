@@ -64,7 +64,7 @@ module.exports = {
         const rows = []; ldDynRowsOn((ev, ee, item, val, U, unit, lim, st, basis) => rows.push([item.split(':')[0], st, /USAR 75\(c\)/.test(basis)]), '착륙 #9', e, verdictData());
         o.dynRows = rows;
         // 기수 내림 한 번(5° → 0°)은 퍼포이징 아님
-        for (let i = 0; i < n; i++) pv[i] = Math.max(0, 5 - i * 0.1); e._dyn = null; o.derot = ldDyn(e).porp.swings;
+        for (let i = 0; i < n; i++) pv[i] = Math.max(0, 5 - i * 0.1); pipeMemoDrop(e); o.derot = ldDyn(e).porp.swings;
         S.sig.pitch = sp; if (sh) S.sig.hdg = sh; else delete S.sig.hdg;
         // 설정 정리 · 화면
         o.clean = [cleanCfg({ rtoMode: '0x58' }).rtoMode, cleanCfg({ gaMode: '0X54' }).gaMode, cleanCfg({ porpAmp: -1 }).porpAmp, cleanCfg({ gaGrad: 'x' }).gaGrad];

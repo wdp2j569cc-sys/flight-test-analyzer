@@ -26,3 +26,21 @@ function recalc(change, stages = PIPE_STAGES) {
   for (const n of plan) stages.find(s => s.name === n).run();
   return plan;
 }
+
+/* 계산 기억 (v0.82.1): 사건 · 분석 하나에 매단 계산 결과를 한 규칙으로 — 같은 시간축 · 신호 · 지상/공중 상태이고
+ * 아래 표의 설정 값이 같을 때만 다시 씀. 표의 키 = 그 계산이 실제로 읽는 설정 (단위 시험이 읽는 키를 추적해 표와 맞춤).
+ * 전에는 규칙이 넷이었고 불확도(e._unc)는 설정이 바뀌어도 지우지 않았음, 지상 루프(e._dyn)는 자기 편차 hdgVar 를 빠뜨림. */
+const PIPE_MEMOS = {
+  unc: ['gsBridge', 'sinkWin', 'uGs', 'uHt', 'uPos'],     // valid.js eventUncOn
+  att: ['hdgVar'],                                        // limits.js evAttitudeOn
+  dyn: ['hdgVar', 'porpAmp'],                             // usar2.js ldDynOn
+  exc: ['excTable'],                                      // limits.js excResultOn
+};
+const PIPE_MEMO = new WeakMap();      // 기억 주인(사건 e · 전역 S) → { 이름: { g, s, st, k, v } } (사건 객체에 칸을 더하지 않아 기록 · JSON 에 안 섞임)
+function pipeMemo(owner, name, D, fn) {
+  let m = PIPE_MEMO.get(owner); if (!m) PIPE_MEMO.set(owner, m = {});
+  const k = JSON.stringify(PIPE_MEMOS[name].map(x => D.cfg[x])), h = m[name];
+  if (h && h.g === D.grid && h.s === D.sig && h.st === D.st && h.k === k) return h.v;
+  const v = fn(D); m[name] = { g: D.grid, s: D.sig, st: D.st, k, v }; return v;
+}
+function pipeMemoDrop(owner) { PIPE_MEMO.delete(owner); }     // 자료를 제자리에서 고친 시험 · 도구가 기억을 버릴 때

@@ -145,10 +145,7 @@ function ldDynOn(e, D) {
 }
 function ldDyn(e) {               // 화면 · 판정용: 지금 자료로, 같은 시간축 · 설정이면 다시 계산하지 않음
   if (!e || e.type !== 'ld' || !S.grid) return null;
-  const key = `${S.cfg.porpAmp}|${S.cfg.porpCyc}|${S.cfg.gloopRate}|${S.cfg.gloopHdg}`;
-  if (e._dyn && e._dyn.g === S.grid && e._dyn.c === key) return e._dyn;
-  const o = ldDynOn(e, dataOf()); if (o) { o.g = S.grid; o.c = key; }
-  e._dyn = o; return o;
+  return pipeMemo(e, 'dyn', dataOf(), D => ldDynOn(e, D));     // v0.82.1: 기억 규칙은 pipeline.js (전에는 hdgVar 를 바꿔도 지상 루프 방위 편차가 그대로)
 }
 
 /* 판정 줄 (verdict.js verdictRowsOn 이 부름) — 자료 D 만 읽음 (D.dyn 이 있으면 화면 기억) */

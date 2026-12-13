@@ -151,7 +151,7 @@ function usarRows(row, R, c) {     // 기체 제원 점검 (한 번): USAR 73
 function verdictRows() { return S.ev ? verdictRowsOn(verdictData()) : []; }
 function verdictData() { return Object.assign(dataOf(), { ev: S.ev, quality: S.quality, unc: eventUnc, att: evAttitude, dyn: ldDyn, exc: excResult }); }
 function verdictRowsOn(D) {
-  if (!D.ev) return [];
+  if (!D.ev || !D.grid) return [];      // v0.82.1: 새 파일을 읽는 중(시간축 없음)에 늦게 온 화면 그리기는 빈 줄
   const c = D.cfg, R = [], rule = c.accRule || 'guard', u = e => (D.unc ? D.unc(e) : eventUncOn(D, e));
   const row = (ev, e, item, val, U, unit, lim, st, basis, d = 1) => R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e) : -1, item,
     val: isFinite(val) ? +(+val).toFixed(d) : null, U: isFinite(U) && U > 0 ? +(+U).toFixed(d) : null, unit, lim, st, basis });
