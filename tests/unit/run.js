@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -615,6 +615,20 @@ section('core.js 접지 목표 상자 tdBoxOn (v0.82.4, 기술 부채 §31 안 1
   const B = (c, x, y) => { const b = X.tdBoxOn(c, x, y); return [b.on, b.inside]; };
   is('조준점 300 ± 150, ± 10: 400 / 5 안 · 460 / 0 밖 · 300 / −11 밖', [B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 400, 5), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 460, 0), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 300, -11)].map(String), ['true,true', 'true,false', 'true,false']);
   is('상자 크기 0 → 상자 없음 · 안/밖 없음 (조준점 0 이어도 크기가 있으면 상자 있음)', [B({ gsAim: 300, tdBoxAlong: 0, tdBoxCross: 10 }, 300, 0), B({ gsAim: 0, tdBoxAlong: 50, tdBoxCross: 10 }, 20, 0), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, NaN, 0)].map(String), ['false,', 'true,true', 'true,']);
+}
+
+section('quality.js 데이터 품질 점검 qualityOn(D) (v0.82.6, 기술 부채 §31 안 3)');
+{
+  // GS 100 Hz 20 s: 100 + 0.01·i 로 오르다 5~7 s 공백 (2 s) · 12 s 에 1600 (범위 밖 + 튐)
+  const tt = [], vv = []; for (let i = 0; i <= 2000; i++) { const t = i / 100; if (t > 5 && t < 7) continue; tt.push(t); vv.push(i === 1200 ? 1600 : 100 + i * 0.01); }
+  const gs = sig(Float64Array.from(tt), Float64Array.from(vv), { kind: 'cont', label: 'GS', hz: 100, mdt: 0.01, missT: 0, back: 0, dup: 0 });
+  const g = grid(20, (t, v) => { v.gs = new Float64Array(t.length).fill(100); });
+  const D = { grid: g, sig: { gs }, cfg: Object.assign({}, X.DEF_CFG), ev: { TO: [], LD: [], st: new Int8Array(g.N) }, emptySig: ['빈 열 (X)'] };
+  const Q = X.qualityOn(D), r = Q.rows[0];
+  is('신호 줄: GS · 범위 밖 1개 (경고) · 공백 1곳 2 s · 튐 1개', [r.sig, r.status, /범위 밖 1개/.test(r.note), /공백 1곳, 합 2\.\d s, 최대 2\.\d s/.test(r.note), /튐 1개/.test(r.note)], ['GS', '경고', true, true, true]);
+  is('값 0개 열은 경고 줄 · 합계 = 경고 2 · 주의 0', [Q.rows.some(x => x.sig === '빈 열 (X)' && x.status === '경고'), Q.summary.warn, Q.summary.caution], [true, 2, 0]);
+  const Q2 = X.qualityOn(Object.assign({}, D, { icdLim: k => k === 'gs' ? [0, 150, 'km/h'] : null, extra: [add => add('교차', '추가 점검', '-', '주의', '시험')], fmt: t => 'T' + t }));
+  is('ICD 범위 · 덧붙인 점검 · 시각 글 fmt 를 D 로 받음', [/ICD 범위 0~150 km\/h 밖/.test(Q2.rows[0].note), Q2.rows.some(x => x.sig === '추가 점검'), /처음 T12/.test(Q2.rows[0].note)], [true, true, true]);
 }
 
 section('전역 S · 화면 없이 돎');

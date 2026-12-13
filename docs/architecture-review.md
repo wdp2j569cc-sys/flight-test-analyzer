@@ -566,6 +566,7 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 
 - 0.82.4: 안 1 끝 (`core.js tdBoxOn`, MATLAB `private/ftbox.m`).
 - 0.82.5: 안 2 끝 (`analyze.js` 가 `sigFixOn` 에 시간축 없이).
+- 0.82.6: 안 3 끝 (`quality.js qualityOn(D)`, 화면 쪽 `qualityData` · `computeQuality` 는 껍데기).
 - 0.82.5 뒤: 안 8 끝. 커버리지 구문 98.5 · 분기 99.2 · 함수 95.1 % (v0.75.0 과 거의 같음). 빈 곳: `vault.js` 잠금 화면 함수(커버리지 실행이 건너뜀), `cfg.js` 옛 설정 옮기기 분기 76 %, `tool-plan.js` 단추 3개.
 
 ### 31.4 권하는 순서
