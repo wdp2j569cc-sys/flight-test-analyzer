@@ -53,6 +53,9 @@ module.exports = {
       // 유량 열을 빼면: 표 없음 · 안내 · 기록 null
       S.sig.ff && (delete S.grid.v.ff); fuelRefresh(); renderTool();
       o.none = [S.fuel, !!$('#fuelTbl'), /연료 유량 열이 없습니다/.test($('#tool-fuel').textContent), analysisRecord().results.fuel, !!S.sig.ff_kg];
+      // v0.82.5: 다시 분석할 때도 신호 고치기는 시간축 없이 (전에는 이전 분석의 시간축을 받음 → 처음 분석과 값 고정 기준이 다를 수 있음)
+      { const f0 = sigFixOn, seen = []; window.sigFixOn = D => { seen.push(D.grid); return f0(D); };
+        try { await runAnalysis(); } finally { window.sigFixOn = f0; } o.refix = [seen.length, seen[0] === null, !!S.grid]; }
       return o;
     }, KGH);
     is('분석 설정에 연료 소모 칸 4개 (15 °C 밀도 · 게이지 창 · 자동착륙 값 · 연료량 밀도 쓰기)', r.ui, [true, true, true, true]);
@@ -60,6 +63,7 @@ module.exports = {
     is('이착륙 탭 자동이륙 구간 · 마지막 착륙의 자동착륙 구간을 찾음 (끝은 접지 뒤)', r.tab, [true, true, true]);
     is('비행 전체 = 첫 이륙에 이어진 2(자동이륙) 구간 시작 (이착륙 탭과 같은 칸) ~ 마지막 착륙에 이어진 9(자동착륙) 구간 끝', r.win, ['mode', 2, 9, true, true]);
     is('v0.82.1: 불확도 · 착륙 거동 — 같은 설정이면 기억, uGs · hdgVar 를 바꾸면 다시 계산', r.memo, [true, true, true, true]);
+    is('v0.82.5: 다시 분석해도 신호 고치기는 이전 시간축 없이 (처음 분석과 같은 기준)', r.refix, [1, true, true]);
     is('v0.82: 자동이륙 방식을 바꾸면 연료도 다시 계산 (새 기준 7 → 되돌린 2, 처음 값과 같음)', r.ato, [true, 7, 2, true]);
     is('이륙 전 지상에서 자동이륙을 잠깐 켰다 꺼도 비행 전체 시작 그대로', r.early, [true, true, 'mode']);
     is('비행 전체: 360 L/h × ρ(35 °C) = kg/h · 소모량 = kg/h × 시간 (0.01 kg 안) · 자료 비율 1 · 온도 35 · 밀도 ρ(35)',

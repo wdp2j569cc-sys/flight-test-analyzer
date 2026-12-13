@@ -565,6 +565,7 @@ selftest 119 → 127 항목, 단위 시험 61 → 63 항목.
 ### 31.3 진행
 
 - 0.82.4: 안 1 끝 (`core.js tdBoxOn`, MATLAB `private/ftbox.m`).
+- 0.82.5: 안 2 끝 (`analyze.js` 가 `sigFixOn` 에 시간축 없이).
 
 ### 31.4 권하는 순서
 

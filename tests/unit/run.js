@@ -601,6 +601,15 @@ section('pipeline.js 다시 계산 순서 (v0.82)');
   is('pipeMemo: 같으면 기억 · 표 밖 키(accToRoll)는 기억 · uGs 바꿈 → 다시 · 시간축 바뀜 → 다시 · 버림 → 다시', [a, b, d, e, n], [1, 1, 2, 3, 4]);
 }
 
+section('validity.js 값 고정 검사와 시간축 (v0.82.5, 기술 부채 §31 안 2)');
+{
+  // GS 10 km/h (느림) 가 1 s 비었을 때: 시간축 없음 → 공백 기준 max(5 × 0.1, 0.2) = 0.5 s 라 보간 안 함 → 움직임 판단 못 해 '움직임' 으로 봄.
+  // 시간축 간격 1 s 를 주면 기준 2 s 라 이어서 10 km/h → '멈춤'. 그래서 분석은 시간축 없이 부름 (처음 · 다시 분석 같은 기준)
+  const tt = Float64Array.from({ length: 41 }, (_, i) => i * 0.1).filter(t => t < 1.5 || t > 2.5), gs = sig(tt, tt.map(() => 10), { mdt: 0.1 });
+  const Dz = { sig: { gs }, cfg: { maxGap: 0 }, grid: null }, D1 = Object.assign({}, Dz, { grid: { dt: 1 } });
+  is('frzMovingOn: 시간축 없음 → 움직임으로 봄 · 시간축 1 s → 멈춤 (시간축에 따라 다름)', [X.frzMovingOn(Dz, 'alt_msl', 2), X.frzMovingOn(D1, 'alt_msl', 2)], [true, false]);
+}
+
 section('core.js 접지 목표 상자 tdBoxOn (v0.82.4, 기술 부채 §31 안 1)');
 {
   const B = (c, x, y) => { const b = X.tdBoxOn(c, x, y); return [b.on, b.inside]; };

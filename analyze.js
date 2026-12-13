@@ -91,7 +91,9 @@ async function runAnalysis() {
     for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
     S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
     { // 신호 고치기 (v0.74.1): 순서는 redund.js sigFixOn 한 곳 — 무효·값 고정 샘플 빼기 → 이중 계통 합치기. S.sig 에는 여기서만 넣음
-      const X = sigFixOn({ sig: S.sig, cfg: S.cfg, grid: S.grid, vbOf: S.vbOf, pairs: S.redPairs, map: S.map });
+      // v0.82.5 (기술 부채 §31 안 2): 공통 시간축은 아직 안 만들었으므로 grid 없이. 전에는 이전 분석의 시간축을 받아,
+      // 값 고정 검사의 보간 공백 기준(2 × 시간축 간격)이 처음 분석(0.1 s 로 봄)과 다시 분석에서 달랐음
+      const X = sigFixOn({ sig: S.sig, cfg: S.cfg, grid: null, vbOf: S.vbOf, pairs: S.redPairs, map: S.map });
       Object.assign(S.sig, X.put); S.raCut = X.raCut; S.vb = X.vb; S.frz = X.frz; S.red = X.red; }
     for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}): 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
     if (!S.sig.gs && S.sig.gs_n && S.sig.gs_e) {           // STANAG 등: 북·동 성분으로 GS 합성
