@@ -1,8 +1,11 @@
-function ftmarks(a, x, labs, cols, sty)
+function ftmarks(a, x, labs, cols, sty, mg)
 %FTMARKS  세로 지점 선 + 이름표 (v0.76). 가까운 이름표는 한 칸씩 내려 겹치지 않게, 흰 바탕 · 지점 색 테두리.
-%   ftmarks(축, x 값들, {이름}, [색 n×3], 선 모양 ':' 등)
+%   ftmarks(축, x 값들, {이름}, [색 n×3], 선 모양 ':' 등, 합칠 간격 mg)
+%   0.80.1: 첫 지점에서 mg 안의 지점은 선 하나 · 이름표 '이륙 · 이륙완료' 하나로 (HTML plot.js evtMerge 와 같음, 기본 2 = 초 단위 가로축)
 if nargin < 5, sty = ':'; end
+if nargin < 6, mg = 2; end
 if isempty(x), return; end
+[x, labs, cols] = mergeMarks(x(:)', labs, cols, mg);
 S = ftstyle(); yl = ylim(a); xl = xlim(a); span = max(diff(xl), eps);
 u0 = get(a, 'Units'); set(a, 'Units', 'pixels'); pp = get(a, 'Position'); set(a, 'Units', u0);      % 0.80: 줄 간격 = 글자 높이 (낮은 칸에서 이름표가 겹치던 것)
 step = max(0.085, (S.mark + 7) / max(pp(4), 1));
@@ -20,4 +23,19 @@ for j = 1:numel(xs)
     'VerticalAlignment', 'top', 'HorizontalAlignment', ha, 'BackgroundColor', 'w', 'EdgeColor', cols(q, :), 'Margin', 1, 'Clipping', 'on', 'Tag', 'ftmark');
 end
 ylim(a, yl);
+end
+
+function [xo, lo, co] = mergeMarks(x, labs, cols, mg)
+ok = isfinite(x); x = x(ok); labs = labs(ok); cols = cols(ok, :);
+[x, o] = sort(x); labs = labs(o); cols = cols(o, :);
+xo = []; lo = {}; co = zeros(0, 3);
+for j = 1:numel(x)
+  if ~isempty(xo) && x(j) - g0 <= mg
+    if ~isempty(labs{j}) && ~any(strcmp(strsplit(lo{end}, ' · '), labs{j}))
+      if isempty(lo{end}), lo{end} = labs{j}; else, lo{end} = [lo{end} ' · ' labs{j}]; end
+    end
+  else
+    g0 = x(j); xo(end + 1) = x(j); lo{end + 1} = labs{j}; co(end + 1, :) = cols(j, :); %#ok<AGROW>
+  end
+end
 end

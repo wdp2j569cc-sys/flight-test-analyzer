@@ -55,7 +55,7 @@ function evLines(a, D, G)
 S = ftstyle().pt; t0 = G.t(1); x = []; L = {}; C = zeros(0, 3);
 for j = 1:numel(D.takeoffs), v = (D.takeoffs(j).liftoff.t - t0) / 60; if isfinite(v), x(end + 1) = v; L{end + 1} = sprintf('이륙 #%d', j); C(end + 1, :) = S.liftoff; end, end %#ok<AGROW>
 for j = 1:numel(D.landings), v = (D.landings(j).touchdown.t - t0) / 60; if isfinite(v), x(end + 1) = v; L{end + 1} = sprintf('접지 #%d', j); C(end + 1, :) = S.touchdown; end, end %#ok<AGROW>
-ftmarks(a, x, L, C, '--');
+ftmarks(a, x, L, C, '--', 2 / 60);      % 가로축 = 분
 end
 
 function s = clockOf(t, D)
