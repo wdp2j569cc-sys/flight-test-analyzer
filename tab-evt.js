@@ -359,5 +359,5 @@ function renderInfo() {
     (DIAG.errors.length ? '<br>최근 오류: ' + esc(DIAG.errors.slice(-5).join(' / ')) : '') + '</p>');
 }
 
-function recompute() { computeEvents(); computeModes(); computeQuality(); showTab(curTab); }
+function recompute(keys) { recalc({ cfg: keys }); showTab(curTab); }   // v0.82: 바뀐 설정 키에 걸린 단계만 (pipeline.js)
 

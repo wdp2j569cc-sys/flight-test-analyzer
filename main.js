@@ -320,7 +320,7 @@ function bindTabUI() {
   $('#evtSel').addEventListener('change', renderEvt);
   $('#modeTable').addEventListener('change', e => {
     if (e.target.dataset.ato !== undefined) {
-      cfgSet({ atoMode: e.target.dataset.ato }); cfgToUI(); recompute();
+      cfgSet({ atoMode: e.target.dataset.ato }); cfgToUI(); recompute(['atoMode']);   // v0.82: 연료 · 성능도 다시 (전에는 이전 자동이륙 기준 그대로)
       msg(`자동이륙 방식을 "${modeName(+S.cfg.atoMode)}"(으)로 지정했습니다. 이륙 판정을 다시 계산했습니다.`, 'ok'); return;
     }
     const v = e.target.dataset.mname; if (v === undefined) return;

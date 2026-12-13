@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -560,6 +560,20 @@ section('perf.js 비행 성능: 대기 상태 · 순항 · 상승 · 하강 · �
   const R = X.perfRecOn(mk());
   is('기록 results.perf: 칸 · 숫자 4자리', [R.tasSource, R.rocSource, R.cruise.length, R.bestCruise, R.climb.ceiling.service, R.climb.ceiling.extrapolated, R.descent.length, R.engine.length, R.atmosphere.isaDevMean],
     ['TAS 열', '수직 속도 열', 1, 180, 2246, true, 1, 3, null], 1e-9);
+}
+
+section('pipeline.js 다시 계산 순서 (v0.82)');
+{
+  const P = c => X.pipePlan(c);
+  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['derived', 'events', 'fuel', 'tools', 'modes', 'quality']);
+  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 모드 → 품질 (계산 신호 · 도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'modes', 'quality']);
+  is('판정 기준 키(accToRoll)만 바꿈: 다시 돌릴 단계 없음 (화면만 다시 그림)', P({ cfg: ['accToRoll'] }), []);
+  is('빈 변경 · 없는 변경: 없음', JSON.stringify([P({}), P(null)]), '[[],[]]');
+  const S0 = X.PIPE_STAGES, names = S0.map(s => s.name), spec = vm.runInContext('CFG_SPEC', ctx);
+  is('단계 표: 이름 겹침 없음 · after 는 앞 단계만 · cfg 키는 모두 CFG_SPEC 에 있음',
+    [new Set(names).size === names.length, S0.every((s, i) => s.after.every(a => names.indexOf(a) > -1 && names.indexOf(a) < i)), S0.every(s => s.cfg.every(k => k in spec))], [true, true, true]);
+  const log = [], st = [{ name: 'a', after: [], cfg: ['x'], run: () => log.push('a') }, { name: 'b', after: ['a'], cfg: [], run: () => log.push('b') }, { name: 'c', after: [], cfg: ['y'], run: () => log.push('c') }];
+  is('recalc: 고른 단계만 표 순서대로 부르고 이름을 돌려줌', JSON.stringify([X.recalc({ cfg: ['x'] }, st), log]), '[["a","b"],["a","b"]]');
 }
 
 section('전역 S · 화면 없이 돎');

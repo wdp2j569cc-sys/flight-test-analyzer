@@ -118,12 +118,7 @@ async function runAnalysis() {
     const noOv = used.filter(a => used.some(b => b !== a && (a.r[1] < b.r[0] || b.r[1] < a.r[0]))).map(a => ({ name: groupName(a.F) }));
     buildGrid();
     if (typeof raGridMask === 'function') raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
-    computeDerived();
-    computeEvents();
-    fuelRefresh(); perfRefresh();        // v0.75: 비행 성능도 공중 구간(이착륙) 뒤에 다시
-    TOOL.steady = TOOL.track = null;
-    computeModes();
-    computeQuality();
+    recalc({ data: true });             // v0.82: 계산 신호 → 이착륙 → 연료 · 성능 → 모드 → 품질 (순서는 pipeline.js 표 한 곳)
     S.anaMap = JSON.parse(JSON.stringify(loadLS('fta.mapping', {})));     // v0.70: 이 분석에 쓴 열 지정 → 기록 profile.mapping · 다시 분석 알림
     if (!S.tsSel) S.tsSel = TS_TEMPLATES['기본'].sel.filter(k => S.sig[k]);
     S.tsSel = S.tsSel.filter(k => S.sig[k]);
