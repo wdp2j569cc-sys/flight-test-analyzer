@@ -214,6 +214,23 @@ function cfgSet(o = {}, { rerun = false } = {}) {
   saveLS('fta.cfg', S.cfg);
   if (rerun) { S.cfgPend = S.cfgPend || new Set(); for (const k of ks) S.cfgPend.add(k); if (S.ev) setTimeout(pendingNote, 0); }
 }
+/* 설정 찾기 칸 (v0.79.1, §29 안 8): 묶음 이름 · 칸 이름 · 설정 키 · 설정 표 설명에 글이 있으면 그 묶음만 펼쳐 보이고 맞는 칸을 칠함.
+ * 비우면 찾기 전 펼침 상태로 (찾는 동안 펼치고 접은 것은 기억하지 않음 — main.js toggle) */
+function cfgFindApply(q) {
+  const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ''), w = norm(q), box = $('#cfgBox');
+  const textOf = el => [el.textContent, el.title, ...[...el.querySelectorAll('[data-cfg]')].map(x => { const k = x.dataset.cfg; return k + ' ' + ((CFG_SPEC[k] && CFG_SPEC[k].l) || ''); }),
+    ...[...el.querySelectorAll('[title]')].map(x => x.title)].join(' ');
+  let n = 0;
+  for (const d of box.querySelectorAll('details.fs')) {
+    for (const l of d.querySelectorAll('.cfgHit')) l.classList.remove('cfgHit');
+    if (!w) { d.hidden = false; if (d._pre !== undefined) { d.open = d._pre; delete d._pre; } continue; }
+    if (d._pre === undefined) d._pre = d.open;
+    const hit = norm(textOf(d)).includes(w);
+    d.hidden = !hit; if (hit) { d.open = true; n++; for (const l of d.querySelectorAll('label, .row2')) if (norm(textOf(l)).includes(w)) l.classList.add('cfgHit'); }
+  }
+  $('#cfgAdvHead').hidden = !!w;
+  $('#cfgFindN').textContent = w ? (n ? `${n} 묶음` : '맞는 설정 없음') : '';
+}
 /* 화면 설정을 적용 (S.cfg = 결과에 쓰인 설정). 데이터 탭 칸은 [분석] 때만 — 바로 적용하는 칸은 scope 로 자기 영역만 (v0.70) */
 function cfgFromUI(scope) { cfgSet(cfgReadUI(scope)); }
 /* v0.70 (결정 9): 화면 값이 결과에 쓰인 값과 다른 것 — 설정 키(표시용 제외) · 열 지정(분석 때 S.anaMap 과 비교). 분석 전이면 null */

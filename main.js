@@ -190,7 +190,8 @@ function bindFileUI() {
   for (const id of ['#mapShowAll', '#mapShowTime']) $(id).addEventListener('change', mapView);
   { const op = loadLS('fta.fsOpen', {});           // 설정 칸 펼침 상태 기억
     for (const d of $$('details.fs')) { if (op[d.dataset.fs] !== undefined) d.open = !!op[d.dataset.fs];
-      d.addEventListener('toggle', () => { op[d.dataset.fs] = d.open; saveLS('fta.fsOpen', op); }); } }
+      d.addEventListener('toggle', () => { if ($('#cfgFind').value.trim()) return; op[d.dataset.fs] = d.open; saveLS('fta.fsOpen', op); }); }
+    $('#cfgFind').addEventListener('input', e => cfgFindApply(e.target.value)); }
   $('#mapTable').addEventListener('change', e => {
     if (e.target.dataset.res !== undefined) {             // 열 분해능 (icd.js)
       const u = unref(S.map[e.target.dataset.res]); if (!u) return;

@@ -372,3 +372,8 @@ html[data-theme="dark"] .fstep.cur { color:var(--ac2); }
 /* v0.76: 휴대폰 터치 크기 (손가락 40 px 이상) */
 @media (max-width:700px) { button.btn, label.btn, #tabs button, .seg button, select, input[type=text], input[type=number] { min-height:40px; } button.btn, label.btn { white-space:nowrap; } }
 #vdTable tr.vdr:not(.vdfirst) .vdev { display:none; }   /* v0.76: 구분 이름은 거른 뒤 보이는 첫 줄에만 (vdMarkFirst) */
+
+/* v0.79.1 설정 찾기 · 고급 머리 (§29 안 8) */
+.cfgFind { display:flex; align-items:center; gap:8px; margin:0 0 8px; } .cfgFind input { flex:1; min-width:0; }
+.cfg .fsHead { margin:14px 0 6px; padding-top:8px; border-top:1px solid var(--line); color:var(--mu); font-size:11.5px; font-weight:650; letter-spacing:.02em; }
+.cfg .cfgHit { background:rgba(255,204,0,.28); border-radius:6px; box-shadow:0 0 0 2px rgba(255,204,0,.28); }
