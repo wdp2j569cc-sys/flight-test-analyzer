@@ -377,3 +377,7 @@ html[data-theme="dark"] .fstep.cur { color:var(--ac2); }
 .cfgFind { display:flex; align-items:center; gap:8px; margin:0 0 8px; } .cfgFind input { flex:1; min-width:0; }
 .cfg .fsHead { margin:14px 0 6px; padding-top:8px; border-top:1px solid var(--line); color:var(--mu); font-size:11.5px; font-weight:650; letter-spacing:.02em; }
 .cfg .cfgHit { background:rgba(255,204,0,.28); border-radius:6px; box-shadow:0 0 0 2px rgba(255,204,0,.28); }
+.modeKey { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; font-size:12px; padding:2px 4px 8px; }
+.modeKey:empty { display:none; }
+.modeKey .mk { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.modeKey .mk i { display:inline-block; width:18px; height:4px; border-radius:2px; }

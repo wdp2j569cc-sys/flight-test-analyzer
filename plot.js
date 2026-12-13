@@ -563,7 +563,9 @@ function stackPlot(div, series, opt = {}) {
   const usedP = new Map(), usedOf = x => { const k = x.panel || 1; if (!usedP.has(k)) usedP.set(k, new Set()); return usedP.get(k); };
   for (const x of series) if (x.color) usedOf(x).add(x.color);
   for (const x of series) { const c = x.color ? null : sigColor(x.key), u = usedOf(x); if (c && !u.has(c)) { x.color = c; u.add(c); } }
-  const firstY = [], pNice = [];
+  const firstY = [], pNice = [], legP = [];
+  // 0.79.2 (§29 안 5, MATLAB 'evtts' 와 같은 배치): 신호가 둘 이상인 칸은 오른쪽 바깥에 작은 범례 (선 모양 · 색 + 이름). 개요(opt.legend)는 위 한 줄 그대로
+  const legOn = !opt.legend && panels.some(ps => ps.length > 1);
   panels.forEach((ps, pi) => {
     const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
     let first = null, pj = 0;      // 0.77.4: 선 모양은 칸 전체에서 차례로 (왼쪽 · 오른쪽 축 첫 선이 둘 다 실선이 되지 않게)
@@ -578,7 +580,9 @@ function stackPlot(div, series, opt = {}) {
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
       // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
       const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
-      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
+      // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
+      const ttl = sers.length > 1 && legOn ? (unit ? unit.trim() : (tf.pre ? esc(tf.pre) : '') + tf.names.map(esc).join(' · '))
+        : (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
       const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
@@ -593,7 +597,20 @@ function stackPlot(div, series, opt = {}) {
       layout[yi === 1 ? 'yaxis' : 'yaxis' + yi] = ax;
     }
     alignNice(pNice.splice(0));
+    if (legOn && ps.length > 1) legP.push({ hi, lo, ps });
   });
+  if (legP.length) {
+    const cw = c => c.charCodeAt(0) > 0x2e80 ? 11 : 6.6, wid = t => [...t].reduce((a, c) => a + cw(c), 0);
+    const cut = t => { t = String(t); if (wid(t) <= 132) return t; let o = ''; for (const c of t) { if (wid(o + c) > 124) break; o += c; } return o + '…'; };
+    const LW = Math.min(160, 30 + Math.max(...legP.flatMap(p => p.ps.map(x => wid(cut(x.name))))));
+    layout.margin.r += LW;
+    for (const p of legP) {
+      const room = Math.max(1, Math.floor((p.hi - p.lo) * (height - mt - mb) / 15)), list = p.ps.slice(0, room);
+      const txt = list.map(x => `<span style="color:${opt.modeColor ? (isDark() ? '#c7c7cc' : '#48484a') : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]}</span> ${esc(cut(x.name))}`)
+        .concat(p.ps.length > list.length ? [`… 외 ${p.ps.length - list.length}`] : []).join('<br>');
+      ann.push({ name: 'sigLeg', text: txt, showarrow: false, xref: 'paper', yref: 'paper', x: 1, xshift: nR ? 64 : 6, y: p.hi, xanchor: 'left', yanchor: 'top', align: 'left', font: { size: 11 } });
+    }
+  }
   // 아래 가로축 = 시간
   const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
   const ta = opt.rel ? evtXAxis(opt.rel, opt.range || tAll) : timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;      // v0.77: 이착륙 = 공통 시간축

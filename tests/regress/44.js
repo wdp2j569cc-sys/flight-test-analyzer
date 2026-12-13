@@ -49,7 +49,7 @@ module.exports = {
         const L = $('#tsPlot').layout, axes = Object.keys(L).filter(k => /^yaxis/.test(k)).map(k => L[k]);
         const sy = axes.find(a => a.ticktext && a.ticktext.includes('임무'));
         o.rank = sy ? [sy.tickvals, sy.ticktext] : null;
-        o.ttl = axes.some(a => /<span style="color:#/.test(a.title.text));
+        o.ttl = (L.annotations || []).some(a => a.name === 'sigLeg' && /<span style="color:#/.test(a.text));      // 0.79.2: 축 제목 대신 칸 오른쪽 바깥 범례
         o.chip = $$('#tsAxEd .chip').every(c => /inset/.test(c.style.boxShadow));
         const t0 = $('#tsPlot').data.find(t => t.meta && t.meta.key === 'sysmode'); o.hov = t0 ? [t0.y.every(v => v === null || (v >= 0 && v <= 4)), t0.text.includes('임무')] : null;
         // 프로파일로 저장된 이착륙 배치 받기 (잘못된 축은 버림)
@@ -75,7 +75,7 @@ module.exports = {
       is('＋ 새 칸 → 맨 아래 새 칸 왼쪽', r.row, [1, true, 'L1']);
       is('체계모드 눈금 = 순번 0~4 (값 000·001·010·011·100 이어도 고르게)', r.rank, [[0, 1, 2, 3, 4], ['대기', '지상', '이륙', '임무', '착륙']]);
       is('체계모드 선 = 순번 · 마우스 올리면 이름', r.hov, [true, true]);
-      is('한 축에 여럿이면 축 제목 이름마다 선 색', r.ttl, true);
+      is('한 칸에 여럿이면 오른쪽 바깥 범례에 선 색 (0.79.2, 예전 축 제목 색)', r.ttl, true);
       is('칩마다 선 색 표시', r.chip, true);
       is('프로파일의 이착륙 배치 받기 (잘못된 축 버림, 칸 1~16)', r.prf, { gs: [2, 'R1'], aoa: [16, 'L2'] });
       is('내보내는 그림은 WebGL 없이 (scattergl → scatter, v0.27.1)', r.gl, ['scatter', 'scatter']);

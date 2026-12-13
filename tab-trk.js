@@ -11,6 +11,12 @@ function modeLegend(lay, title = '비행조종방식', below = false) {
     ? { showlegend: true, legend: { orientation: 'h', x: 0, xanchor: 'left', y: -0.14, yanchor: 'top', title: { text: text + '  ', side: 'left' }, itemsizing: 'constant' }, margin: Object.assign({}, lay.margin, { b: 90 }) }
     : { showlegend: true, legend: { orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top', title: { text }, itemsizing: 'constant' }, margin: Object.assign({}, lay.margin, { r: 150 }) };
 }
+/* 0.79.2 (§29 안 7): 세 그림의 조종방식 · 비행구간 범례를 그림 위 색 띠 하나로 (그림 폭을 범례에 쓰지 않음) */
+function modeKeyHtml(colorBy, idx) {
+  const title = colorBy === 'phase' ? '비행구간' : S.modes ? '비행조종방식' : '경로 (조종방식 열 없음)';
+  const gs = colorGroups(colorBy).filter(gr => idx.some(gr.test));
+  return `<b>${title}</b>` + gs.map(gr => `<span class="mk"><i style="background:${gr.color}"></i>${esc(gr.name)}</span>`).join('');
+}
 function colorGroups(colorBy) {
   const V = S.grid.v;
   if (colorBy === 'phase') return PHASES.map((p, pi) => ({ name: p[1], color: phColor(pi), test: i => S.ev.ph[i] === pi }));
@@ -44,7 +50,7 @@ function ptHover(i) {
   const g = S.grid, V = g.v, alt = V.alt_msl || V.alt_wgs;
   return `${fmtT(g.t[i])}<br>위도 ${f(V.lat?.[i], 6)} 경도 ${f(V.lon?.[i], 6)}<br>고도 ${f(alt?.[i], 1)} m · RA ${f(V.radalt?.[i], 1)} m<br>GS ${f(V.gs?.[i], 1)} · EAS ${f(V.eas?.[i], 1)} km/h<br><b>${esc(modeName(V.mode?.[i]))}</b> · ${PHASES[S.ev.ph[i]][1]}`;
 }
-function trackTraces(a, b, colorBy, step = 1) {
+function trackTraces(a, b, colorBy, step = 1, noLeg = false) {
   const V = S.grid.v;
   if (!V.lat || !V.lon) return [];
   const idx = []; for (let i = a; i <= b; i += step) idx.push(i);
@@ -53,7 +59,7 @@ function trackTraces(a, b, colorBy, step = 1) {
   if (colorBy === 'alt' && alt)
     return [{ type: T, mode: 'markers', x: idx.map(i => V.lon[i]), y: idx.map(i => V.lat[i]), text: idx.map(ptHover), hoverinfo: 'text',
       marker: { size: 4, color: idx.map(i => alt[i]), colorscale: 'Viridis', showscale: true, colorbar: { title: { text: '고도 m' } } }, name: '고도' }];
-  return groupTraces(idx, { x: i => V.lon[i], y: i => V.lat[i], text: ptHover }, colorBy, { type: T, mode: 'lines' });
+  return groupTraces(idx, { x: i => V.lon[i], y: i => V.lat[i], text: ptHover }, colorBy, Object.assign({ type: T, mode: 'lines' }, noLeg ? { showlegend: false } : {}));     // noLeg: 비행경로 탭 (범례 = 위 색 띠)
 }
 /* 구간 선택: 전체 / 비행별(이륙 시작 1분 전 ~ 착륙활주 끝 1분 뒤) */
 function flightRanges() {
@@ -104,15 +110,16 @@ function renderTrack() {
   const altK = asel.value, alt = V[altK];
   const colorBy = $('input[name=trkColor]:checked').value, cb2 = colorBy === 'alt' ? 'mode' : colorBy;
   const evs = $('#trkEvents').checked ? eventsIn(r.a, r.b) : [];
+  $('#trkKey').innerHTML = V.lat || V.gs ? modeKeyHtml(cb2, stepIdx(r.a, r.b, 3000)) : '';
   // ① 평면 경로
   if (!V.lat || !V.lon) { note($('#trkPlot'), '위도·경도 열을 지정하세요.'); note($('#trk3d'), ''); }
   else {
     clearNote($('#trkPlot'));
     const idx = stepIdx(r.a, r.b, PATH_PTS), st = idx[1] - idx[0] || 1;
-    const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st), ...eventPointTraces(evs)];
+    const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st, true), ...eventPointTraces(evs)];
     const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
-    if (colorBy !== 'alt') Object.assign(lay, modeLegend(lay, colorBy === 'phase' ? '비행구간' : '비행조종방식'));
+    Object.assign(lay, modeLegend(lay, '지점 · 활주로'));      // 조종방식 · 구간 색은 위 색 띠 (#trkKey)
     mapImages(lay);
     drawPlot($('#trkPlot'), data, lay);
     // ② 3D 경로 — 평면·고도 프로필을 먼저 보이고 바로 뒤에 그림 (WebGL 을 만드는 데 시간이 걸림, 그래픽 카드 없는 PC·VDI)
@@ -151,7 +158,7 @@ function renderTrack() {
   clearNote($('#trkProf'));
   const cd = cumDist(r.a, r.b), idx = stepIdx(r.a, r.b, PATH_PTS);
   const T = 'scatter';
-  const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines' });
+  const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines', showlegend: false });      // 범례 = 위 색 띠 (#trkKey)
   // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
   if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
   const sp = seriesPal(), PC = [FG(), sp[2], sp[7], sp[4], sp[3], sp[6]],     // v0.56: 그래프 선 색 순서 (테마 따름)
