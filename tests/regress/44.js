@@ -29,8 +29,8 @@ module.exports = {
         o.prof = [!!$('#trkProf').layout.yaxis2, $('#trkProf').data.some(t => /오른쪽 축/.test(t.name || '') && t.yaxis === 'y2'), JSON.parse(LS.getItem('fta.prAxes')).R];
         showTab('evt'); await sleep(900); o.path.push(noText('#evtTrk'));
         { const dv = document.createElement('div'); dv.style.width = '900px'; document.body.appendChild(dv); const t = S.ev.TO[0].pts.L.t;
-          stackPlot(dv, [Object.assign(sigSeries('gs', 'raw', null), { panel: 1, axis: 'L1' })], { events: [{ t, label: 'A', color: '#000' }, { t: t + 0.5, label: 'B', color: '#000' }, { t: t + 200, label: 'C', color: '#000' }] });
-          await sleep(400); o.stag = dv.layout.annotations.filter(a => a.textangle === -90).map(a => a.y); Plotly.purge(dv); document.body.removeChild(dv); }
+          stackPlot(dv, [Object.assign(sigSeries('gs', 'raw', null), { panel: 1, axis: 'L1' })], { events: [{ t, label: 'A', color: '#000' }, { t: t + 3, label: 'B', color: '#000' }, { t: t + 200, label: 'C', color: '#000' }, { t: t + 200.5, label: 'D', color: '#000' }] });
+          await sleep(400); { const an = dv.layout.annotations.filter(a => a.textangle === -90); o.stag = an.map(a => a.y); o.merged = an.map(a => a.text).join('|'); } Plotly.purge(dv); document.body.removeChild(dv); }
         pick($('#evtAxEd [data-add="0|R"]'), 'hdg'); await sleep(900);
         o.evt = [S.evtLay && S.evtLay.hdg, JSON.parse(LS.getItem('fta.evtLay') || '{}').hdg, $('#evtTs').data.some(t => t.meta && t.meta.key === 'hdg')];
         $('#evtAxEd [data-rm$="|brake"]').click(); await sleep(900); o.evtRm = [S.evtLay.brake === undefined, $('#evtTs').data.some(t => t.meta && t.meta.key === 'brake')];
@@ -65,6 +65,7 @@ module.exports = {
       is('보고서 순서표 (막대 없이)', r.rep, [true, false]);
       is('고도 프로필 오른쪽 세로축에 EAS 바로 그림 · 저장', r.prof, [true, true, ['eas']]);
       is('이벤트 이름: 가까우면 단을 내림 (단 높이 = 가장 긴 이름표, 0.77.1), 멀면 맨 위', [r.stag[0], r.stag[1] < 1 && r.stag[1] > 0.5, r.stag[2]], [1, true, 1]);
+      is('이벤트 이름: 2 s 안의 이벤트는 한 이름표로 합침 (0.80.1)', r.merged, 'A|B|C · D');
       is('이착륙 시간 그래프: 칸 1 오른쪽에 기수방위 넣기 → 바로 그림 · 저장', r.evt, [[1, 'R1'], [1, 'R1'], true]);
       is('이착륙 시간 그래프: × 로 브레이크 빼기', r.evtRm, [true, false]);
       is('시간 그래프 편집기: 칸마다 한 줄', r.tsRows >= 3, true);

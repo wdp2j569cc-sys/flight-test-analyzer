@@ -21,7 +21,7 @@ H = []; L = {};
 for q = 1:numel(PH)
   m = strcmp(ph(idx), PH{q}) & okp; if ~any(m), continue; end
   x = lo; y = la; x(~m) = NaN; y(~m) = NaN;
-  H(end + 1) = plot(a, x, y, '-', 'Color', PC(q, :), 'LineWidth', 2.4); L{end + 1} = PN{q}; %#ok<AGROW>
+  H(end + 1) = plot(a, x, y, '-', 'Color', PC(q, :), 'LineWidth', 2.25); L{end + 1} = PN{q}; %#ok<AGROW>
 end
 P = fg_pts(e, type); SY = iff(strcmp(type, 'to'), {'^', 'd', 'p'}, {'v', 'x', 's'}); n = 0;
 for q = 1:size(P, 1)

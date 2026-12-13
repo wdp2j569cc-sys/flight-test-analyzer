@@ -5,19 +5,19 @@ G = D.grid; e = fg_ev(D, type, k); X = fta_evtaxis(D, type, k); info.xaxis = X;
 idx = (X.i0:X.i1)'; x = G.t(idx) - X.t0;
 LAY = {'gs', 1, 'L'; 'eas', 1, 'L'; 'radalt', 2, 'L'; 'alt_msl', 2, 'L'; 'vs', 2, 'R'; 'pitch', 3, 'L'; 'aoa', 3, 'R'; ...
   'wow_n', 4, 'L'; 'wow_l', 4, 'L'; 'wow_r', 4, 'L'; 'brake', 4, 'R'; 'mode', 5, 'L'};
-S = struct('key', {}, 'panel', {}, 'side', {}, 'name', {}, 'unit', {}, 'y', {});
+S = struct('key', {}, 'panel', {}, 'side', {}, 'name', {}, 'unit', {}, 'y', {}, 'yf', {});     % yf = 비행 전체 (잡음 판정용, HTML 과 같은 표본)
 for q = 1:size(LAY, 1)
   kk = LAY{q, 1}; if ~isfield(G.v, kk), continue; end
-  S(end + 1) = struct('key', kk, 'panel', LAY{q, 2}, 'side', LAY{q, 3}, 'name', fg_sigName(G, kk), 'unit', unitOf(G, kk), 'y', G.v.(kk)(idx)); %#ok<AGROW>
+  S(end + 1) = struct('key', kk, 'panel', LAY{q, 2}, 'side', LAY{q, 3}, 'name', fg_sigName(G, kk), 'unit', unitOf(G, kk), 'y', G.v.(kk)(idx), 'yf', G.v.(kk)); %#ok<AGROW>
 end
 F = []; try, F = fta_frame(D, type, k, 'draw'); catch, end %#ok<NOCOM>
 if ~isempty(F) && isfinite(F.len) && ~F.noPlan          % HTML: 활주로 + 위경도 → 시단 거리 · 중심선 편차
-  S(end + 1) = struct('key', 'along', 'panel', 6, 'side', 'L', 'name', [F.name '에서 거리'], 'unit', 'm', 'y', F.along(idx));
-  S(end + 1) = struct('key', 'cross', 'panel', 6, 'side', 'R', 'name', '중심선 편차(우+)', 'unit', 'm', 'y', F.cross(idx));
+  S(end + 1) = struct('key', 'along', 'panel', 6, 'side', 'L', 'name', [F.name '에서 거리'], 'unit', 'm', 'y', F.along(idx), 'yf', F.along);
+  S(end + 1) = struct('key', 'cross', 'panel', 6, 'side', 'R', 'name', '중심선 편차(우+)', 'unit', 'm', 'y', F.cross(idx), 'yf', F.cross);
 elseif isfield(G.v, 'gs')                                 % 없으면 GS 적분 이동거리 (이륙시작 / 접지 기준)
   if strcmp(type, 'to'), b = e.rollStart.i; else, b = e.touchdown.i; end, gs = fta_si(G, 'gs'); ii = (min(b, X.i0):max(b, X.i1))';
   d = fg_cumGS(gs, G.dt, b, ii); d = d(idx - ii(1) + 1);
-  S(end + 1) = struct('key', 'dist', 'panel', 6, 'side', 'L', 'name', iff(strcmp(type, 'to'), '이륙시작 기준 이동거리', '접지 기준 이동거리'), 'unit', 'm', 'y', d);
+  S(end + 1) = struct('key', 'dist', 'panel', 6, 'side', 'L', 'name', iff(strcmp(type, 'to'), '이륙시작 기준 이동거리', '접지 기준 이동거리'), 'unit', 'm', 'y', d, 'yf', d);
 end
 pn = unique([S.panel]); np = numel(pn); info.panels = pn; info.signals = {S.key};
 ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      % 칸 사이를 좁게 (시간축 한 줄을 같이 씀)
@@ -37,7 +37,9 @@ for p = 1:np
       if isempty(c), ci = ci + 1; c = PAL(mod(ci - 1, 8) + 1, :); end
       y = ss(j).y; yv = y;
       if strcmp(ss(j).key, 'mode'), [yv, tk, tl] = modeRank(D, y); end
-      pj = pj + 1; H(end + 1) = plot(b, x, yv, fg_dsh(pj), 'LineWidth', iff(any(strcmp(ss(j).key, {'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'})), 1.4, ST.lw), ...
+      pj = pj + 1; isd = any(strcmp(ss(j).key, {'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'})); ls = fg_dsh(pj); lw = iff(isd, 1.4, ST.lw);
+      if ~strcmp(ls, '-') && ~isd && fg_noisy(ss(j).yf), ls = '-'; lw = ST.lwRef; end      % 0.80.1: 잡음 큰 신호는 점선 대신 가는 실선 (HTML sigNoisy 와 같은 식)
+      H(end + 1) = plot(b, x, yv, ls, 'LineWidth', lw, ...
         'Color', c, 'DisplayName', ss(j).name); %#ok<AGROW>
       L{end + 1} = sprintf('%s%s', ss(j).name, iff(isempty(ss(j).unit), '', [' [' ss(j).unit ']'])); %#ok<AGROW>
     end

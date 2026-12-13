@@ -17,7 +17,7 @@ if isfield(G.v, 'lat') && isfield(G.v, 'lon')
     m = strcmp(ph, PH{q}) & isfinite(G.v.lat) & isfinite(G.v.lon);
     if ~any(m), continue; end
     lo = G.v.lon; la = G.v.lat; lo(~m) = NaN; la(~m) = NaN;      % 구간 사이는 끊어 그림
-    hs(end + 1) = plot(a, lo, la, '-', 'Color', PC(q, :), 'LineWidth', 2); nm{end + 1} = PN{q}; %#ok<AGROW>
+    hs(end + 1) = plot(a, lo, la, '-', 'Color', PC(q, :), 'LineWidth', 1.5); nm{end + 1} = PN{q}; %#ok<AGROW>
   end
   for j = 1:numel(D.takeoffs), p = D.takeoffs(j).liftoff; if isfinite(p.lat), plot(a, p.lon, p.lat, 'd', 'MarkerSize', 8, 'MarkerFaceColor', [0.91 0.44 0.04], 'Color', 'k'); end, end
   for j = 1:numel(D.landings), p = D.landings(j).touchdown; if isfinite(p.lat), plot(a, p.lon, p.lat, 'x', 'MarkerSize', 10, 'LineWidth', 2, 'Color', [0.85 0.19 0.15]); end, end
@@ -32,7 +32,7 @@ title(a, sprintf('비행경로 %s (◆ 이륙, × 접지)', fg_tiNo(D)));
 % 고도
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
 for kk = {'alt_msl', 'alt_wgs', 'radalt'}     % 0.77.4: 같은 칸 2번째 선부터 점선 (HTML 과 같은 차례: 실선 · 점선 · 긴 점선 · 일점쇄선)
-  if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, fg_dsh(numel(h) + 1), 'LineWidth', 1.6, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', fg_sigName(G, kk{1}), u); end %#ok<AGROW>
+  if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, fg_dsh(numel(h) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', fg_sigName(G, kk{1}), u); end %#ok<AGROW>
 end
 evLines(a, D, G);
 if ~isempty(h), ftlegend(a, h, nm); end
@@ -40,7 +40,7 @@ ylabel(a, '고도 [m]'); title(a, '고도 – 시간');
 % 속도
 a = ax(3); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); h = []; nm = {};
 for kk = {'eas', 'cas', 'tas', 'gs'}
-  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, fg_dsh(numel(h) + 1), 'LineWidth', 1.6, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = fg_sigName(G, kk{1}); end %#ok<AGROW>
+  if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, fg_dsh(numel(h) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = fg_sigName(G, kk{1}); end %#ok<AGROW>
 end
 evLines(a, D, G);
 if ~isempty(h), ftlegend(a, h, nm); end

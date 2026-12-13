@@ -29,7 +29,7 @@ function placeLegend(L, dark, line) {
 /* macOS 시스템 색 (라이트 · 다크): 그래프 선 순서 — 파랑 · 주황 · 초록 · 빨강 · 보라 · 청록 · 분홍 · 남색 · 갈색 · 민트 · 노랑 · 회색 (v0.45) */
 const MAC_COLORS = SERIES_COLORS;     // Plotly 기본 색 순서도 같은 8색 (v0.47)
 function themeLayout(L) {
-  const dark = isDark(), fg = dark ? '#e5e5ea' : '#1d1d1f', grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)', line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
+  const dark = isDark(), fg = dark ? '#e5e5ea' : '#1d1d1f', grid = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
   L.paper_bgcolor = 'rgba(0,0,0,0)'; if (!L.plot_bgcolor) L.plot_bgcolor = 'rgba(0,0,0,0)';      // 바탕 지도 칸 색(geo.js)은 그대로
   if (!L.colorway) L.colorway = MAC_COLORS[dark ? 'dark' : 'light'];
   L.font = Object.assign({ family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', size: 11 }, L.font || {}, { color: fg });

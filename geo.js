@@ -137,7 +137,7 @@ function rwyPolyTraces() {
     const px = -ny / L * w / 2, py = ex / L * w / 2;                 // 폭 방향 (m)
     const dLo = px / (k * M_PER_DEG), dLa = py / M_PER_DEG;
     out.push({ type: 'scatter', mode: 'lines', name: '활주로 ' + G.label, x: [G.lo1 + dLo, G.lo2 + dLo, G.lo2 - dLo, G.lo1 - dLo, G.lo1 + dLo], y: [G.la1 + dLa, G.la2 + dLa, G.la2 - dLa, G.la1 - dLa, G.la1 + dLa],
-      fill: 'toself', fillcolor: G.est ? 'rgba(120,124,130,0.35)' : 'rgba(120,124,130,0.55)', line: { color: G.est ? '#8e8e93' : 'rgba(255,255,255,0.95)', width: 1.2, dash: G.est ? 'dash' : 'solid' }, hoverinfo: 'text',
+      fill: 'toself', fillcolor: G.est ? 'rgba(120,124,130,0.35)' : 'rgba(120,124,130,0.55)', line: { color: G.est ? '#8e8e93' : 'rgba(255,255,255,0.95)', width: LINE_W.ref, dash: G.est ? 'dash' : 'solid' }, hoverinfo: 'text',
       hovertext: G.est ? `활주로 ${G.label} · 이착륙 활주 경로로 추정 · ${f(G.len, 0)} m × ${w} m (자료 탭에서 실제 좌표를 등록하면 그것을 씀)` : `활주로 ${G.label} · ${f(G.len, 0)} m × ${w} m`, showlegend: false, meta: { geo: 1 } });
     out.push({ type: 'scatter', mode: 'lines', name: '활주로 중심선', x: [G.lo1, G.lo2], y: [G.la1, G.la2],      // v0.27: 경로 그림에 글씨 없음 — 시단 번호는 마우스를 올리면
       hovertext: [`활주로 ${esc(G.label)} 시단 ${esc(G.n1)}`, `활주로 ${esc(G.label)} 시단 ${esc(G.n2)}`], hoverinfo: 'text', line: { color: 'rgba(255,255,255,0.9)', width: 1, dash: 'dash' }, showlegend: false, meta: { geo: 1 } });
@@ -177,7 +177,7 @@ function airspace3d(altLo) {
     for (const [z, nm] of [[L.lo, '하한'], [L.hi, '상한']]) if (isFinite(z)) out.push({ type: 'scatter3d', mode: 'lines', name: `${a.name || '공역'} ${nm}`, x: P.map(p => p[1]), y: P.map(p => p[0]), z: P.map(() => z),
       line: { color: c, width: 3, dash: nm === '상한' ? 'solid' : 'dash' }, hoverinfo: 'name', showlegend: false });
     if (isFinite(L.hi)) for (let j = 0; j < P.length - 1; j += Math.max(1, Math.floor(P.length / 12))) out.push({ type: 'scatter3d', mode: 'lines', x: [P[j][1], P[j][1]], y: [P[j][0], P[j][0]],
-      z: [isFinite(L.lo) ? L.lo : altLo, L.hi], line: { color: hexA(c, 0.5), width: 1.5 }, hoverinfo: 'skip', showlegend: false });
+      z: [isFinite(L.lo) ? L.lo : altLo, L.hi], line: { color: hexA(c, 0.5), width: LINE_W.ref }, hoverinfo: 'skip', showlegend: false });
   });
   return out;
 }

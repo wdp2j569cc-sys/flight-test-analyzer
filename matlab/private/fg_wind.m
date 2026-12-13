@@ -23,19 +23,19 @@ info.limits = [];
 for q = 1:2
   a = ax(q); hold(a, 'on'); grid(a, 'on'); box(a, 'on'); H = []; L = {};
   if any(isfinite(Y{q}(idx)))
-    H(end + 1) = plot(a, x, Y{q}(idx) * K, 'LineWidth', 1.6, 'Color', [0.1 0.45 0.91]); L{end + 1} = srcName(iff(q == 1, W.headSrc, W.crossSrc)); %#ok<AGROW>
+    H(end + 1) = plot(a, x, Y{q}(idx) * K, 'LineWidth', 1.5, 'Color', [0.1 0.45 0.91]); L{end + 1} = srcName(iff(q == 1, W.headSrc, W.crossSrc)); %#ok<AGROW>
   end
   if q == 1 && ~strcmp(W.headSrc, 'tg') && any(isfinite(W.tg(idx)))
-    H(end + 1) = plot(a, x, W.tg(idx) * K, ':', 'LineWidth', 1.6, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'TAS − GS (활주)'; %#ok<AGROW>
+    H(end + 1) = plot(a, x, W.tg(idx) * K, ':', 'LineWidth', 1.5, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'TAS − GS (활주)'; %#ok<AGROW>
   end
   if q == 2 && any(isfinite(W.gustSeries))
-    H(end + 1) = plot(a, x, W.gustSeries(idx) * K, '--', 'LineWidth', 1.3, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('%g s 가운데 이동평균 (돌풍)', W.gustSec); %#ok<AGROW>
+    H(end + 1) = plot(a, x, W.gustSeries(idx) * K, '--', 'LineWidth', 1.5, 'Color', [0.63 0.26 0.96]); L{end + 1} = sprintf('%g s 가운데 이동평균 (돌풍)', W.gustSec); %#ok<AGROW>
   end
   if ~isempty(air) && any(isfinite(air(idx)))
-    H(end + 1) = plot(a, x, air(idx), '-', 'LineWidth', 1.1, 'Color', [0.2 0.2 0.2]); L{end + 1} = sprintf('대기속도 × 10 (%s, km/h)', upper(ak)); %#ok<AGROW>
+    H(end + 1) = plot(a, x, air(idx), '-', 'LineWidth', 1, 'Color', [0.2 0.2 0.2]); L{end + 1} = sprintf('대기속도 × 10 (%s, km/h)', upper(ak)); %#ok<AGROW>
   end
   if ~isempty(ral) && any(isfinite(ral(idx)))
-    H(end + 1) = plot(a, x, ral(idx), '--', 'LineWidth', 1.1, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'RALT × 10 (m)'; %#ok<AGROW>
+    H(end + 1) = plot(a, x, ral(idx), '--', 'LineWidth', 1, 'Color', [0.09 0.5 0.22]); L{end + 1} = 'RALT × 10 (m)'; %#ok<AGROW>
   end
   plot(a, [x(1) x(end)], [0 0], '-', 'Color', [0.5 0.5 0.5]);
   yl = ylim(a);
@@ -47,7 +47,7 @@ for q = 1:2
   ylim(a, yl);
   for r = 1:size(LIM, 1)
     v = LIM{r, 1}; if LIM{r, 2} ~= q || ~(abs(v) > 0), continue; end
-    plot(a, [x(1) x(end)], [v v], '-', 'Color', [1 0.23 0.19], 'LineWidth', 1.6, 'HandleVisibility', 'off');
+    plot(a, [x(1) x(end)], [v v], '-', 'Color', [1 0.23 0.19], 'LineWidth', 1.5, 'HandleVisibility', 'off');
     nm = LIM{r, 3}; if isempty(nm), nm = '측풍 제한'; end
     text(x(end), v, sprintf('%s %+g m/s ', nm, v), 'Parent', a, 'Color', [1 0.23 0.19], 'FontSize', 9, 'HorizontalAlignment', 'right', 'VerticalAlignment', iff(v > 0, 'bottom', 'top'));
   end

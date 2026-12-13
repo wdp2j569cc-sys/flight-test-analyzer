@@ -9,7 +9,8 @@ step = max(0.085, (S.mark + 7) / max(pp(4), 1));
 [xs, o] = sort(x(:)'); last = -Inf(1, 4);
 for j = 1:numel(xs)
   q = o(j); xv = xs(j); if ~isfinite(xv), continue; end
-  h = plot(a, [xv xv], yl, sty, 'Color', cols(q, :), 'LineWidth', 1.1, 'Tag', 'ftmark');     % 보이는 손잡이 (cla 가 지우게)
+  h = plot(a, [xv xv], yl, sty, 'Color', 0.6 * cols(q, :) + 0.4, 'LineWidth', S.lwAux, 'Tag', 'ftmark');     % 0.80.1: 보조선 = 가늘고 흐리게 (자료 선과 경쟁하지 않게, 이름표는 진한 색 그대로)
+  ch = get(a, 'Children'); set(a, 'Children', [ch(ch ~= h); h]);     % 자료 선 아래로 (uistack 은 Octave 에 없음)
   try, set(get(get(h, 'Annotation'), 'LegendInformation'), 'IconDisplayStyle', 'off'); catch, end %#ok<NOCOM> % MATLAB: 범례에서 뺌
   r = find(xv - last > 0.11 * span, 1); if isempty(r), r = numel(last); end      % 비어 있는 줄 (가까우면 아래 줄로)
   last(r) = xv;

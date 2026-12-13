@@ -92,7 +92,7 @@ function drawPerfPlots() {
     const same = K.bins.every(b => !(isFinite(b.rocStd) && isFinite(b.rocTape)) || Math.abs(b.rocStd - b.rocTape) < 1e-6);    // 외기온도 없음 → 표준일 = 테이프라인 (점이 겹쳐 한 벌만)
     const tr = [{ type: 'scatter', mode: 'markers', name: same ? '고도 칸 (표준일 = 테이프라인, 외기온도 없음)' : '고도 칸 표준일', x: K.bins.map(b => b.rocStd), y: K.bins.map(b => b.h), marker: { size: 9, color: col[0] } }];
     if (!same) tr.push({ type: 'scatter', mode: 'markers', name: '테이프라인', x: K.bins.map(b => b.rocTape), y: K.bins.map(b => b.h), marker: { size: 7, color: col[2], symbol: 'diamond-open' } });
-    if (F) { const top = isFinite(F.absolute) ? F.absolute : F.hTop; tr.push({ type: 'scatter', mode: 'lines', name: '직선 맞춤', x: [F.c0, F.c0 + F.c1 * top], y: [0, top], line: { color: col[1], width: 2, dash: 'dot' } });
+    if (F) { const top = isFinite(F.absolute) ? F.absolute : F.hTop; tr.push({ type: 'scatter', mode: 'lines', name: '직선 맞춤', x: [F.c0, F.c0 + F.c1 * top], y: [0, top], line: { color: col[1], width: LINE_W.ref, dash: 'dot' } });
       if (isFinite(F.service)) tr.push({ type: 'scatter', mode: 'markers+text', name: '실용 상승한도', x: [PERF_SERVICE_ROC], y: [F.service], text: [`${f(F.service, 0)} m`], textposition: 'middle right', marker: { size: 10, color: col[3], symbol: 'x' } }); }
     drawPlot($('#perfClbPlot'), tr, Object.assign(L('상승률 (m/s)', '기압고도 (m)'), { showlegend: true }));
   }

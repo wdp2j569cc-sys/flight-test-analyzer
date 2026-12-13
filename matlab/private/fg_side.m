@@ -25,7 +25,7 @@ end
 if ~F.noPlan
   pIdx = idx; AT = fg_atoSeg(D, e, type);
   if ~isempty(AT), pIdx = idx(idx >= AT(1) & idx <= AT(2)); end
-  plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.5, 'Color', [0.1 0.45 0.91]);
+  plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.25, 'Color', [0.1 0.45 0.91]);
   fg_ptMarks(a, e, type, F, [], i0, i1);
   ylim(a, [-40 40]);                               % v0.64: 중심선 편차 축 ± 40 m 고정 (HTML PLAN_Y)
 end
@@ -34,12 +34,12 @@ title(a, sprintf('%s: 평면 경로 (0 = %s, 진행 방위 %s)', fg_evTitle(D, t
 % 높이: RALT · AGL 만
 a = ax(2); hold(a, 'on'); grid(a, 'on'); box(a, 'on');
 L = {}; H = []; hn = {};
-if ~isempty(ra), H(end + 1) = plot(a, x, ra(idx), 'LineWidth', 2, 'Color', fg_sigc('radalt')); L{end + 1} = 'RALT (레이더 고도)'; hn{end + 1} = 'RALT'; end
+if ~isempty(ra), H(end + 1) = plot(a, x, ra(idx), 'LineWidth', 1.5, 'Color', fg_sigc('radalt')); L{end + 1} = 'RALT (레이더 고도)'; hn{end + 1} = 'RALT'; end
 if ~isempty(A.h)
-  H(end + 1) = plot(a, x, A.h(idx), '--', 'LineWidth', 1.8, 'Color', fg_sigc('agl')); L{end + 1} = sprintf('AGL (WGS84 − 활주로 중앙 %.1f m)', A.elev);
+  H(end + 1) = plot(a, x, A.h(idx), '--', 'LineWidth', 1.5, 'Color', fg_sigc('agl')); L{end + 1} = sprintf('AGL (WGS84 − 활주로 중앙 %.1f m)', A.elev);
   hn{end + 1} = sprintf('AGL: 활주로 중앙 %.1f m %s', A.elev, iff(strcmp(A.src, '활주로 설정'), '입력', '추정'));
 elseif ~isempty(hk)
-  H(end + 1) = plot(a, x, hx(idx), '--', 'LineWidth', 1.6, 'Color', [0.85 0.37 0.01]); L{end + 1} = sprintf('%s − 지면 (WGS84 고도 없음)', fg_sigName(G, hk)); hn{end + 1} = L{end};
+  H(end + 1) = plot(a, x, hx(idx), '--', 'LineWidth', 1.5, 'Color', [0.85 0.37 0.01]); L{end + 1} = sprintf('%s − 지면 (WGS84 고도 없음)', fg_sigName(G, hk)); hn{end + 1} = L{end};
 end
 xr = [min(x(isfinite(x))) max(x(isfinite(x)))];
 if isfinite(F.len)
@@ -48,7 +48,7 @@ end
 if strcmp(type, 'ld') && ~F.noPlan && isfinite(F.len)
   ga = cfgv(c, 'gsAngle'); aim = cfgv(c, 'gsAim'); tg = tand(ga);
   hv = hOf(idx); hmax = max([45; hv(isfinite(hv))]); xa = max(aim - hmax / tg, xr(1));
-  H(end + 1) = plot(a, [xa aim], [(aim - xa) * tg, 0], ':', 'Color', [0.63 0.26 0.96], 'LineWidth', 1.5);
+  H(end + 1) = plot(a, [xa aim], [(aim - xa) * tg, 0], ':', 'Color', [0.63 0.26 0.96], 'LineWidth', 1);
   L{end + 1} = sprintf('활공각 %g° (조준점 %g m)', ga, aim);
   info.glideDev = fg_glideDev(F, hOf, e, ga, aim);
 end

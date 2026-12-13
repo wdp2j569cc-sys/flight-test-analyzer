@@ -29,7 +29,7 @@ if ~isempty(B)
   if isstruct(F) && F.weightCorrected, plot(ax, [B.rocW], [B.h], 's', 'Color', C3, 'DisplayName', '중량 환산 (맞춤에 씀)'); end
   if isstruct(F)
     top = F.absolute; if ~isfinite(top), top = F.hTop; end
-    plot(ax, [F.intercept, F.intercept + F.slope * top], [0 top], ':', 'Color', C3, 'LineWidth', 2, 'DisplayName', '직선 맞춤');
+    plot(ax, [F.intercept, F.intercept + F.slope * top], [0 top], '--', 'Color', C3, 'LineWidth', 1, 'DisplayName', '직선 맞춤');
     if isfinite(F.service)
       plot(ax, 0.508, F.service, 'x', 'Color', C4, 'MarkerSize', 10, 'LineWidth', 2, 'DisplayName', '실용 상승한도');
       text(ax, 0.508, F.service, sprintf('  %.0f m', F.service));
@@ -43,7 +43,7 @@ labs = {'회전수', '토크'}; f = {'rpm', 'trq'};
 for s = 1:2
   ax = subplot(2, 2, 2 + s); hold(ax, 'on'); grid(ax, 'on');
   if ~isempty(E)
-    plot(ax, [E.thr], [E.([f{s} 'C'])], '-o', 'Color', C1, 'LineWidth', 2, 'MarkerFaceColor', C1, 'DisplayName', ['보정 ' labs{s}]);
+    plot(ax, [E.thr], [E.([f{s} 'C'])], '-o', 'Color', C1, 'LineWidth', 1.5, 'MarkerFaceColor', C1, 'DisplayName', ['보정 ' labs{s}]);
     plot(ax, [E.thr], [E.(f{s})], 'o', 'Color', C2, 'MarkerSize', 8, 'DisplayName', labs{s});
   end
   xlabel(ax, '스로틀'); ylabel(ax, labs{s}); title(ax, ['엔진 추세: ' labs{s}]);

@@ -26,7 +26,7 @@ hS = struct('done', [], 'short', [], 'none', []);
 for j = 1:numel(P.rows)
   r = P.rows(j); s = stKey(r.status);
   x = r.spd + [-1 1 1 -1 -1] * r.spdTol; y = r.alt + [-1 -1 1 1 -1] * r.altTol;
-  h = plot(ax, x, y, LS.(s), 'Color', SC.(s), 'LineWidth', 2);
+  h = plot(ax, x, y, LS.(s), 'Color', SC.(s), 'LineWidth', 1.5);
   if isempty(hS.(s)), hS.(s) = h; end
   if isfinite(r.spdMean), plot(ax, r.spdMean, r.altMean, 'd', 'Color', SC.(s), 'MarkerFaceColor', SC.(s), 'MarkerSize', 7, 'HandleVisibility', 'off'); end
 end

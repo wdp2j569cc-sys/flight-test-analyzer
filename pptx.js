@@ -164,6 +164,7 @@ function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
   const px = Math.round(figFontPx(w, placeIn) * 10) / 10, k = px / 11;     // 화면 글자는 약 11 px
   lay.font = Object.assign({}, lay.font, { size: px });
   setFonts(lay, px);
+  for (const [k2, ax] of Object.entries(lay)) if (/^[xy]axis\d*$/.test(k2) && ax && typeof ax.gridcolor === 'string') ax.gridcolor = ax.gridcolor.replace(/,\s*0\.12\)$/, ', 0.18)');     // 0.80.1: 보고서 · 발표 · PNG 는 격자를 조금 더 진하게 (인쇄에서 사라지지 않게)
   if (!keepTitle && lay.title) { lay.title = { text: '' }; if (lay.margin) lay.margin.t = Math.min(lay.margin.t || 30, Math.round(24 * Math.max(1, k))); }
   if (lay.margin) for (const s of ['l', 'b', 'r', 't']) if (lay.margin[s] && (s !== 't' || keepTitle)) lay.margin[s] = Math.round(lay.margin[s] * Math.min(Math.max(k, 1), 1.8));
   lay.width = w; lay.height = h; lay.autosize = false;

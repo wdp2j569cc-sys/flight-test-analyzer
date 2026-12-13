@@ -176,9 +176,9 @@ function spTraces(series, range, byMode) {
           else if (prev) { xs.push(null); ys.push(null); }
           prev = inn;
         }
-        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: 2, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
+        if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: s.thin ? LINE_W.ref : LINE_W.data, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
       }
-    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: 2, shape: s.disc ? 'hv' : 'linear', color: s.color, dash: s.dash } }));     // 0.77.4: 선 모양도 (전에는 축 제목 ┅ 만 있고 선은 실선)
+    } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: s.thin ? LINE_W.ref : LINE_W.data, shape: s.disc ? 'hv' : 'linear', color: s.color, dash: s.dash } }));     // 0.77.4: 선 모양도 (전에는 축 제목 ┅ 만 있고 선은 실선)
   }
   return { data, reduced };
 }
@@ -456,9 +456,44 @@ function outsideLegend(div) {         // 빈 자리가 없음 → 오른쪽 밖 
   return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': 1.02, 'legend.xanchor': 'left', 'legend.y': 1, 'legend.yanchor': 'top', 'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0,
     'margin.r': Math.max((L.margin && L.margin.r) || 0, 150) }));
 }
+/* 0.80.1: EVT_MERGE 초 안에 몰린 이벤트는 세로선 하나 · 이름 '이륙 · 이륙완료' (색 = 첫 이벤트) */
+const EVT_MERGE = 2;
+function evtMerge(evs) {
+  const out = [];
+  for (const e of [...evs].sort((a, b) => a.t - b.t)) {
+    const p = out[out.length - 1];
+    if (p && e.t - p.t0 <= EVT_MERGE) { if (e.label && !p.label.split(' · ').includes(e.label)) p.label = p.label ? `${p.label} · ${e.label}` : e.label; }
+    else out.push(Object.assign({}, e, { t0: e.t, label: e.label || '' }));
+  }
+  return out;
+}
 /* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
  * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
 const DASHES = ['solid', 'dot', 'dash', 'dashdot'], DASH_GLYPH = ['━', '┅', '╍', '─·'];
+/* 0.80.1 잡음 큰 신호: 이웃 세 점의 2차 차분 평균 ÷ 값 범위(2~98 %)가 NOISY_R 보다 크면 (중심선 편차처럼 잡음이 신호를 덮는 것).
+ * 이런 신호에 점선을 쓰면 무늬가 안 보이고 지저분해서, 같은 칸 2번째 선이라도 가는 실선 (LINE_W.ref) */
+const NOISY_R = 0.2;
+function noisyRatio(v) {
+  const n = v ? v.length : 0; if (n < 20) return 0;
+  const st = Math.max(1, Math.floor(n / 4000)), a = [];
+  let d2 = 0, m = 0;
+  for (let i = st; i + st < n; i += st) {
+    const p = v[i - st], c = v[i], q = v[i + st];
+    if (Number.isFinite(c)) a.push(c);
+    if (Number.isFinite(p) && Number.isFinite(c) && Number.isFinite(q)) { d2 += Math.abs(q - 2 * c + p); m++; }
+  }
+  if (m < 10 || a.length < 10) return 0;
+  a.sort((x, y) => x - y);
+  const rg = a[Math.floor(0.98 * (a.length - 1))] - a[Math.floor(0.02 * (a.length - 1))];
+  return rg > 0 ? d2 / m / rg : 0;
+}
+function sigNoisy(key) {
+  const g = S.grid; if (!g || !g.v || !key || !g.v[key]) return false;
+  const s = S.sig && S.sig[key]; if (s && (s.disc || s.rank)) return false;
+  const C = g._noisy || (g._noisy = {});
+  if (!(key in C)) C[key] = noisyRatio(g.v[key]) > NOISY_R;
+  return C[key];
+}
 const CUR_COLS = ['#e06f00', '#0a64d6', '#1e8e3e', '#d70015', '#8944ab', '#00879e', '#c2367a', '#9a6b1c'], CUR_MAX = 52;     // v0.47 검사한 8색 (A = 주황)
 S.curDelta = 'prev';                  // Δ 기준: 'prev' = 바로 앞 커서, 'first' = 커서 A
 function curName(k) { let n = k + 1, s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }   // A … Z, AA, AB …
@@ -467,7 +502,7 @@ function curList(cur) { return !cur ? [] : Array.isArray(cur.pts) ? cur.pts : ['
 function cursorDeco(cur) {
   const shapes = [], ann = [];
   curList(cur).forEach((t, k) => {
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(t), x1: tx(t), y0: 0, y1: 1, line: { color: curCol(k), width: 1.5 } });
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(t), x1: tx(t), y0: 0, y1: 1, line: { color: curCol(k), width: LINE_W.ref } });
     ann.push({ text: `<b>${curName(k)}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(t), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: curCol(k), size: 12 } });
   });
   return { shapes, ann };
@@ -574,7 +609,7 @@ function stackPlot(div, series, opt = {}) {
       const id = yi === 1 ? 'y' : 'y' + yi;
       const sers = ps.filter(x => (x.axis || 'L1') === a);
       // 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색·같은 모양이 겹치지 않게
-      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(pj++ + lap) % DASHES.length]; });
+      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(pj++ + lap) % DASHES.length]; x.thin = x.dash !== 'solid' && sigNoisy(x.key); if (x.thin) x.dash = 'solid'; });     // 0.80.1: 잡음 큰 신호는 점선 무늬가 안 보이므로 가는 실선
       const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
       const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
       const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
@@ -635,9 +670,9 @@ function stackPlot(div, series, opt = {}) {
     }
   }
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
-    const EV = [...(opt.events || [])].sort((a, b) => a.t - b.t), lv = evtLabelLevels(EV, opt.range || tAll, div), step = evtLabelStep(div, EV);
+    const EV = evtMerge(opt.events || []), lv = evtLabelLevels(EV, opt.range || tAll, div), step = evtLabelStep(div, EV);
     EV.forEach((e, k) => {
-      shapes.push(Object.assign({ type: 'line', line: { color: e.color, width: 1.3, dash: 'dot' } }, vband(e.t, e.t)));
+      shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t)));     // 0.80.1: 자료 선 아래 · 흐리게
       if (opt.evLabels === false) return;
       ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lv[k] * step, xanchor: 'right', yanchor: 'top', textangle: -90,
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });

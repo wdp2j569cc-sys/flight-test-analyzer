@@ -447,7 +447,7 @@ function drawTrackPlot(R, range) {
   const g = S.grid, P = R.P, idx = range ? stepIdx(lowerBound(g.t, range[0]), Math.min(g.N - 1, lowerBound(g.t, range[1])), 8000) : stepIdx(0, g.N - 1, 8000);
   const data = [{ type: 'scatter', mode: 'lines', name: S.sig[P.cmd].label + ' (명령)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.cmd][i]), line: { width: 2, dash: 'dash', color: seriesPal()[7] } },
     { type: 'scatter', mode: 'lines', name: S.sig[P.act].label + ' (실제)', x: idx.map(i => tx(g.t[i])), y: idx.map(i => g.v[P.act][i]), line: { width: 2, color: seriesPal()[0] } },
-    { type: 'scatter', mode: 'lines', name: '오차', x: idx.map(i => tx(g.t[i])), y: idx.map(i => R.err[i]), yaxis: 'y2', line: { width: 1, color: '#ff375f' } }];
+    { type: 'scatter', mode: 'lines', name: '오차', x: idx.map(i => tx(g.t[i])), y: idx.map(i => R.err[i]), yaxis: 'y2', line: { width: LINE_W.ref, color: '#ff375f' } }];
   const shapes = R.steps.map(s => ({ type: 'line', xref: 'x', yref: 'paper', x0: tx(s.t), x1: tx(s.t), y0: 0, y1: 1, line: { color: '#8e8e93', width: 1, dash: 'dot' } }));
   drawPlot($('#tpPlot'), data, { margin: { l: 70, r: 70, t: 20, b: 50 }, hovermode: 'x unified', legend: { orientation: 'h', y: -0.2 }, shapes,
     xaxis: timeAxis(range || [g.t[0], g.t[g.N - 1]]), yaxis: { title: { text: S.sig[P.act].label + (S.sig[P.act].unit ? ` [${S.sig[P.act].unit}]` : '') }, domain: [0.32, 1] },
