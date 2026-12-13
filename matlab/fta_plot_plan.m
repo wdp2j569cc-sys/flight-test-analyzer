@@ -58,7 +58,7 @@ end
 end
 
 function printTable(P)
-fprintf('\n 시험 계획 대비 실적 (fta_plan, HTML plan.js 와 같은 정의) — 고도 %s · 속도 %s\n', P.hSig, P.vSig);
+fprintf('\n 시험 계획 대비 실적 (fta_plan, HTML plan.js 와 같은 정의): 고도 %s · 속도 %s\n', P.hSig, P.vSig);
 fprintf(' 완료 %d · 부족 %d · 미실시 %d\n', P.done, P.short, P.none);
 for e = P.errs, fprintf(' 계획 읽기: %s\n', e{1}); end
 fprintf(' %-10s %8s %8s %7s %7s %6s %5s %-8s %8s %8s %8s\n', '시험점', '고도', '속도', '±고도', '±속도', '시간', '방식', '결과', '최장 s', '평균 고도', '평균 속도');

@@ -58,11 +58,11 @@ end
 % ---------------------------------------------------------------------------
 function printTables(P)
 a = P.atmosphere;
-fprintf('\n 비행 성능 (fta_perf, HTML perf.js 와 같은 정의 — 고도 = 기압고도로 봄)\n');
+fprintf('\n 비행 성능 (fta_perf, HTML perf.js 와 같은 정의, 고도 = 기압고도로 봄)\n');
 if a.oat
   fprintf(' 대기: 공중 표준대기 온도 차 평균 %.1f °C (%.1f~%.1f) · 최고 밀도고도 %.0f m\n', a.isaDevMean, a.isaDevMin, a.isaDevMax, a.densAltMax);
 else
-  fprintf(' 대기: 외기온도 열 없음 — 표준대기 온도로 봄\n');
+  fprintf(' 대기: 외기온도 열 없음. 표준대기 온도로 봄\n');
 end
 fprintf(' TAS: %s · 상승률: %s\n', iff(isempty(P.tasSource), '없음', P.tasSource), P.rocSource);
 fprintf('\n 순항 %d 구간\n %-19s %7s %8s %8s %8s %9s %9s %9s %8s %9s\n', numel(P.cruise), '시각 [s]', '시간', '고도', 'TAS', 'kg/h', '비항속', '남은 연료', '항속 h', '항속 km', '중량');
@@ -76,7 +76,7 @@ end
 F = P.climb.ceiling;
 if isstruct(F)
   fprintf(' 상승률 = %.3f %+.3f × 고도(km)%s → 실용 상승한도 %.0f m · 절대 상승한도 %.0f m%s\n', F.intercept, F.slope * 1000, ...
-    iff(F.weightCorrected, ' (중량 환산)', ''), F.service, F.absolute, iff(F.extrapolated, sprintf(' — 자료 고도(%.0f m) 위로 외삽, 참고값', F.hTop), ''));
+    iff(F.weightCorrected, ' (중량 환산)', ''), F.service, F.absolute, iff(F.extrapolated, sprintf(' (자료 고도 %.0f m 위로 외삽, 참고값)', F.hTop), ''));
 else
   fprintf(' 상승한도: 고도 칸이 3개 넘어야 맞춤\n');
 end

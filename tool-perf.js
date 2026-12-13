@@ -65,27 +65,27 @@ function renderPerf() {
     <div class="card"><h2>순항 성능 · 항속 <span class="hint">안정 순항 구간마다 · 비항속거리 = 속도 ÷ 연료 kg/h · 항속 = 구간 끝 남은 연료 ÷ kg/h (예비 연료 안 뺌)</span></h2>
       ${C.segs.length ? perfTbl('perfCru', [['구간'], ['시간 s', 1], ['기압고도 m', 1], ['밀도고도 m', 1], ['ISA 차 °C', 1], ['TAS km/h', 1], ['GS km/h', 1], ['연료 kg/h', 1], ['<b>비항속 공기 km/kg</b>', 1], ['비항속 땅 km/kg', 1], ['남은 연료 kg', 1], ['항속 시간 h', 1], ['항속 거리 km', 1], ['중량 kg', 1], ['스로틀', 1], ['회전수', 1], ['토크', 1]],
         C.segs.map(x => [`<span style="white-space:nowrap">${hm(x.t0)}~${hm(x.t1)}</span>${x === C.best ? ' <b title="최대 비항속거리 구간">★</b>' : ''}`, f(x.dur, 0), f(x.hp, 0), f(x.densAlt, 0), f(x.isaDev, 1), f(x.tas, 1), f(x.gs, 1), f(x.kgh, 1), `<b>${f(x.srAir, 3)}</b>`, f(x.srGnd, 3), f(x.fuel, 1), f(x.endur, 2), f(x.range, 0), f(x.w, 0), f(x.thr, 1), f(x.rpm, 0), f(x.trq, 1)]))
-        + '<div id="perfCruPlot" class="plot" style="height:300px"></div>' : `<div class="hint">${N} — 공중에서 |상승률| · TAS 폭 · 고도 폭 조건이 최소 시간 넘게 이어진 구간이 없습니다.</div>`}</div>
+        + '<div id="perfCruPlot" class="plot" style="height:300px"></div>' : `<div class="hint">${N}. 공중에서 |상승률| · TAS 폭 · 고도 폭 조건이 최소 시간 넘게 이어진 구간이 없습니다.</div>`}</div>
     <div class="card"><h2>상승 성능 <span class="hint">상승 구간을 기압고도 칸으로 나눠 평균 · 표준일 = 테이프라인 × T표준/T시험 · 직선 맞춤으로 실용(0.508 m/s) · 절대(0) 상승한도</span></h2>
       ${K.bins.length ? perfTbl('perfClb', [['고도 칸 m'], ['시간 s', 1], ['평균 고도 m', 1], ['상승률 (테이프라인) m/s', 1], ['<b>표준일 m/s</b>', 1], ['중량 환산 m/s', 1], ['TAS km/h', 1], ['ISA 차 °C', 1], ['중량 kg', 1]],
         K.bins.map(b => [`${f(b.lo, 0)}~${f(b.hi, 0)}`, f(b.sec, 0), f(b.h, 0), f(b.rocTape, 2), `<b>${f(b.rocStd, 2)}</b>`, f(b.rocW, 2), f(b.tas, 1), f(b.isaDev, 1), f(b.w, 0)]))
-        + `<div class="hint" style="margin:6px 0">${F ? `상승률 = ${f(F.c0, 3)} ${F.c1 < 0 ? '−' : '+'} ${f(Math.abs(F.c1) * 1000, 3)} × 고도(km)${F.weighted ? ' (중량 환산 값으로)' : ''} → 실용 상승한도 <b>${f(F.service, 0)} m</b> · 절대 상승한도 <b>${f(F.absolute, 0)} m</b>${F.extrap ? ` <span class="warn">자료 고도(${f(F.hTop, 0)} m) 위로 외삽 — 참고값</span>` : ''}` : '고도 칸이 3개 넘어야 상승한도를 맞춥니다.'}
+        + `<div class="hint" style="margin:6px 0">${F ? `상승률 = ${f(F.c0, 3)} ${F.c1 < 0 ? '−' : '+'} ${f(Math.abs(F.c1) * 1000, 3)} × 고도(km)${F.weighted ? ' (중량 환산 값으로)' : ''} → 실용 상승한도 <b>${f(F.service, 0)} m</b> · 절대 상승한도 <b>${f(F.absolute, 0)} m</b>${F.extrap ? ` <span class="warn">자료 고도(${f(F.hTop, 0)} m) 위로 외삽(참고값)</span>` : ''}` : '고도 칸이 3개 넘어야 상승한도를 맞춥니다.'}
           · 상승 구간 ${K.segs.length}개 (${K.segs.map(s => `${hm(s.t0)} ${f(s.h0, 0)} → ${f(s.h1, 0)} m`).join(', ')})</div><div id="perfClbPlot" class="plot" style="height:340px"></div>`
-        : `<div class="hint">${N} — 상승률이 기준 넘게 최소 시간 이어진 구간이 없습니다.</div>`}</div>
+        : `<div class="hint">${N}. 상승률이 기준 넘게 최소 시간 이어진 구간이 없습니다.</div>`}</div>
     <div class="card"><h2>하강 성능</h2>${K.descent.length ? perfTbl('perfDsc', [['구간'], ['시간 s', 1], ['고도 m', 1], ['강하율 m/s', 1], ['TAS km/h', 1], ['활공비 (TAS ÷ 강하율)', 1], ['스로틀', 1], ['회전수', 1]],
         K.descent.map(x => [`${hm(x.t0)}~${hm(x.t1)}`, f(x.dur, 0), `${f(x.h0, 0)} → ${f(x.h1, 0)}`, f(x.rate, 2), f(x.tas, 1), f(x.glide, 1), f(x.thr, 1), f(x.rpm, 0)])) : `<div class="hint">${N}</div>`}</div>
-    <div class="card"><h2>엔진 출력 추세 <span class="hint">공중 · 스로틀이 고정된 칸만 스로틀 값으로 묶음 · 보정 회전수 = N/√θ · 보정 토크 = Q/δ — 비행 비교로 같은 스로틀의 보정 값이 줄면 엔진 변화 의심</span></h2>
+    <div class="card"><h2>엔진 출력 추세 <span class="hint">공중 · 스로틀이 고정된 칸만 스로틀 값으로 묶음 · 보정 회전수 = N/√θ · 보정 토크 = Q/δ. 비행 비교로 같은 스로틀의 보정 값이 줄면 엔진 변화 의심</span></h2>
       ${P.engine.length ? perfTbl('perfEng', [['스로틀', 1], ['시간 s', 1], ['평균 기압고도 m', 1], ['ISA 차 °C', 1], ['회전수', 1], ['<b>보정 회전수</b>', 1], ['토크', 1], ['<b>보정 토크</b>', 1]],
         P.engine.map(x => [f(x.thr, 1), f(x.sec, 0), f(x.hp, 0), f(x.isaDev, 1), f(x.rpm, 0), `<b>${f(x.rpmC, 0)}</b>`, f(x.trq, 1), `<b>${f(x.trqC, 1)}</b>`]))
         + '<div class="row"><div class="fill"><div id="perfEngRpm" class="plot" style="height:280px"></div></div><div class="fill"><div id="perfEngTrq" class="plot" style="height:280px"></div></div></div>'
-        : `<div class="hint">${N} — 스로틀 열과 회전수 · 토크 열이 있어야 합니다.</div>`}</div>`;
+        : `<div class="hint">${N}. 스로틀 열과 회전수 · 토크 열이 있어야 합니다.</div>`}</div>`;
   $('#perfCopy').onclick = () => copyTables(['#perfCru', '#perfClb', '#perfDsc', '#perfEng'].filter(x => $(x)));
   drawPerfPlots();
 }
 function drawPerfPlots() {
   const P = S.perf, K = P.climb, F = K.fit, col = seriesPal(), L = (x, y) => ({ margin: { l: 60, r: 20, t: 10, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: x } }, yaxis: { title: { text: y } } });
   const cd = $('#perfCruPlot');
-  if (cd && !P.cruise.segs.some(s => isFinite(s.srAir) && isFinite(s.tas))) { cd.style.height = 'auto'; note(cd, '비항속거리를 구할 수 없어 그래프를 그리지 않았습니다 — 연료량(또는 연료 소모율) 열이 있어야 합니다.'); }
+  if (cd && !P.cruise.segs.some(s => isFinite(s.srAir) && isFinite(s.tas))) { cd.style.height = 'auto'; note(cd, '비항속거리를 구할 수 없어 그래프를 그리지 않았습니다. 연료량(또는 연료 소모율) 열이 있어야 합니다.'); }
   else if (cd) { clearNote(cd); drawPlot(cd, [{ type: 'scatter', mode: 'markers', name: '순항 구간', x: P.cruise.segs.map(s => s.tas), y: P.cruise.segs.map(s => s.srAir), text: P.cruise.segs.map(s => `${fmtT(s.t0)} · ${f(s.hp, 0)} m`), marker: { size: 10, color: col[0] } }],
     L('TAS (km/h)', '비항속거리 (km/kg)')); }
   if ($('#perfClbPlot')) {

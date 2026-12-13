@@ -22,7 +22,7 @@ function renderPlan() {
       <td>${r.near ? `${hm(r.near.t)} (Δ고도 ${f(planZ0(r.near.dAlt, 0.5), 0)} m · Δ속도 ${f(planZ0(r.near.dSpd, 0.05), 1)} km/h)` : '-'}</td></tr>`).join('') + '</table></div>' : '';
   el.innerHTML = `<div class="card"><h2>시험 계획 대비 실적 <span class="hint">계획 시험점(고도 · 속도)마다 공중에서 허용 상자 안에 머문 가장 긴 구간 ≥ 필요 시간이면 완료, 짧으면 부족, 없으면 미실시</span>
       ${P && P.rows.length ? '<button class="btn sub" id="planCopy">표 복사</button>' : ''}</h2>
-    <div class="hint">CSV 글: 첫 줄 = 머리 (시험점 · 고도 · 속도 · 시간 · 고도허용 · 속도허용 · 조종방식 — 이름으로 찾음, 고도 · 속도만 꼭 있으면 됨). 쉼표 · 탭 · 세미콜론, # 줄은 설명. 이 PC · 프로필 설정에 저장됩니다.</div>
+    <div class="hint">CSV 글: 첫 줄 = 머리 (시험점 · 고도 · 속도 · 시간 · 고도허용 · 속도허용 · 조종방식. 이름으로 찾음, 고도 · 속도만 꼭 있으면 됨). 쉼표 · 탭 · 세미콜론, # 줄은 설명. 이 PC · 프로필 설정에 저장됩니다.</div>
     <textarea id="planText" rows="6" spellcheck="false" style="width:100%;font-family:var(--mono, monospace);font-size:12px;margin-top:6px">${esc(c.testPlan)}</textarea>
     <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px">
       <button class="btn" id="planApply">적용</button><button class="btn sub" id="planEx">예시 넣기</button>

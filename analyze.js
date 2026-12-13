@@ -136,7 +136,7 @@ async function runAnalysis() {
     for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = false;
     $('#btnExpMode').disabled = !S.modes;
     const n = S.ev.TO.length, l = S.ev.LD.length, dur = S.grid.t[S.grid.N - 1] - S.grid.t[0];
-    msg(`분석 완료 — 이륙 ${n}회 · 접지 ${l}회 · 자료 ${fmtDur(dur)} · 신호 ${Object.keys(S.sig).length}개 · 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점 · 지상/공중 판단: ${S.ev.wowSrc} (${f((performance.now() - t0) / 1000, 1)}초)`      // 0.80: 중요한 것(이륙 · 접지 수) 먼저 — 띠가 좁아 잘려도 보이게
+    msg(`분석 완료: 이륙 ${n}회 · 접지 ${l}회 · 자료 ${fmtDur(dur)} · 신호 ${Object.keys(S.sig).length}개 · 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점 · 지상/공중 판단: ${S.ev.wowSrc} (${f((performance.now() - t0) / 1000, 1)}초)`      // 0.80: 중요한 것(이륙 · 접지 수) 먼저 — 띠가 좁아 잘려도 보이게
       + (WHEELS.some(([k]) => S.sig[k]) ? '' : '. WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
       + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '') + (S.posFill ? ` · 성긴 위경도 ${S.posFill.dr + S.posFill.hermite}구간을 ${S.posFill.dr ? '속도 적분으로' : '곡선으로'} 채움` : '')
       + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
