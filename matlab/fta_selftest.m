@@ -306,6 +306,10 @@ check('돌풍 시험: 5 s 이동평균이면 (35·4 + 20)/5 × k', Wg5.gust, (35
 same('창: 측풍 판정 항목을 새 이름(AC 25-7D)으로도 찾음', iff(any(strncmp({D.verdict.item}, '최대 측풍', numel('최대 측풍'))), 'ok', 'none'), 'ok');
 Id = fta_draw_graph(figure('Visible', vis), {D, R}, 'dispersion'); close(gcf);
 check('접지점 분산: 비행 2개 → 접지 2점', Id.n, 2, 0);
+Bx = ftbox(struct('gsAim', 300, 'tdBoxAlong', 150, 'tdBoxCross', 10), [400 460 300], [5 0 -11]); B0 = ftbox(struct('gsAim', 300, 'tdBoxAlong', 0, 'tdBoxCross', 10), 300, 0);
+check('v0.82.4 접지 목표 상자 ftbox (= HTML tdBoxOn): 안 · 밖 · 밖, 크기 0 → 상자 없음', [double(Bx.on), double(Bx.inside), double(B0.on), numel(B0.inside)], [1 1 0 0 0 0], 0);
+D0 = D; D0.cfg.tdBoxAlong = 0; I0 = fta_draw_graph(figure('Visible', vis), {D0}, 'dispersion'); n0 = numel(findall(gcf, 'Type', 'patch')); close(gcf);
+check('v0.82.4 상자 크기 0 → 분산 그림 상자 없음 · 안 비율 없음 (HTML 과 같음)', [n0, double(isnan(I0.inside))], [0 1], 0);
 app = fta_app(D, 'Visible', vis); app.select(2); app.graph('perf'); st = app.state();
 same('창: [그래프] 탭 · 착륙 성능 해석', [st.tab ' ' st.graph.kind], 'graph perf');
 check('창: 그래프 탭 값 = fta_plot 값 (착륙 거리)', st.graph.landingDist, Il.landingDist, 1e-9);

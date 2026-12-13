@@ -291,8 +291,8 @@ function renderSideProfile(e, i0, i1) {
     for (const xe of [0, F.len]) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
   }
   if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
-    const aim = +c.gsAim || 0, bl = +c.tdBoxAlong || 0, bc = +c.tdBoxCross || 0;
-    if (aim > 0 && bl > 0 && bc > 0) {
+    const B = tdBoxOn(c), { aim, bl, bc } = B;
+    if (B.on) {      // v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳 (전에는 조준점도 0 보다 커야 그림)
       shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: 1, dash: 'dash' } });
       data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `접지 목표 상자 (${aim} ± ${bl} m, ± ${bc} m)`,
         marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: 1 } } });

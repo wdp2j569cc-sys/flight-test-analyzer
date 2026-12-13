@@ -19,8 +19,8 @@ if isfinite(F.len)
   plot(a, [0 F.len], [0 0], 'w--');
 end
 if strcmp(type, 'ld') && isfinite(F.len)          % v0.63: 접지 목표 상자 (조준점 ± tdBoxAlong, ± tdBoxCross)
-  aim = cfgv(c, 'gsAim'); bl = cfgv(c, 'tdBoxAlong'); bc = cfgv(c, 'tdBoxCross');
-  if aim > 0 && bl > 0 && bc > 0, patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.2 0.78 0.35], 'FaceAlpha', 0.15, 'EdgeColor', [0.2 0.78 0.35], 'LineStyle', '--', 'Parent', a); end
+  B = ftbox(c); aim = B.aim; bl = B.bl; bc = B.bc;      % v0.82.4: 상자 판단은 ftbox 한 곳 (전에는 조준점도 0 보다 커야 그림)
+  if B.on, patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.2 0.78 0.35], 'FaceAlpha', 0.15, 'EdgeColor', [0.2 0.78 0.35], 'LineStyle', '--', 'Parent', a); end
 end
 if ~F.noPlan
   pIdx = idx; AT = fg_atoSeg(D, e, type);

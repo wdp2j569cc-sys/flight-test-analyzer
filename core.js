@@ -96,6 +96,13 @@ function gsWalkOn(grid, cfg, a, b, each) {
   if (prev < b) lost += (b - prev) * dt;
   return { filled, lost };
 }
+/* 접지 목표 상자 (v0.82.4, 기술 부채 §31 안 1): 판정 줄 · 접지점 분산 표 · 착륙 그림이 같은 판단을 쓰도록 한 곳.
+ * 상자 = 조준점(gsAim) ± tdBoxAlong (시단 거리), ± tdBoxCross (중심선 편차). 두 크기가 모두 0 보다 커야 상자 있음 (on).
+ * 상자가 없으면 inside = null (판정 '해당 없음', 표 '-', 그림 상자 없음). MATLAB private/ftbox.m 같은 규칙 */
+function tdBoxOn(cfg, along, cross) {
+  const aim = +cfg.gsAim || 0, bl = +cfg.tdBoxAlong || 0, bc = +cfg.tdBoxCross || 0, on = bl > 0 && bc > 0;
+  return { on, aim, bl, bc, inside: on && isFinite(along) && isFinite(cross) ? Math.abs(along - aim) <= bl && Math.abs(cross) <= bc : null };
+}
 function distGSOn(grid, cfg, a, b) {
   if (!grid.v.gs || a < 0 || b < 0) return NaN;
   let d = 0; const r = gsWalkOn(grid, cfg, a, b, (i, j, x) => { d += x; }); return r.none ? NaN : d;

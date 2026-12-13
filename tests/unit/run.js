@@ -601,6 +601,13 @@ section('pipeline.js 다시 계산 순서 (v0.82)');
   is('pipeMemo: 같으면 기억 · 표 밖 키(accToRoll)는 기억 · uGs 바꿈 → 다시 · 시간축 바뀜 → 다시 · 버림 → 다시', [a, b, d, e, n], [1, 1, 2, 3, 4]);
 }
 
+section('core.js 접지 목표 상자 tdBoxOn (v0.82.4, 기술 부채 §31 안 1)');
+{
+  const B = (c, x, y) => { const b = X.tdBoxOn(c, x, y); return [b.on, b.inside]; };
+  is('조준점 300 ± 150, ± 10: 400 / 5 안 · 460 / 0 밖 · 300 / −11 밖', [B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 400, 5), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 460, 0), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, 300, -11)].map(String), ['true,true', 'true,false', 'true,false']);
+  is('상자 크기 0 → 상자 없음 · 안/밖 없음 (조준점 0 이어도 크기가 있으면 상자 있음)', [B({ gsAim: 300, tdBoxAlong: 0, tdBoxCross: 10 }, 300, 0), B({ gsAim: 0, tdBoxAlong: 50, tdBoxCross: 10 }, 20, 0), B({ gsAim: 300, tdBoxAlong: 150, tdBoxCross: 10 }, NaN, 0)].map(String), ['false,', 'true,true', 'true,']);
+}
+
 section('전역 S · 화면 없이 돎');
 throwsNoS('vm 안에 S 와 document 가 없음 (시험한 함수가 쓰지 않았다는 뜻)', () => { if (vm.runInContext('typeof S', ctx) !== 'undefined' || vm.runInContext('typeof document', ctx) !== 'undefined') throw new Error('S 있음'); });
 

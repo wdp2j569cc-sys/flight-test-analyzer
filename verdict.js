@@ -191,9 +191,9 @@ function verdictRowsOn(D) {
       row(nm, e, '바운스', nb, NaN, '회', `≤ ${+c.accBounce || 0}회`, nb > (+c.accBounce || 0) ? 'warn' : 'ok', us ? 'USAR 75(c) 튐 · 합격 기준 (설정)' : '합격 기준 (설정)', 0);
       ldDynRowsOn(row, nm, e, D);     // 퍼포이징 · 지상 루프 (usar2.js, v0.52)
       if (e.pts.D && isFinite(e.pts.D.along) && isFinite(e.pts.D.cross)) {
-        const aim = +c.gsAim || 0, bl = +c.tdBoxAlong || 0, bc = +c.tdBoxCross || 0, inside = Math.abs(e.pts.D.along - aim) <= bl && Math.abs(e.pts.D.cross) <= bc;
+        const B = tdBoxOn(c, e.pts.D.along, e.pts.D.cross), { aim, bl, bc } = B;     // v0.82.4: 상자 판단은 core.js 한 곳
         R.push({ ev: nm, type: e.type, idx: D.ev.LD.indexOf(e), item: '접지점 (시단 거리 / 중심선 편차)', val: `${f(e.pts.D.along, 1)} / ${f(e.pts.D.cross, 1)}`, U: null, unit: 'm',
-          lim: bl > 0 && bc > 0 ? `${aim} ± ${bl} / ± ${bc}` : '-', st: bl > 0 && bc > 0 ? (inside ? 'ok' : 'warn') : 'na', basis: '목표 상자 (이착륙 탭 접지점 분산)' });
+          lim: B.on ? `${aim} ± ${bl} / ± ${bc}` : '-', st: B.on ? (B.inside ? 'ok' : 'warn') : 'na', basis: '목표 상자 (이착륙 탭 접지점 분산)' });
       }
       row(nm, e, '착륙 지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', e.rollTrunc ? 'warn' : up(e.rollGS, U.rollU, +c.accLdRoll), e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)');
     }
