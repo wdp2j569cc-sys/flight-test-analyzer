@@ -521,7 +521,8 @@ function discLabel(key, v) { return key === 'mode' ? modeName(v) : key === 'sysm
 function sigValTxt(key, v, d = 3) { const n = discLabel(key, v); return n !== null ? esc(n) : f(v, Math.abs(v) >= 1000 ? 1 : d); }
 function modeColor(v) {
   const i = S.modes ? S.modes.values.indexOf(v) : -1;
-  return i < 0 ? '#bbb' : i < 8 ? seriesPal()[i] : MODE_EXTRA[(i - 8) % MODE_EXTRA.length];
+  const P = MODE_COLORS[isDark() ? 'dark' : 'light'];     // 0.77.5: 그래프 선 색(SERIES_COLORS)과 따로
+  return i < 0 ? '#bbb' : i < P.length ? P[i] : MODE_EXTRA[(i - P.length) % MODE_EXTRA.length];
 }
 function computeModes() {
   const m = S.grid.v.mode;

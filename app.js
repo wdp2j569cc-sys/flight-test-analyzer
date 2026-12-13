@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.77.4';
+const APP_VERSION = '0.77.5';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -13,7 +13,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const defUnitOf = fd => fd.qty ? (fd.defUnit && UNITS[fd.qty].list[fd.defUnit] ? fd.defUnit : Object.keys(UNITS[fd.qty].list)[0]) : '';   // 열 이름에 단위가 없을 때
 const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
 const GUESS = { time: [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')] };
-const MODE_EXTRA = ['#c99a00', '#8e8e93', '#5856d6', '#00c7be'];     // v0.56: 조종방식 색 = 앞 8개는 그래프 선 색(SERIES_COLORS, 라이트·다크 검사 통과)과 같은 순서, 9번째부터 이것     // v0.47: 앞 8개 = 검사한 색 (방식은 이름표·범례가 같이 있음)
+/* 조종방식 구간 색 MODE_COLORS · MODE_EXTRA 는 cfg.js (0.77.5 — 그래프 선 색과 따로) */
 /* 설정 표 · 기본값 · 설정 정리(cleanCfg · migrateCfg) 는 cfg.js (v0.57) */
 
 const S = {

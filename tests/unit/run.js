@@ -171,6 +171,16 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
     for (let i = 0; i < 8; i++) { if (cr(P[i], bg) < 3) bad.push(`${mode} ${P[i]} 대비 ${cr(P[i], bg).toFixed(2)}`); for (let j = i + 1; j < 8; j++) if (dE(P[i], P[j]) < 12) bad.push(`${mode} ${P[i]}-${P[j]} 정상 ${dE(P[i], P[j]).toFixed(1)}`); }
   }
   is('0.77.4 같은 칸 신호끼리 색약 ΔE ≥ 8 · 정상 ΔE ≥ 15, 8색 모두 정상 ΔE ≥ 12 · 바탕 대비 3:1 (라이트 · 다크)', bad, []);
+  const badM = [];
+  for (const [mode, bg] of [['light', '#ffffff'], ['dark', '#262628']]) {
+    const M = X.MODE_COLORS[mode], P = X.SERIES_COLORS[mode];
+    for (let i = 0; i < M.length; i++) {
+      if (cr(M[i], bg) < 2) badM.push(`${mode} ${M[i]} 대비 ${cr(M[i], bg).toFixed(2)}`);
+      for (let j = i + 1; j < M.length; j++) { const nv = dE(M[i], M[j]), cv = Math.min(dE(M[i], M[j], 'p'), dE(M[i], M[j], 'd')); if (nv < 15 || cv < 6) badM.push(`${mode} 구간 ${M[i]}-${M[j]} 정상 ${nv.toFixed(1)} 색약 ${cv.toFixed(1)}`); }
+      for (const c of P) if (dE(M[i], c) < 12) badM.push(`${mode} 구간 ${M[i]} ↔ 선 ${c} 정상 ${dE(M[i], c).toFixed(1)}`);
+    }
+  }
+  is('0.77.5 조종방식 구간 색: 구간끼리 정상 ΔE ≥ 15 · 색약 ΔE ≥ 6, 그래프 선 8색과 정상 ΔE ≥ 12, 바탕 대비 2:1 (라이트 · 다크)', badM, []);
   // M3: MATLAB 이 이름 앞부분 · 일부로 찾는 판정 항목이 HTML 판정 줄 만드는 코드에 그대로 있어야 함 (기록에 안 나오는 조건부 항목까지)
   const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_contract.json'), 'utf8')), src = ['verdict.js', 'limits.js', 'usar2.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   is('matlab/fta_contract.json 판정 항목 이름이 modea · limits · usar2 판정 줄에 모두 있음', K.verdictItems.filter(v => !src.includes(v.item)).map(v => v.item), []);

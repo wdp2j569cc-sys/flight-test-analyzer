@@ -34,6 +34,8 @@ module.exports = {
       showTab('ts'); await wait(800); o.tsc = ['alt_msl', 'radalt', 'eas', 'gs'].map(k => colOf('tsPlot', S.sig[k].label));
       showTab('evt'); await wait(1200); o.evc = ['gs', 'pitch'].map(k => colOf('evtTs', S.sig[k].label)); o.wind = colOf('evtWind', '정풍 (기체 계산)');
       o.want = ['alt_msl', 'radalt', 'eas', 'gs', 'pitch', 'head'].map(sigColor);
+      // 0.77.5: 조종방식 구간 색은 그래프 선 색과 따로 (이착륙 높이 그래프의 '방식' 막대 ≠ RALT 선 색)
+      o.modec = [S.modes.values.length > 1, S.modes.values.map(modeColor).filter(c => seriesPal().includes(c)).length, new Set(S.modes.values.slice(0, 8).map(modeColor)).size === Math.min(8, S.modes.values.length)];
       // 같은 색 신호 둘 (해발 고도 · 피치 = 파랑) 을 한 칸에 → 뒤 것은 다른 색
       const tmp = document.createElement('div'); tmp.style.cssText = 'width:600px;height:300px'; $('#tab-evt').appendChild(tmp);
       stackPlot(tmp, [Object.assign(sigSeries('alt_msl', 'raw', null), { panel: 1, axis: 'L1' }), Object.assign(sigSeries('pitch', 'raw', null), { panel: 1, axis: 'R1' })], { height: 300 }); await wait(500);
@@ -65,6 +67,7 @@ module.exports = {
     is('0.77.2 고정 색: 이착륙 시간 그래프 GS · 피치, 바람 그래프 정풍 (MATLAB fta_style.json 과 같은 표)', [r.evc, r.wind], [[r.want[3], r.want[4]], r.want[5]]);
     is('0.77.2 같은 색 신호 둘 (해발 고도 · 피치): 한 칸이면 앞 것 고정 색 · 뒤 것 다른 색, 다른 칸이면 둘 다 고정 색', r.clash2, [true, true, true]);
     is('0.77.4 선 모양: 같은 칸 2번째 선은 점선 (왼쪽 · 오른쪽 축이 달라도) · 다른 칸이면 둘 다 실선', r.dash, [['solid', 'dot'], ['solid', 'solid']]);
+    is('0.77.5 조종방식 구간 색: 그래프 선 8색과 겹치는 색 0 · 구간마다 다른 색', r.modec, [true, 0, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   },
