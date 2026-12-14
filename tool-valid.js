@@ -161,7 +161,7 @@ function renderUx() {
       <label>방법 <select id="uxMethod"${cur ? ' disabled' : ''}><option>이 프로그램</option><option>기존 방법</option></select></label>
       <label>과업 <select id="uxTask"${cur ? ' disabled' : ''}>${UX_TASKS.map(t => `<option${cur && cur.task === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
     <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${cur
-      ? `<b>진행 중</b> <span id="uxTimer" style="font-variant-numeric:tabular-nums;font-size:18px">${mmss((Date.now() - cur.t0) / 1000)}</span> <span class="hint">${esc(cur.task)} · ${esc(cur.method)}</span>
+      ? `<b>진행 중</b> <span id="uxTimer" style="font-variant-numeric:tabular-nums;font-size:16px">${mmss((Date.now() - cur.t0) / 1000)}</span> <span class="hint">${esc(cur.task)} · ${esc(cur.method)}</span>
          <button class="btn" data-uxend="성공">끝 (성공)</button><button class="btn sub" data-uxend="도움 받고 성공">끝 (도움 받고 성공)</button><button class="btn sub" data-uxend="실패">끝 (실패·포기)</button><button class="btn sub" id="uxCancel">취소</button>`
       : `<button class="btn" id="uxStart">과업 시작 (시간 재기)</button>
          <span class="hint">기존 방법으로 한 과업은 시간을 직접 넣으세요 →</span><input type="text" id="uxManSec" placeholder="걸린 시간 분:초" style="width:100px">

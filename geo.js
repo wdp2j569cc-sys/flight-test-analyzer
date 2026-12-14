@@ -423,7 +423,7 @@ function renderAsEditor() {
     <label class="chk" id="asRadBox" style="${a.kind === 'circle' ? '' : 'display:none'}">반경 <input type="number" id="asR" value="${esc(a.r ?? '')}" step="0.1" style="width:70px">
       <select id="asRu">${['NM', 'km', 'm'].map(u => `<option${(a.ru || 'NM') === u ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
     <div class="hint">${a.kind === 'circle' ? '중심 좌표 한 줄' : '꼭짓점 좌표 한 줄에 하나'}. 예: 37.5012, 127.0321 / 37°30'15"N 127°05'10"E / 373015N 1270510E / N37 30 15 E127 05 10</div>
-    <textarea id="asPts" rows="6" style="width:100%;font-family:monospace;font-size:11.5px">${esc(ptsText)}</textarea>
+    <textarea id="asPts" rows="6" style="width:100%;font-family:monospace;font-size:12px">${esc(ptsText)}</textarea>
     <label class="chk"><input type="checkbox" id="asCheckOn"${a.check ? ' checked' : ''}> 시험 공역 (벗어나면 품질 점검에 표시)</label>
     <button class="btn" id="asOk">저장</button> <button class="btn sub" id="asCancel">닫기</button> <span id="asErr" class="hint"></span></div>`;
 }

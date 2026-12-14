@@ -11,7 +11,7 @@ function renderPlan() {
   const inp = ([k, lab, u]) => `<label class="chk">${lab} <input type="number" data-plan="${k}" value="${esc(c[k])}" step="any" style="width:64px"> <span class="hint">${u}</span></label>`;
   const sel = `<label class="chk">속도 신호 <select data-plan="planSpd">${[['auto', '자동 (EAS → CAS → TAS)'], ['eas', 'EAS'], ['cas', 'CAS'], ['tas', 'TAS']].map(([v, n]) => `<option value="${v}"${c.planSpd === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   const sum = P ? `<div class="kpis"><div class="good"><span>완료</span><b>${P.done}</b></div><div class="warn"><span>부족</span><b>${P.short}</b></div><div class="bad"><span>미실시</span><b>${P.none}</b></div>
-    <div><span>고도 · 속도 신호</span><b style="font-size:14px">${esc(P.hSig && S.sig[P.hSig] ? S.sig[P.hSig].label : '없음')} · ${esc(P.vSig && S.sig[P.vSig] ? S.sig[P.vSig].label : '없음')}</b></div></div>` : '';
+    <div><span>고도 · 속도 신호</span><b style="font-size:13px">${esc(P.hSig && S.sig[P.hSig] ? S.sig[P.hSig].label : '없음')} · ${esc(P.vSig && S.sig[P.vSig] ? S.sig[P.vSig].label : '없음')}</b></div></div>` : '';
   const errs = P && P.errs.length ? `<div class="hint" style="color:var(--warn)">${P.errs.map(esc).join('<br>')}</div>` : '';
   const hm = t => isFinite(t) ? fmtT(t) : '-';
   const tbl = P && P.rows.length ? `<div style="overflow:auto"><table id="planTbl"><tr><th>시험점</th><th class="num">고도 m</th><th class="num">속도 km/h</th><th class="num">± 고도</th><th class="num">± 속도</th><th class="num">필요 s</th><th>조종방식</th>

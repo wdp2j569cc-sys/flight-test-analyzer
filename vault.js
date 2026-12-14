@@ -138,20 +138,20 @@ const VAULT = (() => {
   const css = `
   #lock { position:fixed; inset:0; z-index:100000; background:#0f1419; color:#e6edf3; display:flex; align-items:center; justify-content:center; font:15px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif; }
   #lock .box { width:100%; max-width:380px; padding:20px; }
-  #lock h2 { margin:0 0 6px; font-size:21px; } #lock p { color:#9aa7b4; font-size:13.5px; margin:6px 0 14px; }
+  #lock h2 { margin:0 0 6px; font-size:21px; } #lock p { color:#9aa7b4; font-size:13px; margin:6px 0 14px; }
   #lock input[type=password] { width:100%; box-sizing:border-box; height:44px; border-radius:9px; border:1px solid #2a333d; background:#1a2129; color:#e6edf3; font-size:16px; padding:0 12px; margin-bottom:10px; }
-  #lock button { width:100%; height:44px; border-radius:9px; border:0; background:#4da3ff; color:#fff; font-size:15.5px; font-weight:600; cursor:pointer; }
+  #lock button { width:100%; height:44px; border-radius:9px; border:0; background:#4da3ff; color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
   #lock button:disabled { opacity:.5; cursor:default; }
   #lock .link { background:none; color:#9aa7b4; font-weight:400; font-size:13px; margin-top:16px; height:32px; }
-  #lock .err { color:#ff6b6b; min-height:21px; font-size:13.5px; }
+  #lock .err { color:#ff6b6b; min-height:21px; font-size:13px; }
   .pwm { margin:-4px 0 10px; } .pwm i { display:block; height:5px; border-radius:3px; width:0; transition:width .2s; }
   .pwm span { display:block; font-size:12px; color:#9aa7b4; margin-top:3px; }
   #vdlg { position:fixed; inset:0; z-index:100001; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; }
-  #vdlg form { background:var(--panel, #fff); color:var(--ink, #202124); border-radius:12px; padding:18px 20px; width:360px; max-width:92vw; box-shadow:0 10px 40px rgba(0,0,0,.3); font-size:14px; }
+  #vdlg form { background:var(--panel, #fff); color:var(--ink, #202124); border-radius:12px; padding:18px 20px; width:360px; max-width:92vw; box-shadow:0 10px 40px rgba(0,0,0,.3); font-size:13px; }
   #vdlg h3 { margin:0 0 6px; font-size:16px; } #vdlg p { margin:4px 0 10px; color:var(--muted, #666); font-size:13px; }
-  #vdlg input[type=password] { width:100%; box-sizing:border-box; height:38px; border-radius:8px; border:1px solid #bbb; padding:0 10px; font-size:15px; margin-bottom:8px; background:transparent; color:inherit; }
+  #vdlg input[type=password] { width:100%; box-sizing:border-box; height:38px; border-radius:8px; border:1px solid #bbb; padding:0 10px; font-size:16px; margin-bottom:8px; background:transparent; color:inherit; }
   #vdlg .row { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; } #vdlg button { height:34px; padding:0 14px; border-radius:8px; border:1px solid #bbb; background:transparent; color:inherit; cursor:pointer; }
-  #vdlg button.pri { background:#1a73e8; border-color:#1a73e8; color:#fff; } #vdlg .err { color:#d93025; min-height:19px; font-size:12.5px; }`;
+  #vdlg button.pri { background:#1a73e8; border-color:#1a73e8; color:#fff; } #vdlg .err { color:#d93025; min-height:19px; font-size:12px; }`;
   let styled = false;
   const addCss = () => { if (styled) return; styled = true; const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
   const $ = id => document.getElementById(id);
