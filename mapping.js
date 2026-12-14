@@ -95,7 +95,10 @@ function renderMapping() {
     const info = sig ? `${sig.n.toLocaleString()}개 · ${f(sig.hz, sig.hz < 10 ? 2 : 1)} Hz` : '';
     const units = fd.qty ? `<select data-unit="${fd.key}">${Object.keys(UNITS[fd.qty].list).map(u => `<option${S.umap[fd.key] === u ? ' selected' : ''}>${u}</option>`).join('')}</select>` : '<span class="muted">-</span>';
     const gsSum = fd.key === 'gs' && !S.map.gs && S.map.gs_n && S.map.gs_e;
-    const why = gsSum ? '<span class="conf" style="background:#007aff" title="아래 북·동 성분으로 GS = √(N² + E²) 계산">합성</span>' : S.map[fd.key] && g ? (g.conf === '높음' ? `<span class="conf ok" title="${esc((g.why || []).join(' · '))}">${g.conf}</span>` : `<span class="conf" style="background:${confCol[g.conf] || '#8e8e93'}" title="${esc((g.why || []).join(' · '))}">${g.conf}</span>`) : (S.map[fd.key] ? '<span class="conf" style="background:#8e8e93">직접</span>' : '<span class="hint">못 찾음</span>');
+    const why = gsSum ? '<span class="conf" style="background:#007aff" title="아래 북·동 성분으로 GS = √(N² + E²) 계산">합성</span>' : S.map[fd.key] && g
+        ? (g.conf === '높음' ? `<span class="conf ok" title="${esc((g.why || []).join(' · '))}">${g.conf}</span>`
+        : `<span class="conf" style="background:${confCol[g.conf] || '#8e8e93'}" title="${esc((g.why || []).join(' · '))}">${g.conf}</span>`)
+        : (S.map[fd.key] ? '<span class="conf" style="background:#8e8e93">직접</span>' : '<span class="hint">못 찾음</span>');
     const need = { lat: 1, lon: 1, gs: !(S.map.gs_n && S.map.gs_e), alt_msl: !S.map.alt_wgs }[fd.key];       // 없으면 결과가 안 나오는 것만 빨갛게
     const spare = (fd.key === 'gs_n' || fd.key === 'gs_e') && S.map.gs;                                   // GS 가 있으면 북·동 성분은 안 써도 됨
     const cls = S.map[fd.key] || gsSum ? '' : need ? 'miss' : fd.group === 'core' && !spare ? 'muted' : 'opt';
@@ -104,7 +107,9 @@ function renderMapping() {
       <td>${units}</td><td class="rescol">${resCell(fd.key)}</td><td>${why}</td><td class="tcol"><select data-tmap="${fd.key}">${tmapOptions(fd.key)}</select></td><td class="muted">${info}</td></tr>`;
   };
   const nExtra = FIELDS.filter(fd => fd.group === 'extra' && S.map[fd.key]).length;
-  $('#stanagNote').innerHTML = S.stanag ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.' : '';
+  $('#stanagNote').innerHTML = S.stanag
+      ? '<b>STANAG 4586 형식으로 보입니다.</b> 필드 이름·ID로 판단하고, 단위 표시가 없으면 STANAG 단위(각도·위경도 rad, 속도 m/s, 고도 m, 외기온도 K)로 보고 바꿉니다. W_Speed·Z 가속도는 +아래라 부호를 바꾸고, GS 는 북·동 성분(U_Ground·V_Ground 등)으로 합성합니다. 비행조종방식은 #106 값 이름(Waypoint·Loiter·Autopilot·Autoland·Launch 등)을 기본으로 씁니다. <b>WOW 는 STANAG 에 없으니</b> 기체 고유 열을 지정하세요.'
+      : '';
   if (typeof ICD !== 'undefined' && ICD.dict && S.files.length) {
     const m = icdMatchStats();
     $('#stanagNote').innerHTML += `<div><b>ICD 사전 사용</b> (${esc(ICD.dict.files.map(x => x.name).join(', ') || '가져온 사전')}): CSV 열 ${m.tot}개 중 ${m.hit}개를 ICD에서 찾아 설명·단위로 판단했습니다. 단위는 ICD 단위를 따릅니다(열 이름에 괄호 단위가 있으면 그것이 먼저). 자세한 것은 왼쪽 <b>ICD 사전</b>.</div>`;

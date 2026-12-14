@@ -168,7 +168,8 @@ function spTraces(series, range, byMode) {
     const [X, Y0, red, R] = decim(s.T, s.Y, a, b, s.gap);
     const Y = s.rank ? Array.from(Y0, v => { const i = s.rank.indexOf(v); return i < 0 ? null : i; }) : Y0;
     reduced = reduced || red;
-    const base = { type: 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } , ...(s.rank ? { text: Array.from(Y, i => i === null ? '' : discLabel(s.key, s.rank[i])), hovertemplate: `${esc(s.name)}: %{text}<extra></extra>` } : {}) };
+    const base = { type: 'scatter', mode: 'lines', xaxis: 'x', yaxis: s.ax, connectgaps: false, meta: { name: s.name, unit: s.unit, key: s.key } ,
+        ...(s.rank ? { text: Array.from(Y, i => i === null ? '' : discLabel(s.key, s.rank[i])), hovertemplate: `${esc(s.name)}: %{text}<extra></extra>` } : {}) };
     if (byMode && S.modes && S.sig.mode && s.key !== 'mode') {
       // 선 색 = 그 시각의 조종방식 (같은 축의 신호는 선 모양으로 구분)
       const md = modeAtTimes(R);
@@ -206,7 +207,9 @@ function ensureToolbar(div, cursor = false) {
     (isMap ? `<button class="btn sub" data-getmap title="지금 보이는 범위의 위성지도를 받아 바탕에 깝니다 (인터넷 또는 내부 지도 서버)">이 범위 지도 받기</button>` : '') +
     `<button class="btn sub" data-lbclear>값 표시 지우기</button>` +
     `<button class="btn sub" data-redraw title="이 탭의 그림을 모두 비우고 처음부터 다시 그립니다 (선이 빠졌거나 그림이 이상할 때)">↻ 다시 그리기</button>` +
-    (cursor ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B·C… (여러 점 비교)</label></span>` : '') +
+    (cursor
+        ? `<span class="cm">그래프 클릭: <label><input type="radio" name="cm_${div.id}" value="label"${S.clickMode === 'label' ? ' checked' : ''}> 값 표시</label> <label><input type="radio" name="cm_${div.id}" value="cursor"${S.clickMode === 'cursor' ? ' checked' : ''}> 커서 A·B·C… (여러 점 비교)</label></span>`
+        : '') +
     `<span class="hint" title="점을 누르면 그 값이 옆에 표시됩니다. 같은 점이나 글상자를 다시 누르면 지워지고, 글상자는 끌어서 옮길 수 있습니다.">ⓘ 점을 누르면 값 표시</span>`;
   div.parentNode.insertBefore(tb, div); div._tb = tb;
   tb.addEventListener('click', e => {

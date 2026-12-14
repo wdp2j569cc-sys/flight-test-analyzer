@@ -334,7 +334,8 @@ function renderTool() {
   if (need) return;
   ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, fuel: renderFuel, perf: renderPerf, plan: renderPlan, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
 }
-const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '') + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
+const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '')
+    + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
 
 /* ---- ① ---- */
 const FX_EXAMPLES = [['지형 높이', 'm', 'alt_msl - radalt'], ['GS − EAS', 'km/h', 'gs - eas'], ['수직속도 (고도 미분)', 'm/s', 'smooth(deriv(alt_msl), 2)'], ['에너지 고도', 'm', 'alt_msl + (eas/3.6)^2 / (2*g0)'],

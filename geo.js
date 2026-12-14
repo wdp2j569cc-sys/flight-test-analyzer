@@ -430,7 +430,9 @@ function renderAsEditor() {
 function renderAsCheck() {
   const el = $('#asCheck'); if (!el) return;
   const R = S.grid ? airspaceCheck() : [];
-  el.innerHTML = R.length ? `<h2 style="margin-top:8px">공역 이탈 점검 <span class="hint">(비행 중)</span></h2><table class="cur">${R.map(r => `<tr><td><b>${esc(r.a.name || '공역')}</b></td><td>${r.tOut ? `<span style="color:var(--bad)">벗어남 ${f(r.tOut, 1)} s (${r.segs}번)</span><br>처음 ${fmtT(r.firstOut)}${r.maxLat ? `<br>수평 최대 ${f(r.maxLat, 0)} m` : ''}${r.maxUp ? `<br>상한 초과 최대 ${f(r.maxUp, 0)} m` : ''}${r.maxDn ? `<br>하한 아래 최대 ${f(r.maxDn, 0)} m` : ''}` : '<span style="color:var(--ok)">벗어나지 않음</span>'}</td></tr>`).join('')}</table>` : '';
+  el.innerHTML = R.length
+      ? `<h2 style="margin-top:8px">공역 이탈 점검 <span class="hint">(비행 중)</span></h2><table class="cur">${R.map(r => `<tr><td><b>${esc(r.a.name || '공역')}</b></td><td>${r.tOut ? `<span style="color:var(--bad)">벗어남 ${f(r.tOut, 1)} s (${r.segs}번)</span><br>처음 ${fmtT(r.firstOut)}${r.maxLat ? `<br>수평 최대 ${f(r.maxLat, 0)} m` : ''}${r.maxUp ? `<br>상한 초과 최대 ${f(r.maxUp, 0)} m` : ''}${r.maxDn ? `<br>하한 아래 최대 ${f(r.maxDn, 0)} m` : ''}` : '<span style="color:var(--ok)">벗어나지 않음</span>'}</td></tr>`).join('')}</table>`
+      : '';
 }
 function bindGeo() {
   const box = $('#geoBox'); if (!box) return;
@@ -455,7 +457,11 @@ function bindGeo() {
     const c = S.cfg;
     if (b.id === 'geoFetch') return geoFetchMap($('#trkPlot'));
     if (b.id === 'geoRwyReg') {
-      cfgSet({ runways: estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' })) }, { rerun: true }); renderRunwayUI(); msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok'); renderGeoUI(); return;
+      cfgSet({ runways: estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' })) }, { rerun: true });
+      renderRunwayUI();
+      msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok');
+      renderGeoUI();
+      return;
     }
     if (b.id === 'geoSave') return geoExportMap();
     if (b.dataset.gdel !== undefined) { if (!confirm('이 지도 그림을 지울까요?')) return; GEO.imgs.splice(+b.dataset.gdel, 1); await geoSaveImgs(); return geoRefresh(); }

@@ -316,7 +316,8 @@ function renderSideProfile(e, i0, i1) {
     yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [-cm, cm], fixedrange: true, title: { text: '중심선 편차 (m, + 오른쪽)' }, zeroline: false, visible: !F.noPlan },
     yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '높이 (m)' } },
     annotations: [
-      ...(F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:10.5px;color:${MUTED()}">${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
+      ...(F.noPlan ? []
+          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:10.5px;color:${MUTED()}">${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:10.5px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
@@ -340,7 +341,8 @@ function renderEvtWind(e, i0, i1) {
   clearNote(div);
   const X = WD.T.map(tx), data = [];
   const WU = EVT_WU;              // v0.50: 이착륙 바람은 늘 m/s (사용자 요청)
-  const add = (Y, name, ax, color, dash, w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
+  const add = (Y, name, ax, color, dash,
+      w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
   // 0.77.2: 정풍 · 측풍 = 고정 색 (MATLAB 과 같음), 측정 열과 기체 계산이 둘 다 있으면 기체 계산은 끊은 선
   if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', sigColor('head')); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', sigColor('cross')); }
   if (WD.est) { const d = WD.meas ? 'dash' : undefined; add(WD.est[0], '정풍 (기체 계산)', 'y', sigColor('head'), d); add(WD.est[1], '측풍 (기체 계산)', 'y2', sigColor('cross'), d); }
@@ -409,7 +411,8 @@ function windTableHtml(e, AW, WD, j0) {
     P.filter(([k]) => pt(k)).map(([k, nm]) => { const t = pt(k).t; return `<tr><td>${nm}</td><td>${fmtT(t)}</td><td class="num">${kt(AT(t, which, 0))}</td><td class="num">${kt(AT(t, which, 1))}</td><td class="num">${kt(AT(t, 'tg'))}</td></tr>`; }).join('') +
     `<tr><td><b>AC 25-7D 구간 평균</b><br><small class="muted">${esc(AW.W.aName)} → ${esc(AW.W.bName)}</small></td><td>${fmtT(AW.ta)}~${fmtT(AW.tb)}</td>` +
     `<td class="num">${kt(AW.head && AW.head.mean)}</td><td class="num">${kt(AW.cross && AW.cross.mean)}</td><td class="num">${kt(acStatOf(AW, WD, j0))}</td></tr>` +
-    `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>` +
+    `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>`
+        +
     `<tr><td><b>AFM 표기</b> (돌풍 포함)</td><td></td><td></td><td class="num">${isFinite(gx) ? `<b>${f(Math.abs(gx) * WU.k, 1)} ${esc(WU.u)} (Gust included)</b>` : '-'}</td><td></td></tr></table>` +
     `<div class="hint" style="margin-top:4px">모든 값은 <b>10 m 높이로 보정</b> (V × (10/H)<sup>1/7</sup>, AC 25-7D 3.1.5: 풍속계 ${f(S.cfg.windH, 1)} m · 기체 값은 높이 + ${f(S.cfg.windAdsH, 1)} m, 5 ft 미만은 5 ft). ` +
     `평균 구간 = AC 25-7D Chg 1 9.5.2.3.5 (이륙: 브레이크 해제 → 50 ft, 착륙: 50 ft → 시험 끝), 평균 = ∫V dt / 유효 자료 시간 (9.5.2.3.7)` +

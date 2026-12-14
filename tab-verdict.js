@@ -13,7 +13,8 @@ function verdictHtml(R = verdictRows(), { report = false } = {}) {
     : `<button type="button" class="vdchip${F === k ? ' on' : ''}" data-vdf="${k}" style="--c:${VD_ST[k][1]}" title="${VD_ST[k][0]} 항목만 보기">${VD_ST[k][0]} <b>${n[k]}</b></button>`;
   const iss = n.bad + n.hold + n.warn;
   const J = R.length - n.na;      // v0.76: 판정 있는 줄 (기준 없음 뺌) — 기준 없음이 섞여 있으면 처음에는 이것만 보임
-  const pre = report ? '' : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b></button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
+  const pre = report ? ''
+      : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b></button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
   const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${pre}${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
     <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 (기준과 겹치면 판정 보류)'}</span></div>`;
   let last = '';
@@ -69,7 +70,8 @@ document.addEventListener('change', e => { const k = e.target && e.target.datase
     if (S.ev && $('#tab-evt') && $('#tab-evt').offsetParent) renderEvt();
   }
   if (cfgLive(k)) {   // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않고 바로 반영
-    const v = e.target.value; cfgSet({ [k]: k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v) });
+    const v = e.target.value;
+    cfgSet({ [k]: k === 'asCal' ? !!e.target.checked : k === 'hdgVar' ? Math.max(-180, Math.min(180, parseFloat(v) || 0)) : typeof DEF_CFG[k] === 'number' ? Math.max(0, parseFloat(v) || 0) : k === 'excTable' ? v.slice(0, 4000) : (CFG_ENUM[k] && !CFG_ENUM[k].includes(v) ? DEF_CFG[k] : /^(lo|td)/.test(k) ? v.replace(/[^0-9.+\-eE]/g, '').slice(0, 30) : v) });
     if (typeof DEF_CFG[k] === 'number') e.target.value = S.cfg[k];
   }
   if (k === 'windH' || k === 'windAdsH' || k === 'gustSec') {   // 바람 (AC 25-7D): 분석을 다시 돌리지 않고 바로 반영 (탐지와 무관)

@@ -98,7 +98,11 @@ function drawPerfPlots() {
   }
   if ($('#perfEngRpm')) {
     const E = P.engine, x = E.map(e => e.thr);
-    drawPlot($('#perfEngRpm'), [{ type: 'scatter', mode: 'lines+markers', name: '보정 회전수', x, y: E.map(e => e.rpmC), line: { color: col[0], width: 2 } }, { type: 'scatter', mode: 'markers', name: '회전수', x, y: E.map(e => e.rpm), marker: { color: col[2], symbol: 'circle-open', size: 8 } }], L('스로틀', '회전수'));
-    drawPlot($('#perfEngTrq'), [{ type: 'scatter', mode: 'lines+markers', name: '보정 토크', x, y: E.map(e => e.trqC), line: { color: col[0], width: 2 } }, { type: 'scatter', mode: 'markers', name: '토크', x, y: E.map(e => e.trq), marker: { color: col[2], symbol: 'circle-open', size: 8 } }], L('스로틀', '토크'));
+    drawPlot($('#perfEngRpm'),
+        [{ type: 'scatter', mode: 'lines+markers', name: '보정 회전수', x, y: E.map(e => e.rpmC), line: { color: col[0], width: 2 } }, { type: 'scatter', mode: 'markers', name: '회전수', x, y: E.map(e => e.rpm), marker: { color: col[2], symbol: 'circle-open', size: 8 } }],
+        L('스로틀', '회전수'));
+    drawPlot($('#perfEngTrq'),
+        [{ type: 'scatter', mode: 'lines+markers', name: '보정 토크', x, y: E.map(e => e.trqC), line: { color: col[0], width: 2 } }, { type: 'scatter', mode: 'markers', name: '토크', x, y: E.map(e => e.trq), marker: { color: col[2], symbol: 'circle-open', size: 8 } }],
+        L('스로틀', '토크'));
   }
 }
