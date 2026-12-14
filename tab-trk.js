@@ -185,6 +185,8 @@ function renderTrack() {
 /* ---------- 교차 그래프 (X-Y) ---------- */
 const XY_PRESETS = [['alt_msl', 'eas', '고도-EAS (비행영역)'], ['gs', 'eas', 'EAS-GS'], ['radalt', 'gs', '레이더고도-GS (이착륙)'], ['alt_msl', 'gs', '고도-GS'],
   ['aoa', 'eas', '받음각-EAS'], ['nz', 'eas', '하중계수-EAS (V-n)'], ['aos', 'roll', '옆미끄럼각-롤각'], ['aoa', 'pitch', '받음각-피치각']];
+/* XY 그래프 세로축(S.xyAxes)은 이 파일만 바꿈 (v0.82.14) */
+function xyAxesSet(a) { S.xyAxes = a; saveLS('fta.xyAxes', a); }
 function renderXY() {
   const g = S.grid, V = g.v, keys = Object.keys(V);
   const r = fillRangeSel($('#xyRange'));

@@ -159,9 +159,9 @@ const LONG = { len: 300, max: 56 }, longLines = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LONG.len) longLines.push(`${f}:${i + 1} (${l.length}자)`); });
 const longOver = longLines.length > LONG.max;
 // 8) 전역 상태 주인: S.필드 = 값 · S.필드.push 같은 쓰기가 주인 파일 밖에 있으면 실패
-const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', res: 'icd.js' }, ownerBad = [];
+const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', tsModeSel: 'tab-ts.js', res: 'icd.js', view: 'shell.js', curT: 'shell.js', xyAxes: 'tab-trk.js', extras: 'mapstate.js mapping.js' }, ownerBad = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { for (const [k, o] of Object.entries(OWNER)) {
-  if (f !== o && new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=|\\.(push|splice|pop|shift)\\()`).test(l)) ownerBad.push(`${f}:${i + 1} S.${k} (주인 ${o})`); } });
+  if (!o.split(' ').includes(f) && new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=|\\.(push|splice|pop|shift)\\()`).test(l)) ownerBad.push(`${f}:${i + 1} S.${k} (주인 ${o})`); } });
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));

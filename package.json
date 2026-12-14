@@ -1,6 +1,6 @@
 {
   "name": "flight-test-analyzer",
-  "version": "0.82.13",
+  "version": "0.82.14",
   "private": true,
   "description": "비행시험 데이터 분석기 (브라우저, 오프라인)",
   "scripts": {
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "eslint": "^9.39.5",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",

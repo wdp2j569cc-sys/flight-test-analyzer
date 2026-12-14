@@ -33,4 +33,7 @@ function mappingOf() {
     foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
   };
 }
+function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; S.uDef = {}; }
+// 더 볼 열 켜기 · 끄기 (열 지정 표 · ICD 목록)
+function extrasToggle(r, on) { if (on) { if (!S.extras.includes(r)) S.extras.push(r); } else S.extras = S.extras.filter(x => x !== r); }
 function saveMapping() { saveLS('fta.mapping', mappingOf()); }

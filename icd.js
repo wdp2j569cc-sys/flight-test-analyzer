@@ -539,7 +539,7 @@ function bindIcd() {
     if (t.dataset.icdrole !== undefined) { const T = ICD.tables[ICD.editing]; (T.use === 'enum' ? T.eroles : T.roles)[t.dataset.icdrole] = t.value || undefined; }
     if (t.dataset.icdx !== undefined) {
       const r = t.dataset.icdx;
-      if (t.checked) { if (!S.extras.includes(r)) S.extras.push(r); } else S.extras = S.extras.filter(x => x !== r);
+      extrasToggle(r, t.checked);
       renderExtraList(); readMapping();
     }
   });

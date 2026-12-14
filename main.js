@@ -82,14 +82,13 @@ function filesChanged(note) {
   guessMapping();
   renderMapping();
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
-  $('#timeline').classList.remove('on'); S.view = null; S.curT = NaN;
+  $('#timeline').classList.remove('on'); viewReset();
   S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
   for (const b of $$('#tabs button')) b.disabled = !['map', 'icd', 'tool'].includes(b.dataset.tab);
   for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = true;
   showTab('map');
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
-function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; S.uDef = {}; }
 async function addFile(name, blob, opts = {}) {
   const saved = loadLS('fta.mapping', {});
   const F = { name, blob, enc: opts.enc || S.cfg.enc, src: opts.src || null, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
@@ -284,12 +283,12 @@ function bindTabUI() {
   $('#extraFilter').addEventListener('input', renderExtraList);
   $('#extraList').addEventListener('change', e => {
     const h = e.target.dataset.extra; if (!h) return;
-    S.extras = e.target.checked ? [...new Set([...S.extras, h])] : S.extras.filter(x => x !== h);
+    extrasToggle(h, e.target.checked);
   });
   $('#tsDraw').addEventListener('click', renderTs);
   $('#tsRangeGo').addEventListener('click', tsApplyRange);
   for (const id of ['#tsT0', '#tsT1']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') tsApplyRange(); });
-  $('#tsRangeAll').addEventListener('click', () => { $('#tsRangeMsg').textContent = ''; $('#tsSeg').value = ''; if (S.modes) { S.tsModeSel = S.modes.values.slice(); for (const c of $$('[data-tsm]')) c.checked = true; } setView(null); });
+  $('#tsRangeAll').addEventListener('click', () => { $('#tsRangeMsg').textContent = ''; $('#tsSeg').value = ''; if (S.modes) { tsModeSelAll(); for (const c of $$('[data-tsm]')) c.checked = true; } setView(null); });
   $('#tsSeg').addEventListener('change', e => tsPickSeg(e.target.value));
   $('#tab-ts').addEventListener('change', e => {
     if (e.target.id === 'tsFilter') return;
@@ -305,7 +304,7 @@ function bindTabUI() {
   $('#tsAll').addEventListener('click', () => { for (const x of $$('[data-tsm]')) x.checked = true; renderTs(); });
   $('#tab-trk').addEventListener('change', renderTrack);
   $('#tab-xy').addEventListener('change', e => { if (!e.target.closest('#xyAxEd')) renderXY(); });
-  $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; S.xyAxes = { L: [y], R: [] }; saveLS('fta.xyAxes', S.xyAxes); renderXY(); });
+  $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; xyAxesSet({ L: [y], R: [] }); renderXY(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-curclear],[data-curdel],[data-curcopy]'); if (!b) return;
     if (b.dataset.curclear) { const d = document.getElementById(b.dataset.curclear); d._cur = { pts: [] }; drawCursor(d); }

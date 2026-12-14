@@ -65,6 +65,7 @@ function renderTsControls() {
 /* 시간 그래프 고른 신호(S.tsSel) · 보여 줄 구간(S.tsRange)은 이 파일의 함수로만 바꿈 (v0.82.13) */
 function tsSelSet(keys) { S.tsSel = keys.filter(k => S.sig[k]); if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4); }
 function tsSelReset() { S.tsSel = null; }
+function tsModeSelAll() { S.tsModeSel = S.modes ? S.modes.values.slice() : null; }      // 조종방식 고르기: 모두
 function tsRangeSet(r) { S.tsRange = r; }
 // 신호 찾기 칸: 체크된 신호는 남기고, 목록에서 체크를 뗀 신호는 뺌
 function tsFilterInput() {

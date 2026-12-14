@@ -109,6 +109,8 @@ function renderSideFoot() {
 
 /* ---- 보기 구간(타임라인 선택) ---- */
 S.view = null; S.viewVer = 0; S.curT = NaN; S.marks = [];
+/* 보는 구간(S.view) · 커서 시각(S.curT)은 이 파일만 바꿈 (v0.82.14) */
+function viewReset() { S.view = null; S.curT = NaN; }
 function viewIdx() {
   const g = S.grid; if (!S.view) return { a: 0, b: g.N - 1 };
   return { a: Math.max(0, lowerBound(g.t, S.view[0]) - 1), b: Math.min(g.N - 1, lowerBound(g.t, S.view[1])) };

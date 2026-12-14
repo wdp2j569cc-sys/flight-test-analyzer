@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: path.join(ROOT, f) });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -662,7 +662,7 @@ section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §3
     btoa: x => Buffer.from(x, 'binary').toString('base64'), atob: x => Buffer.from(x, 'base64').toString('binary'), crypto: webcrypto,
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
   vctx.window = vctx;
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vault.js'), 'utf8'), vctx, { filename: 'vault.js' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vault.js'), 'utf8'), vctx, { filename: path.join(ROOT, 'vault.js') });
   const V = vm.runInContext('VAULT', vctx), P = V.pwCheck;
   is('암호 세기: 9자 → 짧음 · 같은 글자 반복 → 단순 · 섞은 14자 → 통과', [P('Abcdefg1!').ok, /10자 이상/.test(P('Abcdefg1!').msg), P('aaaaaaaaaaaa').ok, P('Kx7#mQ2!vR9@pL').ok, P('Kx7#mQ2!vR9@pL').level >= 2], [false, true, false, true, true]);
   const pw = 'Kx7#mQ2!vR9@pL', box = JSON.parse(await V.encryptFile('{"a":1,"한":"글"}', pw, 'record'));

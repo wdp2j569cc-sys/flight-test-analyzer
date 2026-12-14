@@ -158,7 +158,7 @@ function anaNoOverlap() {            // 묶음별 시간 범위 · 겹침 확인
 function anaAfter() {                // 시간 그래프 선택 · 단추 켜기
   S.anaMap = JSON.parse(JSON.stringify(loadLS('fta.mapping', {})));     // v0.70: 이 분석에 쓴 열 지정 → 기록 profile.mapping · 다시 분석 알림
   tsSelSet(S.tsSel || TS_TEMPLATES['기본'].sel);
-  S.tsModeSel = S.modes ? S.modes.values.slice() : null;
+  tsModeSelAll();
   tsRangeSet(null);
   renderMapping();
   pendingNote();
@@ -183,6 +183,6 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
 }
 function anaShow() {                 // 결과 보기 단추 · 타임라인 · 개요 탭
   $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
-  S.view = null; S.curT = NaN; $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';
+  viewReset(); $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';
   S._reported = false; S._seenRes = false; showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
 }
