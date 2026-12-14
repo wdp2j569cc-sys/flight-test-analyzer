@@ -125,7 +125,7 @@ function anaDayAlign(ttPlan) {       // 시간 열 맞춤 · 자정 넘김 · �
 function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 → 신호 고치기(sigFixOn) → GS 합성
   for (const F of S.files) F.range = null;
   S.sig = {};
-  for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p.ci, p.tci, p.kind, p.label, p.unit, p.key, p.conv);
+  for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p);
   S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
   { // 신호 고치기 (v0.74.1): 순서는 redund.js sigFixOn 한 곳 — 무효·값 고정 샘플 빼기 → 이중 계통 합치기. S.sig 에는 여기서만 넣음
     // v0.82.5 (기술 부채 §31 안 2): 공통 시간축은 아직 안 만들었으므로 grid 없이. 전에는 이전 분석의 시간축을 받아,

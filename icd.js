@@ -105,6 +105,18 @@ function icdNum(x) {
 const icdStr = x => x === null || x === undefined ? '' : (x instanceof Date ? x.toISOString().slice(0, 10) : String(x)).trim();
 function delimOf(line) { const c = { '\t': 0, ',': 0, ';': 0, '|': 0 }; for (const ch of line) if (ch in c) c[ch]++; return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
 
+/* Access 파일 열기: 암호가 걸려 있으면 세 번까지 물음 (v0.82.16, 중첩 줄이려고 떼어 냄) */
+function icdOpenMdb(buf, file) {
+  let pw;
+  for (let tries = 0; ; tries++) {
+    try { const db = readMdb(buf, pw); db.getTableNames(); return db; }
+    catch (e) {
+      if (!(tries < 3 && /password|encrypt|decrypt|암호/i.test(e.message))) throw new Error(`${file.name} 을 Access 파일로 읽지 못했습니다: ${e.message}`);
+      pw = prompt(`${file.name} 은 암호가 걸려 있습니다. 데이터베이스 암호를 넣으세요.`);
+      if (pw === null) throw new Error('암호를 넣지 않아 열지 않았습니다.');
+    }
+  }
+}
 async function icdOpen(fileList) {
   const files = [...fileList];                       // 읽는 중에 또 넣으면 앞 파일이 끝난 뒤 이어서 읽음 (예전엔 말없이 무시, v0.31.1)
   let json = files.find(f => /\.json$/i.test(f.name));
@@ -122,14 +134,7 @@ async function icdOpen(fileList) {
       const h = new Sha256(); h.update(new Uint8Array(buf)); const sha = h.hex();
       if (/\.(accdb|mdb|accde|mde)$/i.test(file.name)) {
         if (typeof readMdb !== 'function') throw new Error('Access 읽기 모듈(vendor/mdb-reader.min.js)이 없습니다.');
-        let db, pw;
-        for (let tries = 0; ; tries++) {
-          try { db = readMdb(buf, pw); db.getTableNames(); break; }
-          catch (e) {
-            if (tries < 3 && /password|encrypt|decrypt|암호/i.test(e.message)) { pw = prompt(`${file.name} 은 암호가 걸려 있습니다. 데이터베이스 암호를 넣으세요.`); if (pw === null) throw new Error('암호를 넣지 않아 열지 않았습니다.'); continue; }
-            throw new Error(`${file.name} 을 Access 파일로 읽지 못했습니다: ${e.message}`);
-          }
-        }
+        const db = icdOpenMdb(buf, file);
         let linked = [];
         try { linked = db.getTableNames({ normalTables: false, systemTables: false, linkedTables: true }); } catch (e) {}
         for (const name of db.getTableNames()) {

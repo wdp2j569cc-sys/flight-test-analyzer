@@ -49,11 +49,11 @@ const XMLH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 function runXml(t, sz, { b = false, color = '1D1D1F' } = {}) {
   return `<a:r><a:rPr lang="ko-KR" altLang="en-US" sz="${Math.round(sz * 100)}"${b ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/></a:rPr><a:t>${xesc(t)}</a:t></a:r>`;
 }
-function textBox(id, name, x, y, w, h, paras, { anchor = 't' } = {}) {
+function textBox(id, name, [x, y, w, h], paras, { anchor = 't' } = {}) {      // 위치 · 크기는 [x, y, w, h] 묶음 (v0.82.16)
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
 <p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras.map(p => `<a:p><a:pPr algn="${p.algn || 'l'}"/>${runXml(p.t, p.sz || 18, p)}</a:p>`).join('')}</p:txBody></p:sp>`;
 }
-function picXml(id, rid, x, y, w, h, name) {
+function picXml(id, rid, [x, y, w, h], name) {
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
 <p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 }
@@ -82,25 +82,25 @@ async function buildPptx(slides0, meta = {}) {
     let id = 2, body = '';
     const rels = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'];
     if (s.cover) {
-      body += textBox(id++, '제목', 0.8 * EMU, 2.2 * EMU, SW - 1.6 * EMU, 1.1 * EMU, [{ t: s.title, sz: 36, b: true }], { anchor: 'b' });
-      body += textBox(id++, '부제', 0.8 * EMU, 3.5 * EMU, SW - 1.6 * EMU, 2.4 * EMU, (s.lines || []).map(t => ({ t, sz: 16, color: '3A3A3C' })));
+      body += textBox(id++, '제목', [0.8 * EMU, 2.2 * EMU, SW - 1.6 * EMU, 1.1 * EMU], [{ t: s.title, sz: 36, b: true }], { anchor: 'b' });
+      body += textBox(id++, '부제', [0.8 * EMU, 3.5 * EMU, SW - 1.6 * EMU, 2.4 * EMU], (s.lines || []).map(t => ({ t, sz: 16, color: '3A3A3C' })));
     } else {
-      body += textBox(id++, '제목', 0.45 * EMU, 0.28 * EMU, SW - 0.9 * EMU, 0.62 * EMU, [{ t: s.title, sz: 26, b: true }], { anchor: 'ctr' });
-      if (s.sub) body += textBox(id++, '설명', 0.45 * EMU, 0.9 * EMU, SW - 0.9 * EMU, 0.32 * EMU, [{ t: s.sub, sz: 13, color: '6E6E73' }]);
+      body += textBox(id++, '제목', [0.45 * EMU, 0.28 * EMU, SW - 0.9 * EMU, 0.62 * EMU], [{ t: s.title, sz: 26, b: true }], { anchor: 'ctr' });
+      if (s.sub) body += textBox(id++, '설명', [0.45 * EMU, 0.9 * EMU, SW - 0.9 * EMU, 0.32 * EMU], [{ t: s.sub, sz: 13, color: '6E6E73' }]);
       const top = (s.sub ? 1.3 : 1.05) * EMU, bot = SH - 0.42 * EMU, left = 0.45 * EMU, avW = SW - 0.9 * EMU, avH = bot - top;
       if (s.img && s.table) {           // 그림 왼쪽 62%, 표 오른쪽
         const gw = avW * 0.62, k2 = Math.min(gw / s.img.w, avH / s.img.h), w = Math.round(s.img.w * k2), h = Math.round(s.img.h * k2);
         media.push(s.img.src); rels.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${media.length}.png"/>`);
-        body += picXml(id++, 'rId2', left, top + Math.round((avH - h) / 2), w, h, s.title);
+        body += picXml(id++, 'rId2', [left, top + Math.round((avH - h) / 2), w, h], s.title);
         body += tableXml(id++, Math.round(left + gw + 0.2 * EMU), top, Math.round(avW - gw - 0.2 * EMU), s.table);
       } else if (s.img) {
         const k2 = Math.min(avW / s.img.w, avH / s.img.h), w = Math.round(s.img.w * k2), h = Math.round(s.img.h * k2);
         media.push(s.img.src); rels.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${media.length}.png"/>`);
-        body += picXml(id++, 'rId2', left + Math.round((avW - w) / 2), top + Math.round((avH - h) / 2), w, h, s.title);
+        body += picXml(id++, 'rId2', [left + Math.round((avW - w) / 2), top + Math.round((avH - h) / 2), w, h], s.title);
       } else if (s.table) body += tableXml(id++, left, top, avW, s.table);
-      if (s.lines) body += textBox(id++, '내용', left, top, avW, avH, s.lines.map(t => ({ t, sz: 16 })));
+      if (s.lines) body += textBox(id++, '내용', [left, top, avW, avH], s.lines.map(t => ({ t, sz: 16 })));
     }
-    if (footer) body += textBox(id++, '바닥글', 0.45 * EMU, SH - 0.36 * EMU, SW - 0.9 * EMU, 0.25 * EMU, [{ t: `${footer}   ${k + 1}`, sz: 9, color: '8E8E93', algn: 'r' }]);
+    if (footer) body += textBox(id++, '바닥글', [0.45 * EMU, SH - 0.36 * EMU, SW - 0.9 * EMU, 0.25 * EMU], [{ t: `${footer}   ${k + 1}`, sz: 9, color: '8E8E93', algn: 'r' }]);
     const xml = `${XMLH}<p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
     return { xml, rels: `${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>` };
   });

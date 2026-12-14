@@ -272,7 +272,7 @@ function fmtSec(x) { return x >= 86400 ? `${Math.floor(x / 86400)}일 ${hms(x % 
 /* ---------- 신호 추출 ---------- */
 const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : kind === 'tt' ? 2 : 0}`;
 const HIGH_PREC = new Set(['lat', 'lon', 'time2']);
-function buildSignal(Ms, ci, tci, kind, label, unit, key, conv = null) {
+function buildSignal(Ms, { ci, tci, kind, label, unit, key, conv = null }) {      // 열 계획 하나(p)를 통째로 받음 (v0.82.16)
   const pk = pairKey(ci, tci, kind), labels = {};
   const parts = Ms.map(F => ({ F, c: F.cache[pk] })).filter(x => x.c);
   let tot = 0, missT = 0;
@@ -383,7 +383,7 @@ function trackCum(vel, N, dt) {     // 적분 변위 [m] 와 끊김 번호 (속�
   }
   return { Dn, De, run };
 }
-function trackSegDR(c, G, dt, T0, T1, P0, P1) {   // ① 속도 적분 + 끝점 맞춤. 쓸 수 없으면 null
+function trackSegDR(c, G, dt, [T0, T1], [P0, P1]) {   // ① 속도 적분 + 끝점 맞춤. 쓸 수 없으면 null
   const N = G.length, x0 = (T0 - G[0]) / dt, x1 = (T1 - G[0]) / dt, a = Math.floor(x0), b = Math.ceil(x1);
   if (a < 0 || b >= N || c.run[a] !== c.run[b]) return null;
   const at = (A, x) => { const k = Math.min(N - 2, Math.floor(x)), u = x - k; return A[k] + (A[k + 1] - A[k]) * u; };
@@ -423,7 +423,7 @@ function fillTrack() {
     if (T1 - T0 > gap || !(i < g.N && G[i] < T1)) continue;
     const P0 = [La.v[j], Lo.v[j]], P1 = [La.v[j + 1], Lo.v[j + 1]];
     if (![...P0, ...P1].every(isFinite)) continue;
-    let fn = c && trackSegDR(c, G, dt, T0, T1, P0, P1);
+    let fn = c && trackSegDR(c, G, dt, [T0, T1], [P0, P1]);
     if (fn) st.dr++; else { fn = trackSegHermite(La, Lo, j, gap); st.hermite++; }
     for (; i < g.N && G[i] < T1; i++) { const p = fn(G[i], i); V.lat[i] = p[0]; V.lon[i] = p[1]; }
   }

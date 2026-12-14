@@ -208,6 +208,13 @@ const FL = (() => {
     ldHeight: 15.1, sinkWin: 1, vrPitch: 3, apprWin: 3, acBaseW: 1000 });
   return { g, D: { grid: g, sig: S_, cfg } };
 })();
+// v0.82.16: 바운스 세기 (events.js bounceCountOn, liftsTdsOn 에서 떼어 냄). 0/1 = 공중/지상 접지 기준
+{
+  const td = Int8Array.from([1, 0, 0, 1, 0, 1, 1]);
+  is('바운스: 공중 2샘플 · 1샘플 → 2회, 가장 긴 공중 2', X.bounceCountOn(td, 0, 7, 10, 1), { nb: 2, mx: 2 });
+  is('바운스: 최소 공중 2샘플이면 1회', X.bounceCountOn(td, 0, 7, 10, 2), { nb: 1, mx: 2 });
+  is('바운스: 창(bw) 2샘플 안에서는 다시 닿지 않음 → 0회', X.bounceCountOn(td, 0, 7, 2, 1), { nb: 0, mx: 0 });
+}
 {
   const { g, D } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0], T = i => +g.t[i].toFixed(2);
   is('이륙 1 · 착륙 1', [ev.TO.length, ev.LD.length], [1, 1]);

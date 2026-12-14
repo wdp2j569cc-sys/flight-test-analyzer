@@ -45,6 +45,18 @@ function wowStatesOn(dat) {
   return { Wh, wk, wowSrc, tdKeys, anyG, tdC };
 }
 // 이륙 · 접지 순간과 바운스 찾기 (computeEventsOn 2단계)
+// 바운스 세기: 첫 접촉 j 뒤 bw 샘플 안에서 접지 기준이 떨어졌다가 다시 닿은 횟수 nb 와 가장 긴 공중 샘플 수 mx (minAir 샘플 미만 공중은 셈 안 함)
+function bounceCountOn(tdC, j, N, bw, minAir) {
+  let nb = 0, air = 0, mx = 0, inAir = false;
+  for (let k = j + 1; k < Math.min(N, j + bw + 1); k++) {
+    if (tdC[k] === 0 && tdC[k - 1] === 1) { inAir = true; air = 0; }
+    if (!inAir) continue;
+    if (tdC[k] !== 1) { air++; continue; }
+    if (air >= minAir) { nb++; mx = Math.max(mx, air); }
+    inAir = false;
+  }
+  return { nb, mx };
+}
 function liftsTdsOn(dat, W) {
   const g = dat.grid, N = g.N, V = g.v, c = dat.cfg, dt = g.dt;
   const { wk, anyG, tdC } = W;
@@ -65,11 +77,7 @@ function liftsTdsOn(dat, W) {
         const RAv = V.radalt;
         let j = i; for (let k = Math.max(last + 1, i - bw); k < i; k++) if (tdC[k] === 1 && !(RAv && RAv[k] > raTh)) { j = k; break; }
         // 바운스: 첫 접촉 뒤 bounceWin 안에서 주륜(접지 기준)이 떨어졌다가 다시 닿은 횟수 (전륜은 닿아 있어도 셈)
-        let nb = 0, air = 0, mx = 0, inAir = false;
-        for (let k = j + 1; k < Math.min(N, j + bw + 1); k++) {
-          if (tdC[k] === 0 && tdC[k - 1] === 1) { inAir = true; air = 0; }
-          if (inAir) { if (tdC[k] === 1) { if (air >= minAir) { nb++; mx = Math.max(mx, air); } inAir = false; } else air++; }
-        }
+        const { nb, mx } = bounceCountOn(tdC, j, N, bw, minAir);
         tds.push(j); bounces.push({ n: nb, maxAir: mx * dt, confirm: i }); cur = 1; last = i;
       }
     }
