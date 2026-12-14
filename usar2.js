@@ -152,12 +152,12 @@ function ldDyn(e) {               // 화면 · 판정용: 지금 자료로, 같�
 function ldDynRowsOn(row, nm, e, D) {
   const d = D.dyn ? D.dyn(e) : ldDynOn(e, D); if (!d) return; const c = D.cfg, us = usarOn(c);
   const bs = us ? 'USAR 75(c) 튐 · 퍼포이징 · 지상 루프 경향 없음' : '착륙 안정성';
-  if (d.porp) row(nm, e, `퍼포이징: 피치 ±${d.porp.amp}° 넘는 오르내림 (접지 → ${e.stop ? '정지' : '활주 끝'})`, d.porp.cycles, NaN, '주기', `< ${+c.porpCyc || 2}주기`,
-    d.porp.cycles >= (+c.porpCyc || 2) ? 'warn' : 'ok', `${bs} · 오르내림 ${d.porp.swings}번, 최대 ${f(d.porp.maxPP, 1)}° (설정)`, 0);
+  if (d.porp) row({ ev: nm, e, item: `퍼포이징: 피치 ±${d.porp.amp}° 넘는 오르내림 (접지 → ${e.stop ? '정지' : '활주 끝'})`, val: d.porp.cycles, U: NaN, unit: '주기', lim: `< ${+c.porpCyc || 2}주기`,
+    st: d.porp.cycles >= (+c.porpCyc || 2) ? 'warn' : 'ok', basis: `${bs} · 오르내림 ${d.porp.swings}번, 최대 ${f(d.porp.maxPP, 1)}° (설정)`, d: 0 });
   if (d.gloop) {
     const lr = +c.gloopRate, lh = +c.gloopHdg;
-    row(nm, e, '지상 루프: 활주 중 최대 기수 방위 변화율', d.gloop.rate, NaN, '°/s', lr > 0 ? `≤ ${lr} °/s` : '-', lr > 0 ? (isFinite(d.gloop.rate) ? (d.gloop.rate > lr ? 'warn' : 'ok') : 'na') : 'na', `${bs} (설정, 0.5 s 기울기)`, 1);
-    if (isFinite(d.gloop.dev)) row(nm, e, '지상 루프: 활주 중 기수 − 활주로 방향 최대', d.gloop.dev, NaN, '°', lh > 0 ? `≤ ${lh}°` : '-', lh > 0 ? (d.gloop.dev > lh ? 'warn' : 'ok') : 'na', `${bs} (설정)`, 1);
+    row({ ev: nm, e, item: '지상 루프: 활주 중 최대 기수 방위 변화율', val: d.gloop.rate, U: NaN, unit: '°/s', lim: lr > 0 ? `≤ ${lr} °/s` : '-', st: lr > 0 ? (isFinite(d.gloop.rate) ? (d.gloop.rate > lr ? 'warn' : 'ok') : 'na') : 'na', basis: `${bs} (설정, 0.5 s 기울기)`, d: 1 });
+    if (isFinite(d.gloop.dev)) row({ ev: nm, e, item: '지상 루프: 활주 중 기수 − 활주로 방향 최대', val: d.gloop.dev, U: NaN, unit: '°', lim: lh > 0 ? `≤ ${lh}°` : '-', st: lh > 0 ? (d.gloop.dev > lh ? 'warn' : 'ok') : 'na', basis: `${bs} (설정)`, d: 1 });
   }
 }
 function rtoGaRowsOn(row, R, D) {
@@ -165,19 +165,20 @@ function rtoGaRowsOn(row, R, D) {
   for (const r of D.ev.RTO || []) {
     const nm = `이륙 포기 #${r.k}`, bs = us ? 'USAR U1490(e) · U1492 이륙 포기' : '이륙 포기 시험';
     const info = `${r.aBy} ${fmtT(g.t[r.a])} → 결심(${r.dBy}) ${fmtT(g.t[r.d])} → ${r.sName} ${fmtT(g.t[r.s])}${r.est ? ' · 방식 신호 없음(추정)' : ''}`;
-    row(nm, null, `결심 속도 (GS · 대기속도) · 최대 GS ${f(r.vmax, 1)} km/h`, r.vDec, NaN, 'km/h', '-', 'na', `${bs} · ${info}${isFinite(r.asDec) ? ` · 대기속도 ${f(r.asDec, 1)} km/h` : ''}`, 1);
-    row(nm, null, '가속-정지 거리 (이륙 시작 → 정지, GS 적분)', r.asd, NaN, 'm', +c.accAsd > 0 ? `≤ ${c.accAsd} m` : '-', vdUpper(r.asd, NaN, +c.accAsd, rule), `${bs} · 정지 거리(결심 → 정지) ${f(r.stopDist, 0)} m · 평균 감속도 ${f(r.decel, 2)} m/s² (${f(r.tStop, 1)} s)`);
-    row(nm, null, '정지점 → 진행 방향 활주로 끝 (남은 활주로)', r.remain, NaN, 'm', r.rwy ? '≥ 0 m (활주로 안에서 정지)' : '활주로 없음', !r.rwy || !isFinite(r.remain) ? 'na' : r.remain >= 0 ? 'ok' : 'bad', `${bs}${r.rwy ? ` · ${r.rwy.label}` : ''}`);
+    row({ ev: nm, e: null, item: `결심 속도 (GS · 대기속도) · 최대 GS ${f(r.vmax, 1)} km/h`, val: r.vDec, U: NaN, unit: 'km/h', lim: '-', st: 'na', basis: `${bs} · ${info}${isFinite(r.asDec) ? ` · 대기속도 ${f(r.asDec, 1)} km/h` : ''}`, d: 1 });
+    row({ ev: nm, e: null, item: '가속-정지 거리 (이륙 시작 → 정지, GS 적분)', val: r.asd, U: NaN, unit: 'm', lim: +c.accAsd > 0 ? `≤ ${c.accAsd} m` : '-', st: vdUpper(r.asd, NaN, +c.accAsd, rule), basis: `${bs} · 정지 거리(결심 → 정지) ${f(r.stopDist, 0)} m · 평균 감속도 ${f(r.decel, 2)} m/s² (${f(r.tStop, 1)} s)` });
+    row({ ev: nm, e: null, item: '정지점 → 진행 방향 활주로 끝 (남은 활주로)', val: r.remain, U: NaN, unit: 'm', lim: r.rwy ? '≥ 0 m (활주로 안에서 정지)' : '활주로 없음', st: !r.rwy || !isFinite(r.remain) ? 'na' : r.remain >= 0 ? 'ok' : 'bad', basis: `${bs}${r.rwy ? ` · ${r.rwy.label}` : ''}` });
     const lim = +c.accCross > 0 ? +c.accCross : r.rwy ? (r.rwy.width > 0 ? r.rwy.width : +c.rwyWidth > 0 ? +c.rwyWidth : 0) / 2 : 0;      // v0.64: 활주로마다 폭
-    row(nm, null, '최대 중심선 편차 (이륙 시작 → 정지)', isFinite(r.maxCross) ? Math.abs(r.maxCross) : NaN, NaN, 'm', lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-', vdUpper(Math.abs(r.maxCross), NaN, lim, rule), `${bs} · 방향 유지`);
+    row({ ev: nm, e: null, item: '최대 중심선 편차 (이륙 시작 → 정지)', val: isFinite(r.maxCross) ? Math.abs(r.maxCross) : NaN, U: NaN, unit: 'm', lim: lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-', st: vdUpper(Math.abs(r.maxCross), NaN, lim, rule), basis: `${bs} · 방향 유지` });
   }
   for (const a of D.ev.GA || []) {
     const nm = `복행 #${a.k}`, bs = us ? 'USAR U1490(f) 자동 복행' : '복행 시험', dh = +c.acDh;
     const when = `${a.by}${a.ini >= 0 ? ` ${fmtT(g.t[a.ini])}` : ''} · 최저 ${fmtT(g.t[a.m])}${isFinite(a.along) ? ` (시단 거리 ${f(a.along, 0)} m)` : ''} · 높이 ${a.hsrc}`;
-    row(nm, null, '복행 시작 높이', a.hIni, NaN, 'm', dh > 0 ? `≥ 결심 고도 ${dh} m` : '-', dh > 0 && isFinite(a.hIni) ? (a.hIni >= dh ? 'ok' : 'warn') : 'na', `${bs} · ${when}`, 1);
-    row(nm, null, '최저 높이 (땅에 닿지 않음)', a.hMin, NaN, 'm', +c.gaMinH > 0 ? `≥ ${c.gaMinH} m` : '> 0 m (접지 없음)', +c.gaMinH > 0 ? (a.hMin >= +c.gaMinH ? 'ok' : 'bad') : 'ok', `${bs} · 높이 손실 ${f(a.loss, 1)} m${isFinite(a.vmin) ? ` · 최소 대기속도 ${f(a.vmin, 1)} km/h` : ''}`, 1);
-    row(nm, null, `상승 구배 (최저점 → +${+c.gaClimb || 30} m, 지면 기준)`, a.grad, NaN, '%', +c.gaGrad > 0 ? `≥ ${c.gaGrad} %` : '-', isFinite(a.grad) ? vdLower(a.grad, NaN, +c.gaGrad, rule) : 'hold',
-      isFinite(a.grad) ? `${us ? 'USAR 77 보크랜딩 상승 구배 (기준값은 설정 값이니 원문과 대조)' : '상승 구배'} · 수평 ${f(a.dist, 0)} m · ${f(a.tClimb, 1)} s · GS 기준이라 바람 영향 포함` : `+${+c.gaClimb || 30} m 까지 올라가지 않음 (자료 끝)`, 2);
+    row({ ev: nm, e: null, item: '복행 시작 높이', val: a.hIni, U: NaN, unit: 'm', lim: dh > 0 ? `≥ 결심 고도 ${dh} m` : '-', st: dh > 0 && isFinite(a.hIni) ? (a.hIni >= dh ? 'ok' : 'warn') : 'na', basis: `${bs} · ${when}`, d: 1 });
+    row({ ev: nm, e: null, item: '최저 높이 (땅에 닿지 않음)', val: a.hMin, U: NaN, unit: 'm', lim: +c.gaMinH > 0 ? `≥ ${c.gaMinH} m` : '> 0 m (접지 없음)',
+      st: +c.gaMinH > 0 ? (a.hMin >= +c.gaMinH ? 'ok' : 'bad') : 'ok', basis: `${bs} · 높이 손실 ${f(a.loss, 1)} m${isFinite(a.vmin) ? ` · 최소 대기속도 ${f(a.vmin, 1)} km/h` : ''}`, d: 1 });
+    row({ ev: nm, e: null, item: `상승 구배 (최저점 → +${+c.gaClimb || 30} m, 지면 기준)`, val: a.grad, U: NaN, unit: '%', lim: +c.gaGrad > 0 ? `≥ ${c.gaGrad} %` : '-', st: isFinite(a.grad) ? vdLower(a.grad, NaN, +c.gaGrad, rule) : 'hold',
+      basis: isFinite(a.grad) ? `${us ? 'USAR 77 보크랜딩 상승 구배 (기준값은 설정 값이니 원문과 대조)' : '상승 구배'} · 수평 ${f(a.dist, 0)} m · ${f(a.tClimb, 1)} s · GS 기준이라 바람 영향 포함` : `+${+c.gaClimb || 30} m 까지 올라가지 않음 (자료 끝)`, d: 2 });
   }
 }
 /* 분석 기록 */

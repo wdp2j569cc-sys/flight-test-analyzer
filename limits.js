@@ -48,18 +48,18 @@ function attRowsOn(row, nm, e, D) {
   const up = (v, lim) => isFinite(lim) ? (isFinite(v) ? (v <= lim ? 'ok' : 'bad') : 'na') : 'na';
   if (e.type === 'to') {
     const L = optNum(c.loPitchMax), Lr = optNum(c.loRollMax);
-    if (has('pitch')) row(nm, e, '이륙 순간 피치각', a.pitch, NaN, '°', isFinite(L) ? `≤ ${L}°` : '-', up(a.pitch, L), `꼬리 닿음 여유 (설정) · 이륙~이륙완료 최대 ${degTxt(a.maxPitch.v)}`);
-    if (has('roll')) row(nm, e, '이륙 순간 롤각 (절대값)', Math.abs(a.roll), NaN, '°', isFinite(Lr) ? `≤ ${Lr}°` : '-', up(Math.abs(a.roll), Lr), `날개끝 여유 (설정) · 활주~이륙완료 최대 ${degTxt(a.maxRoll.v)}`);
+    if (has('pitch')) row({ ev: nm, e, item: '이륙 순간 피치각', val: a.pitch, U: NaN, unit: '°', lim: isFinite(L) ? `≤ ${L}°` : '-', st: up(a.pitch, L), basis: `꼬리 닿음 여유 (설정) · 이륙~이륙완료 최대 ${degTxt(a.maxPitch.v)}` });
+    if (has('roll')) row({ ev: nm, e, item: '이륙 순간 롤각 (절대값)', val: Math.abs(a.roll), U: NaN, unit: '°', lim: isFinite(Lr) ? `≤ ${Lr}°` : '-', st: up(Math.abs(a.roll), Lr), basis: `날개끝 여유 (설정) · 활주~이륙완료 최대 ${degTxt(a.maxRoll.v)}` });
     return;
   }
   const lo = optNum(c.tdPitchMin), hi = optNum(c.tdPitchMax), Rr = optNum(c.tdRollMax), Cr = optNum(c.tdCrabMax);
   if (has('pitch')) {
     const st = !isFinite(a.pitch) || (!isFinite(lo) && !isFinite(hi)) ? 'na' : (isFinite(lo) && a.pitch < lo) || (isFinite(hi) && a.pitch > hi) ? 'bad' : 'ok';
-    row(nm, e, '접지 피치각', a.pitch, NaN, '°', isFinite(lo) || isFinite(hi) ? `${isFinite(lo) ? lo : '-∞'}~${isFinite(hi) ? hi : '∞'}°` : '-', st, '앞바퀴 먼저 닿음(하한) · 꼬리 닿음(상한) (설정)');
+    row({ ev: nm, e, item: '접지 피치각', val: a.pitch, U: NaN, unit: '°', lim: isFinite(lo) || isFinite(hi) ? `${isFinite(lo) ? lo : '-∞'}~${isFinite(hi) ? hi : '∞'}°` : '-', st, basis: '앞바퀴 먼저 닿음(하한) · 꼬리 닿음(상한) (설정)' });
   }
-  if (has('roll')) row(nm, e, '접지 롤각 (절대값)', Math.abs(a.roll), NaN, '°', isFinite(Rr) ? `≤ ${Rr}°` : '-', up(Math.abs(a.roll), Rr), `날개끝 여유 (설정) · 접근 기준높이~접지 최대 ${degTxt(a.maxRoll.v)}`);
-  if (has('hdg')) row(nm, e, '접지 크랩각 (기수 − 지면 궤적, 절대값)', Math.abs(a.crab), NaN, '°', isFinite(Cr) ? `≤ ${Cr}°` : '-', up(Math.abs(a.crab), Cr),
-    isFinite(a.crab) ? `기수 ${degTxt(a.crab)} (오른쪽 +)${isFinite(a.hdgRwy) ? ` · 기수 − 활주로 ${degTxt(a.hdgRwy)} · 궤적 − 활주로 ${degTxt(a.trkRwy)}` : ''}${+c.hdgVar ? ` · 자편각 ${c.hdgVar}° 보정` : ''}` : '지면 궤적 방향을 못 구함 (GS 북·동 성분 또는 위경도 필요)');
+  if (has('roll')) row({ ev: nm, e, item: '접지 롤각 (절대값)', val: Math.abs(a.roll), U: NaN, unit: '°', lim: isFinite(Rr) ? `≤ ${Rr}°` : '-', st: up(Math.abs(a.roll), Rr), basis: `날개끝 여유 (설정) · 접근 기준높이~접지 최대 ${degTxt(a.maxRoll.v)}` });
+  if (has('hdg')) row({ ev: nm, e, item: '접지 크랩각 (기수 − 지면 궤적, 절대값)', val: Math.abs(a.crab), U: NaN, unit: '°', lim: isFinite(Cr) ? `≤ ${Cr}°` : '-', st: up(Math.abs(a.crab), Cr),
+    basis: isFinite(a.crab) ? `기수 ${degTxt(a.crab)} (오른쪽 +)${isFinite(a.hdgRwy) ? ` · 기수 − 활주로 ${degTxt(a.hdgRwy)} · 궤적 − 활주로 ${degTxt(a.trkRwy)}` : ''}${+c.hdgVar ? ` · 자편각 ${c.hdgVar}° 보정` : ''}` : '지면 궤적 방향을 못 구함 (GS 북·동 성분 또는 위경도 필요)' });
 }
 /* 이착륙 상세 칸 */
 function attSec(e, sec, kv) {

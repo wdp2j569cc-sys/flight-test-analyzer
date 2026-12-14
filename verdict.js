@@ -153,7 +153,8 @@ function verdictData() { return Object.assign(dataOf(), { ev: S.ev, quality: S.q
 function verdictRowsOn(D) {
   if (!D.ev || !D.grid) return [];      // v0.82.1: 새 파일을 읽는 중(시간축 없음)에 늦게 온 화면 그리기는 빈 줄
   const c = D.cfg, R = [], rule = c.accRule || 'guard', u = e => (D.unc ? D.unc(e) : eventUncOn(D, e));
-  const row = (ev, e, item, val, U, unit, lim, st, basis, d = 1) => R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e) : -1, item,
+  // v0.82.11 (기술 부채 §32 안 2): 판정 줄 추가는 인자 10개 대신 이름 붙은 객체 하나 (순서 실수 방지)
+  const row = ({ ev, e, item, val, U, unit, lim, st, basis, d = 1 }) => R.push({ ev, type: e ? e.type : '', idx: e ? (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e) : -1, item,
     val: isFinite(val) ? +(+val).toFixed(d) : null, U: isFinite(U) && U > 0 ? +(+U).toFixed(d) : null, unit, lim, st, basis });
   const us = usarOn(c), ULim = usarLims(c), up = (v, U, lim) => vdUpper(v, U, lim, rule), lo = (v, U, lim) => vdLower(v, U, lim, rule), WU = windU(c);
   if (us) usarRows(row, R, c);
@@ -162,46 +163,46 @@ function verdictRowsOn(D) {
   for (const e of evs) {
     const nm = `${e.type === 'to' ? '이륙' : '착륙'} #${e.k}`, U = u(e), cr = isFinite(e.maxCross) ? Math.abs(e.maxCross) : NaN;
     if (e.type === 'to') {
-      row(nm, e, '지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accToRoll > 0 ? `≤ ${c.accToRoll} m` : '-', up(e.rollGS, U.rollU, +c.accToRoll), '합격 기준 (설정)');
+      row({ ev: nm, e, item: '지상활주 거리 (GS 적분)', val: e.rollGS, U: U.rollU, unit: 'm', lim: c.accToRoll > 0 ? `≤ ${c.accToRoll} m` : '-', st: up(e.rollGS, U.rollU, +c.accToRoll), basis: '합격 기준 (설정)' });
       const rr = rollRefTxtOn(e, D);
-      row(nm, e, '이륙시작 기준', NaN, NaN, '', '브레이크 해제', rr.ok ? 'ok' : 'warn', rr.txt);
+      row({ ev: nm, e, item: '이륙시작 기준', val: NaN, U: NaN, unit: '', lim: '브레이크 해제', st: rr.ok ? 'ok' : 'warn', basis: rr.txt });
       if (us) {
         const sp = evSpeedsOn(e, D), src = sp.src ? `${D.sig[sp.src].label} · ${asCalTxt(c)}` : '대기속도 열 없음';
-        const spd = (item, v, L, basis, extra = '') => row(nm, e, item, v, NaN, 'km/h', isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, isFinite(L.v) ? lo(v, NaN, L.v) : 'na', `${basis} · ${src}${extra}`);
+        const spd = (item, v, L, basis, extra = '') => row({ ev: nm, e, item, val: v, U: NaN, unit: 'km/h', lim: isFinite(L.v) ? `≥ ${L.v} (${L.txt})` : L.need, st: isFinite(L.v) ? lo(v, NaN, L.v) : 'na', basis: `${basis} · ${src}${extra}` });
         if (D.sig.pitch) spd('기수 들기 속도 VR', sp.vr, ULim.vr, `USAR 51(a)(${c.acEng === 'multi' ? 1 : 2})`, isFinite(sp.vr) ? ` · 피치 +${c.vrPitch}° 시점` : ' · 피치가 안 들려 시점 못 찾음');
-        else row(nm, e, '기수 들기 속도 VR', NaN, NaN, 'km/h', isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, 'hold', `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음. 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고`);
+        else row({ ev: nm, e, item: '기수 들기 속도 VR', val: NaN, U: NaN, unit: 'km/h', lim: isFinite(ULim.vr.v) ? `≥ ${ULim.vr.v} (${ULim.vr.txt})` : ULim.vr.need, st: 'hold', basis: `USAR 51(a) · 피치각 열이 없어 기수 들기 시점을 못 찾음. 이륙 순간 속도 VLOF ${f(sp.vlof, 1)} km/h 참고` });
         spd(`15 m 높이 속도 V15m (${e.href} ${c.toHeight} m)`, sp.v15, ULim.v15, `USAR 51(b)(${c.acEng === 'multi' ? 1 : 2})`, +c.toHeight === 15 ? '' : ` · 이륙완료 높이 설정이 ${c.toHeight} m (15 m 아님)`);
       }
     } else {
       const s = e.sink, su = U.sinkU, warn = sinkLim(c), cau = +c.sinkCaution;
       let st = up(s, su, warn);
       if (st === 'ok' && isFinite(s) && cau > 0 && s > cau) st = 'warn';
-      row(nm, e, `접지 강하율 (직전 ${c.sinkWin} s)`, s, su, 'm/s', `주의 > ${cau} · 부적합 > ${warn}`, st,
-        us ? `USAR 473(d) 설계 제한 강하속도 ${f(warn / FTS, 1)} ft/s · 주의 ${f(cau / FTS, 1)} ft/s (설정)` : 'AC 25-7 (6 ft/s) · 14 CFR 25.473 (10 ft/s)', 2);
+      row({ ev: nm, e, item: `접지 강하율 (직전 ${c.sinkWin} s)`, val: s, U: su, unit: 'm/s', lim: `주의 > ${cau} · 부적합 > ${warn}`, st,
+        basis: us ? `USAR 473(d) 설계 제한 강하속도 ${f(warn / FTS, 1)} ft/s · 주의 ${f(cau / FTS, 1)} ft/s (설정)` : 'AC 25-7 (6 ft/s) · 14 CFR 25.473 (10 ft/s)', d: 2 });
       if (us) {
         const sp = evSpeedsOn(e, D), src = sp.src ? `${D.sig[sp.src].label} · ${asCalTxt(c)}` : '대기속도 열 없음';
-        row(nm, e, `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, sp.vapp, NaN, 'km/h', isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
-          +c.acVref > 0 ? lo(sp.vapp, NaN, +c.acVref) : 'na', `USAR 75(a) · ${src}${+c.ldHeight === 15 ? '' : ` · 접근 기준 높이 설정이 ${c.ldHeight} m (15 m 아님)`}`);
+        row({ ev: nm, e, item: `접근 속도 (${c.ldHeight} m 통과 전 ${c.apprWin} s 최소)`, val: sp.vapp, U: NaN, unit: 'km/h', lim: isFinite(+c.acVref) && +c.acVref > 0 ? `≥ VREF ${+c.acVref}` : 'VREF 입력 필요',
+          st: +c.acVref > 0 ? lo(sp.vapp, NaN, +c.acVref) : 'na', basis: `USAR 75(a) · ${src}${+c.ldHeight === 15 ? '' : ` · 접근 기준 높이 설정이 ${c.ldHeight} m (15 m 아님)`}` });
         const dc = dirCtlOn(e, D), lim = +c.accCross > 0 ? +c.accCross : e.rwy ? (e.rwy.width > 0 ? e.rwy.width : +c.rwyWidth > 0 ? +c.rwyWidth : 0) / 2 : 0;
-        if (dc) row(nm, e, `방향 조종: 접지~GS 50 % (${f(dc.gs50, 0)} km/h) 최대 중심선 편차`, Math.abs(dc.max), NaN, 'm', lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-',
-          !dc.reached ? 'warn' : up(Math.abs(dc.max), NaN, lim), dc.reached ? 'USAR 233(b)' : 'USAR 233(b) · 자료 안에서 GS 가 접지 속도의 50 % 아래로 줄지 않음');
+        if (dc) row({ ev: nm, e, item: `방향 조종: 접지~GS 50 % (${f(dc.gs50, 0)} km/h) 최대 중심선 편차`, val: Math.abs(dc.max), U: NaN, unit: 'm', lim: lim > 0 ? `≤ ${lim} m${+c.accCross > 0 ? '' : ' (활주로 폭 절반)'}` : '-',
+          st: !dc.reached ? 'warn' : up(Math.abs(dc.max), NaN, lim), basis: dc.reached ? 'USAR 233(b)' : 'USAR 233(b) · 자료 안에서 GS 가 접지 속도의 50 % 아래로 줄지 않음' });
       }
-      if (D.sig.nz) row(nm, e, '접지 하중 nz', e.nzPk, NaN, 'g', `< ${c.nzHard}`, isFinite(e.nzPk) ? (e.nzPk >= c.nzHard ? 'bad' : 'ok') : 'na', '하드랜딩 의심 기준 (설정)', 2);
+      if (D.sig.nz) row({ ev: nm, e, item: '접지 하중 nz', val: e.nzPk, U: NaN, unit: 'g', lim: `< ${c.nzHard}`, st: isFinite(e.nzPk) ? (e.nzPk >= c.nzHard ? 'bad' : 'ok') : 'na', basis: '하드랜딩 의심 기준 (설정)', d: 2 });
       const nb = e.bounce ? e.bounce.n : 0;
-      row(nm, e, '바운스', nb, NaN, '회', `≤ ${+c.accBounce || 0}회`, nb > (+c.accBounce || 0) ? 'warn' : 'ok', us ? 'USAR 75(c) 튐 · 합격 기준 (설정)' : '합격 기준 (설정)', 0);
+      row({ ev: nm, e, item: '바운스', val: nb, U: NaN, unit: '회', lim: `≤ ${+c.accBounce || 0}회`, st: nb > (+c.accBounce || 0) ? 'warn' : 'ok', basis: us ? 'USAR 75(c) 튐 · 합격 기준 (설정)' : '합격 기준 (설정)', d: 0 });
       ldDynRowsOn(row, nm, e, D);     // 퍼포이징 · 지상 루프 (usar2.js, v0.52)
       if (e.pts.D && isFinite(e.pts.D.along) && isFinite(e.pts.D.cross)) {
         const B = tdBoxOn(c, e.pts.D.along, e.pts.D.cross), { aim, bl, bc } = B;     // v0.82.4: 상자 판단은 core.js 한 곳
         R.push({ ev: nm, type: e.type, idx: D.ev.LD.indexOf(e), item: '접지점 (시단 거리 / 중심선 편차)', val: `${f(e.pts.D.along, 1)} / ${f(e.pts.D.cross, 1)}`, U: null, unit: 'm',
           lim: B.on ? `${aim} ± ${bl} / ± ${bc}` : '-', st: B.on ? (B.inside ? 'ok' : 'warn') : 'na', basis: '목표 상자 (이착륙 탭 접지점 분산)' });
       }
-      row(nm, e, '착륙 지상활주 거리 (GS 적분)', e.rollGS, U.rollU, 'm', c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', e.rollTrunc ? 'warn' : up(e.rollGS, U.rollU, +c.accLdRoll), e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)');
+      row({ ev: nm, e, item: '착륙 지상활주 거리 (GS 적분)', val: e.rollGS, U: U.rollU, unit: 'm', lim: c.accLdRoll > 0 ? `≤ ${c.accLdRoll} m` : '-', st: e.rollTrunc ? 'warn' : up(e.rollGS, U.rollU, +c.accLdRoll), basis: e.rollTrunc ? '착륙활주가 자료 끝에서 끊김' : '합격 기준 (설정)' });
     }
     wtRow(R, nm, e, D);
     attRowsOn(row, nm, e, D);          // 이착륙 자세 · 크랩각 (limits.js)
-    row(nm, e, '지상활주 중 최대 중심선 편차', cr, NaN, 'm', c.accCross > 0 ? `≤ ${c.accCross} m` : '-', up(cr, NaN, +c.accCross), '합격 기준 (설정)');
+    row({ ev: nm, e, item: '지상활주 중 최대 중심선 편차', val: cr, U: NaN, unit: 'm', lim: c.accCross > 0 ? `≤ ${c.accCross} m` : '-', st: up(cr, NaN, +c.accCross), basis: '합격 기준 (설정)' });
     const xw = D.grid ? vdXwindOn(e, D) : NaN;              // 측풍 상한(accXwind)은 풍속 표시 단위(WU)로 넣음
-    if (isFinite(xw)) row(nm, e, '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', wnd(xw, c), NaN, WU.u, c.accXwind > 0 ? `≤ ${c.accXwind} ${WU.u}` : '-', up(wnd(xw, c), NaN, +c.accXwind), '측풍 한계 (설정)');
+    if (isFinite(xw)) row({ ev: nm, e, item: '최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)', val: wnd(xw, c), U: NaN, unit: WU.u, lim: c.accXwind > 0 ? `≤ ${c.accXwind} ${WU.u}` : '-', st: up(wnd(xw, c), NaN, +c.accXwind), basis: '측풍 한계 (설정)' });
     if (us) { const xk = D.grid ? xwSpdOn(e, D) : NaN;
       if (isFinite(xk)) R.push({ ev: nm, type: e.type, idx: (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e), item: '90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)', val: +wnd(xk, c).toFixed(1), U: null, unit: WU.u,
         lim: isFinite(ULim.xw.v) ? `≥ ${+wnd(ULim.xw.v, c).toFixed(2)} (${ULim.xw.txt}${WU.u === 'km/h' ? '' : ` = ${ULim.xw.v} km/h`})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',

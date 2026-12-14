@@ -634,5 +634,44 @@ section('quality.js 데이터 품질 점검 qualityOn(D) (v0.82.6, 기술 부채
 section('전역 S · 화면 없이 돎');
 throwsNoS('vm 안에 S 와 document 가 없음 (시험한 함수가 쓰지 않았다는 뜻)', () => { if (vm.runInContext('typeof S', ctx) !== 'undefined' || vm.runInContext('typeof document', ctx) !== 'undefined') throw new Error('S 있음'); });
 
-console.log(`\n합계: ${pass} 통과 / ${fail} 실패`);
-process.exit(fail ? 1 : 0);
+section('cfg.js 예전 설정 옮기기 · 설정 정리 분기 (v0.82.11, 기술 부채 §32 안 1)');
+{
+  const M = X.migrateCfg({ rwy1Lat: '36.1', rwy1Lon: '127.1', rwy2Lat: '36.2', rwy2Lon: '127.2', rwy1Name: '18', rwy2Name: '36', modeTable: '0x20 노브' });
+  is('cfgVer 0: 시간 뒤집힘 허용 · 활주로 한 쌍 → 목록 · 옛 칸 지움 · 직접 고친 모드표에 0x10 점검 한 번', [M.tReverse, JSON.stringify(M.runways), 'rwy1Lat' in M, M.modeTable, M.cfgVer],
+    [true, JSON.stringify([{ name: '', lat1: '36.1', lon1: '127.1', lat2: '36.2', lon2: '127.2', n1: '18', n2: '36' }]), false, '0x10 점검\n0x20 노브', X.DEF_CFG.cfgVer]);
+  is('0.21.0 기본 모드표 → 지금 기본표 · 이미 0x10 이 있으면 그대로 · 이미 최신이면 손대지 않음',
+    [X.migrateCfg({ modeTable: X.OLD_MODE_TABLE }).modeTable === X.DEF_CFG.modeTable, X.migrateCfg({ modeTable: '16 점검\n0x20 노브' }).modeTable, X.migrateCfg({ cfgVer: X.DEF_CFG.cfgVer, gridHz: 10, sinkWin: 2 }).gridHz],
+    [true, '16 점검\n0x20 노브', 10]);
+  is('활주로 목록이 이미 있으면 옛 한 쌍으로 덮지 않음 · 객체가 아니면 빈 설정', [X.migrateCfg({ rwy1Lat: '1', runways: [{ name: 'A' }] }).runways[0].name, X.migrateCfg(null).cfgVer], ['A', X.DEF_CFG.cfgVer]);
+  const k = X.cleanCfg({ acVs1: 100, acVref: 0 }), k2 = X.cleanCfg({ acVs1: 100, acSpdKmh: true });
+  is('v0.42 이전 기체 속도 kt → km/h (acSpdKmh 없을 때 한 번), 0 은 그대로 · 기수 방위 보정은 늘 0', [k.acVs1, k.acVref, k.acSpdKmh, k2.acVs1, X.cleanCfg({ hdgVar: 7 }).hdgVar], [185.2, 0, true, 100, 0]);
+  const c = X.cleanCfg({ modeTable: '0x52 <b>자동</b>', tileUrl: '  ', tileAttr: '<i>OSM</i>', gcsLat: '36.5abc', maKeys: ['gs', 'bad key!', 7], runways: [null, 'x', { name: '<a>', lat1: '1x' }] });
+  is('표의 태그 글자 · 빈 타일 주소 → 끔 · 이름 태그 · 좌표 숫자만 · 그래프 키 거름 · 활주로 객체만', [c.modeTable, c.tileUrl, c.tileAttr, c.gcsLat, c.maKeys.join(), c.runways.length, c.runways[0].name, c.runways[0].lat1],
+    ['0x52 b자동/b', '', 'iOSM/i', '36.5', 'gs,7', 1, 'a', '1']);
+  const t = X.cleanCfg({ formulas: [{ name: 'a b', unit: '<x>', expr: 'gs*2' }, 3], corr: { a: '5', b: '', c: 'x' }, steady: { crit: [{ k: 'gs', tol: '2', on: 1 }], minDur: 'x', sameMode: 1 },
+    trackPairs: [{ cmd: 'c', act: 'a', band: '1', stepMin: '' }, null] });
+  is('사용자 식 · 보정 · 안정 구간 · 명령 추종 설정 정리', [JSON.stringify(t.formulas), JSON.stringify(t.corr), t.steady.crit[0].tol, t.steady.minDur, t.steady.air, t.steady.sameMode, t.trackPairs.length, t.trackPairs[0].band, t.trackPairs[0].stepMin],
+    [JSON.stringify([{ name: 'a_b', unit: 'x', expr: 'gs*2', on: true }]), JSON.stringify({ a: 5, b: '', c: '' }), 2, 10, true, true, 1, 1, '']);
+}
+
+/* vault.js: 잠금 화면은 브라우저 시험이 다루고, 여기서는 화면 없이 암호 세기 · 파일 암호화만 (Node webcrypto) */
+section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');
+(async () => {
+  const { webcrypto } = require('crypto');
+  const store = {}, vctx = vm.createContext({ console, Math, Set, Map, Array, Object, String, Number, JSON, Uint8Array, Promise, Date, Error, TextEncoder, TextDecoder, isFinite,
+    btoa: x => Buffer.from(x, 'binary').toString('base64'), atob: x => Buffer.from(x, 'base64').toString('binary'), crypto: webcrypto,
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
+  vctx.window = vctx;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vault.js'), 'utf8'), vctx, { filename: 'vault.js' });
+  const V = vm.runInContext('VAULT', vctx), P = V.pwCheck;
+  is('암호 세기: 9자 → 짧음 · 같은 글자 반복 → 단순 · 섞은 14자 → 통과', [P('Abcdefg1!').ok, /10자 이상/.test(P('Abcdefg1!').msg), P('aaaaaaaaaaaa').ok, P('Kx7#mQ2!vR9@pL').ok, P('Kx7#mQ2!vR9@pL').level >= 2], [false, true, false, true, true]);
+  const pw = 'Kx7#mQ2!vR9@pL', box = JSON.parse(await V.encryptFile('{"a":1,"한":"글"}', pw, 'record'));
+  is('파일 암호화: 형식 · 600,000회 · 같은 암호로 풀면 원문 그대로', [V.isEncryptedFile(box), box.kind, box.iter, box.ct.includes('한'), await V.decryptFile(box, pw)],
+    [true, 'record', 600000, false, '{"a":1,"한":"글"}']);
+  let wrong = 'no error'; try { await V.decryptFile(box, pw + 'x'); } catch (e) { wrong = 'error'; }
+  is('틀린 암호 → 풀리지 않음 · 암호문 한 글자 바꾸면 풀리지 않음', [wrong, await V.decryptFile(Object.assign({}, box, { ct: (box.ct[0] === 'A' ? 'B' : 'A') + box.ct.slice(1) }), pw).then(() => 'opened', () => 'error')], ['error', 'error']);
+  is('일반 JSON 은 암호 파일이 아님', [V.isEncryptedFile({ type: 'flight-test-analysis-record' }), V.isEncryptedFile(null)], [false, false]);
+})().catch(e => { fail++; console.log('  ✖ vault 시험 오류: ' + e.message); }).finally(() => {
+  console.log(`\n합계: ${pass} 통과 / ${fail} 실패`);
+  process.exit(fail ? 1 : 0);
+});
