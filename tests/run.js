@@ -5,7 +5,11 @@ const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');
  * v0.68 (docs/architecture-review.md 안 J): 사례는 tests/regress/NN.js 한 파일씩. 이 파일은 실행기 · 공통 검사(analyze · checkCore · contractMissing)만.
  *   node tests/run.js           모든 사례 (ORDER 순서 — 브라우저 저장소를 이어 쓰는 사례가 있어 순서를 지킴)
  *   node tests/run.js 72 67     그 사례만 (앞 사례 자료가 필요하면 needs 사례도 같이) · npm test -- 72 도 같음
- *   node tests/run.js --list    사례 목록 */
+ *   node tests/run.js --list    사례 목록
+ *   node tests/run.js --jobs 4  v0.82.12: 사례를 ORDER 순서 그대로 이어진 묶음 4개로 나눠 프로세스 4개에서 동시에 (묶음 안 순서 · needs 는 지킴).
+ *                               모든 사례를 돌릴 때 기본 (CPU 수만큼, 최대 4). 사례를 고르면 한 프로세스. --jobs 1 · FTA_JOBS=1 이면 예전처럼 한 프로세스.
+ *                               묶음 크기는 지난 실행의 사례별 시간(tests/reliability/out/regress-times.json)으로 맞춤.
+ *                               결과는 한 프로세스로 돌린 것과 순서 · 값까지 같음 (0.82.12 에 FTA_REGRESS_DUMP 로 비교) */
 const path = require('path');
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -17,9 +21,9 @@ const b64 = f => [path.basename(f), fs.readFileSync(f).toString('base64')];
 
 const URL = process.env.FTA_HTML ? 'file://' + path.resolve(process.env.FTA_HTML) : 'file://' + path.resolve(__dirname, '..', 'index.html');   // FTA_HTML=단일 HTML 로도 시험
 const results = [];
-let cur = '';
-const near = (name, got, exp, tol) => results.push({ c: cur, name, got, exp, tol, ok: typeof got === 'number' && isFinite(got) && Math.abs(got - exp) <= tol });
-const is = (name, got, exp) => results.push({ c: cur, name, got, exp, tol: '=', ok: JSON.stringify(got) === JSON.stringify(exp) });
+let cur = '', curId = '';
+const near = (name, got, exp, tol) => results.push({ id: curId, c: cur, name, got, exp, tol, ok: typeof got === 'number' && isFinite(got) && Math.abs(got - exp) <= tol });
+const is = (name, got, exp) => results.push({ id: curId, c: cur, name, got, exp, tol: '=', ok: JSON.stringify(got) === JSON.stringify(exp) });
 
 /* 페이지에서 파일을 열고 열을 지정해 분석, 요약을 돌려받음 */
 async function analyze(browser, files, { cfg = {}, map = true, record = null, icd = null, more = null, post = null, open = false } = {}) {
@@ -119,32 +123,71 @@ function pick(argv) {
   return ORDER.filter(id => set.has(id));
 }
 
-(async () => {
-  if (process.argv.includes('--list')) { for (const id of ORDER) console.log(`${id.padStart(3)}  ${CASES[id].title}`); return; }
-  const ids = pick(process.argv.slice(2));
-  if (ids.length < ORDER.length) console.log(`사례만 돌림: ${ids.join(' ')}`);
-  const browser = require('./reliability/covhook').wrap(require('./testpw').arm(await chromium.launch()), 'run');
-  const base = makeFlight();
-  const main = [['flight.csv', toCsv(base)]];
-
-  const T = { path, fs, makeFlight, makeStanag, toCsv, X, RUNWAYS, clock, ICD_RENAME, ICD_MODES, FIX, sortObj, b64, URL, near, is, analyze, contractMissing, checkCore, browser, base, main,
-    cur: t => { cur = t; }, shared: {} };
-  for (const id of ids) {
-    cur = CASES[id].title;
-    try { await CASES[id].run(T); } catch (e) { results.push({ c: cur, name: '사례 실행 중 오류', got: String(e && e.stack || e).slice(0, 400), exp: '오류 없음', tol: '=', ok: false }); }
-  }
-
-  await browser.close();
-  // 결과 표
+const TIMES = path.join(__dirname, 'reliability', 'out', 'regress-times.json');
+const argVal = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+const ARGS = process.argv.slice(2).filter((a, i, A) => !a.startsWith('-') && !['--jobs', '--child'].includes(A[i - 1]));
+/* ORDER 를 이어진 묶음 n 개로: 사례별 시간(없으면 1)의 합이 고르게 */
+function chunks(ids, n, w) {
+  const known = ids.map(id => w[id]).filter(x => x > 0).sort((a, b) => a - b), mid = known.length ? known[known.length >> 1] : 1, wt = id => w[id] > 0 ? w[id] : mid;
+  const tot = ids.reduce((a, id) => a + wt(id), 0), out = [[]]; let acc = 0;
+  for (const id of ids) { if (acc >= tot * out.length / n && out.length < n && out[out.length - 1].length) out.push([]); out[out.length - 1].push(id); acc += wt(id); }
+  return out;
+}
+function printResults(R) {
   let last = '';
-  for (const x of results) {
+  for (const x of R) {
     if (QUIET && x.ok) continue;
     if (x.c !== last) { console.log('\n■ ' + x.c); last = x.c; }
     const g = typeof x.got === 'number' ? x.got.toFixed(3) : JSON.stringify(x.got);
     const e = typeof x.exp === 'number' ? `${x.exp.toFixed(3)} ±${x.tol}` : JSON.stringify(x.exp);
     console.log(`  ${x.ok ? 'PASS' : 'FAIL'}  ${x.name}: ${g}${x.ok ? '' : `  (기대 ${e})`}`);
   }
-  const fail = results.filter(x => !x.ok).length;
-  console.log(`\n합계: ${results.length - fail} 통과 / ${fail} 실패`);
+  const fail = R.filter(x => !x.ok).length;
+  console.log(`\n합계: ${R.length - fail} 통과 / ${fail} 실패`);
+  return fail;
+}
+async function parallel(ids, jobs) {
+  const { spawn } = require('child_process'), os = require('os');
+  let w = {}; try { w = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch (e) { /* 처음: 사례 수로 나눔 */ }
+  const parts = chunks(ids, jobs, w), t0 = Date.now();
+  console.log(`회귀 ${ids.length}개 사례를 ${parts.length}개 프로세스로 나눠 돌림 (${parts.map(p => `${p[0]}~${p[p.length - 1]}`).join(' · ')})`);
+  const outs = await Promise.all(parts.map((own, k) => new Promise(res => {
+    const f = path.join(os.tmpdir(), `fta-regress-${process.pid}-${k}.json`);
+    const ch = spawn(process.execPath, [__filename, '--child', f, ...own], { stdio: ['ignore', 'ignore', 'inherit'], env: process.env });
+    ch.on('exit', code => { let r = null; try { r = JSON.parse(fs.readFileSync(f, 'utf8')); fs.unlinkSync(f); } catch (e) { /* 아래에서 오류 줄 */ }
+      res(r || { results: [{ id: own[0], c: `묶음 ${k + 1} (${own[0]}~${own[own.length - 1]})`, name: '프로세스 오류', got: `종료 코드 ${code}`, exp: '결과 파일', tol: '=', ok: false }], times: {} }); });
+  })));
+  const R = outs.flatMap(o => o.results), times = Object.assign({}, w, ...outs.map(o => o.times));
+  try { fs.mkdirSync(path.dirname(TIMES), { recursive: true }); fs.writeFileSync(TIMES, JSON.stringify(times)); } catch (e) { /* 시간 기록은 없어도 됨 */ }
+  if (process.env.FTA_REGRESS_DUMP) fs.writeFileSync(process.env.FTA_REGRESS_DUMP, JSON.stringify(R));
+  const fail = printResults(R);
+  if (!QUIET) console.log(`(동시 ${parts.length}개, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   process.exit(fail ? 1 : 0);
+}
+
+(async () => {
+  if (process.argv.includes('--list')) { for (const id of ORDER) console.log(`${id.padStart(3)}  ${CASES[id].title}`); return; }
+  const child = argVal('--child'), auto = ARGS.length ? 1 : Math.min(4, require('os').cpus().length);      // 모든 사례는 기본 동시 4개 (CPU 가 적으면 그만큼)
+  const jobs = Math.max(1, Math.min(8, +(argVal('--jobs') || process.env.FTA_JOBS || auto) || 1));
+  const ids = pick(ARGS), own = new Set(child ? ARGS : ids);      // 묶음은 자기 사례 + 앞 사례(needs) 를 돌리고, 결과는 자기 사례만
+  if (!child && jobs > 1 && ids.length > 1) return parallel(ids, jobs);
+  if (!child && ids.length < ORDER.length) console.log(`사례만 돌림: ${ids.join(' ')}`);
+  const browser = require('./reliability/covhook').wrap(require('./testpw').arm(await chromium.launch()), 'run');
+  const base = makeFlight();
+  const main = [['flight.csv', toCsv(base)]];
+
+  const T = { path, fs, makeFlight, makeStanag, toCsv, X, RUNWAYS, clock, ICD_RENAME, ICD_MODES, FIX, sortObj, b64, URL, near, is, analyze, contractMissing, checkCore, browser, base, main,
+    cur: t => { cur = t; }, shared: {} };
+  const times = {};
+  for (const id of ids) {
+    cur = CASES[id].title; curId = id; const t1 = Date.now();
+    try { await CASES[id].run(T); } catch (e) { results.push({ id, c: cur, name: '사례 실행 중 오류', got: String(e && e.stack || e).slice(0, 400), exp: '오류 없음', tol: '=', ok: false }); }
+    times[id] = Date.now() - t1;
+  }
+
+  await browser.close();
+  if (child) { fs.writeFileSync(child, JSON.stringify({ results: results.filter(x => own.has(x.id)), times: Object.fromEntries(Object.entries(times).filter(([id]) => own.has(id))) })); process.exit(0); }
+  if (ids.length === ORDER.length) try { fs.mkdirSync(path.dirname(TIMES), { recursive: true }); fs.writeFileSync(TIMES, JSON.stringify(times)); } catch (e) { /* 없어도 됨 */ }
+  if (process.env.FTA_REGRESS_DUMP) fs.writeFileSync(process.env.FTA_REGRESS_DUMP, JSON.stringify(results));
+  process.exit(printResults(results) ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

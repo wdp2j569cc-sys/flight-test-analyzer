@@ -56,10 +56,8 @@ function qualitySignalRowOn(D, k, s) {
     return mk('신호', s.label, `${n.toLocaleString()}개 · ${f(s.hz, 2)} Hz`, st, issues.join(' / ') || '이상 없음');
   
 }
-function qualityOn(D) {
-  const rows = [], g = D.grid, V = g.v, fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
-  for (const [k, s] of Object.entries(D.sig)) if (!s.derived) rows.push(qualitySignalRowOn(D, k, s));
-  // 교차 점검
+function qcRollOn(D, add, fmt) {     // 이착륙 활주 중 GS 공백 · GS 적분 ↔ 위치 직선거리
+  const g = D.grid;
   for (const e of [...D.ev.TO, ...D.ev.LD]) {
     const gp = e.type === 'to' ? gsGapOn(g, D.cfg, e.R, e.L) : gsGapOn(g, D.cfg, e.D, e.E);
     if (gp.filled || gp.lost) add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 활주 중 GS 공백`, gp.none ? 'GS 값 없음' : `직선 보간 ${f(gp.filled, 1)} s${gp.lost ? ` · 빠짐 ${f(gp.lost, 1)} s` : ''}`, gp.lost ? '경고' : '주의',
@@ -69,6 +67,8 @@ function qualityOn(D) {
     add('교차', `${e.type === 'to' ? '이륙' : '착륙'} #${e.k} 지상활주 거리`, `GS 적분 ${f(e.rollGS, 1)} m / 직선 ${f(e.rollGeo, 1)} m (${dp > 0 ? '+' : ''}${f(dp, 1)}%)`,
       Math.abs(dp) > 5 ? '주의' : '정상', Math.abs(dp) > 5 ? 'GS 단위·시간 보정·위치 잡음 또는 휘어진 활주를 확인하세요.' : 'GS 적분과 위치 변화가 맞음');
   }
+}
+function qcGnssOn(D, add, fmt) {     // GNSS 위성 수 · HDOP 나쁜 구간 (활주와 겹치면 경고)
   // v0.78.0 GNSS 품질 (gnss.js, 위성 수 · HDOP 열이 있을 때): 나쁜 구간이 이착륙 활주와 겹치면 경고 (위치로 본 거리 · 접지 위치에 영향)
   const GQ = gnssOn(D);
   if (GQ) {
@@ -82,6 +82,9 @@ function qualityOn(D) {
     }
     if (GQ.segs.length > 30) add('GNSS', `나쁜 구간 나머지 ${GQ.segs.length - 30}곳`, '', '주의', '분석 기록 results.gnss 에 모두 있습니다.');
   }
+}
+function qcWowRadaltOn(D, add, fmt) {     // WOW ↔ 레이더 고도
+  const g = D.grid, V = D.grid.v;
   if (V.radalt && D.ev) {
     let onHigh = 0, airLow = 0;
     for (let i = 0; i < g.N; i++) {
@@ -92,31 +95,51 @@ function qualityOn(D) {
     add('교차', 'WOW ↔ 레이더 고도', `지상인데 RA > 5 m: ${f(onHigh * g.dt, 1)} s · 공중인데 RA < 0.3 m: ${f(airLow * g.dt, 1)} s`,
       onHigh * g.dt > 2 || airLow * g.dt > 5 ? '주의' : '정상', onHigh * g.dt > 2 || airLow * g.dt > 5 ? 'WOW 값(접지=?)·레이더 고도 오프셋을 확인하세요.' : 'WOW와 레이더 고도가 맞음');
   }
+}
+function qcAltRefOn(D, add, fmt) {     // 해발고도 ↔ WGS-84 고도
+  const g = D.grid, V = D.grid.v;
   if (V.alt_msl && V.alt_wgs) {
     let n = 0, m = 0, m2 = 0;
     for (let i = 0; i < g.N; i += 5) { const d = V.alt_wgs[i] - V.alt_msl[i]; if (isFinite(d)) { n++; m += d; m2 += d * d; } }
     if (n) { m /= n; const sd = Math.sqrt(Math.max(0, m2 / n - m * m)); add('교차', '해발고도 ↔ WGS-84 고도', `차이 평균 ${f(m, 1)} m, 표준편차 ${f(sd, 1)} m`, sd > 30 ? '주의' : '정상', sd > 30 ? '두 고도의 차이가 크게 흔들립니다(기압고도 설정·GPS 품질 확인).' : '평균 차이는 지오이드 높이 등 고정 차이'); }
   }
+}
+function qcWowFlipsOn(D, add, fmt) {     // WOW 변화 횟수 (떨림)
   for (const [k, nm] of WHEELS) {
     const s = D.sig[k]; if (!s) continue;
     let tr = 0; for (let i = 1; i < s.n; i++) if (s.v[i] !== s.v[i - 1]) tr++;
     const exp = 2 * Math.max(1, D.ev.TO.length + D.ev.LD.length);
     add('교차', `WOW ${nm} 변화 횟수`, `${tr}회 (이착륙 ${D.ev.TO.length + D.ev.LD.length}회)`, tr > exp + 10 ? '주의' : '정상', tr > exp + 10 ? '센서 떨림이 많습니다. 유지시간(디바운스) 설정을 확인하세요.' : '');
   }
+}
+function qcModeGapOn(D, add, fmt) {     // 비행 중 조종방식 기록 없음
+  const g = D.grid, V = D.grid.v;
   if (D.modes && V.mode) {
     let miss = 0; for (let i = 0; i < g.N; i++) if (D.ev.st[i] === 0 && !isFinite(V.mode[i])) miss++;
     if (miss) add('교차', '비행 중 조종방식 기록 없음', `${f(miss * g.dt, 1)} s`, '주의', '조종방식 시간표 합계가 비행시간보다 짧아집니다.');
   }
+}
+function qcAirspaceOn(D, add, fmt) {     // 공역 이탈
   for (const r of D.airspace ? D.airspace() : []) add('공역', r.a.name || '공역', r.tOut ? `벗어남 ${f(r.tOut, 1)} s (${r.segs}번)` : '벗어나지 않음', r.tOut ? '주의' : '정상',
     r.tOut
         ? [`처음 ${fmt(r.firstOut)}`, r.maxLat ? `수평 최대 ${f(r.maxLat, 0)} m (${fmt(r.maxLatT)})` : '', r.maxUp ? `상한 초과 최대 ${f(r.maxUp, 0)} m (${fmt(r.maxUpT)})` : '', r.maxDn ? `하한 아래 최대 ${f(r.maxDn, 0)} m (${fmt(r.maxDnT)})` : ''].filter(Boolean).join(' · ')
         : `비행 중 ${f(r.nAir * D.grid.dt, 0)} s 점검${r.alt ? (r.alt === 'alt_wgs' ? ' (WGS-84 타원체고로 비교: 해발과 수십 m 차이 가능)' : '') : ' (고도 없음: 수평만)'}`);
+}
+function qcEmptyOn(D, add, fmt) {     // 값 0개 열
   for (const x of D.emptySig || []) add('신호', x, '값 0개', '경고', '이 열에서 숫자로 읽은 값이 없습니다(소수점 쉼표·글자·빈 칸?). 열 지정과 CSV 형식을 확인하세요.');
+}
+function qcLandingOn(D, add, fmt) {     // 착륙 접지 하중 · 바운스 · 활주 끝
   for (const e of D.ev.LD) { const c = D.cfg;
     if (e.nzPk >= c.nzHard) add('교차', `착륙 #${e.k} 접지 하중`, `nz ${f(e.nzPk, 2)} g`, '주의', `접지 하중이 ${c.nzHard} g 이상입니다(하드랜딩 의심).`);
     if (e.bounce && e.bounce.maxAir > 1) add('교차', `착륙 #${e.k} 바운스`, `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중`, '주의', '1초 넘게 공중에 뜬 바운스입니다. WOW·레이더 고도로 실제 접지인지 확인하세요.');
     if (e.rollTrunc) add('교차', `착륙 #${e.k} 활주 끝`, '판정 못 함', '주의', `자료가 끝났거나 GS 가 없어 ${D.cfg.stopGs} km/h 아래로 내려간 때를 찾지 못했습니다. 착륙 지상활주 거리·시간은 실제보다 짧을 수 있습니다.`);
   }
+}
+const QC_CHECKS = [qcRollOn, qcGnssOn, qcWowRadaltOn, qcAltRefOn, qcWowFlipsOn, qcModeGapOn, qcAirspaceOn, qcEmptyOn, qcLandingOn];
+function qualityOn(D) {
+  const rows = [], fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
+  for (const [k, s] of Object.entries(D.sig)) if (!s.derived) rows.push(qualitySignalRowOn(D, k, s));
+  for (const fn of QC_CHECKS) fn(D, add, fmt);     // v0.82.12 (기술 부채 §32 안 4): 점검 묶음마다 함수 하나, 순서 = 화면 · 기록 줄 순서
   for (const fx of D.extra || []) fx(add);        // 이중 계통 · 유효 비트 (redund.js redQuality · validity.js vbQuality, 화면 쪽이 넘김)
   const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
   return { rows, summary: { warn, caution, items: rows.length } };
