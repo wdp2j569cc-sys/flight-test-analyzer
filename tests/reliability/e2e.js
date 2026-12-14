@@ -2,17 +2,20 @@
 const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
 /* 동적 시험 — 시스템(E2E) 시험: node tests/reliability/e2e.js
  * 사람이 쓰는 순서대로 모든 화면·버튼·메뉴를 눌러 보며, 어느 단계에서도 JS 오류가 없고 받은 파일이 비어 있지 않은지 확인한다.
- * (라이트·다크 두 번, 지도 타일은 시험용 서버 흉내) */
+ * (라이트·다크 두 번, 지도 타일은 시험용 서버 흉내)
+ * v0.82.15: 라이트 · 다크는 서로 다른 브라우저 문맥(저장소 · 내려받기 따로)이라 동시에 돌림. --jobs 1 이나 FTA_JOBS=1 이면 하나씩 */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const { makeFlight, toCsv } = require('../cases');
 const { tile } = require('../tiles');
 const ROOT = path.resolve(__dirname, '..', '..'), URL = 'file://' + (process.env.FTA_HTML ? path.resolve(process.env.FTA_HTML) : path.join(ROOT, 'index.html'));   // FTA_HTML=단일 HTML 로도 시험
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fta-e2e-'));
-const results = []; let step = '';
-const ok = (name, cond, info = '') => results.push({ step, name, ok: !!cond, info });
+const JOBS = process.argv.includes('--jobs') ? +process.argv[process.argv.indexOf('--jobs') + 1] : +(process.env.FTA_JOBS || 2);
+const byTheme = {};
 
 async function scenario(browser, theme) {
+  const results = byTheme[theme] = []; let step = '';      // 테마마다 따로 (동시에 돌아도 단계 이름이 섞이지 않게)
+  const ok = (name, cond, info = '') => results.push({ step, name, ok: !!cond, info });
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await ctx.newPage(); ctx.newPage = undefined;
@@ -26,7 +29,7 @@ async function scenario(browser, theme) {
     await page.evaluate(() => { for (const m of $$('.menu.open')) m.classList.remove('open'); $('#deckDlg').classList.remove('on'); });
     try { await fn(); } catch (e) { ok(name, false, e.message.split('\n')[0]); return; } ok(name, errs.length === n0, errs.slice(n0).join(' | ')); };
   let lastDl = '';
-  const dl = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), fn()]); const p = path.join(TMP, `${Date.now()}_${d.suggestedFilename()}`); await d.saveAs(p); lastDl = p; return fs.statSync(p).size; };
+  const dl = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), fn()]); const p = path.join(TMP, `${theme}_${Date.now()}_${d.suggestedFilename()}`); await d.saveAs(p); lastDl = p; return fs.statSync(p).size; };
   const each = async (sel, fn) => { const n = (await page.$$(sel)).length; for (let i = 0; i < n; i++) { const el = (await page.$$(sel))[i]; if (el) await fn(el, i); } };
   const js = sel => page.evaluate(s => $(s).click(), sel);
   const tab = t => page.click(`#tabs button[data-tab=${t}]`);
@@ -87,10 +90,10 @@ async function scenario(browser, theme) {
     await page.click('#asAdd'); await page.fill('#asName', '시험 공역'); await page.fill('#asCeil', '1500'); await page.fill('#asPts', "37°48'N 127°08'E\n37°48'N 127°16'E\n37°54'N 127°16'E\n37°54'N 127°08'E"); await page.check('#asCheckOn'); await page.click('#asOk');
     await page.click('#asAdd'); await page.selectOption('#asKind', 'circle'); await page.fill('#asName', '관제권'); await page.fill('#asPts', '37.86, 127.18'); await page.fill('#asR', '5'); await page.click('#asOk');
     await page.click('[data-asedit="0"]'); await page.click('#asCancel');
-    const gj = path.join(TMP, 'as.geojson'); fs.writeFileSync(gj, JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'GJ', ceiling: 3000 }, geometry: { type: 'Polygon', coordinates: [[[127.1, 37.8], [127.3, 37.8], [127.3, 37.95], [127.1, 37.8]]] } }] }));
-    const kml = path.join(TMP, 'r.kml'); fs.writeFileSync(kml, '<kml><Placemark><name>route</name><LineString><coordinates>127.15,37.85,0 127.2,37.9,0</coordinates></LineString></Placemark><Placemark><name>K</name><Polygon><outerBoundaryIs><LinearRing><coordinates>127.1,37.8 127.2,37.8 127.2,37.9 127.1,37.8</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>');
-    const csv = path.join(TMP, 'pts.csv'); fs.writeFileSync(csv, '37.80,127.10\n37.80,127.30\n37.95,127.30\n');
-    const png = path.join(TMP, 'map.png'); fs.writeFileSync(png, tile(14, 13979, 6324, 127.19, 37.87));
+    const gj = path.join(TMP, theme + '_as.geojson'); fs.writeFileSync(gj, JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'GJ', ceiling: 3000 }, geometry: { type: 'Polygon', coordinates: [[[127.1, 37.8], [127.3, 37.8], [127.3, 37.95], [127.1, 37.8]]] } }] }));
+    const kml = path.join(TMP, theme + '_r.kml'); fs.writeFileSync(kml, '<kml><Placemark><name>route</name><LineString><coordinates>127.15,37.85,0 127.2,37.9,0</coordinates></LineString></Placemark><Placemark><name>K</name><Polygon><outerBoundaryIs><LinearRing><coordinates>127.1,37.8 127.2,37.8 127.2,37.9 127.1,37.8</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>');
+    const csv = path.join(TMP, theme + '_pts.csv'); fs.writeFileSync(csv, '37.80,127.10\n37.80,127.30\n37.95,127.30\n');
+    const png = path.join(TMP, theme + '_map.png'); fs.writeFileSync(png, tile(14, 13979, 6324, 127.19, 37.87));
     await page.setInputFiles('#geoFile', [gj, kml, csv]); await wait(400);
     await page.setInputFiles('#geoFile', [png]); await wait(400);
     const n = await dl(() => page.click('#geoSave')); ok('지도 파일 > 0', n > 1000);
@@ -233,7 +236,7 @@ async function scenario(browser, theme) {
   await S('CSV + Excel(.xlsx·.xls) 섞어 열기 → 분석', async () => {
     await tab('map'); await page.click('#btnClear');
     const base = makeFlight(), H = base.H, ix = n => H.indexOf(n), FCC = ['TIME', 'ALT_MSL', 'EAS_KMH', 'RAD_ALT', 'BRAKE_REL', 'FCS_MODE'];
-    const csv = path.join(TMP, 'fcc.csv');
+    const csv = path.join(TMP, theme + '_fcc.csv');
     fs.writeFileSync(csv, FCC.join(',') + '\n' + base.rows.map(([, r]) => r.split(',')).filter(c => FCC.slice(1).some(n => c[ix(n)] !== '')).map(c => FCC.map(n => c[ix(n)]).join(',')).join('\n') + '\n');
     const XD = path.join(ROOT, 'tests', 'fixtures', 'excel');
     await page.setInputFiles('#file', [csv, path.join(XD, 'flight_gps.xlsx'), path.join(XD, 'flight_wow.xls')]);
@@ -260,7 +263,10 @@ async function scenario(browser, theme) {
   const t0 = Date.now();
   // 로캘이 없는 리눅스(LANG 비어 있음)에서는 한글 파일 이름이 'download' 로 바뀌므로 UTF-8 로캘로 띄움
   const browser = require('../testpw').arm(await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) }));
-  for (const th of ['light', 'dark']) await scenario(browser, th);
+  const THEMES = ['light', 'dark'];
+  if (JOBS > 1) await Promise.all(THEMES.map(th => scenario(browser, th)));
+  else for (const th of THEMES) await scenario(browser, th);
+  const results = THEMES.flatMap(th => byTheme[th] || []);      // 보고는 늘 라이트 → 다크 순서
   await browser.close();
   console.log('■ 시스템(E2E) 시험');
   let last = '';
