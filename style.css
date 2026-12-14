@@ -413,26 +413,3 @@ button.btn:disabled { opacity:.6; }
 #evtVd .vtna b { font-size:inherit; font-weight:600; }
 #evtKpi td:first-child, #evtKpi th:first-child { width:58%; }
 body.noFiles #tab-map > .row { justify-content:center; } body.noFiles #tab-map > .row > .fill { flex:0 1 960px; max-width:960px; margin:24px auto 0; }
-
-/* 첫 화면 (v0.83.0, frontend-design): 끌어 놓는 칸 = 위에서 본 활주로. 아스팔트 띠 · 시단 표지 · 중심선 · 번호. 끌어 올리면 중심선이 강조색으로 흐름 */
-:root { --rwy:#3d4249; --rwyMark:#f3f3ef; --rwyGo:#6cb4ff; }      /* rwyGo: 끌어 올렸을 때 중심선 (아스팔트 위 대비 4.5 이상) */
-html[data-theme="dark"] { --rwy:#3a3d44; --rwyMark:#d8d8d2; }
-.drop.rwyDrop { border:0; padding:0; text-align:left; color:var(--mu); }
-body.noFiles #tab-map .drop.rwyDrop { padding:0; }
-.rwy { position:relative; display:flex; align-items:center; gap:14px; height:96px; padding:0 18px; border-radius:6px; background:var(--rwy); overflow:hidden; }
-.rwy::before, .rwy::after { content:''; width:44px; height:64px; flex:none; background:repeating-linear-gradient(to bottom, var(--rwyMark) 0 6px, transparent 6px 12px); opacity:.92; }
-.rwy::after { order:9; }
-.rwyNo { flex:none; color:var(--rwyMark); font:700 26px/1 -apple-system, "SF Pro Display", "Segoe UI", sans-serif; letter-spacing:.02em; }
-.rwy .rwyNo:last-of-type { order:8; }      /* 번호는 화면에서 바로 읽히게 세움 (실제 활주로처럼 눕히면 09 가 60 으로 보임) */
-.rwyCl { flex:1; height:4px; background:linear-gradient(to right, var(--rwyMark) 0 60%, transparent 60%) 0 0 / 58px 100% round; opacity:.85; }      /* round: 칸 폭에 맞춰 마디를 늘려 끝에 짧은 토막이 안 남음 */
-body.dragover .rwyCl { background-image:linear-gradient(to right, var(--rwyGo) 0 60%, transparent 60%); opacity:1; animation:rwyRoll .6s linear infinite; }
-body.dragover .drop.rwyDrop { background:none; } body.dragover .rwy { box-shadow:0 0 0 3px var(--ring); }
-@keyframes rwyRoll { to { background-position:58px 0; } }
-@media (prefers-reduced-motion:reduce) { body.dragover .rwyCl { animation:none; } }
-.rwyTxt { max-width:62ch; padding:22px 4px 4px; }
-.rwyTxt h3, body.noFiles #tab-map .rwyTxt h3 { margin:0 0 8px; font-size:22px; line-height:1.3; font-weight:650; letter-spacing:-.01em; color:var(--text); }
-.rwyTxt p { margin:0 0 16px; line-height:1.6; }
-.rwyTxt p.hint { margin:14px 0 0; }
-.rwyAct { display:flex; flex-wrap:wrap; gap:8px; }
-body.noFiles #tab-map > .row > .fill { min-width:0; width:100%; }
-@media (max-width:700px) { .rwy { height:72px; padding:0 10px; gap:8px; } .rwy::before, .rwy::after { width:26px; height:48px; } .rwyNo { font-size:18px; } .rwyTxt h3, body.noFiles #tab-map .rwyTxt h3 { font-size:19px; } .rwyAct .btn { flex:1 1 100%; } }

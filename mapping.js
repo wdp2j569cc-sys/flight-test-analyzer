@@ -68,14 +68,11 @@ function renderFiles() {
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
       <td class="muted">${F.range ? `${fmtT(F.range[0])}~${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
-    : `<tr><td style="border:0"><div class="drop rwyDrop">
-      <div class="rwy" aria-hidden="true"><b class="rwyNo">09</b><i class="rwyCl"></i><b class="rwyNo">27</b></div>
-      <div class="rwyTxt"><h3>비행시험 자료 파일을 활주로에 끌어다 놓으세요</h3>
-      <p>CSV와 Excel(.xlsx, .xls)을 여러 개 한 번에 넣을 수 있습니다. 시간대별로 나뉜 파일은 시간 순서로 이어 붙이고, Excel은 시트마다 파일 하나로 읽습니다. 위 <b>열기</b>(Ctrl+O)로 골라도 됩니다.</p>
-      <div class="rwyAct"><button class="btn" onclick="$('#file').click()">파일 열기</button>
-      <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 써 보기</button>
-      <button class="btn sub" id="btnCfgFirst" title="프로파일 · 활주로 · 판정 기준" onclick="document.body.classList.toggle('cfgFirst')">분석 설정 먼저 보기</button></div>
-      <p class="hint">자료는 이 PC 안에서만 처리되고 밖으로 나가지 않습니다.</p></div></div></td></tr>`;
+    : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
+      <div>또는 위 <b>열기</b>(Ctrl+O)로 고르세요. 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
+      <div style="margin-top:12px"><button class="btn" onclick="$('#file').click()">CSV · Excel 파일 열기</button> <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 먼저 써 보기</button></div>
+      <div style="margin-top:8px"><button class="btn sub" id="btnCfgFirst" onclick="document.body.classList.toggle('cfgFirst')">분석 설정 먼저 보기 (프로파일 · 활주로 · 판정 기준)</button></div>
+      <div class="hint" style="margin-top:10px">자료는 이 PC 안에서만 처리되고 밖으로 나가지 않습니다.</div></div></td></tr>`;
   $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
   const tot = S.files.reduce((a, F) => a + F.blob.size, 0);
   $('#fileInfo').textContent = S.files.length ? `파일 ${S.files.length}개 · ${fmtSize(tot)}` : '';
