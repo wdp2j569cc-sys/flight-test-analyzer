@@ -157,11 +157,9 @@ function anaNoOverlap() {            // 묶음별 시간 범위 · 겹침 확인
 }
 function anaAfter() {                // 시간 그래프 선택 · 단추 켜기
   S.anaMap = JSON.parse(JSON.stringify(loadLS('fta.mapping', {})));     // v0.70: 이 분석에 쓴 열 지정 → 기록 profile.mapping · 다시 분석 알림
-  if (!S.tsSel) S.tsSel = TS_TEMPLATES['기본'].sel.filter(k => S.sig[k]);
-  S.tsSel = S.tsSel.filter(k => S.sig[k]);
-  if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
+  tsSelSet(S.tsSel || TS_TEMPLATES['기본'].sel);
   S.tsModeSel = S.modes ? S.modes.values.slice() : null;
-  S.tsRange = null;
+  tsRangeSet(null);
   renderMapping();
   pendingNote();
   for (const b of $$('#tabs button')) b.disabled = false;

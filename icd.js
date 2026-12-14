@@ -253,6 +253,7 @@ function icdScaleOf(r) {
 /* 열 분해능 (v0.44): 열 이름별 '값 × 분해능' (원시 카운트 → 공학값, 예: 레이더 고도계 0.25).
  * 사용자가 열 지정 표에 넣거나, ICD 사전에서 열 이름과 같은 항목의 LSB·분해능을 불러옴. 넣은 값이 'ICD LSB·오프셋 적용'(전체)보다 먼저 */
 function resTab() { if (!S.res) { const v = loadLS('fta.mapping', {}).res; S.res = v && typeof v === 'object' ? cleanRes(v) : {}; } return S.res; }
+function resReset() { S.res = null; }      // 열 분해능은 이 파일만 바꿈: 다음 resTab() 때 저장값에서 다시 읽음
 function cleanRes(o) {
   const out = {}; let n = 0;
   for (const [h, v] of Object.entries(o || {})) { const x = +v; if (typeof h === 'string' && h.length <= 200 && isFinite(x) && x !== 0 && Math.abs(x) < 1e9 && n < 5000) { out[h] = x; n++; } }

@@ -62,9 +62,19 @@ function renderTsControls() {
   $('#tsXBot').value = S.cfg.timeDisp; $('#tsXTop').value = S.xTop;
   tsSegOptions(); tsRangeIn();
 }
+/* 시간 그래프 고른 신호(S.tsSel) · 보여 줄 구간(S.tsRange)은 이 파일의 함수로만 바꿈 (v0.82.13) */
+function tsSelSet(keys) { S.tsSel = keys.filter(k => S.sig[k]); if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4); }
+function tsSelReset() { S.tsSel = null; }
+function tsRangeSet(r) { S.tsRange = r; }
+// 신호 찾기 칸: 체크된 신호는 남기고, 목록에서 체크를 뗀 신호는 뺌
+function tsFilterInput() {
+  const box = k => $(`[data-ts="${CSS.escape(k)}"]`);
+  S.tsSel = S.tsSel.concat($$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts)).filter((k, i, a) => a.indexOf(k) === i && (!box(k) || box(k).checked));
+  renderTsControls();
+}
 function applyTsTemplate(n) {
   const T = TS_TEMPLATES[n]; if (!T) return;
-  S.tsSel = T.sel.filter(k => S.sig[k]); if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4);
+  tsSelSet(T.sel);
   S.panels = Object.assign({}, T.panels); S.axes = Object.assign({}, T.axes);
   saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes);
   renderTsControls(); renderTs();

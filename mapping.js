@@ -286,7 +286,7 @@ async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
   if (p.cfg) S.cfg = cleanCfg(Object.assign(migrateCfg(p.cfg), { enc: S.cfg.enc }));
   cfgSet();
-  if (p.mapping) { saveLS('fta.mapping', p.mapping); S.res = null; }      // 열 분해능은 프로필 값으로 다시 읽음
+  if (p.mapping) { saveLS('fta.mapping', p.mapping); resReset(); }      // 열 분해능은 프로필 값으로 다시 읽음
   if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
   const strObj = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).map(([k, v]) => [String(k), typeof v === 'number' ? v : String(v ?? '').replace(/[<>&"]/g, '').slice(0, 60)]));
   const lr = o => ({ L: (Array.isArray(o && o.L) ? o.L : []).map(String), R: (Array.isArray(o && o.R) ? o.R : []).map(String), ra: o && o.ra ? 1 : 0 });   // 축 칩 {L:[], R:[]}

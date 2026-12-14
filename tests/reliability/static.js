@@ -8,6 +8,7 @@
  *  6) 숨은 선택 의존 (v0.82.9): `typeof X === 'function'` 은 아래 OPTIONAL 에 이유가 있는 것만. 브라우저에서는 모든 파일이 있으므로
  *     화면 파일은 바로 부름 (파일이 빠지면 no-undef · 이 검사에서 잡힘). OPTIONAL 이름도 앱 파일 어딘가에 정의돼 있어야 함
  *  7) 긴 줄 (v0.82.10): 300자 넘는 줄 수가 LONG.max 를 넘으면 실패 (늘지 않게 · 줄면 max 를 낮춤). 남은 것은 대부분 HTML · XML 템플릿 글자
+ *  8) 전역 상태 주인 (v0.82.13): OWNER 의 S 필드는 주인 파일만 바꿈. 다른 파일은 주인 파일의 함수(tsSelSet · tsRangeSet · resReset 등)를 부름
  * 결과: tests/reliability/out/static.json, 화면 요약. 기준을 넘는 결함이 있으면 종료 코드 1. */
 const fs = require('fs'), path = require('path');
 const { Linter } = require('eslint');
@@ -157,12 +158,16 @@ for (const k of Object.keys(OPTIONAL)) { const n = k.split(':')[1];
 const LONG = { len: 300, max: 56 }, longLines = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LONG.len) longLines.push(`${f}:${i + 1} (${l.length}자)`); });
 const longOver = longLines.length > LONG.max;
+// 8) 전역 상태 주인: S.필드 = 값 · S.필드.push 같은 쓰기가 주인 파일 밖에 있으면 실패
+const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', res: 'icd.js' }, ownerBad = [];
+for (const f of FILES) src[f].split('\n').forEach((l, i) => { for (const [k, o] of Object.entries(OWNER)) {
+  if (f !== o && new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=|\\.(push|splice|pop|shift)\\()`).test(l)) ownerBad.push(`${f}:${i + 1} S.${k} (주인 ${o})`); } });
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
 const result = { when: new Date().toISOString(), files: FILES, loc, limits: LIMITS,
   functions: { n: fnStats.length, mean: +(cx.reduce((a, b) => a + b, 0) / cx.length).toFixed(2), median: pct(0.5), p90: pct(0.9), max: cx[cx.length - 1], over: over.length, overList: over },
-  lint: { errors, warns, metric: metricMsgs }, collisions, optional: [...optSeen], hidden, longLines: { n: longLines.length, max: LONG.max }, sinks: sinks.length, unknownHtml: unknown, newHtml, execUse };
+  lint: { errors, warns, metric: metricMsgs }, collisions, optional: [...optSeen], hidden, longLines: { n: longLines.length, max: LONG.max }, ownerBad, sinks: sinks.length, unknownHtml: unknown, newHtml, execUse };
 fs.writeFileSync(path.join(OUT, 'static.json'), JSON.stringify(result, null, 1));
 
 console.log('■ 정적 시험');
@@ -181,4 +186,5 @@ console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? 
 console.log(`  숨은 선택 의존(typeof X === 'function'): 이유 있는 것 ${optSeen.size}곳, 목록 밖 ${hidden.length}곳`); for (const h of hidden) console.log(`    ✖ ${h}`);
 console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.max}줄 이하${longLines.length < LONG.max ? ' · 줄었으면 LONG.max 를 낮추세요' : ''})`);
 if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`);
-process.exit(errors.length || collisions.length || hidden.length || longOver || newHtml.length || execUse.length ? 1 : 0);
+console.log(`  전역 상태 주인 밖 쓰기(S.${Object.keys(OWNER).join(' · S.')}): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
+process.exit(errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

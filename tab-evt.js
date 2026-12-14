@@ -11,101 +11,118 @@ function renderEvt() {
   if (!v) { $('#evtKpi').innerHTML = ''; $('#evtVd').innerHTML = ''; return; }
   const [ty, i] = v.split(':');
   const e = ty === 'to' ? S.ev.TO[+i] : S.ev.LD[+i];
-  const c = S.cfg, g = S.grid, G = e.rwy;
+  const g = S.grid, G = e.rwy;
   const rowsK = [];
   const sec = t => rowsK.push(`<tr><th colspan="2">${t}</th></tr>`);
   const kv = (k, val, u = '') => rowsK.push(`<tr><td>${k}</td><td class="num">${val}${u ? ' ' + u : ''}</td></tr>`);
   const rwyName = G ? (e.dir > 0 ? G.n1 : G.n2) : '';
   const rp = p => p && isFinite(p.along) ? `${f(p.along, 1)} m / ${p.cross >= 0 ? '우' : '좌'} ${f(Math.abs(p.cross), 1)} m` : '-';
+  // v0.82.13 (기술 부채 §32 안 5): 결과 표 · 지점 표 · 위치도 · 시간 그래프를 함수로 나눔 (화면 그대로)
+  const K = { sec, kv, rp, rwyName };
   let keys, names;
-  if (e.type === 'to') {
-    $('#evtTitle').textContent = `이륙 #${e.k} 결과`;
-    const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
-    { const TI = toInfo(e), dd = x => `<b>${f(x.gs, 1)}</b> / ${f(x.geo, 1)}`;
-      sec(`이륙 정보 (${TI.aName} 기준, GS 적분 / 위경도 직선, m)`);
-      kv(`기준점 (${TI.aName}) 시각`, fmtT(g.t[TI.a]));
-      kv(`지상활주 거리: → ${TI.main.src} 떨어짐 (${fmtT(TI.main.t)})`, dd(TI.main), 'm');
-      kv(`RALT ${PROF_H} m 도달 거리${TI.r15 ? ` (${fmtT(TI.r15.t)})` : ''}`, TI.r15 ? dd(TI.r15) : S.sig.radalt ? `RALT ${PROF_H} m 못 찾음` : '레이더 고도 열 없음', TI.r15 ? 'm' : '');
-      kv(`기준점 (${TI.aName}) ↔ 활주로 EOR`, TI.hold ? `${TI.hold.end} 끝에서 활주로 방향 <b>${f(TI.hold.along, 1)}</b> m · 직선 ${f(TI.hold.direct, 1)} m · 중심선 ${TI.hold.cross >= 0 ? '우' : '좌'} ${f(Math.abs(TI.hold.cross), 1)} m` : '활주로 좌표 필요 (설정 → 활주로)'); }
-    sec('지상활주');
-    kv('이륙 시작 기준 (사용)', RN[e.rollUsed] || '찾지 못함(이륙 시점 사용)');
-    if (S.sig.brake) kv('브레이크 해제 값', e.brakeAuto ? `${e.brakeRel} (설정 ${c.brakeRel} 과 달라 이륙 순간 값으로 자동)` : `${e.brakeRel}`);
-    for (const o of ['brake', 'mode', 'gs']) kv(`└ ${RN[o]} 시점`, e.pts['r_' + o] ? `${fmtT(e.pts['r_' + o].t)} (이륙 ${f(e.pts.L.t - e.pts['r_' + o].t, 1)} s 전)` : (o === 'mode' && c.atoMode === '' ? '방식 미지정' : '-'));
-    kv('지상활주 시간', f(e.rollT, 2), 's');
-    kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
-    sec('바퀴별 이륙 (지상→공중)');
-    for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 떨어짐`, e.wh[k] ? `${fmtT(e.wh[k].t)} · GS ${f(e.wh[k].gs, 1)} · EAS ${f(e.wh[k].eas, 1)}` : '-');
-    kv('이륙 (모든 바퀴 공중) GS / EAS', `${f(e.pts.L.gs, 1)} / ${f(e.pts.L.eas, 1)}`, 'km/h');
-    sec('이륙완료');
-    kv('기준', `${e.href} ≥ ${c.toHeight} m`);
-    kv('이륙~이륙완료 시간', f(e.airT, 2), 's');
-    kv('이륙~이륙완료 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
-    kv(e.rollUsed === 'brake' ? '총 이륙거리 (브레이크 해제~이륙완료)' : '총 이륙거리 (이륙시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
-    { const Wt = evWeight(e); if (Wt.parts.length || Wt.base > 0) { sec(`중량 (${e.type === 'to' ? '이륙 시작' : '접지'} 시각, kg)`);
-      kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
-      for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
-      const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
-    attSec(e, sec, kv);
-    if (usarOn()) { const sp = evSpeeds(e), L = usarLims();
-      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
-      kv(`기수 들기 VR (USAR 51(a)${isFinite(L.vr.v) ? ' ≥ ' + L.vr.v : ''})`, S.sig.pitch ? (isFinite(sp.vr) ? `${f(sp.vr, 1)} · ${fmtT(sp.tR)} (피치 +${c.vrPitch}°)` : '피치가 안 들려 못 찾음') : '피치각 열 없음', 'km/h');
-      kv('이륙 순간 VLOF', f(sp.vlof, 1), 'km/h');
-      kv(`이륙완료 높이 V15m (USAR 51(b)${isFinite(L.v15.v) ? ' ≥ ' + L.v15.v : ''})`, f(sp.v15, 1), 'km/h'); }
-    kv('이륙완료 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
-    if (G) {
-      sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
-      kv('이륙 시작', rp(e.pts.R)); kv('이륙', rp(e.pts.L)); kv('이륙완료', rp(e.pts.C));
-      kv('이륙 시 남은 활주로', f(G.len - e.pts.L.along, 1), 'm');
-      kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
-    }
-    keys = ['R', 'L', 'C']; names = ['이륙시작', '이륙', '이륙완료'];
-  } else {
-    $('#evtTitle').textContent = `착륙 #${e.k} 결과`;
-    sec('접근');
-    kv('접근 기준', `${e.href} ${c.ldHeight} m 통과`);
-    kv('기준높이~접지 시간', f(e.airT, 2), 's');
-    kv('기준높이~접지 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
-    sec(`접지 (${c.tdRef === 'mainBoth' ? '주륜 둘 다' : c.tdRef === 'any' ? '아무 바퀴' : '주륜 중 먼저'} 닿은 시점)`);
-    kv('접지 시각', fmtT(e.pts.D.t));
-    kv('접지 위도 / 경도', `${f(e.pts.D.lat, 6)} / ${f(e.pts.D.lon, 6)}`);
-    kv('접지 GS / EAS', `${f(e.pts.D.gs, 1)} / ${f(e.pts.D.eas, 1)}`, 'km/h');
-    kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, `${f(e.sink, 2)}${sinkTag(e.sink)}`, 'm/s');
-    if (S.sig.nz) kv('접지 하중 (접지 −0.5~+1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
-    kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
-    { const dy = ldDyn(e);          // USAR 75(c) (usar2.js, v0.52)
-      if (dy && dy.porp) kv(`퍼포이징 (피치 ±${dy.porp.amp}° 오르내림)`, `${dy.porp.swings}번 = ${dy.porp.cycles}주기, 최대 ${f(dy.porp.maxPP, 1)}°`);
-      if (dy && dy.gloop) kv('지상 루프 (기수 변화율 / 활주로 방향 차이 최대)', `${f(dy.gloop.rate, 1)} °/s / ${f(dy.gloop.dev, 1)}°`); }
-    for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 접지`, e.wh[k] ? `${fmtT(e.wh[k].t)} (접지 +${f(e.wh[k].t - e.pts.D.t, 2)} s)` : '-');
-    sec('착륙 지상활주');
-    kv('끝 기준', `GS < ${c.stopGs} km/h`);
-    kv('지상활주 시간', f(e.rollT, 2), 's');
-    kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
-    kv(`완전 정지 (GS < ${c.fullStopGs} km/h 1 s, 활주 끝 뒤 20 s 안)`, e.stop ? `${fmtT(e.stop.t)} · 접지~정지 ${f(e.stop.rollGS, 1)} m` : '없음 (택시로 이어짐)');
-    if (e.stop) kv(`착륙거리 (기준높이~완전 정지, ${usarOn() ? 'USAR 75' : '14 CFR 25.125'} 방식)`, f(e.stop.totGS, 1), 'm');
-    { const Wt = evWeight(e); if (Wt.parts.length || Wt.base > 0) { sec(`중량 (${e.type === 'to' ? '이륙 시작' : '접지'} 시각, kg)`);
-      kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
-      for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
-      const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
-    attSec(e, sec, kv);
-    if (usarOn()) { const sp = evSpeeds(e), dc = dirCtl(e);
-      sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
-      kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'km/h');
-      kv('접지', f(sp.vtd, 1), 'km/h');
-      if (dc) kv(`접지~GS ${f(dc.gs50, 0)} km/h(50 %) 최대 중심선 편차 (USAR 233(b))`, isFinite(dc.max) ? `${dc.max >= 0 ? '우' : '좌'} ${f(Math.abs(dc.max), 1)}${dc.reached ? '' : ' (50 % 까지 못 줄음)'}` : '-', 'm'); }
-    if (G) {
-      sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
-      kv('접지 지점', rp(e.pts.D));
-      for (const [k, nm] of WHEELS) if (e.wh[k]) kv(`└ ${nm} 접지 지점`, rp(e.wh[k]));
-      kv('착륙활주 끝', rp(e.pts.E));
-      kv('정지 후 남은 활주로', f(G.len - e.pts.E.along, 1), 'm');
-      kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
-    }
-    keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝'];
-  }
+  if (e.type === 'to') { evtKpiTo(e, K); keys = ['R', 'L', 'C']; names = ['이륙시작', '이륙', '이륙완료']; }
+  else { evtKpiLd(e, K); keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝']; }
   if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
   rowsK.push(...evtUncRows(e));
   $('#evtKpi').innerHTML = rowsK.join('');
   $('#evtVd').innerHTML = evtVdTiles(e);
+  evtPtsTable(e, keys, names, G);
+  // 창 범위
+  // v0.64 (사용자 요청): 이착륙 탭의 모든 그래프 = 경로 · 높이 그림 구간 (이륙: 자동이륙 시작 → 반대쪽 EOR + 216 m, 착륙: 진입 EOR − 216 m → 정지)
+  const { i0, i1 } = evtPlotRange(e);      // v0.65: evtgeom.js evtPlotRangeOn — 분석 기록 plotRange 와 같은 함수
+  const range = [g.t[i0], g.t[i1]];
+  evtTrackPlot(e, i0, i1);
+  evtTsPlot(e, i0, i1, range, G, rwyName);
+  renderSideProfile(e, i0, i1);
+  renderEvtWind(e, i0, i1);
+}
+function evtWeightSec(e, sec, kv) {     // 중량 (이륙 시작 · 접지 시각): 이륙 · 착륙 같은 표
+  const c = S.cfg;
+{ const Wt = evWeight(e); if (Wt.parts.length || Wt.base > 0) { sec(`중량 (${e.type === 'to' ? '이륙 시작' : '접지'} 시각, kg)`);
+  kv('전체 중량 = 기준중량 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
+  for (const x of Wt.parts) kv(`└ ${x.n}`, f(x.v, 1));
+  const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
+}
+function evtKpiTo(e, K) {     // 이륙 결과 표
+  const { sec, kv, rp, rwyName } = K, c = S.cfg, g = S.grid, G = e.rwy;
+  $('#evtTitle').textContent = `이륙 #${e.k} 결과`;
+  const RN = { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: `GS > ${c.rollGs} km/h` };
+  { const TI = toInfo(e), dd = x => `<b>${f(x.gs, 1)}</b> / ${f(x.geo, 1)}`;
+    sec(`이륙 정보 (${TI.aName} 기준, GS 적분 / 위경도 직선, m)`);
+    kv(`기준점 (${TI.aName}) 시각`, fmtT(g.t[TI.a]));
+    kv(`지상활주 거리: → ${TI.main.src} 떨어짐 (${fmtT(TI.main.t)})`, dd(TI.main), 'm');
+    kv(`RALT ${PROF_H} m 도달 거리${TI.r15 ? ` (${fmtT(TI.r15.t)})` : ''}`, TI.r15 ? dd(TI.r15) : S.sig.radalt ? `RALT ${PROF_H} m 못 찾음` : '레이더 고도 열 없음', TI.r15 ? 'm' : '');
+    kv(`기준점 (${TI.aName}) ↔ 활주로 EOR`, TI.hold ? `${TI.hold.end} 끝에서 활주로 방향 <b>${f(TI.hold.along, 1)}</b> m · 직선 ${f(TI.hold.direct, 1)} m · 중심선 ${TI.hold.cross >= 0 ? '우' : '좌'} ${f(Math.abs(TI.hold.cross), 1)} m` : '활주로 좌표 필요 (설정 → 활주로)'); }
+  sec('지상활주');
+  kv('이륙 시작 기준 (사용)', RN[e.rollUsed] || '찾지 못함(이륙 시점 사용)');
+  if (S.sig.brake) kv('브레이크 해제 값', e.brakeAuto ? `${e.brakeRel} (설정 ${c.brakeRel} 과 달라 이륙 순간 값으로 자동)` : `${e.brakeRel}`);
+  for (const o of ['brake', 'mode', 'gs']) kv(`└ ${RN[o]} 시점`, e.pts['r_' + o] ? `${fmtT(e.pts['r_' + o].t)} (이륙 ${f(e.pts.L.t - e.pts['r_' + o].t, 1)} s 전)` : (o === 'mode' && c.atoMode === '' ? '방식 미지정' : '-'));
+  kv('지상활주 시간', f(e.rollT, 2), 's');
+  kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
+  sec('바퀴별 이륙 (지상→공중)');
+  for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 떨어짐`, e.wh[k] ? `${fmtT(e.wh[k].t)} · GS ${f(e.wh[k].gs, 1)} · EAS ${f(e.wh[k].eas, 1)}` : '-');
+  kv('이륙 (모든 바퀴 공중) GS / EAS', `${f(e.pts.L.gs, 1)} / ${f(e.pts.L.eas, 1)}`, 'km/h');
+  sec('이륙완료');
+  kv('기준', `${e.href} ≥ ${c.toHeight} m`);
+  kv('이륙~이륙완료 시간', f(e.airT, 2), 's');
+  kv('이륙~이륙완료 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
+  kv(e.rollUsed === 'brake' ? '총 이륙거리 (브레이크 해제~이륙완료)' : '총 이륙거리 (이륙시작~이륙완료)', `${f(e.totGS, 1)} / ${f(e.totGeo, 1)}`, 'm');
+  evtWeightSec(e, sec, kv);
+  attSec(e, sec, kv);
+  if (usarOn()) { const sp = evSpeeds(e), L = usarLims();
+    sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
+    kv(`기수 들기 VR (USAR 51(a)${isFinite(L.vr.v) ? ' ≥ ' + L.vr.v : ''})`, S.sig.pitch ? (isFinite(sp.vr) ? `${f(sp.vr, 1)} · ${fmtT(sp.tR)} (피치 +${c.vrPitch}°)` : '피치가 안 들려 못 찾음') : '피치각 열 없음', 'km/h');
+    kv('이륙 순간 VLOF', f(sp.vlof, 1), 'km/h');
+    kv(`이륙완료 높이 V15m (USAR 51(b)${isFinite(L.v15.v) ? ' ≥ ' + L.v15.v : ''})`, f(sp.v15, 1), 'km/h'); }
+  kv('이륙완료 위도 / 경도', e.pts.C ? `${f(e.pts.C.lat, 6)} / ${f(e.pts.C.lon, 6)}` : '찾지 못함');
+  if (G) {
+    sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
+    kv('이륙 시작', rp(e.pts.R)); kv('이륙', rp(e.pts.L)); kv('이륙완료', rp(e.pts.C));
+    kv('이륙 시 남은 활주로', f(G.len - e.pts.L.along, 1), 'm');
+    kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
+  }
+}
+function evtKpiLd(e, K) {     // 착륙 결과 표
+  const { sec, kv, rp, rwyName } = K, c = S.cfg, G = e.rwy;
+  $('#evtTitle').textContent = `착륙 #${e.k} 결과`;
+  sec('접근');
+  kv('접근 기준', `${e.href} ${c.ldHeight} m 통과`);
+  kv('기준높이~접지 시간', f(e.airT, 2), 's');
+  kv('기준높이~접지 거리 (GS 적분 / 직선)', `${f(e.airGS, 1)} / ${f(e.airGeo, 1)}`, 'm');
+  sec(`접지 (${c.tdRef === 'mainBoth' ? '주륜 둘 다' : c.tdRef === 'any' ? '아무 바퀴' : '주륜 중 먼저'} 닿은 시점)`);
+  kv('접지 시각', fmtT(e.pts.D.t));
+  kv('접지 위도 / 경도', `${f(e.pts.D.lat, 6)} / ${f(e.pts.D.lon, 6)}`);
+  kv('접지 GS / EAS', `${f(e.pts.D.gs, 1)} / ${f(e.pts.D.eas, 1)}`, 'km/h');
+  kv(`접지 직전 ${c.sinkWin}s 평균 강하율`, `${f(e.sink, 2)}${sinkTag(e.sink)}`, 'm/s');
+  if (S.sig.nz) kv('접지 하중 (접지 −0.5~+1 s 최대 nz)', `${f(e.nzPk, 2)}${e.nzPk >= c.nzHard ? ' <b style="color:var(--bad)">하드랜딩 의심</b>' : ''}`, 'g');
+  kv('바운스(튐)', e.bounce && e.bounce.n ? `${e.bounce.n}회, 최대 ${f(e.bounce.maxAir, 2)} s 공중` : '없음');
+  { const dy = ldDyn(e);          // USAR 75(c) (usar2.js, v0.52)
+    if (dy && dy.porp) kv(`퍼포이징 (피치 ±${dy.porp.amp}° 오르내림)`, `${dy.porp.swings}번 = ${dy.porp.cycles}주기, 최대 ${f(dy.porp.maxPP, 1)}°`);
+    if (dy && dy.gloop) kv('지상 루프 (기수 변화율 / 활주로 방향 차이 최대)', `${f(dy.gloop.rate, 1)} °/s / ${f(dy.gloop.dev, 1)}°`); }
+  for (const [k, nm] of WHEELS) if (S.sig[k]) kv(`${nm} 접지`, e.wh[k] ? `${fmtT(e.wh[k].t)} (접지 +${f(e.wh[k].t - e.pts.D.t, 2)} s)` : '-');
+  sec('착륙 지상활주');
+  kv('끝 기준', `GS < ${c.stopGs} km/h`);
+  kv('지상활주 시간', f(e.rollT, 2), 's');
+  kv('지상활주 거리 (GS 적분 / 직선)', `${f(e.rollGS, 1)} / ${f(e.rollGeo, 1)}`, 'm');
+  kv(`완전 정지 (GS < ${c.fullStopGs} km/h 1 s, 활주 끝 뒤 20 s 안)`, e.stop ? `${fmtT(e.stop.t)} · 접지~정지 ${f(e.stop.rollGS, 1)} m` : '없음 (택시로 이어짐)');
+  if (e.stop) kv(`착륙거리 (기준높이~완전 정지, ${usarOn() ? 'USAR 75' : '14 CFR 25.125'} 방식)`, f(e.stop.totGS, 1), 'm');
+  evtWeightSec(e, sec, kv);
+  attSec(e, sec, kv);
+  if (usarOn()) { const sp = evSpeeds(e), dc = dirCtl(e);
+    sec(`속도 (km/h, ${sp.src ? esc(S.sig[sp.src].label) : '대기속도 열 없음'} · ${asCalTxt()})`);
+    kv(`${c.ldHeight} m 통과 / 통과 전 ${c.apprWin} s 최소 (USAR 75(a) ≥ VREF${+c.acVref > 0 ? ' ' + c.acVref : ''})`, `${f(sp.vgate, 1)} / ${f(sp.vapp, 1)}`, 'km/h');
+    kv('접지', f(sp.vtd, 1), 'km/h');
+    if (dc) kv(`접지~GS ${f(dc.gs50, 0)} km/h(50 %) 최대 중심선 편차 (USAR 233(b))`, isFinite(dc.max) ? `${dc.max >= 0 ? '우' : '좌'} ${f(Math.abs(dc.max), 1)}${dc.reached ? '' : ' (50 % 까지 못 줄음)'}` : '-', 'm'); }
+  if (G) {
+    sec(`활주로 ${esc(rwyName)} 기준 (시단에서 거리 / 중심선 편차)`);
+    kv('접지 지점', rp(e.pts.D));
+    for (const [k, nm] of WHEELS) if (e.wh[k]) kv(`└ ${nm} 접지 지점`, rp(e.wh[k]));
+    kv('착륙활주 끝', rp(e.pts.E));
+    kv('정지 후 남은 활주로', f(G.len - e.pts.E.along, 1), 'm');
+    kv('지상활주 중 최대 중심선 편차', isFinite(e.maxCross) ? `${e.maxCross >= 0 ? '우' : '좌'} ${f(Math.abs(e.maxCross), 1)}` : '-', 'm');
+  }
+}
+function evtPtsTable(e, keys, names, G) {     // 주요 지점 표
   const cols = [['시각', p => fmtT(p.t)], ['위도', p => f(p.lat, 6)], ['경도', p => f(p.lon, 6)], ['GS', p => f(p.gs, 1)], ['EAS', p => f(p.eas, 1)],
     ['RA m', p => f(p.radalt, 1)], ['MSL m', p => f(p.alt_msl, 1)],
     ...WHEELS.filter(([k]) => S.sig[k]).map(([k, nm]) => ['WOW ' + nm, p => f(p[k], 0)]),
@@ -114,10 +131,9 @@ function renderEvt() {
     ['조종방식', p => esc(modeName(p.mode))]];
   $('#evtPts').innerHTML = `<tr><th>지점</th>${names.map(n => `<th>${n}</th>`).join('')}</tr>` +
     cols.map(([cn, fn]) => `<tr><td>${cn}</td>${keys.map(k => `<td class="num">${e.pts[k] ? fn(e.pts[k]) : '-'}</td>`).join('')}</tr>`).join('');
-  // 창 범위
-  // v0.64 (사용자 요청): 이착륙 탭의 모든 그래프 = 경로 · 높이 그림 구간 (이륙: 자동이륙 시작 → 반대쪽 EOR + 216 m, 착륙: 진입 EOR − 216 m → 정지)
-  const { i0, i1 } = evtPlotRange(e);      // v0.65: evtgeom.js evtPlotRangeOn — 분석 기록 plotRange 와 같은 함수
-  const range = [g.t[i0], g.t[i1]];
+}
+function evtTrackPlot(e, i0, i1) {     // 구간 위치도
+  const g = S.grid;
   // 위치도
   const tr = trackTraces(i0, i1, 'phase', Math.max(1, Math.ceil((i1 - i0 + 1) / PATH_PTS)));
   if (tr.length) {
@@ -138,6 +154,9 @@ function renderEvt() {
     clearNote($('#evtTrk'));
     drawPlot($('#evtTrk'), tr, lay);
   } else note($('#evtTrk'), '위도·경도 없음');
+}
+function evtTsPlot(e, i0, i1, range, G, rwyName) {     // 시간 그래프 (칸 · 축 배치는 편집기)
+  const g = S.grid;
   // 시간 그래프
   const LAY = S.evtLay || EVT_LAYOUT;      // 칸·축 배치: 그래프 위 편집기로 바꿈 (v0.27, 저장됨)
   const keysTs = Object.keys(LAY).filter(k => S.sig[k]);
@@ -163,8 +182,6 @@ function renderEvt() {
   { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
     layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(16, p), ax]; }, del: k => { delete edit()[k]; } },
       () => { saveLS('fta.evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }
-  renderSideProfile(e, i0, i1);
-  renderEvtWind(e, i0, i1);
 }
 /* rwyTraces(): geo.js (공역 + 실제 폭 활주로) */
 /* v0.59: 이착륙 상세 맨 위 카드 — 이 이착륙의 판정 항목(값 · 기준 · 판정).

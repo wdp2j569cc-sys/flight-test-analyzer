@@ -188,7 +188,12 @@ function figTidy(lay, data, w, h, px) {
   const M = lay.margin = Object.assign({ l: 80, r: 80, t: 100, b: 80 }, lay.margin);
   const yax = Object.keys(lay).filter(k => /^yaxis\d*$/.test(k) && lay[k]);
   const tText = ax => ax && ax.title ? (typeof ax.title === 'string' ? ax.title : ax.title.text || '') : '';
-  // 1) 쌓은 칸
+  // v0.82.13 (기술 부채 §32 안 11): 단계마다 함수 하나, 순서 그대로 (칸 → 축 이름 두 줄 → 지도 → 범례)
+  const T = { lay, data, w, h, px, M, yax, tText };
+  figTidyStack(T); figTidyWrap(T); figTidyMaps(T); figTidyLegend(T);
+}
+function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 길면 칸 위 주석으로 · 칸 높이 다시
+  const { lay, h, px, M, yax, tText } = T;
   const bases = yax.filter(k => !lay[k].overlaying), doms = [...new Set(bases.map(k => JSON.stringify(lay[k].domain || [0, 1])))].map(x => JSON.parse(x)).sort((a, b) => a[0] - b[0]);
   if (doms.length >= 2) {
     const ph = h - M.t - M.b;
@@ -230,21 +235,27 @@ function figTidy(lay, data, w, h, px) {
       if (yax.some(k => lay[k].side === 'right')) M.r = Math.max(Math.round(px * 4.2), Math.min(M.r, Math.round(px * 5.5)));
     }
   }
-  // 1b) 칸 하나의 세로축 이름이 칸보다 길면 두 줄로
+}
+function figTidyWrap(T) {     // 1b) 칸 하나의 세로축 이름이 칸보다 길면 두 줄로
+  const { lay, h, px, M, yax, tText } = T;
   { const ph = h - M.t - M.b;
     for (const k of yax) { const ax = lay[k], t = tText(ax), d = ax.domain || [0, 1]; if (!t || /<br>/i.test(t) || textW(t, px) <= (d[1] - d[0]) * ph * 0.95) continue;
       const cut = [' · ', ', ', ' ('].map(sep => [sep, t.indexOf(sep, Math.floor(t.length * 0.3))]).filter(([, i]) => i > 0 && i < t.length * 0.8)[0];
       const i = cut ? cut[1] + (cut[0] === ' (' ? 0 : cut[0].length) : t.lastIndexOf(' ', Math.ceil(t.length / 2)); if (i <= 0) continue;
       ax.title = Object.assign(typeof ax.title === 'object' ? ax.title : {}, { text: t.slice(0, i).trim() + '<br>' + t.slice(i).trim() });
       if (ax.side === 'right') M.r += Math.round(px * 1.3); else M.l += Math.round(px * 1.3); } }
-  // 3) 비율 고정 지도
+}
+function figTidyMaps(T) {     // 3) 비율 고정 지도
+  const { lay, w, px, M, yax } = T;
   for (const k of yax) { const ax = lay[k];
     if (ax.scaleanchor) { ax.constrain = 'range';
     const xa = lay['xaxis' + ax.scaleanchor.slice(1)];
     if (xa) { xa.constrain = 'range';
     xa.domain = [0, 1];
     xa.nticks = Math.max(3, Math.min(8, Math.floor((w - M.l - M.r) / (px * 7)))); } ax.domain = ax.domain || [0, 1]; } }
-  // 2) 범례
+}
+function figTidyLegend(T) {     // 2) 범례: 그림 안이면 아래로 옮기고 아래 여백을 범례 줄 수만큼
+  const { lay, data, w, h, px, M, tText } = T;
   const items = data.filter(t => t.name && t.showlegend !== false && t.visible !== false && t.visible !== 'legendonly' && (t.showlegend || data.length > 1));
   if (lay.showlegend === false || !items.length) return;
   const L = lay.legend = Object.assign({}, lay.legend);
@@ -315,6 +326,90 @@ function renderDeckDlg() {
   $('#deckDlg').classList.add('on');
 }
 const deckOn = k => { const el = $(`[data-deck="${k}"]`); return el && el.checked; };
+// 발표 자료: deckIntro
+function deckIntro({ sel, add, title, g, FL, tot, evs }) {
+  if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
+    `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
+    `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${ofcDate(new Date())} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
+  if (sel.verdict) {
+    const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];
+    const rows = V.map(r => [r.ev, r.item, r.val === null ? '-' : `${r.val}${r.U !== null ? ' ± ' + r.U : ''}${r.unit ? ' ' + r.unit : ''}`, r.lim, VD_ST[r.st][0]]);
+    if (rows.length) add({ title: '시험 판정 요약',
+      sub: `종합 ${o}: 부적합 ${n.bad} · 판정 보류 ${n.hold} · 주의 ${n.warn} · 적합 ${n.ok} (${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도 95 % 고려'})`,
+      table: { head: ['구분', '항목', '측정값 (± 95 %)', '기준', '판정'], rows, num: [0, 0, 1, 0, 0], widths: [0.12, 0.3, 0.22, 0.24, 0.12] } }, 'verdict');
+  }
+  if (sel.summary) {
+    const rows = [];
+    for (const [, e] of evs) {
+      if (e.type === 'to') rows.push([`이륙 #${e.k}`, fmtT(e.pts.L.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.L.along) ? `${f(e.pts.L.along, 0)} / ${f(e.pts.L.cross, 1)}` : '-', `이륙완료까지 ${f(e.totGS, 0)} m`]);
+      else rows.push([`착륙 #${e.k}`, fmtT(e.pts.D.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.D.along) ? `${f(e.pts.D.along, 0)} / ${f(e.pts.D.cross, 1)}` : '-', `강하율 ${f(e.sink, 2)} m/s${e.bounce && e.bounce.n ? ` · 바운스 ${e.bounce.n}` : ''}`]);
+    }
+    add({ title: '이륙·착륙 결과 요약', sub: `지상활주 거리 = GS 적분 · 시단 거리 / 중심선 편차 (m)`, table: { head: ['구분', '시각', '활주로', '지상활주 (m)', '시간 (s)', '시단 / 편차 (m)', '비고'], rows, num: [0, 0, 0, 1, 1, 0, 0], widths: [0.1, 0.15, 0.1, 0.12, 0.09, 0.16, 0.28] } }, 'summary');
+  }
+  if (sel.flights && FL.length) add({ title: '비행시간', table: { head: ['비행', '이륙', '접지', '비행시간'], rows: [...FL.map((x, i) => [`#${i + 1}`, fmtT(x.t0), fmtT(x.t1), hms(x.t1 - x.t0, 1)]), ['합계', '', '', hms(tot, 1)]], num: [0, 0, 0, 1] } }, 'flights');
+}
+// 발표 자료: deckFigs
+async function deckFigs({ sel, add, pic, evs }) {
+  if (sel.track || sel.d3 || sel.prof) {
+    showTab('trk'); selectWholeRange(); renderTrack(); await sleep(400);
+    for (let w = 0; w < 300 && S.grid.v[$('#trkAlt').value] && !S._t3dDone; w++) await sleep(50);   // 3D 는 뒤에 그려짐
+    if (sel.track) { const im = await pic('#trkPlot', 1300, 820); if (im) add({ title: '비행경로', sub: `색 = ${$('input[name=trkColor]:checked').parentNode.textContent.trim()}${airspaces().length ? ' · 공역 표시' : ''}${GEO.imgs.length && S.cfg.mapBg !== 'off' ? ' · 바탕 지도' : ''}`, img: im }, 'track'); }
+    if (sel.d3) { const im = await pic('#trk3d', 1300, 820); if (im) add({ title: '3D 비행경로', img: im }, 'track3d'); }
+    if (sel.prof) { const im = await pic('#trkProf', 1600, 700); if (im) add({ title: '고도 프로필', sub: '가로 = 이동 거리 (GS 적분)', img: im }, 'altitude_profile'); }
+  }
+  if (sel.altspd) { showTab('ov'); await sleep(400); const im = await pic('#ovAlt', 1600, 820); if (im) add({ title: '고도 · 속도', sub: '가로 = 시간 · 배경색 = 비행조종방식', img: im }, 'alt_speed'); }
+  if (sel.ts) { showTab('ts'); await sleep(500); const im = await pic('#tsPlot', 1600, 840); if (im) add({ title: '시간 그래프', img: im }, 'timeseries'); }
+  if (sel.modes && S.modes) {
+    showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(400);
+    const im = await pic('#modeGantt', 1600, 820);
+    const M = S.modes, totM = M.values.reduce((a, v) => a + M.stat[v].tot, 0) || 1;
+    const table = { head: ['조종방식', '사용 시간', '비율'], rows: M.values.map(v => [modeName(v), hms(M.stat[v].tot, 1), f(M.stat[v].tot / totM * 100, 1) + ' %']), num: [0, 1, 1], widths: [0.5, 0.3, 0.2] };
+    add({ title: '비행조종방식 사용', sub: '시간에 따른 조종방식과 비행구간', img: im, table }, 'modes');
+  }
+  if (sel.events && evs.length) {
+    showTab('evt');
+    for (const [v, e] of evs) {
+      $('#evtSel').value = v; renderEvt(); await sleep(400);
+      const nm = e.type === 'to' ? `이륙 #${e.k}` : `착륙 #${e.k}`;
+      const P = e.pts, rows = e.type === 'to'
+        ? [['브레이크 해제 / 이륙 시작', fmtT(P.R.t)], ['이륙 (모든 바퀴 공중)', fmtT(P.L.t)], ['지상활주 거리', f(e.rollGS, 1) + ' m'], ['지상활주 시간', f(e.rollT, 2) + ' s'],
+            ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
+        : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
+            ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];
+      add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820, 'left'), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
+      const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
+      const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
+    }
+  }
+}
+// 발표 자료: deckTools
+async function deckTools({ sel, add, pic, evs }) {
+  if (sel.corr && evs.length) { const C = evs.map(([, e]) => correctEvent(e));
+    add({ title: '표준 조건 보정 지상활주 거리', sub: '바람 · 경사 · 밀도 · 중량 보정 (판정 기준서 10d)', table: { head: ['구분', '측정 (m)', '정풍 (km/h)', '×바람', '×경사', '×밀도', '×중량', '보정 (m)'],
+      rows: C.map(r => [`${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}`, f(r.S0, 1), f(r.Vw, 1), f(r.kWind, 4), f(r.kSlope, 4), f(r.kRho, 4), f(r.kWt, 4), f(r.Sc, 1)]), num: [0, 1, 1, 1, 1, 1, 1, 1] } }, 'corrected'); }
+  if (sel.steadyT && TOOL.steady && TOOL.steady.rows.length && TOOL.steady.out.every(k => S.sig[k])) { const T = TOOL.steady;
+    add({ title: '안정 구간 · 시험점 평균', sub: '조건: ' + T.crit.map(c => `${S.sig[c.k] ? S.sig[c.k].label : c.k} ±${c.tol}`).join(', '), table: { head: ['#', '시작', '길이 (s)', '조종방식', ...T.out.map(k => S.sig[k].label)],
+      rows: T.rows.slice(0, 18).map((r, i) => [i + 1, fmtT(r.t0), f(r.dur, 1), r.mode, ...r.st.map(s => `${f(s.mean, 2)} ± ${f(s.sd, 2)}`)]), num: [0, 0, 1, 0, ...T.out.map(() => 1)] } }, 'steady'); }
+  if (sel.trackT && TOOL.track && S.sig[TOOL.track.P.cmd] && S.sig[TOOL.track.P.act]) { const T = TOOL.track, P = T.P;
+    add({ title: `명령 추종: ${S.sig[P.act].label}`, sub: `명령 = ${S.sig[P.cmd].label} · 허용 ±${T.band}`, table: { head: ['구간', '시간 (s)', '평균 오차', 'RMS', '최대', `±${T.band} 안 (%)`],
+      rows: [['전체', T.all], ...T.byMode.map(s => [modeName(s.v), s])].map(([n, s]) => [n, f(s.t, 1), f(s.mean, 3), f(s.rms, 3), f(s.max, 3), f(s.inBand, 1)]), num: [0, 1, 1, 1, 1, 1] } }, 'tracking');
+    if (T.steps.length) add({ title: `명령 계단 응답: ${S.sig[P.act].label}`, table: { head: ['시각', '명령 변화', '상승시간 (s)', '오버슈트 (%)', '정착시간 (s)', '정상상태 오차'],
+      rows: T.steps.slice(0, 18).map(s => [fmtT(s.t), `${f(s.from, 1)} → ${f(s.to, 1)}`, f(s.rise, 2), f(s.over, 1), isFinite(s.settle) ? f(s.settle, 1) : '정착 안 함', f(s.sse, 3)]), num: [0, 0, 1, 1, 1, 1] } }, 'steps'); }
+  if (sel.cmpT && TOOL.hist.length) {
+    add({ title: '비행 비교', table: { head: ['#', '이름', ...CMP_METRICS.slice(0, 7).map(m => m[1])], rows: TOOL.hist.slice(0, 16).map((h, i) => [i + 1, h.name, ...CMP_METRICS.slice(0, 7).map(m => m[2](h).filter(v => v !== null && isFinite(v)).map(v => f(v, 1)).join(' / ') || '-')]) } }, 'compare');
+    TOOL.sub = 'cmp'; showTab('tool'); await sleep(400); const im = await pic('#cmpTrend', 1600, 760); if (im) add({ title: '추세', sub: $('#cmpMetric') ? $('#cmpMetric').selectedOptions[0].textContent : '', img: im }, 'trend');
+  }
+}
+// 발표 자료: deckChecks
+function deckChecks({ sel, add }) {
+  if (sel.airspace) { const R = airspaceCheck(); if (R.length) add({ title: '공역 이탈 점검', sub: '비행 중(지상활주 제외) 공역 경계·상한·하한', table: { head: ['공역', '벗어난 시간', '처음', '수평 최대', '상한 초과 최대', '하한 아래 최대'],
+    rows: R.map(r => [r.a.name || '공역', r.tOut ? `${f(r.tOut, 1)} s (${r.segs}번)` : '없음', r.tOut ? fmtT(r.firstOut) : '-', r.maxLat ? f(r.maxLat, 0) + ' m' : '-', r.maxUp ? f(r.maxUp, 0) + ' m' : '-', r.maxDn ? f(r.maxDn, 0) + ' m' : '-']) } }, 'airspace'); }
+  if (sel.marks && S.marks.length) add({ title: '시험점 · 메모', table: { head: ['시각', '이름', '조종방식', '고도 (m)', 'EAS (km/h)'], rows: S.marks.map(m => [fmtT(m.t), m.name, S.sig.mode ? modeName(sigAt('mode', m.t)) : '-',
+    S.sig.alt_msl ? f(sigAt('alt_msl', m.t), 0) : '-', S.sig.eas ? f(sigAt('eas', m.t), 1) : '-']), num: [0, 0, 0, 1, 1] } }, 'marks');
+  if (sel.quality && S.quality) { const Q = S.quality, bad = Q.rows.filter(r => r.status !== '정상');
+    add({ title: '데이터 품질', sub: `점검 ${Q.summary.items}항목 · 경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, table: bad.length ? { head: ['구분', '대상', '판정', '내용'], rows: bad.slice(0, 18).map(r => [r.item, r.sig, r.status, r.note]), widths: [0.08, 0.2, 0.07, 0.65] }
+      : { head: ['결과'], rows: [['모든 점검 항목 정상']] } }, 'quality'); }
+}
 async function makeDeck(kind = 'pptx') {
   if (!S.grid || S.busy) { if (S.busy) msg('다른 작업 중입니다. 끝난 뒤 다시 누르세요.', 'err'); return; }
   const sel = Object.fromEntries(DECK_ITEMS.map(([k]) => [k, deckOn(k)]));
@@ -332,78 +427,11 @@ async function makeDeck(kind = 'pptx') {
   const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
   try {
     msg('발표 자료 만드는 중… (그림을 다시 그리느라 잠시 걸립니다)');
-    if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
-      `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
-      `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${ofcDate(new Date())} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
-    if (sel.verdict) {
-      const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];
-      const rows = V.map(r => [r.ev, r.item, r.val === null ? '-' : `${r.val}${r.U !== null ? ' ± ' + r.U : ''}${r.unit ? ' ' + r.unit : ''}`, r.lim, VD_ST[r.st][0]]);
-      if (rows.length) add({ title: '시험 판정 요약',
-        sub: `종합 ${o}: 부적합 ${n.bad} · 판정 보류 ${n.hold} · 주의 ${n.warn} · 적합 ${n.ok} (${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도 95 % 고려'})`,
-        table: { head: ['구분', '항목', '측정값 (± 95 %)', '기준', '판정'], rows, num: [0, 0, 1, 0, 0], widths: [0.12, 0.3, 0.22, 0.24, 0.12] } }, 'verdict');
-    }
-    if (sel.summary) {
-      const rows = [];
-      for (const [, e] of evs) {
-        if (e.type === 'to') rows.push([`이륙 #${e.k}`, fmtT(e.pts.L.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.L.along) ? `${f(e.pts.L.along, 0)} / ${f(e.pts.L.cross, 1)}` : '-', `이륙완료까지 ${f(e.totGS, 0)} m`]);
-        else rows.push([`착륙 #${e.k}`, fmtT(e.pts.D.t), e.rwy ? e.rwy.label : '-', f(e.rollGS, 1), f(e.rollT, 2), isFinite(e.pts.D.along) ? `${f(e.pts.D.along, 0)} / ${f(e.pts.D.cross, 1)}` : '-', `강하율 ${f(e.sink, 2)} m/s${e.bounce && e.bounce.n ? ` · 바운스 ${e.bounce.n}` : ''}`]);
-      }
-      add({ title: '이륙·착륙 결과 요약', sub: `지상활주 거리 = GS 적분 · 시단 거리 / 중심선 편차 (m)`, table: { head: ['구분', '시각', '활주로', '지상활주 (m)', '시간 (s)', '시단 / 편차 (m)', '비고'], rows, num: [0, 0, 0, 1, 1, 0, 0], widths: [0.1, 0.15, 0.1, 0.12, 0.09, 0.16, 0.28] } }, 'summary');
-    }
-    if (sel.flights && FL.length) add({ title: '비행시간', table: { head: ['비행', '이륙', '접지', '비행시간'], rows: [...FL.map((x, i) => [`#${i + 1}`, fmtT(x.t0), fmtT(x.t1), hms(x.t1 - x.t0, 1)]), ['합계', '', '', hms(tot, 1)]], num: [0, 0, 0, 1] } }, 'flights');
-    if (sel.track || sel.d3 || sel.prof) {
-      showTab('trk'); selectWholeRange(); renderTrack(); await sleep(400);
-      for (let w = 0; w < 300 && S.grid.v[$('#trkAlt').value] && !S._t3dDone; w++) await sleep(50);   // 3D 는 뒤에 그려짐
-      if (sel.track) { const im = await pic('#trkPlot', 1300, 820); if (im) add({ title: '비행경로', sub: `색 = ${$('input[name=trkColor]:checked').parentNode.textContent.trim()}${airspaces().length ? ' · 공역 표시' : ''}${GEO.imgs.length && S.cfg.mapBg !== 'off' ? ' · 바탕 지도' : ''}`, img: im }, 'track'); }
-      if (sel.d3) { const im = await pic('#trk3d', 1300, 820); if (im) add({ title: '3D 비행경로', img: im }, 'track3d'); }
-      if (sel.prof) { const im = await pic('#trkProf', 1600, 700); if (im) add({ title: '고도 프로필', sub: '가로 = 이동 거리 (GS 적분)', img: im }, 'altitude_profile'); }
-    }
-    if (sel.altspd) { showTab('ov'); await sleep(400); const im = await pic('#ovAlt', 1600, 820); if (im) add({ title: '고도 · 속도', sub: '가로 = 시간 · 배경색 = 비행조종방식', img: im }, 'alt_speed'); }
-    if (sel.ts) { showTab('ts'); await sleep(500); const im = await pic('#tsPlot', 1600, 840); if (im) add({ title: '시간 그래프', img: im }, 'timeseries'); }
-    if (sel.modes && S.modes) {
-      showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(400);
-      const im = await pic('#modeGantt', 1600, 820);
-      const M = S.modes, totM = M.values.reduce((a, v) => a + M.stat[v].tot, 0) || 1;
-      const table = { head: ['조종방식', '사용 시간', '비율'], rows: M.values.map(v => [modeName(v), hms(M.stat[v].tot, 1), f(M.stat[v].tot / totM * 100, 1) + ' %']), num: [0, 1, 1], widths: [0.5, 0.3, 0.2] };
-      add({ title: '비행조종방식 사용', sub: '시간에 따른 조종방식과 비행구간', img: im, table }, 'modes');
-    }
-    if (sel.events && evs.length) {
-      showTab('evt');
-      for (const [v, e] of evs) {
-        $('#evtSel').value = v; renderEvt(); await sleep(400);
-        const nm = e.type === 'to' ? `이륙 #${e.k}` : `착륙 #${e.k}`;
-        const P = e.pts, rows = e.type === 'to'
-          ? [['브레이크 해제 / 이륙 시작', fmtT(P.R.t)], ['이륙 (모든 바퀴 공중)', fmtT(P.L.t)], ['지상활주 거리', f(e.rollGS, 1) + ' m'], ['지상활주 시간', f(e.rollT, 2) + ' s'],
-              ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
-          : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
-              ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];
-        add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820, 'left'), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
-        const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
-        const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
-      }
-    }
-    if (sel.corr && evs.length) { const C = evs.map(([, e]) => correctEvent(e));
-      add({ title: '표준 조건 보정 지상활주 거리', sub: '바람 · 경사 · 밀도 · 중량 보정 (판정 기준서 10d)', table: { head: ['구분', '측정 (m)', '정풍 (km/h)', '×바람', '×경사', '×밀도', '×중량', '보정 (m)'],
-        rows: C.map(r => [`${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}`, f(r.S0, 1), f(r.Vw, 1), f(r.kWind, 4), f(r.kSlope, 4), f(r.kRho, 4), f(r.kWt, 4), f(r.Sc, 1)]), num: [0, 1, 1, 1, 1, 1, 1, 1] } }, 'corrected'); }
-    if (sel.steadyT && TOOL.steady && TOOL.steady.rows.length && TOOL.steady.out.every(k => S.sig[k])) { const T = TOOL.steady;
-      add({ title: '안정 구간 · 시험점 평균', sub: '조건: ' + T.crit.map(c => `${S.sig[c.k] ? S.sig[c.k].label : c.k} ±${c.tol}`).join(', '), table: { head: ['#', '시작', '길이 (s)', '조종방식', ...T.out.map(k => S.sig[k].label)],
-        rows: T.rows.slice(0, 18).map((r, i) => [i + 1, fmtT(r.t0), f(r.dur, 1), r.mode, ...r.st.map(s => `${f(s.mean, 2)} ± ${f(s.sd, 2)}`)]), num: [0, 0, 1, 0, ...T.out.map(() => 1)] } }, 'steady'); }
-    if (sel.trackT && TOOL.track && S.sig[TOOL.track.P.cmd] && S.sig[TOOL.track.P.act]) { const T = TOOL.track, P = T.P;
-      add({ title: `명령 추종: ${S.sig[P.act].label}`, sub: `명령 = ${S.sig[P.cmd].label} · 허용 ±${T.band}`, table: { head: ['구간', '시간 (s)', '평균 오차', 'RMS', '최대', `±${T.band} 안 (%)`],
-        rows: [['전체', T.all], ...T.byMode.map(s => [modeName(s.v), s])].map(([n, s]) => [n, f(s.t, 1), f(s.mean, 3), f(s.rms, 3), f(s.max, 3), f(s.inBand, 1)]), num: [0, 1, 1, 1, 1, 1] } }, 'tracking');
-      if (T.steps.length) add({ title: `명령 계단 응답: ${S.sig[P.act].label}`, table: { head: ['시각', '명령 변화', '상승시간 (s)', '오버슈트 (%)', '정착시간 (s)', '정상상태 오차'],
-        rows: T.steps.slice(0, 18).map(s => [fmtT(s.t), `${f(s.from, 1)} → ${f(s.to, 1)}`, f(s.rise, 2), f(s.over, 1), isFinite(s.settle) ? f(s.settle, 1) : '정착 안 함', f(s.sse, 3)]), num: [0, 0, 1, 1, 1, 1] } }, 'steps'); }
-    if (sel.cmpT && TOOL.hist.length) {
-      add({ title: '비행 비교', table: { head: ['#', '이름', ...CMP_METRICS.slice(0, 7).map(m => m[1])], rows: TOOL.hist.slice(0, 16).map((h, i) => [i + 1, h.name, ...CMP_METRICS.slice(0, 7).map(m => m[2](h).filter(v => v !== null && isFinite(v)).map(v => f(v, 1)).join(' / ') || '-')]) } }, 'compare');
-      TOOL.sub = 'cmp'; showTab('tool'); await sleep(400); const im = await pic('#cmpTrend', 1600, 760); if (im) add({ title: '추세', sub: $('#cmpMetric') ? $('#cmpMetric').selectedOptions[0].textContent : '', img: im }, 'trend');
-    }
-    if (sel.airspace) { const R = airspaceCheck(); if (R.length) add({ title: '공역 이탈 점검', sub: '비행 중(지상활주 제외) 공역 경계·상한·하한', table: { head: ['공역', '벗어난 시간', '처음', '수평 최대', '상한 초과 최대', '하한 아래 최대'],
-      rows: R.map(r => [r.a.name || '공역', r.tOut ? `${f(r.tOut, 1)} s (${r.segs}번)` : '없음', r.tOut ? fmtT(r.firstOut) : '-', r.maxLat ? f(r.maxLat, 0) + ' m' : '-', r.maxUp ? f(r.maxUp, 0) + ' m' : '-', r.maxDn ? f(r.maxDn, 0) + ' m' : '-']) } }, 'airspace'); }
-    if (sel.marks && S.marks.length) add({ title: '시험점 · 메모', table: { head: ['시각', '이름', '조종방식', '고도 (m)', 'EAS (km/h)'], rows: S.marks.map(m => [fmtT(m.t), m.name, S.sig.mode ? modeName(sigAt('mode', m.t)) : '-',
-      S.sig.alt_msl ? f(sigAt('alt_msl', m.t), 0) : '-', S.sig.eas ? f(sigAt('eas', m.t), 1) : '-']), num: [0, 0, 0, 1, 1] } }, 'marks');
-    if (sel.quality && S.quality) { const Q = S.quality, bad = Q.rows.filter(r => r.status !== '정상');
-      add({ title: '데이터 품질', sub: `점검 ${Q.summary.items}항목 · 경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}`, table: bad.length ? { head: ['구분', '대상', '판정', '내용'], rows: bad.slice(0, 18).map(r => [r.item, r.sig, r.status, r.note]), widths: [0.08, 0.2, 0.07, 0.65] }
-        : { head: ['결과'], rows: [['모든 점검 항목 정상']] } }, 'quality'); }
+    const C = { sel, add, pic, title, g, FL, tot, evs };
+    deckIntro(C);
+    await deckFigs(C);
+    await deckTools(C);
+    deckChecks(C);
     if (!slides.length) throw new Error('고른 항목이 없습니다.');
     const name = base() + (kind === 'pptx' ? '_발표자료.pptx' : '_그림.zip');
     const meta = { title, footer: `${title} · ${ofcDate(new Date())}` };

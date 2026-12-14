@@ -120,7 +120,7 @@ function setView(r, from) {
   $('#tlInfo').innerHTML = S.view ? `구간 <b>${fmtT(S.view[0])}~${fmtT(S.view[1])}</b> (${fmtDur(S.view[1] - S.view[0])}) · 모든 그래프에 적용 · 더블클릭/Esc = 전체`
     : '';                 // v0.56: 안내 글은 값 줄(tlNow) · 캔버스 title 로
   if (from === 'ts' || from === 'init') return;     // 시간 그래프 확대에서 온 것은 그 그래프가 이미 그 구간, init = 분석 직후(방금 그림)
-  if (curTab === 'ts') { S.tsRange = S.view; renderTs(); }
+  if (curTab === 'ts') { tsRangeSet(S.view); renderTs(); }
   else if (curTab === 'trk') renderTrack();
   else if (curTab === 'xy') renderXY();
   else if (curTab === 'ov') renderOverview();

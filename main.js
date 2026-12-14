@@ -78,7 +78,7 @@ function makeSample() {
 
 /* ---------- 이벤트 연결 ---------- */
 function filesChanged(note) {
-  S.sig = {}; S.grid = null; S.tsSel = null;
+  S.sig = {}; S.grid = null; tsSelReset();
   guessMapping();
   renderMapping();
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
@@ -109,7 +109,7 @@ function leaveSample() {
   const sn = S.sampleSnap; if (!sn) return false;
   for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) LS.removeItem(k); else LS.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
   try { LS.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
-  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null; S.res = null;
+  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null; resReset();
   const had = S.files.some(F => F.isSample);
   S.files = S.files.filter(F => !F.isSample); if (had) resetMapping();
   cfgToUI(); return true;
@@ -301,7 +301,7 @@ function bindTabUI() {
   });
   $('#tsPanelReset').addEventListener('click', () => applyTsTemplate('기본'));
   $('#tsTpl').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) applyTsTemplate(b.dataset.tpl); });
-  $('#tsFilter').addEventListener('input', () => { S.tsSel = S.tsSel.concat($$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts)).filter((k, i, a) => a.indexOf(k) === i && (!$(`[data-ts="${CSS.escape(k)}"]`) || $(`[data-ts="${CSS.escape(k)}"]`).checked)); renderTsControls(); });
+  $('#tsFilter').addEventListener('input', tsFilterInput);
   $('#tsAll').addEventListener('click', () => { for (const x of $$('[data-tsm]')) x.checked = true; renderTs(); });
   $('#tab-trk').addEventListener('change', renderTrack);
   $('#tab-xy').addEventListener('change', e => { if (!e.target.closest('#xyAxEd')) renderXY(); });
@@ -383,7 +383,7 @@ function bindRecordUI() {
   });
   for (const el of $$('#tab-evt [data-cfg], #tab-info [data-cfg]')) el.addEventListener('change', () => { cfgFromUI('#tab-evt, #tab-info'); if (S.grid) showTab(curTab); });   // v0.70: 자기 칸만 (데이터 탭 칸은 [분석] 때)
   for (const ev of ['change', 'input']) $('#tab-map').addEventListener(ev, () => { clearTimeout(S._pendT); S._pendT = setTimeout(pendingNote, 150); });   // v0.70: 다시 분석 알림   // 화면 설정: 바로 다시 계산
-  $('#lkBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-lkt]'); if (!tr) return; const t = +tr.dataset.lkt; S.tsRange = [t - 30, t + 30]; showTab('ts'); });
+  $('#lkBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-lkt]'); if (!tr) return; const t = +tr.dataset.lkt; tsRangeSet([t - 30, t + 30]); showTab('ts'); });
   $('#evtWindCopy').onclick = () => copyTables(['#evtWindTable']);
   $('[data-cfg=yZero]').addEventListener('change', e => { cfgSet({ yZero: e.target.checked }); if (S.grid) showTab(curTab); });
   $('[data-cfg=legendPos]').addEventListener('change', e => { cfgSet({ legendPos: e.target.value }); if (S.grid) showTab(curTab); });
