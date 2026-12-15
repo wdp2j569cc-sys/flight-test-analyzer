@@ -153,12 +153,37 @@ function airspaceTraces() {
       line: { color: c, width: 2, dash: a.check ? 'solid' : 'dash' }, hoverinfo: 'text', hoveron: 'points+fills', hovertext: `${a.name || '공역'}${lim}`, showlegend: true, legendgroup: 'airspace', meta: { geo: 1 } };
   }).filter(Boolean);
 }
+/* 0.84.3 지도 처음 범위 한 규칙 (§35 안 A): 전체 궤적(fitGeoRange) · 이착륙 위치도(evtTrackPlot) 가 같이 씀. 전역 S 를 읽지 않음 (Node 단위 시험).
+ * lat · lon: 위도 · 경도 배열, a~b 를 step 간격으로. rwys: 넣을 후보 활주로 (runwaysOf 모양: la1 lo1 la2 lo2).
+ * o.nearM: 경로 네모에서 이 거리(m) 안에 끝이 있는 활주로만 (없으면 모두), o.frac: 반폭 = 폭 × frac, o.minHalfM: 반폭 최소(m).
+ * 돌려줌: { x: [경도 두 끝], y: [위도 두 끝] } 또는 점이 없으면 null */
+function geoRangeOn(lat, lon, a, b, rwys, o) {
+  o = o || {};
+  const st = Math.max(1, o.step || 1), near = o.nearM == null ? Infinity : o.nearM, frac = o.frac || 0.54, minH = o.minHalfM || 400;
+  const lo = [], la = [];
+  for (let i = a; i <= b; i += st) if (isFinite(lat[i]) && isFinite(lon[i])) { lo.push(lon[i]); la.push(lat[i]); }
+  if (!lo.length) return null;
+  const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), mm = A => A.reduce((m, v) => [Math.min(m[0], v), Math.max(m[1], v)], [Infinity, -Infinity]);
+  let [x0, x1] = mm(lo), [y0, y1] = mm(la);
+  for (const R of rwys || []) {
+    const d = (p, q) => Math.max(0, (x0 - q) * kx, (q - x1) * kx, (y0 - p) * ky, (p - y1) * ky);
+    if (Math.min(d(R.la1, R.lo1), d(R.la2, R.lo2)) < near) { x0 = Math.min(x0, R.lo1, R.lo2); x1 = Math.max(x1, R.lo1, R.lo2); y0 = Math.min(y0, R.la1, R.la2); y1 = Math.max(y1, R.la1, R.la2); }
+  }
+  const pad = (u, v, k) => { const m = (u + v) / 2, h = Math.max((v - u) * frac, minH / k); return [m - h, m + h]; };
+  return { x: pad(x0, x1, kx), y: pad(y0, y1, ky) };
+}
+/* 0.84.3 (§34 안 6): 받아 둔 지도 중 보이는 범위와 겹치는 것 (범위를 모르면 모두) */
+function mapsInRange(imgs, xr, yr) {
+  if (!xr || !yr) return imgs;
+  return imgs.filter(m => m.w < Math.max(...xr) && m.e > Math.min(...xr) && m.s < Math.max(...yr) && m.n > Math.min(...yr));
+}
 /* 평면 경로 그래프용: 공역 → 활주로 순 (경로보다 아래) */
 function rwyTraces() { return [...airspaceTraces(), ...rwyPolyTraces()]; }
 /* 바탕 지도 그림 (layout.images) — 좁은 것(해상도 높은 것)이 위 */
 function mapImages(lay) {
   if (S.cfg.mapBg === 'off' || !GEO.imgs.length) return lay;
-  const imgs = GEO.imgs.filter(m => m.on !== false).sort((a, b) => (b.e - b.w) - (a.e - a.w));
+  const imgs = mapsInRange(GEO.imgs.filter(m => m.on !== false), lay.xaxis && lay.xaxis.range, lay.yaxis && lay.yaxis.range).sort((a, b) => (b.e - b.w) - (a.e - a.w));
+  if (!imgs.length) return lay;      // 0.84.3: 비행 범위와 겹치는 지도가 없으면 바탕 · 어두운 배경 없음 (§34 안 6)
   lay.images = (lay.images || []).concat(imgs.map(m => ({ source: m.src, xref: 'x', yref: 'y', x: m.w, y: m.n, sizex: m.e - m.w, sizey: m.n - m.s, sizing: 'stretch',
     layer: 'below', opacity: +S.cfg.mapOpacity || 1, xanchor: 'left', yanchor: 'top' })));
   const attr = [...new Set(imgs.map(m => m.attr).filter(Boolean))];

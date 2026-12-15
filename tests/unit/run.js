@@ -674,6 +674,24 @@ section('cfg.js 예전 설정 옮기기 · 설정 정리 분기 (v0.82.11, 기�
     [JSON.stringify([{ name: 'a_b', unit: 'x', expr: 'gs*2', on: true }]), JSON.stringify({ a: 5, b: '', c: '' }), 2, 10, true, true, 1, 1, '']);
 }
 
+/* geo.js 지도 처음 범위 (0.84.3, §35 안 A · §34 안 2): 포천 04 · 논산 11L 좌표로 같은 비행 */
+section('geo.js geoRangeOn · mapsInRange (0.84.3)');
+{
+  const R = X.RWY_PRESET.map(r => X.rwyGeomOf(r)), [P, N] = R;
+  // 활주로 시단 1 에서 방향대로 활주 + 상승 3 km (같은 모양 비행을 두 비행장 위에)
+  const fly = G => { const lat = [], lon = [], c = Math.cos(G.la1 * Math.PI / 180), h = G.hdg * Math.PI / 180;
+    for (let s = 0; s <= G.len + 3000; s += 50) { lat.push(G.la1 + s * Math.cos(h) / 111320); lon.push(G.lo1 + s * Math.sin(h) / (111320 * c)); } return { lat, lon }; };
+  const o = { nearM: 5000, frac: 0.54, minHalfM: 400 }, inR = (r, G) => [G.lo1, G.lo2].every(x => x > r.x[0] && x < r.x[1]) && [G.la1, G.la2].every(y => y > r.y[0] && y < r.y[1]);
+  const size = (r, lat) => [(r.x[1] - r.x[0]) * 111320 * Math.cos(lat * Math.PI / 180), (r.y[1] - r.y[0]) * 111320];
+  const out = [P, N].map(G => { const F = fly(G), r = X.geoRangeOn(F.lat, F.lon, 0, F.lat.length - 1, R, o), [w, hgt] = size(r, G.la1); return [inR(r, G), inR(r, G === P ? N : P), Math.max(w, hgt) < 10000]; });
+  is('포천 04 · 논산 11L 위 같은 비행: 자기 활주로는 보이고 · 다른 비행장(약 180 km)은 빠짐 · 범위 10 km 안', out.flat(), [true, false, true, true, false, true]);
+  const one = X.geoRangeOn([37.86], [127.17], 0, 0, [], o), [w1, h1] = size(one, 37.86);
+  is('점 하나: 반폭 최소 400 m (가로 · 세로 800 m)', [Math.round(w1), Math.round(h1)], [800, 800]);
+  is('위치 없음 → null · 범위 모름 → 지도 모두', [X.geoRangeOn([NaN], [NaN], 0, 0, R, o), X.mapsInRange([1, 2], null, null).length], [null, 2]);
+  const F = fly(P), r = X.geoRangeOn(F.lat, F.lon, 0, F.lat.length - 1, R, o);
+  is('받아 둔 지도: 포천 범위와 겹치는 것만 (논산 지도는 뺌)', X.mapsInRange([{ w: 127.1, e: 127.3, s: 37.8, n: 37.95, id: 'p' }, { w: 127.0, e: 127.2, s: 36.2, n: 36.3, id: 'n' }], r.x, r.y).map(m => m.id), ['p']);
+}
+
 /* vault.js: 잠금 화면은 브라우저 시험이 다루고, 여기서는 화면 없이 암호 세기 · 파일 암호화만 (Node webcrypto) */
 section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');
 (async () => {

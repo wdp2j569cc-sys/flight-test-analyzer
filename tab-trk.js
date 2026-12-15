@@ -103,19 +103,11 @@ function geoLayout(lat0) {
 }
 /* 0.84.0 (사용자 요청: 논산 · 포천 자료에서 전체 궤적 확대 기준이 다름): 처음 보이는 범위 = 비행 경로 + 그 근처(5 km 안) 활주로.
  * 전에는 등록한 활주로 · 공역 모두가 범위에 들어가, 다른 비행장(약 180 km 떨어진 곳)이 등록돼 있으면 경로가 점처럼 작게 보였음. 두 번 누르면 이 범위로 돌아감 */
-function fitGeoRange(lay, a, b) {
-  const V = S.grid.v, lo = [], la = [], st = Math.max(1, Math.floor((b - a) / 4000));
-  for (let i = a; i <= b; i += st) if (isFinite(V.lat[i]) && isFinite(V.lon[i])) { lo.push(V.lon[i]); la.push(V.lat[i]); }
-  if (!lo.length) return lay;
-  const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), mm = A => [Math.min(...A), Math.max(...A)];
-  let [x0, x1] = mm(lo), [y0, y1] = mm(la);
-  for (const R of shownRunways()) {
-    const d = (p, q) => Math.max(0, (x0 - q) * kx, (q - x1) * kx, (y0 - p) * ky, (p - y1) * ky);
-    if (Math.min(d(R.la1, R.lo1), d(R.la2, R.lo2)) < 5000) { x0 = Math.min(x0, R.lo1, R.lo2); x1 = Math.max(x1, R.lo1, R.lo2); y0 = Math.min(y0, R.la1, R.la2); y1 = Math.max(y1, R.la1, R.la2); }
-  }
-  const pad = (u, v, k) => { const m = (u + v) / 2, h = Math.max((v - u) * 0.54, 400 / k); return [m - h, m + h]; };
-  Object.assign(lay.xaxis, { range: pad(x0, x1, kx), autorange: false, constrain: 'range' });
-  Object.assign(lay.yaxis, { range: pad(y0, y1, ky), autorange: false, constrain: 'range' });
+function fitGeoRange(lay, a, b) {      // 0.84.3: 계산은 geo.js geoRangeOn
+  const V = S.grid.v, r = geoRangeOn(V.lat, V.lon, a, b, shownRunways(), { step: Math.floor((b - a) / 4000), nearM: 5000, frac: 0.54, minHalfM: 400 });
+  if (!r) return lay;
+  Object.assign(lay.xaxis, { range: r.x, autorange: false, constrain: 'range' });
+  Object.assign(lay.yaxis, { range: r.y, autorange: false, constrain: 'range' });
   return lay;
 }
 function renderTrack() {

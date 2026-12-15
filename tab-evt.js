@@ -142,14 +142,11 @@ function evtTrackPlot(e, i0, i1) {     // 구간 위치도
       tr.push(...eventPointTraces([eR]), ...wheelPointTraces(eR)); }      // v0.64: 그림 구간 밖 지점(활주이동 중 이륙시작 등)은 빼고
     const lat0 = g.v.lat[e.type === 'to' ? e.L : e.D];
     const lay = Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: 12 } }, margin: { l: 70, r: 20, t: 40, b: 50 } });
-    const lo = [], la = [];   // 활주로가 있어도 구간 위주로 확대
-    for (let j = i0; j <= i1; j++) if (isFinite(g.v.lon[j])) { lo.push(g.v.lon[j]); la.push(g.v.lat[j]); }
-    { const p = e.pts[e.type === 'to' ? 'L' : 'D'];        // 그 이착륙에 쓴 활주로(가까운 것)도 다 보이게
-      for (const R of shownRunways()) if (R === e.rwy || (p && isFinite(p.lat) && Math.min(hav(p.lat, p.lon, R.la1, R.lo1), hav(p.lat, p.lon, R.la2, R.lo2)) < R.len + 2000)) { lo.push(R.lo1, R.lo2); la.push(R.la1, R.la2); } }
-    if (lo.length) {        // 앞뒤 8 % + 활주로 폭, 최소 300 m (직선 활주만 있으면 가로 범위가 0 에 가까워 활주로가 잘림)
-      const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45);
-      const pad = (x, y, k) => { const mid = (x + y) / 2, h = Math.max((y - x) * 0.58, (wm + 40) / k, 150 / k); return [mid - h, mid + h]; };
-      lay.xaxis.range = pad(Math.min(...lo), Math.max(...lo), kx); lay.yaxis.range = pad(Math.min(...la), Math.max(...la), ky); lay.yaxis.constrain = lay.xaxis.constrain = 'range'; }     // 0.80.2: 'domain' 이면 남북 활주로에서 그림 폭이 칸의 1/3 → 범위를 넓혀 칸을 채움 (범례 · 눈금 자리)
+    { const p = e.pts[e.type === 'to' ? 'L' : 'D'],       // 구간 위주 + 그 이착륙에 쓴 활주로(가까운 것)도 다 보이게 (0.84.3: 계산은 geo.js geoRangeOn)
+        rw = shownRunways().filter(R => R === e.rwy || (p && isFinite(p.lat) && Math.min(hav(p.lat, p.lon, R.la1, R.lo1), hav(p.lat, p.lon, R.la2, R.lo2)) < R.len + 2000)),
+        wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45),
+        r = geoRangeOn(g.v.lat, g.v.lon, i0, i1, rw, { frac: 0.58, minHalfM: Math.max(wm + 40, 150) });     // 앞뒤 8 % + 활주로 폭, 최소 150 m
+      if (r) { lay.xaxis.range = r.x; lay.yaxis.range = r.y; lay.yaxis.constrain = lay.xaxis.constrain = 'range'; } }     // 0.80.2: 'domain' 이면 남북 활주로에서 그림 폭이 칸의 1/3
     mapImages(lay);
     clearNote($('#evtTrk'));
     drawPlot($('#evtTrk'), tr, lay);
