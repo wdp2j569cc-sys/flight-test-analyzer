@@ -29,6 +29,17 @@ module.exports = {
       return [err, A.some(a => /강하율/.test(a.text))];
     });
     is('레이더 고도 · 수직 속도 열 없음 → 강하율 점 없음 · 오류 없음', r2, ['', false]);
+    // 0.90.1 Task 7: 품질 점검의 시각 있는 항목(GNSS 나쁜 구간) 누름 → 시간 그래프 그 구간 ±30 s, 위성 수 · HDOP 신호 더함
+    await pg.evaluate(() => { localStorage.clear(); VAULT._testClear(); $('#btnSampleLong').click(); });
+    await pg.waitForFunction(() => S.files.length === 3 && !$('#btnRun').disabled, null, { timeout: 120000 });
+    await pg.evaluate(() => runAnalysis());
+    const g = await pg.evaluate(async () => {
+      showTab('data'); renderQuality(); const b = $('#qualityBox [data-tsgo]'); if (!b) return { none: true };
+      const [t0, t1] = b.dataset.tsgo.split(':').map(Number); b.click(); await new Promise(r => setTimeout(r, 900));
+      return { title: b.title, tab: S.view && S.view.tab, vis: !!$('#tsPlot').offsetParent, r: shownRange($('#tsPlot')), want: [t0 - 30, t1 + 30], sel: ['nsat', 'hdop'].map(k => S.tsSel.includes(k)) };
+    });
+    is('품질 점검 GNSS 나쁜 구간에 그래프 단추 (제목 안내)', [!g.none, g.title], [true, '눌러서 그 구간 그래프 보기']);
+    is('누르면 시간 그래프 · 범위 = 구간 ±30 s · 위성 수 · HDOP 고름', [g.vis, Math.abs((g.r || [])[0] - g.want[0]) < 0.1, Math.abs((g.r || [])[1] - g.want[1]) < 0.1, g.sel], [true, true, true, [true, true]]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   }

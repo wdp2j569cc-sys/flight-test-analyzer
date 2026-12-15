@@ -82,7 +82,9 @@ function qcGnssOn(D, add, fmt) {     // GNSS 위성 수 · HDOP 나쁜 구간 (�
     for (const x of GQ.segs.slice(0, 30)) {
       const hit = rolls.filter(([a, b]) => isFinite(a) && isFinite(b) && x.s <= Math.max(a, b) && x.e >= Math.min(a, b)).map(r => r[2]);
       add('GNSS', `나쁜 구간 ${fmt(x.t0)}~${fmt(x.t1)}`, `${f(x.dur, 1)} s · 위성 최소 ${nv(x.satMin, 0)} · HDOP 최대 ${nv(x.hdopMax, 1)}`, hit.length ? '경고' : '주의',
-        hit.length ? `${hit.join(' · ')} 활주와 겹침: 위경도로 본 직선거리 · 접지 위치를 믿기 어렵습니다 (GS 적분 거리를 쓰세요). 위치 불확도는 HDOP 만큼 커집니다.` : '이 동안 위치 · 위경도로 계산한 값(경로 · 공역)을 조심하세요.');
+        hit.length ? `${hit.join(' · ')} 활주와 겹침: 위경도로 본 직선거리 · 접지 위치를 믿기 어렵습니다 (GS 적분 거리를 쓰세요). 위치 불확도는 HDOP 만큼 커집니다.`
+          : '이 동안 위치 · 위경도로 계산한 값(경로 · 공역)을 조심하세요.',
+        { t0: x.t0, t1: x.t1, keys: ['nsat', 'hdop'].filter(k => D.sig[k]) });      // 0.90.1: 눌러서 그 구간 그래프
     }
     if (GQ.segs.length > 30) add('GNSS', `나쁜 구간 나머지 ${GQ.segs.length - 30}곳`, '', '주의', '분석 기록 results.gnss 에 모두 있습니다.');
   }
@@ -141,7 +143,7 @@ function qcLandingOn(D, add, fmt) {     // 착륙 접지 하중 · 바운스 · 
 }
 const QC_CHECKS = [qcRollOn, qcGnssOn, qcWowRadaltOn, qcAltRefOn, qcWowFlipsOn, qcModeGapOn, qcAirspaceOn, qcEmptyOn, qcLandingOn];
 function qualityOn(D) {
-  const rows = [], fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '') => rows.push({ item, sig, value, status, note });
+  const rows = [], fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '', go) => rows.push(Object.assign({ item, sig, value, status, note }, go ? { go } : {}));
   for (const [k, s] of Object.entries(D.sig)) if (!s.derived) rows.push(qualitySignalRowOn(D, k, s));
   for (const fn of QC_CHECKS) fn(D, add, fmt);     // v0.82.12 (기술 부채 §32 안 4): 점검 묶음마다 함수 하나, 순서 = 화면 · 기록 줄 순서
   for (const fx of D.extra || []) fx(add);        // 이중 계통 · 유효 비트 (redund.js redQuality · validity.js vbQuality, 화면 쪽이 넘김)

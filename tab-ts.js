@@ -111,6 +111,11 @@ function tsZoomSel() {         // 고른 조합이 처음 ~ 끝으로 나오는 
   setView([Math.max(g.t[0], t0 - pad), Math.min(g.t[g.N - 1], t1 + pad)]);
 }
 function tsRangeSet(r) { S.tsRange = r; }
+// 0.90.1 (설계 2026-12-15 분석 빠르게): 주의 항목 → 그 구간 시간 그래프 (앞뒤 30 s, 관련 신호 더함)
+function goTsRange(t0, t1, keys = []) {
+  if (!isFinite(t0) || !isFinite(t1)) return;
+  tsSelSet([...new Set([...(S.tsSel || []), ...keys])]); tsRangeSet([t0 - 30, t1 + 30]); showTab('ts');
+}
 // 신호 찾기 칸: 체크된 신호는 남기고, 목록에서 체크를 뗀 신호는 뺌
 function tsFilterInput() {
   const box = k => $(`[data-ts="${CSS.escape(k)}"]`);
