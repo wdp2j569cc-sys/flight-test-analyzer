@@ -148,6 +148,8 @@ function takeoffEventOn(K, L, k) {
   if (V.brake) for (let i = L; i > prevTD + 1; i--) if (eq(V.brake[i], rel) && isFinite(V.brake[i - 1]) && !eq(V.brake[i - 1], rel)) { cand.brake = i; break; }
   if (V.mode && isFinite(ato)) for (let i = L; i > prevTD + 1; i--) if (eq(V.mode[i], ato) && !eq(V.mode[i - 1], ato)) { cand.mode = i; break; }
   if (gs) { let i = L - 1; while (i > prevTD && isFinite(gs[i]) && gs[i] > c.rollGs) i--; cand.gs = Math.min(L, i + 1); }
+  const offRwy = [];      // 0.85.1: 활주로 밖(계류장 · 유도로)에서 풀린 브레이크 · 켜진 자동이륙 방식은 이륙 시작으로 쓰지 않음
+  for (const o of ['brake', 'mode']) if (cand[o] !== undefined && V.lat && V.lon && !onRunwayOn(G, V.lat[cand[o]], V.lon[cand[o]], c)) { offRwy.push(o); delete cand[o]; }
   const order = [c.rollRef, 'brake', 'mode', 'gs'];
   const used = order.find(o => cand[o] !== undefined);
   const R = used ? cand[used] : L;
@@ -157,7 +159,7 @@ function takeoffEventOn(K, L, k) {
   if (h) for (let i = L; i < nextTD; i++) { const x = h(i); if (isFinite(x) && x >= c.toHeight) { C = i; break; } }
   for (let i = R; i < L; i++) ph[i] = PH.to_roll;
   if (C > 0) for (let i = L; i <= C; i++) ph[i] = PH.to_air;
-  const dir = rwyDirOn(g, G, R, L);
+  const dir = rwyDirOn(g, G, toDirFrom(g, R, L), L);      // 0.85.1: 이륙 직전 10 s 움직임 (이륙 시작이 활주로 밖이어도 뒤집히지 않게)
   // 바퀴별 떨어진 시각(원본 WOW) → 이륙 = 마지막 바퀴가 떨어진 시각
   const wh = {}, offs = [];
   for (const [wk_] of WHEELS) {
@@ -175,7 +177,7 @@ function takeoffEventOn(K, L, k) {
   const pts = { R: snapT(used ? candT[used] : g.t[R], dir, R), L: snapT(tL, dir, L), C: snap(C, dir) };
   for (const o of ['brake', 'mode', 'gs']) if (cand[o] !== undefined) pts['r_' + o] = snapT(candT[o], dir, cand[o]);
   return {
-    type: 'to', k: k + 1, R, L, C, rwy: G, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', dir, brakeRel: rel, brakeAuto: relAuto,
+    type: 'to', k: k + 1, R, L, C, rwy: G, href: useRA ? '레이더고도' : '해발고도 상승량', rollUsed: used || '없음', rollOffRwy: offRwy, dir, brakeRel: rel, brakeAuto: relAuto,
     rollGS: dGS(R, L), rollGeo: dGeo(R, L), airGS: dGS(L, C), airGeo: dGeo(L, C),
     totGS: dGS(R, C), totGeo: dGeo(R, C), rollT: pts.L.t - pts.R.t, airT: C > 0 ? g.t[C] - pts.L.t : NaN,
     maxCross: maxCross(R, L, dir), pts, wh,

@@ -124,6 +124,15 @@ function rwyPos(G, lat, lon, dir) {
   const p = G.en(lat, lon), a = p[0] * G.u[0] + p[1] * G.u[1], x = p[0] * G.u[1] - p[1] * G.u[0];
   return dir > 0 ? { along: a, cross: x } : { along: G.len - a, cross: -x };
 }
+/* 0.85.1 (사용자: 논산 이륙 그림이 반대쪽 시단 기준 · 편차 3519 m): 이륙 시작 후보(브레이크 풀림 · 자동이륙 방식)는 활주로 위일 때만.
+ *  활주로 위 = 중심선 ± (폭 / 2 + 30 m), 시단 앞뒤 200 m 안. 위치를 모르면 위로 봄. 이륙 방향은 이륙 직전 TO_DIR_SEC 초 움직임으로 */
+const RWY_ON = { cross: 30, end: 200 }, TO_DIR_SEC = 10;
+function onRunwayOn(G, lat, lon, cfg) {
+  if (!G || !isFinite(lat) || !isFinite(lon)) return true;
+  const p = rwyPos(G, lat, lon, 1);
+  return Math.abs(p.cross) <= rwyWidthOf(G, cfg) / 2 + RWY_ON.cross && p.along >= -RWY_ON.end && p.along <= G.len + RWY_ON.end;
+}
+function toDirFrom(grid, R, L) { return Math.max(R, L - Math.round(TO_DIR_SEC / grid.dt)); }
 function rwyDirOn(grid, G, i0, i1) {
   const { lat, lon } = grid.v;
   if (!G || !lat || !lon || i0 < 0 || i1 < 0) return 1;

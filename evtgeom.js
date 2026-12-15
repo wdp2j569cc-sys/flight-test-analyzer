@@ -35,7 +35,7 @@ function evtRwyOn(dat, e) {
   let G = null;
   if (V.lat && V.lon) for (let k = 0; k <= w && !G; k++) for (const j of [P - k, P + k]) if (j >= 0 && j < g.N && isFinite(V.lat[j]) && isFinite(V.lon[j])) { G = pickRunwayIn(rws, V.lat[j], V.lon[j]); break; }
   const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
-  return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, p, q), disp: true } : null);
+  return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, e.type === 'to' ? toDirFrom(g, p, q) : p, q), disp: true } : null);
 }
 /* judge = true (v0.66, 검토 F1): 바람 · 판정용 — 판정에 쓴 활주로(e.rwy)만, 없으면 활주 방향. 그림용 활주로(등록 · 추정)는 그림에만 */
 function evtFrameOn(dat, e, i0, i1, judge) {
@@ -83,6 +83,7 @@ function atoSegOn(dat, e) {
   const is = i => Math.abs(V.mode[i] - ato) < 1e-9, lo = Math.max(0, Math.min(e.R, e.L) - Math.round(120 / g.dt));
   let j = e.L; while (j >= lo && !is(j)) j--; if (j < lo) return null;
   let a = j, b = j; while (a > 0 && is(a - 1)) a--; while (b < g.N - 1 && is(b + 1)) b++;
+  if (V.lat && V.lon && !onRunwayOn(e.rwy, V.lat[a], V.lon[a], dat.cfg)) return null;      // 0.85.1: 활주로 밖에서 켜진 자동이륙 방식은 그림 시작으로 쓰지 않음
   return { a, b, is };
 }
 /* 이륙 정보 (v0.50, v0.64 기준점 = 자동이륙 시작) — 모두 기준점(자동이륙 시작, 없으면 브레이크 해제 · 이륙시작)부터
