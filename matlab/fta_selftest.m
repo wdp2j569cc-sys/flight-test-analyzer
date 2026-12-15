@@ -346,6 +346,23 @@ Ds.takeoffs(1).side.refX = Is.side.refX + 30; fo = figure('Visible', vis); lastw
 check('0.85.0 기준선이 HTML 과 30 m 다르면 경고 (fta:side) · sideMatch = false', double(isequal(Id.sideMatch, false) && strcmp(wid, 'fta:side')), 1, 0);
 Dn = D; Dn.grid.v = rmfield(Dn.grid.v, 'radalt'); fo = figure('Visible', vis); In = fta_draw_graph(fo, Dn, 'side', 'to', 1); close(fo);
 check('0.85.0 RALT 없고 AGL 자료 추정 → 경고 (그림 제목 ⚠ · side.warn)', double(In.side.warn && strncmp(In.side.note, '⚠ AGL 자료 추정', 6)), 1, 0);
+% 0.85.1 (HTML 과 같은 규칙): 계류장 브레이크 풀림이 이륙시작으로 남은 예전 기록 — 방향 · 그림 시작 · AGL 추정 구간은 활주로 위 기준
+rg = D.cfg.runways; if iscell(rg), rg = rg{1}; else, rg = rg(1); end
+la1 = fnumT(rg.lat1); lo1 = fnumT(rg.lon1); ky = 111320; kx = ky * cosd(la1);
+uE = (fnumT(rg.lon2) - lo1) * kx; uN = (fnumT(rg.lat2) - la1) * ky; Ln = hypot(uE, uN); uE = uE / Ln; uN = uN / Ln;
+sA = 0.9 * Ln; xA = 1500;                          % 계류장: 시단에서 90 % 지점 옆 1.5 km (이륙 위치보다 앞쪽 → 예전 계산은 방향이 뒤집힘)
+Dx = D; R0 = D.takeoffs(1).rollStart.i; ix = (1:10)';
+Dx.grid.v.lat(ix) = la1 + (sA * uN - xA * uE) / ky; Dx.grid.v.lon(ix) = lo1 + (sA * uE + xA * uN) / kx;
+Dx.grid.v.alt_wgs(1:R0 - 1) = Dx.grid.v.alt_wgs(1:R0 - 1) + 8;       % 유도로 · 계류장이 활주로보다 8 m 높음
+Dx.takeoffs(1).rollStart.i = 3; Dx.takeoffs(1).agl = [];             % 예전 기록: 이륙시작 = 계류장 브레이크 풀림 · AGL 기준 고도 없음 (MATLAB 이 추정)
+F0 = fta_frame(D, 'to', 1); Fx = fta_frame(Dx, 'to', 1);
+same('0.85.1 이륙시작이 계류장이어도 이륙 방향 · 기준 시단 그대로 (이륙 직전 10 s 움직임)', Fx.name, F0.name);
+[a2, mv] = fg_rollOnRwy(Dx, Dx.takeoffs(1), Fx, 3); wR = cfgv(D.cfg, 'rwyWidth');
+check('0.85.1 계류장 시작 → GS 기준 이륙시작 (활주로 위 · 이륙 전)', double(mv && abs(Fx.cross(a2)) <= wR / 2 + 30 && a2 < Dx.takeoffs(1).liftoff.i && a2 > 10), 1, 0);
+[a3, mv3] = fg_rollOnRwy(D, D.takeoffs(1), F0, R0);
+check('0.85.1 활주로 위 이륙시작은 그대로', [a3 double(mv3)], [R0 0], 0);
+Ax = fta_agl(Dx, 'to', 1);
+check('0.85.1 AGL 기준 고도 추정에 계류장 · 유도로(+8 m)가 섞이지 않음 (≈ 175 m)', Ax.elev, 174.91, 0.3);
 Is = fta_draw_graph(fv, D, 'side', 'ld', 1);
 same('v0.50 착륙 그림 구간: 진입 EOR − 216 m 부터', Is.range.from, '진입 EOR − 216 m');
 % v0.67 (검토 F3): 판정 활주로 없이 HTML 이 추정 활주로로 그린 착륙 — 기록 plotRange.runway 로 MATLAB 도 같은 활주로로 그림 · 바람은 활주 방향

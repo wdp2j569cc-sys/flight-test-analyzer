@@ -77,6 +77,7 @@ if strcmpi(type, 'ld')
   if isfinite(E0) && E0 > D0, q = E0; else, q = D0; end
 end
 if ~(isfinite(p) && isfinite(q)), return; end
+if strcmpi(type, 'to'), p = max(p, q - round(10 / G.dt)); end     % 0.85.1 (HTML toDirFrom): 이륙 방향 = 이륙 직전 10 s 움직임 (이륙시작이 계류장이어도 뒤집히지 않게)
 if q <= p, q = min(G.N, p + round(3 / G.dt)); end
 i0 = nearLL(G, p, -1, w); if ~isfinite(i0), i0 = nearLL(G, p, 1, w); end
 i1 = nearLL(G, q, 1, w); if ~isfinite(i1), i1 = nearLL(G, q, -1, w); end

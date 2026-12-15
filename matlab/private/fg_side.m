@@ -23,7 +23,7 @@ if strcmp(type, 'ld') && isfinite(F.len)          % v0.63: 접지 목표 상자 
   if B.on, patch([aim - bl, aim + bl, aim + bl, aim - bl], [-bc -bc bc bc], [0.2 0.78 0.35], 'FaceAlpha', 0.15, 'EdgeColor', [0.2 0.78 0.35], 'LineStyle', '--', 'Parent', a); end
 end
 if ~F.noPlan
-  pIdx = idx; AT = fg_atoSeg(D, e, type);
+  pIdx = idx; AT = fg_atoSeg(D, e, type, F);
   if ~isempty(AT), pIdx = idx(idx >= AT(1) & idx <= AT(2)); end
   plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.25, 'Color', [0.1 0.45 0.91]);
   fg_ptMarks(a, e, type, F, [], i0, i1);

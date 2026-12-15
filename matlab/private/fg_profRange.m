@@ -8,7 +8,8 @@ if strcmp(type, 'to')
     [~, a] = min(abs(G.t - e.takeoffInfo.t0));
     if isfield(e.takeoffInfo, 'from') && strcmp(e.takeoffInfo.from, '브레이크 해제'), aName = '이륙대기'; end
   end
-  AT = fg_atoSeg(D, e, type); if ~isempty(AT), a = AT(1); aName = '자동이륙 시작'; end
+  [a, mv] = fg_rollOnRwy(D, e, F, a); if mv, aName = '이륙시작'; end      % 0.85.1: 활주로 밖(계류장) 브레이크 풀림 → GS 기준 이륙시작 (HTML 과 같음)
+  AT = fg_atoSeg(D, e, type, F); if ~isempty(AT), a = AT(1); aName = '자동이륙 시작'; end
   L = e.liftoff.i;
   b = NaN;
   for i = L:min(N, L + lim), if isfinite(hOf(i)) && hOf(i) >= H15, b = i; break; end, end

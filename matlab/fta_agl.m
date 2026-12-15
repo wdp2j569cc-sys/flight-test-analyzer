@@ -16,7 +16,7 @@ if isfield(e, 'agl') && isstruct(e.agl) && isfield(e.agl, 'elev') && isnumeric(e
   A.src = '자료 추정 (지상 활주 WGS84 − RALT)';
   if isfield(e.agl, 'src') && ischar(e.agl.src), A.src = e.agl.src; end
 else
-  if strcmpi(type, 'to'), a = e.rollStart.i; b = e.liftoff.i;
+  if strcmpi(type, 'to'), a = e.rollStart.i; b = e.liftoff.i; a = fg_rollOnRwy(D, e, fta_frame(D, 'to', k), a);     % 0.85.1: 계류장 이륙시작이면 활주로 위부터
   else
     a = e.touchdown.i; b = e.rollEnd.i;
     if ~isfinite(b) || b <= a, b = min(G.N, a + round(5 / G.dt)); end
