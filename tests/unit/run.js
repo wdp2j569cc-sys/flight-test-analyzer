@@ -309,6 +309,9 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   try { M3 = X.vdMarksOn(Object.assign({}, D2, { sig: sg3 }), LD); } catch (x) { err = String(x); }
   is('vdMarksOn: 레이더 고도 · 수직 속도 열 없음 → 강하율 점 없음 · 오류 없음', [err, M3 && M3.some(m => /강하율/.test(m.item)), M3 && M3.length], ['', false, 1]);
   is('vdMarksOn: 이벤트 없음 → 빈 목록', X.vdMarksOn(D2, null), []);
+  const sg4 = Object.assign({}, D2.sig); delete sg4.pitch; let M4 = null, err4 = '';
+  try { M4 = X.vdMarksOn(Object.assign({}, D2, { sig: sg4 }), TO); } catch (x) { err4 = String(x); }
+  is('vdMarksOn: 피치각 열 없음 → VR 점 없음 · 오류 없음 (V15m 은 그대로)', [err4, M4 && M4.map(m => m.item.slice(0, 2)).join()], ['', '15']);
 }
 
 section('redund.js · validity.js 신호 고치기 한 곳 sigFixOn (v0.74.1, 검토 §27 안 4) — 손계산');

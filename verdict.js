@@ -138,7 +138,7 @@ function usarRows(row, R, c) {     // 기체 제원 점검 (한 번): USAR 73
 /* 판정 줄 (v0.74.1: 자료 D 만 읽음 — Node 단위 시험). D = dataOf() + ev · quality, 고를 수 있는 기억 함수 unc · att · dyn · exc (화면은 이미 계산한 것을 씀) */
 // 0.90.1 판정 지점 표시 (설계 2026-12-15 그래프 읽기): 이착륙 e 의 판정 줄 → 그래프 위 점 [{ t, key, item, text, st }]. 지점 · 신호가 없으면 뺌 (최대 중심선 편차는 시각을 기록하지 않아 뺌)
 const VD_MARK = [['접지 강하율', (e, D) => e.pts.D && e.pts.D.t, D => D.sig.vs ? 'vs' : D.sig.radalt ? 'radalt' : ''], ['접지 하중 nz', (e, D) => e.pts.D && e.pts.D.t, () => 'nz'],
-  ['기수 들기 속도 VR', (e, D) => rotationTOn(e, D).t, D => asSrcIn(D.sig)], ['15 m 높이 속도 V15m', (e, D) => e.pts.C && e.pts.C.t, D => asSrcIn(D.sig)]];
+  ['기수 들기 속도 VR', (e, D) => (rotationTOn(e, D) || {}).t, D => asSrcIn(D.sig)], ['15 m 높이 속도 V15m', (e, D) => e.pts.C && e.pts.C.t, D => asSrcIn(D.sig)]];
 function vdMarksOn(D, e) {
   if (!e || !e.pts || !D.ev) return [];
   const idx = (e.type === 'to' ? D.ev.TO : D.ev.LD).indexOf(e), out = [];
