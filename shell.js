@@ -189,7 +189,7 @@ function renderOverview() {
     data.push({ type: 'scatter', mode: 'markers', name: '커서', x: [sigAt('lon', t0)], y: [sigAt('lat', t0)], hoverinfo: 'skip', showlegend: false,
       marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: 2.5 } } });
     md._curIdx = data.length - 1;
-    const lay = geoLayout(V.lat[a] || V.lat.find(isFinite)); lay.margin = { l: 60, r: 10, t: 6, b: 40 };
+    const lay = fitGeoRange(geoLayout(V.lat[a] || V.lat.find(isFinite)), a, b); lay.margin = { l: 60, r: 10, t: 6, b: 40 };
     Object.assign(lay, modeLegend(lay, '비행조종방식', true));
     mapImages(lay);
     drawPlot(md, data, lay);

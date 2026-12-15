@@ -1,6 +1,6 @@
 function [a, b, aName, bName] = fg_profRange(D, e, type, k, F, hOf)
 %FG_PROFRANGE  fta_draw_graph 의 도움 함수 (0.79.2 + MATLAB 구조 — fta_draw_graph.m 에서 떼어 냄 — 내용 그대로).
-% HTML fg_profRange 와 같음 (EOR ± 216 m, 없으면 높이 15 m, 300 s 안에서 찾음)
+% HTML profRangeOn 과 같음 (EOR ± 216 m, 없으면 높이 15 m, 300 s 안에서 찾음. 0.84.0: 이륙은 EOR + 216 m 와 높이 15 m 중 늦은 쪽)
 G = D.grid; N = G.N; lim = round(300 / G.dt); EOR = 216; H15 = 15; rwy = isfinite(F.len) && ~F.noPlan;
 if strcmp(type, 'to')
   a = e.rollStart.i; aName = '이륙시작';
@@ -10,11 +10,16 @@ if strcmp(type, 'to')
   end
   AT = fg_atoSeg(D, e, type); if ~isempty(AT), a = AT(1); aName = '자동이륙 시작'; end
   L = e.liftoff.i;
-  if rwy
-    for i = L:min(N, L + lim), if isfinite(F.along(i)) && F.along(i) >= F.len + EOR, b = i; bName = sprintf('반대쪽 EOR + %d m', EOR); return; end, end
-  end
   b = NaN;
   for i = L:min(N, L + lim), if isfinite(hOf(i)) && hOf(i) >= H15, b = i; break; end, end
+  if rwy   % 0.84.0: EOR + 216 m 와 높이 15 m 중 늦은 쪽 (짧은 활주로)
+    for i = L:min(N, L + lim)
+      if isfinite(F.along(i)) && F.along(i) >= F.len + EOR
+        if isfinite(b) && b > i, bName = sprintf('높이 %d m (EOR + %d m 뒤)', H15, EOR); else, b = i; bName = sprintf('반대쪽 EOR + %d m', EOR); end
+        return;
+      end
+    end
+  end
   if isfinite(b), bName = sprintf('높이 %d m%s', H15, iff(rwy, ' (EOR + 216 m 전에 자료 끝)', ''));
   elseif isfinite(e.complete.i), b = e.complete.i; bName = '이륙완료';
   else, b = L; bName = '이륙';

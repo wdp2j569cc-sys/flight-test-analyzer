@@ -215,6 +215,16 @@ const FL = (() => {
   is('바운스: 최소 공중 2샘플이면 1회', X.bounceCountOn(td, 0, 7, 10, 2), { nb: 1, mx: 2 });
   is('바운스: 창(bw) 2샘플 안에서는 다시 닿지 않음 → 0회', X.bounceCountOn(td, 0, 7, 2, 1), { nb: 0, mx: 0 });
 }
+// 0.84.0: 이륙 그림 끝 = EOR + 216 m 와 높이 15 m 중 늦은 쪽 (짧은 활주로 · 논산 11R 에서 일찍 끊기던 것)
+{
+  const N = 100, g = { N, dt: 1, t: Array.from({ length: N }, (_, i) => i), v: {} }, dat = { grid: g, sig: {}, cfg: {} };
+  const e = { type: 'to', R: 0, L: 10, C: -1, pts: {} };
+  const F = len => ({ len, pos: i => ({ along: 100 * i, cross: 0 }) });        // 1 s 에 100 m
+  const hOf = i => i <= 10 ? 0 : 2 * (i - 10);                               // 이륙 뒤 2 m/s 상승 → 15 m = 18 s
+  const s = X.profRangeOn(dat, e, 0, N - 1, F(400), hOf), l = X.profRangeOn(dat, e, 0, N - 1, F(2000), hOf);
+  is('이륙 그림: 짧은 활주로(400 m) → 높이 15 m 까지 (EOR + 216 m 뒤)', [s.b, s.bName], [18, '높이 15 m (EOR + 216 m 뒤)']);
+  is('이륙 그림: 긴 활주로(2000 m) → 반대쪽 EOR + 216 m 그대로', [l.b, l.bName], [23, '반대쪽 EOR + 216 m']);
+}
 {
   const { g, D } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0], T = i => +g.t[i].toFixed(2);
   is('이륙 1 · 착륙 1', [ev.TO.length, ev.LD.length], [1, 1]);

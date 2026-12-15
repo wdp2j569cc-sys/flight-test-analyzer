@@ -101,6 +101,23 @@ function geoLayout(lat0) {
   return { margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.12 },
     xaxis: { title: { text: '경도 (°)' }, tickformat: '.4f' }, yaxis: { title: { text: '위도 (°)' }, tickformat: '.4f', scaleanchor: 'x', scaleratio: 1 / c } };
 }
+/* 0.84.0 (사용자 요청: 논산 · 포천 자료에서 전체 궤적 확대 기준이 다름): 처음 보이는 범위 = 비행 경로 + 그 근처(5 km 안) 활주로.
+ * 전에는 등록한 활주로 · 공역 모두가 범위에 들어가, 다른 비행장(약 180 km 떨어진 곳)이 등록돼 있으면 경로가 점처럼 작게 보였음. 두 번 누르면 이 범위로 돌아감 */
+function fitGeoRange(lay, a, b) {
+  const V = S.grid.v, lo = [], la = [], st = Math.max(1, Math.floor((b - a) / 4000));
+  for (let i = a; i <= b; i += st) if (isFinite(V.lat[i]) && isFinite(V.lon[i])) { lo.push(V.lon[i]); la.push(V.lat[i]); }
+  if (!lo.length) return lay;
+  const ky = 111320, kx = ky * Math.cos(la[0] * Math.PI / 180), mm = A => [Math.min(...A), Math.max(...A)];
+  let [x0, x1] = mm(lo), [y0, y1] = mm(la);
+  for (const R of shownRunways()) {
+    const d = (p, q) => Math.max(0, (x0 - q) * kx, (q - x1) * kx, (y0 - p) * ky, (p - y1) * ky);
+    if (Math.min(d(R.la1, R.lo1), d(R.la2, R.lo2)) < 5000) { x0 = Math.min(x0, R.lo1, R.lo2); x1 = Math.max(x1, R.lo1, R.lo2); y0 = Math.min(y0, R.la1, R.la2); y1 = Math.max(y1, R.la1, R.la2); }
+  }
+  const pad = (u, v, k) => { const m = (u + v) / 2, h = Math.max((v - u) * 0.54, 400 / k); return [m - h, m + h]; };
+  Object.assign(lay.xaxis, { range: pad(x0, x1, kx), autorange: false, constrain: 'range' });
+  Object.assign(lay.yaxis, { range: pad(y0, y1, ky), autorange: false, constrain: 'range' });
+  return lay;
+}
 function renderTrack() {
   const g = S.grid, V = g.v;
   const r = fillRangeSel($('#trkRange'));
@@ -117,7 +134,7 @@ function renderTrack() {
     clearNote($('#trkPlot'));
     const idx = stepIdx(r.a, r.b, PATH_PTS), st = idx[1] - idx[0] || 1;
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st, true), ...eventPointTraces(evs)];
-    const lay = geoLayout(V.lat[r.a] || V.lat.find(isFinite));
+    const lay = fitGeoRange(geoLayout(V.lat[r.a] || V.lat.find(isFinite)), r.a, r.b);
     lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
     Object.assign(lay, modeLegend(lay, '지점 · 활주로'));      // 조종방식 · 구간 색은 위 색 띠 (#trkKey)
     mapImages(lay);
@@ -291,7 +308,15 @@ function renderSideProfile(e, i0, i1) {
         marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: 1 } } });
     }
     for (const xe of [0, F.len]) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
+    const xr = e.type === 'to' ? F.len + PROF_EOR : -PROF_EOR;      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m) — 활주로가 짧아도 어디까지가 기준인지 보이게
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xr, x1: xr, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dashdot' } });
+    rAnn.push({ xref: 'x', yref: 'paper', x: xr, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false,
+      text: e.type === 'to' ? `EOR + ${PROF_EOR} m` : `EOR − ${PROF_EOR} m`, font: { size: 11, color: MUTED() } });
   }
+  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: PROF_H, y1: PROF_H, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
+  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: PROF_H, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${PROF_H} m (50 ft)`, font: { size: 11, color: MUTED() } });
+  const aglTxt = !AG ? '' : AG.el.src === '활주로 설정' ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m 입력`      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
+    : `<span style="color:${V.radalt ? MUTED() : EVC().D}">${V.radalt ? '' : '⚠ '}AGL: 활주로 중앙 ${f(AG.el.v, 1)} m 자료 추정${V.radalt ? '' : ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)'}</span>`;
   if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
     const B = tdBoxOn(c), { aim, bl, bc } = B;
     if (B.on) {      // v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳 (전에는 조준점도 0 보다 커야 그림)
@@ -320,7 +345,7 @@ function renderSideProfile(e, i0, i1) {
     annotations: [
       ...(F.noPlan ? []
           : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
-      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m ${AG.el.src === '활주로 설정' ? '입력' : '추정'}` : hk ? S.sig[hk].label + ' − 지면 ' + f(gref, 1) + ' m' : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
+      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
 const MUTED = () => isDark() ? '#98989d' : '#6e6e73';      // 0.80: 그림 제목 옆 설명 글 색 (대비 4.5:1 이상)

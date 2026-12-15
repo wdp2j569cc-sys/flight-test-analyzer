@@ -109,8 +109,14 @@ function profRangeOn(dat, e, i0, i1, F, hOf) {
   if (e.type === 'to') {
     const rb = e.pts && e.pts.r_brake, A = atoSegOn(dat, e);       // v0.63: 자동이륙 방식이 있으면 그 시작부터 (활주이동 구간은 그리지 않음)
     const a = A ? A.a : rb && rb.i >= 0 ? rb.i : e.R, aName = A ? '자동이륙 시작' : rb ? '이륙대기' : '이륙시작';
-    if (rwy) { const X = F.len + PROF_EOR; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = al(i); if (isFinite(x) && x >= X) return { a: cl(a), b: cl(i), aName, bName: `반대쪽 EOR + ${PROF_EOR} m` }; } }
     let b = -1; for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) { const x = hOf(i); if (isFinite(x) && x >= PROF_H) { b = i; break; } }
+    if (rwy) {      // 0.84.0 (사용자 요청: 짧은 활주로에서 이륙 그림이 일찍 끊김): EOR + 216 m 와 높이 15 m 중 늦은 쪽
+      const X = F.len + PROF_EOR;
+      for (let i = e.L; i <= Math.min(hi, e.L + lim); i++) {
+        const x = al(i); if (!(isFinite(x) && x >= X)) continue;
+        return b > i ? { a: cl(a), b: cl(b), aName, bName: `높이 ${PROF_H} m (EOR + ${PROF_EOR} m 뒤)` } : { a: cl(a), b: cl(i), aName, bName: `반대쪽 EOR + ${PROF_EOR} m` };
+      }
+    }
     return { a: cl(a), b: cl(b >= 0 ? b : e.C > 0 ? e.C : e.L), aName, bName: b >= 0 ? `높이 ${PROF_H} m${rwy ? ' (EOR + 216 m 전에 자료 끝)' : ''}` : e.C > 0 ? '이륙완료' : '이륙' };
   }
   const b = e.stop ? e.stop.i : e.E > e.D ? e.E : e.D, bName = e.stop ? '정지' : e.rollTrunc ? '자료 끝 (정지 전)' : '착륙활주 끝';
