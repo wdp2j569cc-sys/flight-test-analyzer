@@ -2,7 +2,8 @@ function info = fg_wind(parent, D, type, k, info)
 %FG_WIND  fta_draw_graph 의 그림 '이착륙 바람' (0.79.2 + MATLAB 구조 — fta_draw_graph.m 에서 떼어 냄 — 내용 그대로).
 %   바람 (AC 25-7D 9.5.2.3: 구간 평균 · 돌풍, 10 m 보정 — fta_acwind)
 %     v0.50 (HTML 과 같음): 정풍/측풍 두 칸 · 0.86.0 풍속 km/h (v0.50~0.85 는 m/s) · 대기속도 ÷ 10 (범례 "대기속도 × 10", km/h)
-%     착륙은 RALT ÷ 10 (범례 "RALT × 10", m) 도 · 분석 설정의 바람 제한치(wlHead · wlTail · wlCross, 설정은 m/s, 그림은 km/h, 0 = 없음) 빨간 선
+%     착륙은 RALT ÷ 10 (범례 "RALT × 10", m) 도 · 분석 설정의 바람 제한치(wlHead · wlTail · wlCross, km/h, 0 = 없음) 빨간 선.
+%     0.86.1: 제한치 설정도 km/h. 그보다 앞 기록 · 프로필(cfgVer 7 이하 또는 없음)은 m/s 라 × 3.6 (HTML migrateCfg 와 같음)
 %     info.wind · info.ac 값은 km/h (분석 기록과 비교), info.limits 는 0.86.0 부터 km/h
 G = D.grid; c = D.cfg; e = fg_ev(D, type, k);
 X = fta_evtaxis(D, type, k); i0 = X.i0; i1 = X.i1;   % v0.66 (검토 F2): HTML 처럼 경로 · 높이 그림과 같은 구간, v0.77: 공통 시간축
@@ -19,7 +20,7 @@ ak = ''; for q = {'cas', 'eas', 'tas'}, if isfield(G.v, q{1}), ak = q{1}; break;
 if ~isempty(ak), air = fta_si(G, ak) * 3.6 / 10; else, air = []; end
 if strcmp(type, 'ld') && isfield(G.v, 'radalt'), ral = fta_si(G, 'radalt') / 10; else, ral = []; end
 ST = ftstyle(); LIM = {cfgv(c, 'wlHead'), 1, '정풍 제한'; -cfgv(c, 'wlTail'), 1, '배풍 제한'; cfgv(c, 'wlCross'), 2, '측풍 제한'; -cfgv(c, 'wlCross'), 2, ''};
-for r = 1:size(LIM, 1), LIM{r, 1} = LIM{r, 1} * 3.6; end      % 설정 m/s → 그림 km/h
+if cfgv(c, 'cfgVer', 0) < 8, for r = 1:size(LIM, 1), LIM{r, 1} = LIM{r, 1} * 3.6; end, end      % 예전 설정 m/s → km/h
 info.limits = [];
 for q = 1:2
   a = ax(q); hold(a, 'on'); ftgrid(a); box(a, 'on'); H = []; L = {};
@@ -53,7 +54,7 @@ for q = 1:2
     m = min(max(abs(v) * 1.12, dm), max(abs(yl)));      % 0.80.2: 제한 넘는 쪽 옅은 빨강 띠 — 높이는 바람 자료 최대까지 (×10 줄은 빼고, HTML 과 같음)
     ftcrit(a, [x(1) x(end)], min(v, sign(v) * m), max(v, sign(v) * m), [1 0.23 0.19]);
     nm = LIM{r, 3}; if isempty(nm), nm = '측풍 제한'; end
-    text(x(end), v, sprintf('%s %+.1f km/h (%+g m/s) ', nm, v, v / 3.6), 'Parent', a, 'Color', [1 0.23 0.19], 'FontSize', 9, 'HorizontalAlignment', 'right', 'VerticalAlignment', iff(v > 0, 'bottom', 'top'));
+    text(x(end), v, sprintf('%s %+.1f km/h ', nm, v), 'Parent', a, 'Color', [1 0.23 0.19], 'FontSize', 9, 'HorizontalAlignment', 'right', 'VerticalAlignment', iff(v > 0, 'bottom', 'top'));
   end
   ftxaxis(a, X, q == 2);
   fg_acBand(a, W, G, t0, M(q) * K, D, '=km/h', X.xr);

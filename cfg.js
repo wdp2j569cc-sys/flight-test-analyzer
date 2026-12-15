@@ -62,7 +62,7 @@ const CFG_SPEC = {
   bounceMinAir: { d: 0.1, l: '바운스 최소 공중시간(초)' },
   gsBridge: { d: 10, l: 'GS 공백 보간 최대(초)' },
   runways: { d: [] },
-  cfgVer: { d: 7, view: 1 },
+  cfgVer: { d: 8, view: 1 },
   icdScale: { d: false, l: 'ICD LSB·오프셋 적용' },
   maSettle: { d: 10, view: 1 },
   holdAlt: { d: 15, view: 1 },
@@ -106,9 +106,9 @@ const CFG_SPEC = {
   frzSec: { d: 5 },
   frzAct: { d: 'mark', e: ['mark', 'drop'] },
   raMax: { d: 610, r: [0, 10000] },
-  wlCross: { d: 0, r: [0, 100] },
-  wlHead: { d: 0, r: [0, 100] },
-  wlTail: { d: 0, r: [0, 100] },
+  wlCross: { d: 0, r: [0, 360] },                // 이착륙 바람 제한치 km/h (0.86.1, 예전 m/s 는 migrateCfg 가 × 3.6)
+  wlHead: { d: 0, r: [0, 360] },
+  wlTail: { d: 0, r: [0, 360] },
   resIcd: { d: false },
   // 풍속 표시·입력 단위 (kmh · ms) · 기체 제원 속도가 km/h 인 설정 표시 (v0.43, 없으면 예전 kt 값 → km/h 로 바꿈)
   windUnit: { d: 'kmh', e: ['kmh', 'ms'], vd: 1 },
@@ -247,6 +247,7 @@ function migrateCfg(c) {
   }
   if (v < 6 && +c.sinkWin === 2) c.sinkWin = 1;                         // 0.31.0: 접지 강하율 구간 2 s → 1 s (접지 직전 1 s 평균)
   if (v < 7 && Array.isArray(c.runways)) c.runways = dropRetiredRunways(c.runways).list;      // 0.84.1: 내장 논산 11R 뺌 (사용자: 11L 만 씀)
+  if (v < 8) for (const k of ['wlCross', 'wlHead', 'wlTail']) if (+c[k] > 0) c[k] = +(c[k] * 3.6).toFixed(1);      // 0.86.1: 바람 제한치 m/s → km/h (사용자 요청)
   c.cfgVer = DEF_CFG.cfgVer;
   return c;
 }

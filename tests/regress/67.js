@@ -52,11 +52,11 @@ module.exports = {
       is('AGL = WGS84 고도 − 활주로 중앙 170.5 m', r.aglVal, true);
       is('이륙 정보: 기준점 (v0.64 자동이륙 시작, 예전 브레이크 해제) · 주륜 좌·우 모두 떨어진 시각 · GS 적분 거리 · RALT 15 m 첫 점 · 기준점 ↔ EOR 거리 · 화면 표시', r.info, ['자동이륙 시작', true, true, true, true, true, true]);
       is('분석 기록: 이륙 정보 · AGL 기준', r.rec, [true, true, true, 170.5, '활주로 설정']);
-      is('바람 그래프: km/h · 대기속도 × 10 두 칸(범례 1) · 빨간 선 설정 −8,−5,8,15 m/s → km/h · 이륙은 RALT 없음', r.wind, [true, true, 2, 1, '-28.8,-18,28.8,54', false]);
+      is('바람 그래프: km/h · 대기속도 × 10 두 칸(범례 1) · 빨간 선 −8,−5,8,15 km/h (0.86.1 설정도 km/h) · 이륙은 RALT 없음', r.wind, [true, true, 2, 1, '-8,-5,8,15', false]);
       is('착륙: 진입 EOR − 216 m 넘는 점부터 · 정지(없으면 활주 끝)까지 · RALT × 10 · 대기속도 × 10 각 두 칸', r.ld, ['진입 EOR − 216 m', true, true, true, 2, 2]);
       is('RALT ÷ 10 로 그림 (마우스 글 = × 10 값)', r.raScale, true);
       is('열 지정 표: ICD 줄 단추 없음 · 켜면 불러오기 단추 보임', [r.icd, r.icdOn], [[false, 0, true], [true, false]]);
-      is('설정 정리: 제한치 음수 → 0 · 100 넘으면 100 · 활주로 고도 숫자만', r.clean, [0, 100, '12.5']);
+      is('설정 정리: 제한치 음수 → 0 · 360 km/h 넘으면 360 · 활주로 고도 숫자만', r.clean, [0, 360, '12.5']);
       is('JS 오류 없음', pe, []); await pg.close();
     }
 

@@ -378,7 +378,9 @@ check('v0.65 착륙 그림 구간 = HTML 분석 기록 plotRange', double(isequa
 check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >= -216 && Is.range.x0 < -211), 1, 0);
 Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
 Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);
-check('0.86.0 바람 제한 빨간 선: 설정 −8 −5 8 15 m/s → 그림 km/h (× 3.6)', Iw.limits, [-8 -5 8 15] * 3.6, 1e-9);
+check('0.86.0 바람 제한 빨간 선: 예전 기록(cfgVer 6) 설정 −8 −5 8 15 m/s → 그림 km/h (× 3.6)', Iw.limits, [-8 -5 8 15] * 3.6, 1e-9);
+Dw8 = Dw; Dw8.cfg.cfgVer = 8; Iw8 = fta_draw_graph(figure('Visible', vis), Dw8, 'wind', 'ld', 1); close(gcf);
+check('0.86.1 바람 제한 빨간 선: 새 기록(cfgVer 8) 설정 −8 −5 8 15 km/h 그대로', Iw8.limits, [-8 -5 8 15], 1e-9);
 Pc = findall(fv, 'Tag', 'ftcrit'); yc = cell2mat(arrayfun(@(h) [min(get(h, 'YData')) max(get(h, 'YData'))], Pc(:), 'UniformOutput', false));
 check('v0.80.2 바람 기준 띠 4개 · 각각 제한선에서 바깥쪽 (|안쪽 끝| = 제한)', [numel(Pc), sort(min(abs(yc), [], 2))'], [4 [5 8 8 15] * 3.6], 1e-9);
 check('v0.81 공문서 날짜 표기 (= HTML ofcDate): 2026. 12. 4. · 24시각제 · 날짜 아닌 글 그대로', double([strcmp(ftdate('2026-12-04'), '2026. 12. 4.'), strcmp(ftdate(datenum(2026, 1, 5, 9, 5, 0), true), '2026. 1. 5. 09:05'), strcmp(ftdate('2026-12-04T13:07', true), '2026. 12. 4. 13:07'), strcmp(ftdate('12월 첫 주'), '12월 첫 주')]), [1 1 1 1], 0);

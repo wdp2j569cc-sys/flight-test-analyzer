@@ -140,6 +140,8 @@ section('cfg.js 설정 표 CFG_SPEC (v0.57) — 표 하나에서 기본값 · �
   const c = X.cleanCfg({ figPt: 99, windH: 0.1, gustSec: 99, rtoGs: -3, legendPos: 'zz', rollGs: 'abc', atoMode: '0x52', excTable: 'x'.repeat(5000), tileUrl: 'javascript:alert(1)' });
   is('cleanCfg: 범위(그림 글자 40 · 풍속계 높이 5 ft · 돌풍 30 s · 0 미만 → 0) · 모르는 값 → 기본 · 글자 → 기본 · 16진 → 10진 · 글자 수 · 주소', [c.figPt, c.windH, c.gustSec, c.rtoGs, c.legendPos, c.rollGs, c.atoMode, c.excTable.length, c.tileUrl], [40, 1.524, 30, 0, 'tr', 30, '82', 4000, X.DEF_CFG.tileUrl]);
   is('바로 반영(live) · 판정 다시 그림(vd) 구분', [X.cfgLive('accToRoll'), X.cfgLive('rollGs'), X.cfgVd('sinkWarn'), X.cfgLive('sinkWarn'), X.cfgVd('nope')], [true, false, true, false, false]);
+  is('0.86.1 바람 제한치 m/s → km/h: cfgVer 7 이하만 × 3.6 한 번 (0 은 그대로) · 최신 판은 그대로', [(m => [m.wlCross, m.wlHead, m.wlTail, m.cfgVer])(X.migrateCfg({ cfgVer: 7, wlCross: 8, wlHead: 15, wlTail: 0 })),
+    X.migrateCfg({ cfgVer: 8, wlCross: 8 }).wlCross, X.migrateCfg(X.migrateCfg({ cfgVer: 7, wlCross: 8 })).wlCross].flat(), [28.8, 54, 0, 8, 8, 28.8]);
   is('예전 설정 고치기: cfgVer 0 · 공통 시간축 10 Hz → 자동 · 강하율 구간 2 s → 1 s', (m => [m.gridHz, m.sinkWin, m.cfgVer])(X.migrateCfg({ gridHz: 10, sinkWin: 2 })), [0, 1, X.DEF_CFG.cfgVer]);
 }
 
