@@ -13,9 +13,9 @@ module.exports = {
       S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
       Object.assign(S.cfg, { runways: [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21', elev: '' }] });
       cfgToUI(); renderRunwayUI(); filesChanged(); await runAnalysis();
-      // 세로 지점 이름표(textangle −90) 상자끼리 겹침
+      // 지점 이름표(evLab, 0.90.0 가로) 상자끼리 겹침
       const evOverlap = d => { const L = (d.layout && d.layout.annotations) || [], B = [];
-        for (const g of d.querySelectorAll('g.annotation')) { const k = +g.getAttribute('data-index'); if (L[k] && L[k].textangle === -90) { const b = boxIn(d, g); if (b) B.push(b); } }
+        for (const g of d.querySelectorAll('g.annotation')) { const k = +g.getAttribute('data-index'); if (L[k] && L[k].name === 'evLab') { const b = boxIn(d, g); if (b) B.push(b); } }
         let n = 0; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1) n++; }
         return [B.length, n]; };
       for (const [tab, sub] of [['ov'], ['ts'], ['trk'], ['evt'], ['info'], ['xy'], ['tool', 'perf']]) {

@@ -11,7 +11,7 @@ module.exports = {
       (localStorage.clear(), VAULT._testClear()); const o = {}, wait = ms => new Promise(res => setTimeout(res, ms));
       await loadFiles([new File([csv], 's.csv')]); renderMapping(); await runAnalysis();
       // ① 가장자리 이름표: 그림 왼쪽 끝 16 px 안 → 'left' (글이 그림 밖으로 안 나감), 가운데 → 'right'
-      o.anchor = [evtLabelAnchor(0.1, [0, 100], null), evtLabelAnchor(50, [0, 100], null), evtLabelAnchor(100, [0, 100], null)];
+      o.anchor = [0.1, 50, 100].map(t => evtLabelAnns([{ t, label: '이륙시작1', color: '#000' }], [0, 100], null).ann[0].xanchor);
       // ② 바람 제한 · 수직 속도(m/s) 넣고 착륙 선택
       S.cfg.wlCross = 2; S.cfg.wlHead = 10;
       { const a = S.sig.alt_msl, n = a.v.length, v = new Float64Array(n);
@@ -35,7 +35,7 @@ module.exports = {
       o.exp = [W, TS, M].filter(d => d && d._fullLayout).flatMap(d => Object.keys(d._fullLayout).filter(k => /^[xy]axis\d*$/.test(k)).filter(k => d._fullLayout[k].exponentformat !== 'power' && !(d._fullLayout[k].tickformat || d.layout[k].exponentformat === 'power')).map(k => d.id + '.' + k + '=' + d._fullLayout[k].exponentformat));
       return o;
     }, csv);
-    is('가장자리 이벤트 이름표 = 왼쪽 끝만 안쪽(left)', r.anchor, ['left', 'right', 'right']);
+    is('가장자리 이벤트 이름표 = 양 끝은 안쪽, 가운데는 가운데 (0.90.0 가로)', r.anchor, ['left', 'center', 'right']);
     is('착륙 이벤트 있음', r.hasLd, true);
     is('바람 기준 띠: 정풍 10 · 측풍 ±2 km/h → 3개, 모두 제한선 바깥쪽', r.wind, ['true,10', 'true,2', 'true,2'].sort());
     is('바람 평균값 · AC 25-7D 평균 구간 = 범례 (그림 안 글자 0, 평균 범례 1, 구간 범례 있음, 구간 설명 글 없음)', r.windLab, [0, 1, true, false]);

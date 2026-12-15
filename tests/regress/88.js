@@ -47,6 +47,18 @@ module.exports = {
       const p1 = $('#tsPlot')._sp.series.filter(x => x.panel === 1).map(x => x.key);
       return [A.filter(a => /^endLab:/.test(a.name || '') && p1.includes(a.name.slice(7))).length, A.some(a => a.name === 'sigLeg')]; });
     is('한 칸 신호 6개: 그 칸은 선 끝 이름 대신 오른쪽 범례', many, [0, true]);
+    // Task 3: 사건 이름표 가로 · 겹침 없음 · 자료 칸 위 띠 (그래프 안을 덮지 않음)
+    const evl = () => pg.evaluate(() => {
+      const div = $('#tsPlot'), fl = div._fullLayout, A = div.layout.annotations || [], box = [];
+      A.forEach((a, k) => { if (a.name !== 'evLab') return; const el = div.querySelector(`.annotation[data-index="${k}"]`); if (el) box.push([a.textangle || 0, el.getBoundingClientRect()]); });
+      const top = div.getBoundingClientRect().top + fl._size.t;
+      let hit = 0; for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const p = box[i][1], q = box[j][1]; if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit++; }
+      return [box.length > 0, box.every(b => b[0] === 0), hit, box.every(b => b[1].bottom <= top + 1)];
+    });
+    await pg.evaluate(async () => { S.panels = {}; S.marks = []; applyTsTemplate('기본'); $('#tsEvents').checked = true; renderTs(); await new Promise(r => setTimeout(r, 700)); });
+    is('사건 이름표: 있음 · 가로 · 겹침 0 · 자료 칸 위', await evl(), [true, true, 0, true]);
+    await pg.evaluate(async () => { const t0 = S.ev.TO[0].pts.L.t; S.marks = [0, 20, 40, 60, 80].map((d, k) => ({ t: t0 + 30 + d, name: `시험점 ${k + 1}` })); renderTs(); await new Promise(r => setTimeout(r, 700)); });
+    is('시험점 5개가 20 s 간격으로 몰려도 이름표 겹침 0', await evl(), [true, true, 0, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   }

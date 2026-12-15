@@ -77,18 +77,20 @@ function decim(T, Y, a, b, gap = Infinity) {
   return [X, V, true, R];
 }
 /* 지점 이름표 단 (0.77.1): 세로 글 이름표가 화면에서 글 폭(약 16 px)보다 가까우면 다음 단으로 — 그 단의 앞 이름표와도 떨어진 가장 위 단 (MATLAB ftmarks 와 같은 생각) */
-function evtLabelLevels(ev, r, div, px = 16) {
-  const W = Math.max(200, ((div && div.clientWidth) || 900) - 160), near = Math.max(1e-9, r[1] - r[0]) * px / W, last = [];
-  return ev.map(e => { let k = last.findIndex(t => e.t - t >= near); if (k < 0) k = last.length < 4 ? last.length : last.indexOf(Math.min(...last)); last[k] = e.t; return k; });
-}
-/* 0.80.2: 세로 이름표는 선 왼쪽에 붙임 — 그래프 왼쪽 끝 16 px 안이면 오른쪽으로 (세로축 눈금 · 제목과 겹치던 것) */
-function evtLabelAnchor(t, r, div) {
-  const W = Math.max(200, ((div && div.clientWidth) || 900) - 160);
-  return (t - r[0]) / Math.max(1e-9, r[1] - r[0]) * W < 16 ? 'left' : 'right';
-}
-function evtLabelStep(div, ev) {      // 한 단 = 가장 긴 이름표 길이 + 여유 (그래프 높이에 대한 비율)
-  const H = Math.max(120, ((div && div.clientHeight) || 400) - 90), len = Math.max(30, ...ev.map(e => textW(String(e.label), 10))) + 8;
-  return Math.min(0.32, len / H);
+/* 0.90.0 (설계 2026-12-15): 사건 이름표는 가로 · 굵게, 자료 칸 위 띠에 단(16 px)을 나눠 겹치지 않게 (최대 4단, 넘치면 가장 먼저 비는 단).
+ * 돌려주는 rows 만큼 위 여백을 늘린다. base = 위 가로축 (눈금 · 제목) 높이 */
+const EVT_ROW = 16, EVT_ROWS = 4;
+function evtLabelAnns(EV, r, div, base = 0) {
+  const W = Math.max(200, ((div && div.clientWidth) || 900) - 160), span = Math.max(1e-9, r[1] - r[0]), ends = [], ann = [];
+  EV.forEach(e => {
+    const w = textW(String(e.label), 11) * 1.08 + 10, cx = (e.t - r[0]) / span * W;
+    const anchor = cx < w / 2 ? 'left' : cx > W - w / 2 ? 'right' : 'center', x0 = anchor === 'left' ? cx : anchor === 'right' ? cx - w : cx - w / 2;
+    let k = ends.findIndex(x => x0 >= x + 4); if (k < 0) k = ends.length < EVT_ROWS ? ends.length : ends.indexOf(Math.min(...ends));
+    ends[k] = x0 + w;
+    ann.push({ name: 'evLab', text: `<b>${esc(String(e.label))}</b>`, showarrow: false, font: { size: 11, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: anchor,
+      yanchor: 'bottom', yshift: base + 2 + k * EVT_ROW, textangle: 0, bgcolor: isDark() ? 'rgba(28,28,30,0.8)' : 'rgba(255,255,255,0.85)', borderpad: 1 });
+  });
+  return { ann, rows: ends.length };
 }
 function eventMarks(only) {
   const out = [];
@@ -739,13 +741,9 @@ function stackPlot(div, series, opt = {}) {
     }
   }
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
-    const EV = evtMerge(opt.events || []), lv = evtLabelLevels(EV, opt.range || tAll, div), step = evtLabelStep(div, EV);
-    EV.forEach((e, k) => {
-      shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t)));     // 0.80.1: 자료 선 아래 · 흐리게
-      if (opt.evLabels === false) return;
-      ann.push({ text: e.label, showarrow: false, font: { size: 10, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1 - lv[k] * step, xanchor: evtLabelAnchor(e.t, opt.range || tAll, div), yanchor: 'top', textangle: -90,
-        bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
-    });
+    const EV = evtMerge(opt.events || []);
+    EV.forEach(e => shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t))));     // 0.80.1: 자료 선 아래 · 흐리게
+    if (opt.evLabels !== false && EV.length) { const L = evtLabelAnns(EV, opt.range || tAll, div, hasTop ? mt - 8 : 0); ann.push(...L.ann); layout.margin.t += L.rows * EVT_ROW + 2; }
   }
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);

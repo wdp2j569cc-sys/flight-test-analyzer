@@ -392,13 +392,10 @@ function renderEvtWind(e, i0, i1) {
   if (meanTxt.length) data.push({ type: 'scatter', mode: 'lines', x: [null], y: [null], name: `평균 (${meanTxt.join(' · ')} ${WU.u})`, line: { color: seriesPal()[2], width: LINE_W.ref },
     hoverinfo: 'skip', _scaled: 1 });
 
-  { const EV = evtMerge(eventMarks(e).filter(x => x.t >= T0 && x.t <= T1)),      // 0.80.2: 2 s 안 이벤트 합침 (시간 그래프와 같게)
-      lv = evtLabelLevels(EV, [T0, T1], div), step = evtLabelStep(div, EV);
-    EV.forEach((m, k) => {
-      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, layer: 'below', opacity: 0.6, line: { color: m.color, width: LINE_W.aux, dash: 'dot' } });
-      ann.push({ text: m.label, showarrow: false, font: { size: 9.5, color: m.color }, xref: 'x', yref: 'paper', x: tx(m.t), y: 1 - lv[k] * step, xanchor: evtLabelAnchor(m.t, [T0, T1], div), yanchor: 'top', textangle: -90,
-        bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
-    }); }
+  let evRows = 0;
+  { const EV = evtMerge(eventMarks(e).filter(x => x.t >= T0 && x.t <= T1));      // 0.80.2: 2 s 안 이벤트 합침 (시간 그래프와 같게)
+    EV.forEach(m => shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, layer: 'below', opacity: 0.6, line: { color: m.color, width: LINE_W.aux, dash: 'dot' } }));
+    const L = evtLabelAnns(EV, [T0, T1], div); ann.push(...L.ann); evRows = L.rows; }      // 0.90.0: 가로 이름표 · 위 띠
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']]
     .filter(([v]) => isFinite(v) && v !== 0);
@@ -416,7 +413,7 @@ function renderEvtWind(e, i0, i1) {
   // 0.88.0 (사용자: 가로축이 이상함): 위 칸(정풍)에도 같은 가로 눈금을 보이게 → 위 칸 선은 x2 (x 와 같은 범위)
   for (const d of data) if ((d.yaxis || 'y') === 'y') d.xaxis = 'x2';
   const xa0 = evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]);
-  drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
+  drawPlot(div, data, { margin: { l: 70, r: 20, t: 26 + evRows * EVT_ROW, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
     xaxis: Object.assign({}, xa0, { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
     xaxis2: Object.assign(JSON.parse(JSON.stringify(xa0)), { anchor: 'y', matches: 'x', title: { text: '' } }),
     yaxis: yax([0.54, 1], `정풍 ${WU.u} (+ 앞에서, − 뒤에서)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (+ 오른쪽에서, − 왼쪽에서)`) });      // 0.87.0: 부호 뜻을 풀어 씀 (10 m 보정은 카드 제목)

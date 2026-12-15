@@ -15,7 +15,7 @@ module.exports = {
         showTab('ov'); await sleep(500);
         const A = $('#ovAlt').layout;
         o.ov = [A.shapes.filter(x => x.type === 'rect' && x.opacity === 0.11).length, A.shapes.filter(x => x.type === 'rect' && x.opacity === 0.15).length,
-          A.annotations.filter(a => a.textangle === -90).length, A.shapes.filter(x => x.type === 'line' && x.line && x.line.dash === 'dot').length > 0];
+          A.annotations.filter(a => a.name === 'evLab').length, A.shapes.filter(x => x.type === 'line' && x.line && x.line.dash === 'dot').length > 0];
         o.ovChip = /inset/.test($('#ovAxEd .chip').style.boxShadow);
         // 체계모드 순서표
         o.seq = $$('#ovSys .seqT tr').slice(1).map(tr => tr.cells[1].textContent.trim());
@@ -30,7 +30,7 @@ module.exports = {
         showTab('evt'); await sleep(900); o.path.push(noText('#evtTrk'));
         { const dv = document.createElement('div'); dv.style.width = '900px'; document.body.appendChild(dv); const t = S.ev.TO[0].pts.L.t;
           stackPlot(dv, [Object.assign(sigSeries('gs', 'raw', null), { panel: 1, axis: 'L1' })], { events: [{ t, label: 'A', color: '#000' }, { t: t + 3, label: 'B', color: '#000' }, { t: t + 200, label: 'C', color: '#000' }, { t: t + 200.5, label: 'D', color: '#000' }] });
-          await sleep(400); { const an = dv.layout.annotations.filter(a => a.textangle === -90); o.stag = an.map(a => a.y); o.merged = an.map(a => a.text).join('|'); } Plotly.purge(dv); document.body.removeChild(dv); }
+          await sleep(400); { const an = dv.layout.annotations.filter(a => a.name === 'evLab'); o.stag = an.map(a => a.yshift); o.merged = an.map(a => a.text.replace(/<[^>]+>/g, '')).join('|'); } Plotly.purge(dv); document.body.removeChild(dv); }
         pick($('#evtAxEd [data-add="0|R"]'), 'hdg'); await sleep(900);
         o.evt = [S.evtLay && S.evtLay.hdg, JSON.parse(LS.getItem('fta.evtLay') || '{}').hdg, $('#evtTs').data.some(t => t.meta && t.meta.key === 'hdg')];
         $('#evtAxEd [data-rm$="|brake"]').click(); await sleep(900); o.evtRm = [S.evtLay.brake === undefined, $('#evtTs').data.some(t => t.meta && t.meta.key === 'brake')];
@@ -64,7 +64,7 @@ module.exports = {
       is('순서표 비행 경과: 비행 시작 T+0, 비행 종료 T+00:05:20', r.el, ['T+00:00:00', 'T+00:05:20']);
       is('보고서 순서표 (막대 없이)', r.rep, [true, false]);
       is('고도 프로필 오른쪽 세로축에 EAS 바로 그림 · 저장', r.prof, [true, true, ['eas']]);
-      is('이벤트 이름: 가까우면 단을 내림 (단 높이 = 가장 긴 이름표, 0.77.1), 멀면 맨 위', [r.stag[0], r.stag[1] < 1 && r.stag[1] > 0.5, r.stag[2]], [1, true, 1]);
+      is('이벤트 이름(가로, 0.90.0): 가까우면 다음 줄로 올림, 멀면 첫 줄', [r.stag[1] > r.stag[0], r.stag[2] === r.stag[0]], [true, true]);
       is('이벤트 이름: 2 s 안의 이벤트는 한 이름표로 합침 (0.80.1)', r.merged, 'A|B|C · D');
       is('이착륙 시간 그래프: 칸 1 오른쪽에 기수방위 넣기 → 바로 그림 · 저장', r.evt, [[1, 'R1'], [1, 'R1'], true]);
       is('이착륙 시간 그래프: × 로 브레이크 빼기', r.evtRm, [true, false]);
