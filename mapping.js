@@ -325,13 +325,14 @@ function qualityData() {
 }
 function computeQuality() { S.quality = qualityOn(qualityData()); }
 // 0.90.1: 시각 있는 품질 항목 → 그 구간 시간 그래프 단추 (tab-ts.js goTsRange)
-const qGoBtn = g => g ? ` <button type="button" class="small" data-tsgo="${esc([g.t0, g.t1].join(':'))}:${esc(g.keys.join(','))}" title="눌러서 그 구간 그래프 보기">그래프</button>` : '';
+const qGoBtn = (g, nm = '') => g ? ` <button type="button" class="small" data-tsgo="${esc([g.t0, g.t1].join(':'))}:${esc(g.keys.join(','))}" title="눌러서 그 구간 그래프 보기"
+  aria-label="${esc(nm)} 그래프 보기">그래프</button>` : '';
 function renderQuality() {
   const Q = S.quality; if (!Q) { $('#qualityBox').innerHTML = ''; return; }
   const col = { 정상: '#248a3d', 주의: '#c93400', 경고: '#d70015' };
   $('#qualityBox').innerHTML = `<p>경고 <b style="color:${col.경고}">${Q.summary.warn}</b> · 주의 <b style="color:${col.주의}">${Q.summary.caution}</b> · 점검 ${Q.summary.items}항목</p>
     <table><tr><th>구분</th><th>대상</th><th>값</th><th>판정</th><th>내용</th></tr>` +
-    Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold;white-space:nowrap">${r.status}</td><td>${esc(r.note)}${qGoBtn(r.go)}</td></tr>`).join('') + '</table>' +
+    Q.rows.map(r => `<tr><td>${r.item}</td><td>${esc(r.sig)}</td><td>${esc(r.value)}</td><td style="color:${col[r.status]};font-weight:bold;white-space:nowrap">${r.status}</td><td>${esc(r.note)}${qGoBtn(r.go, r.sig)}</td></tr>`).join('') + '</table>' +
     '<p class="hint">기준: 시간 칸 빔 5% 초과·범위 밖 값·시간 역순·5 s 넘는 공백 = 경고 / 그 밖의 공백·같은 시각 중복·주기 흔들림 10% 초과·튐·교차 점검 불일치 = 주의.</p>';
   $('#qualityBox').onclick = ev => { const b = ev.target.closest('[data-tsgo]'); if (!b) return; const [a, z, k] = b.dataset.tsgo.split(':'); goTsRange(+a, +z, k ? k.split(',') : []); };
 }

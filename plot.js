@@ -80,20 +80,24 @@ function decim(T, Y, a, b, gap = Infinity) {
 /* 0.90.0 (설계 2026-12-15): 사건 이름표는 가로 · 굵게, 자료 칸 위 띠에 단(16 px)을 나눠 겹치지 않게 (최대 4단, 넘치면 가장 먼저 비는 단).
  * 돌려주는 rows 만큼 위 여백을 늘린다. base = 위 가로축 (눈금 · 제목) 높이 */
 const EVT_ROW = 16, EVT_ROWS = 4;
-function evtLabelAnns(EV, r, div, base = 0) {
+function evtLabelAnns(EV, r, div, base = 0, maxRows = EVT_ROWS) {
   const W = Math.max(200, ((div && div.clientWidth) || 900) - 160), span = Math.max(1e-9, r[1] - r[0]), ends = [], ann = [];
-  EV.forEach(e => {
+  let more = 0;
+  EV.filter(e => e.t >= r[0] && e.t <= r[1]).forEach(e => {
     const w = textW(String(e.label), 11) * 1.08 + 10, cx = (e.t - r[0]) / span * W;
     const anchor = cx < w / 2 ? 'left' : cx > W - w / 2 ? 'right' : 'center', x0 = anchor === 'left' ? cx : anchor === 'right' ? cx - w : cx - w / 2;
-    let k = ends.findIndex(x => x0 >= x + 4); if (k < 0) k = ends.length < EVT_ROWS ? ends.length : ends.indexOf(Math.min(...ends));
+    let k = ends.findIndex(x => x0 >= x + 4); if (k < 0) k = ends.length < maxRows ? ends.length : -1;
+    if (k < 0) { more++; return; }      // 0.90.2: 줄이 다 차면 이름 생략 (선은 그대로, 확대하면 나옴)
     ends[k] = x0 + w;
     ann.push({ name: 'evLab', text: `<b>${esc(String(e.label))}</b>`, showarrow: false, font: { size: 11, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: anchor,
       yanchor: 'bottom', yshift: base + 2 + k * EVT_ROW, textangle: 0, bgcolor: isDark() ? 'rgba(28,28,30,0.8)' : 'rgba(255,255,255,0.85)', borderpad: 1 });
   });
-  return { ann, rows: ends.length };
+  if (more) ann.push({ name: 'evMore', text: `이름표 ${more}개 생략 (확대하면 보임)`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'paper', yref: 'paper', x: 1, y: 1,
+    xanchor: 'right', yanchor: 'bottom', yshift: base + 2 + maxRows * EVT_ROW });
+  return { ann, rows: ends.length, more };
 }
 // 0.90.1 판정 지점 (verdict.js vdMarksOn): 그 신호 칸에 점(판정 색, 흰 테두리) + 화살표 이름표. 그 신호가 그래프에 없거나 구간 밖이면 뺌
-function markDeco(series, marks) {
+function markDeco(series, marks, W = 900) {
   const tr = [], ann = [];
   for (const m of marks || []) {
     const x = series.find(s => s.key === m.key); if (!x || !x.T || !x.T.length || m.t < x.T[0] || m.t > x.T[x.T.length - 1]) continue;
@@ -102,7 +106,8 @@ function markDeco(series, marks) {
     const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
     tr.push({ type: 'scatter', mode: 'markers', name: 'vdMark', x: [tx(m.t)], y: [y], yaxis: x.ax, showlegend: false, hoverinfo: 'skip',
       marker: { size: 9, color: col, line: { color: '#fff', width: 2 } } });
-    ann.push({ name: 'vdMark', text: esc(m.text), xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
+    const nar = W < 600, txt = nar ? esc(m.text).replace(': ', ':<br>').split(' · ').join('<br>') : esc(m.text);      // 0.90.2: 좁은 화면은 줄을 나눔
+    ann.push({ name: 'vdMark', text: txt, align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: nar ? -60 : -30,
       font: { size: 11 }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
   }
   return { tr, ann };
@@ -617,9 +622,9 @@ function axTitleFit(names, unit, room, glyph) {
  * 칸 아래를 넘으면 위로. 글자는 잉크색, 선 모양 표시(━ ┅)만 선 색. again = 확대 뒤 다시 (오른쪽 축 여백은 이미 layout 에) */
 const END_LAB_MAX = 4;
 function labWid(t) { return [...String(t)].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e80 ? 11 : 6.6), 0); }
-function labCut(t) { t = String(t); if (labWid(t) <= 132) return t; let o = ''; for (const c of t) { if (labWid(o + c) > 124) break; o += c; } return o + '…'; }
+function labCut(t, mx = 132) { t = String(t); if (labWid(t) <= mx) return t; let o = ''; for (const c of t) { if (labWid(o + c) > mx - 8) break; o += c; } return o + '…'; }
 function endLabels(series, layout, r, nR, again) {
-  const m = layout.margin, H = Math.max(1, layout.height - m.t - m.b), out = [], by = new Map(), GAP = 13;
+  const m = layout.margin, H = Math.max(1, layout.height - m.t - m.b), out = [], by = new Map(), GAP = 16;      // 0.90.2: 글자 상자 높이(약 15 px)보다 넓게
   for (const x of series) if (x._endLab && x.ax) { const k = x.panel ?? 99; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
   const xs = again ? ((layout.annotations || []).find(a => a.name === 'sigLeg' || /^endLab:/.test(a.name || '')) || {}).xshift : null;
   for (const ps of by.values()) {
@@ -641,7 +646,8 @@ function endLabels(series, layout, r, nR, again) {
     if (over > 0) for (const a of it) a.py = Math.max(a.top, a.py - over);
     for (const a of it) {
       const x = a.x, g = DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))];
-      out.push({ name: 'endLab:' + x.key, text: `<span style="color:${x.color}">${g}</span> ${esc(labCut(x.name))}`, showarrow: false, xref: 'paper', x: 1, xanchor: 'left',
+      out.push({ name: 'endLab:' + x.key, text: `<span style="color:${x.color}">${g}</span> ${esc(labCut(x.name, x._cut))}`, showarrow: false, xref: 'paper', x: 1, xanchor: 'left',
+        hovertext: labCut(x.name, x._cut) !== String(x.name) ? esc(x.name) : undefined,
         xshift: xs != null ? xs : nR ? 64 : 6, yref: 'paper', y: 1 - a.py / H, yanchor: 'middle', align: 'left', font: { size: 11 } });
     }
   }
@@ -710,7 +716,9 @@ function stackPlot(div, series, opt = {}) {
     alignNice(pNice.splice(0));
     if (legOn && ps.length > END_LAB_MAX) legP.push({ hi, lo, ps });
   });
-  const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name))))) : 0;
+  const cutW = Math.max(40, Math.min(132, 0.22 * (div.clientWidth || 900) - 30));      // 0.90.2: 좁은 화면은 이름을 더 짧게 (그림 폭을 지킴)
+  for (const x of series) x._cut = cutW;
+  const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name, cutW))))) : 0;
   if (!legP.length && endW) layout.margin.r += endW;
   if (legP.length) {
     const wid = labWid, cut = labCut;
@@ -755,15 +763,19 @@ function stackPlot(div, series, opt = {}) {
         font: { size: 10.5, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
     }
   }
+  let evL = null;
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
     const EV = evtMerge(opt.events || []);
     EV.forEach(e => shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t))));     // 0.80.1: 자료 선 아래 · 흐리게
-    if (opt.evLabels !== false && EV.length) { const L = evtLabelAnns(EV, opt.range || tAll, div, hasTop ? mt - 8 : 0); ann.push(...L.ann); layout.margin.t += L.rows * EVT_ROW + 2; }
+    if (opt.evLabels !== false && EV.length) { const base = hasTop ? mt - 8 : 0, L = evtLabelAnns(EV, opt.range || tAll, div, base); ann.push(...L.ann);
+      const rows = L.more ? EVT_ROWS + 1 : L.rows; layout.margin.t += rows * EVT_ROW + 2; evL = { EV, base, rows: L.more ? EVT_ROWS : L.rows }; }
   }
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
-  const MD = markDeco(series, opt.marks); ann.push(...MD.ann);
+  const MD = markDeco(series, opt.marks, div.clientWidth); ann.push(...MD.ann);
+  div.setAttribute('role', 'figure');      // 0.90.2 접근성: 화면 읽기 프로그램이 그래프 이름을 읽음
+  div.setAttribute('aria-label', opt.ariaLabel || `그래프: ${[...new Set(series.map(x => x.name))].slice(0, 12).join(', ')}`);
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
-  div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
+  div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0], evL };
   topDummy(data, div._sp); bandLegend(data, div._sp); data.push(...MD.tr);
   const cdeco = cursorDeco(div._cur);
   layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
@@ -792,7 +804,9 @@ function stackPlot(div, series, opt = {}) {
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       { const rr = r || sp.opt.range || sp.tAll, el = endLabels(sp.series, div.layout, rr, 0, true), keep = a => !/^endLab:/.test(a.name || '');
-        div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el); }
+        div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el);
+        if (sp.evL && sp.evL.rows) { const L = evtLabelAnns(sp.evL.EV, rr, div, sp.evL.base, sp.evL.rows).ann, ke = a => a.name !== 'evLab' && a.name !== 'evMore';      // 0.90.2: 확대하면 이름표 다시 배치
+          div.layout.annotations = div.layout.annotations.filter(ke).concat(L); sp.ann = sp.ann.filter(ke).concat(L); } }
       sp.busy = true; sp.drawn = r;
       plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
         sp.busy = false;
