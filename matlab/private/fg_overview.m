@@ -3,6 +3,7 @@ function info = fg_overview(parent, D, info)
 %   개요
 G = D.grid; t = (G.t - G.t(1)) / 60;
 ax = fg_mkAxes(parent, 2, 2, {[1 3], 2, 4});
+for a = ax(2:3), ap = get(a, 'Position'); set(a, 'Position', [ap(1:2) ap(3) - 0.09 ap(4)]); end      % 0.90.0: 오른쪽에 선 끝 이름 자리
 % 비행경로: 비행 구간 색
 a = ax(1); hold(a, 'on'); ftgrid(a); box(a, 'on');
 if isfield(G.v, 'lat') && isfield(G.v, 'lon')
@@ -35,7 +36,7 @@ for kk = {'alt_msl', 'alt_wgs', 'radalt'}     % 0.77.4: 같은 칸 2번째 선�
   if isfield(G.v, kk{1}), [x, u] = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x, fg_dsh(numel(h) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = sprintf('%s [%s]', fg_sigName(G, kk{1}), u); end %#ok<AGROW>
 end
 evLines(a, D, G);
-if ~isempty(h), ftlegend(a, h, nm); end
+if ~isempty(h) && ~ftendlabels(a, h, get(h, 'DisplayName')), ftlegend(a, h, nm); end      % 0.90.0: 2~4개 = 선 끝 이름
 ylabel(a, '고도 [m]'); title(a, '고도 – 시간');
 % 속도
 a = ax(3); hold(a, 'on'); ftgrid(a); box(a, 'on'); h = []; nm = {};
@@ -43,7 +44,7 @@ for kk = {'eas', 'cas', 'tas', 'gs'}
   if isfield(G.v, kk{1}), x = fta_si(G, kk{1}); h(end + 1) = plot(a, t, x * 3.6, fg_dsh(numel(h) + 1), 'LineWidth', 1.5, 'Color', fg_sigc(kk{1}), 'DisplayName', fg_sigName(G, kk{1})); nm{end + 1} = fg_sigName(G, kk{1}); end %#ok<AGROW>
 end
 evLines(a, D, G);
-if ~isempty(h), ftlegend(a, h, nm); end
+if ~isempty(h) && ~ftendlabels(a, h, get(h, 'DisplayName')), ftlegend(a, h, nm); end
 ylabel(a, '속도 [km/h]'); xlabel(a, sprintf('경과 시간 [분] (0 = %s)', clockOf(G.t(1), D)));
 title(a, '속도 – 시간');
 try, linkaxes(ax(2:3), 'x'); catch, end %#ok<NOCOM>

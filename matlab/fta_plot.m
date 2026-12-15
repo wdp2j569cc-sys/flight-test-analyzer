@@ -7,7 +7,7 @@ function [fig, info] = fta_plot(D, kind, type, k, varargin)
 %   fta_plot(D, 'perf', 'to', 1)        이륙 성능 해석 6칸 (Vr·회전·지상/공중 거리·가속도–속도 …)
 %   fta_plot(D, 'perf', 'ld', 1)        착륙 성능 해석 6칸 (접근 경로·강하율·감속도–속도 …)
 %   fta_plot(D, 'time', 'ld', 1)        대지속도·높이–시간, 대지속도–거리
-%   fta_plot(D, 'evtts', 'to', 1)       이착륙 시간 그래프 (HTML 이착륙 탭: 속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리)
+%   fta_plot(D, 'evtts', 'to', 1)       이착륙 시간 그래프 (HTML 이착륙 탭: 속도 · 높이 · 수직 속도 · 자세 · 바퀴/브레이크 · 조종방식 · 시단 거리)
 %   fta_plot(D, 'evtmap', 'to', 1)      구간 위치도 (위도·경도, 비행 구간 색, 지점 · 바퀴 떨어짐/접지)
 %   fta_plot(D, 'dispersion')           접지점 분산 ({D1, D2, ...} 로 여러 비행)
 %   fta_plot(D, 'all')                  위 그림 모두를 차례로 (이착륙마다)

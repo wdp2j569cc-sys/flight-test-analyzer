@@ -264,8 +264,26 @@ for q = [3 5 6 8 10 11]
   end
 end
 if nx(2) > 0, fprintf('    (다른 축: 그림 %s)\n', strjoin(unique(badq), ' ')); end
-check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금, 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6), 다른 것 0', nx, [24 0], 0);
-check('v0.77 이착륙 시간 그래프: 칸 6 (속도 · 높이 · 피치 · 바퀴/브레이크 · 조종방식 · 시단 거리), 바퀴 떨어짐 3 · 접지 3', [numel(I{6}.panels), numel(I{11}.panels), numel(I{6}.wheels), numel(I{11}.wheels)], [6 6 3 3], 0);
+check('v0.77 이착륙 시간 축 모두 (성능 · 바람 · 시간 그래프) = 같은 범위 · 같은 눈금, 축 24개 (성능 4+4 · 바람 2+2 · 시간 그래프 6+6, 예제에 수직 속도 없음), 다른 것 0', nx, [24 0], 0);
+check('0.90.0 이착륙 시간 그래프: 칸 6 (속도 · 높이 · 자세 · 바퀴/브레이크 · 조종방식 · 시단 거리, 예제에 수직 속도 없음 → 칸 없음), 바퀴 떨어짐 3 · 접지 3', [numel(I{6}.panels), numel(I{11}.panels), numel(I{6}.wheels), numel(I{11}.wheels), isequal(I{6}.panels, [1 2 4 5 6 7])], [6 6 3 3 1], 0);
+nR = 0; nRx = 0; nE = 0; nEx = 0; nM = 0; nRot = 0; nOv = 0;      % 0.90.0 그래프 읽기: 한 칸 한 단위 · 선 끝 이름 · 가로 이름표
+for q = [6 11]
+  for b = findobj(figs(q), 'type', 'axes', 'tag', 'ftright')', nR = nR + 1; dn = get(findobj(b, 'type', 'line'), 'DisplayName'); if ischar(dn), dn = {dn}; end, dn = dn(~cellfun(@isempty, dn)); nRx = nRx + any(~strncmp(dn, '중심선 편차(우+)', 10)); end
+  for tq = findall(figs(q), 'type', 'text', 'tag', 'ftendlab')'
+    if ~isempty(strfind(get(tq, 'UserData'), 'EAS')), nE = nE + 1; p0 = get(tq, 'Position'); xl = get(get(tq, 'Parent'), 'XLim'); nEx = nEx + (p0(1) >= xl(2)); end
+  end
+  for a = findobj(figs(q), 'type', 'axes')'
+    T = findobj(a, 'type', 'text', 'tag', 'ftmark'); B = zeros(0, 4);
+    for tq = T', nM = nM + 1; nRot = nRot + (get(tq, 'Rotation') ~= 0); B(end + 1, :) = get(tq, 'Extent'); end %#ok<AGROW>
+    for i = 1:size(B, 1), for j = i + 1:size(B, 1)
+      ox = min(B(i, 1) + B(i, 3), B(j, 1) + B(j, 3)) - max(B(i, 1), B(j, 1)); oy = min(B(i, 2) + B(i, 4), B(j, 2) + B(j, 4)) - max(B(i, 2), B(j, 2));
+      nOv = nOv + (ox > 0.002 * diff(get(a, 'XLim')) && oy > 0.002 * diff(get(a, 'YLim')));
+    end, end
+  end
+end
+check('0.90.0 이착륙 시간 그래프: 오른쪽 축은 시단 거리 칸의 중심선 편차만 (2장 = 2), 다른 신호 0', [nR nRx], [2 0], 0);
+check('0.90.0 선 끝 이름: 속도 칸 EAS 이름이 두 그림 모두 축 오른쪽 끝 바깥', [nE nEx], [2 2], 0);
+check('0.90.0 사건 이름표: 가로(회전 0) · 서로 겹침 0', [nM > 0, nRot, nOv], [1 0 0], 0);
 check('v0.77 구간 위치도: 지점 이륙 3 · 착륙 3, 바퀴 점 3 · 3', [I{7}.points, I{12}.points, I{7}.wheelPts, I{12}.wheelPts], [3 3 3 3], 0);
 nlc = arrayfun(@(f) ftlegend('clash', f), figs);
 if any(nlc), fprintf('    (범례가 가리는 그림: %s)\n', mat2str(find(nlc))); end

@@ -3,8 +3,8 @@ function info = fg_evtts(parent, D, type, k, info)
 %   이착륙 시간 그래프 (v0.77, HTML 이착륙 탭 시간 그래프 — plot.js EVT_LAYOUT 와 같은 칸 · 같은 좌/우 축, 원본 단위)
 G = D.grid; e = fg_ev(D, type, k); X = fta_evtaxis(D, type, k); info.xaxis = X;
 idx = (X.i0:X.i1)'; x = G.t(idx) - X.t0;
-LAY = {'gs', 1, 'L'; 'eas', 1, 'L'; 'radalt', 2, 'L'; 'alt_msl', 2, 'L'; 'vs', 2, 'R'; 'pitch', 3, 'L'; 'aoa', 3, 'R'; ...
-  'wow_n', 4, 'L'; 'wow_l', 4, 'L'; 'wow_r', 4, 'L'; 'brake', 4, 'R'; 'mode', 5, 'L'};
+LAY = {'gs', 1, 'L'; 'eas', 1, 'L'; 'radalt', 2, 'L'; 'alt_msl', 2, 'L'; 'vs', 3, 'L'; 'pitch', 4, 'L'; 'aoa', 4, 'L'; ...
+  'wow_n', 5, 'L'; 'wow_l', 5, 'L'; 'wow_r', 5, 'L'; 'brake', 5, 'L'; 'mode', 6, 'L'};      % 0.90.0: 한 칸 한 단위 · 모두 왼쪽 축 (HTML EVT_LAYOUT)
 S = struct('key', {}, 'panel', {}, 'side', {}, 'name', {}, 'unit', {}, 'y', {}, 'yf', {});     % yf = 비행 전체 (잡음 판정용, HTML 과 같은 표본)
 for q = 1:size(LAY, 1)
   kk = LAY{q, 1}; if ~isfield(G.v, kk), continue; end
@@ -12,12 +12,12 @@ for q = 1:size(LAY, 1)
 end
 F = []; try, F = fta_frame(D, type, k, 'draw'); catch, end %#ok<NOCOM>
 if ~isempty(F) && isfinite(F.len) && ~F.noPlan          % HTML: 활주로 + 위경도 → 시단 거리 · 중심선 편차
-  S(end + 1) = struct('key', 'along', 'panel', 6, 'side', 'L', 'name', [F.name '에서 거리'], 'unit', 'm', 'y', F.along(idx), 'yf', F.along);
-  S(end + 1) = struct('key', 'cross', 'panel', 6, 'side', 'R', 'name', '중심선 편차(우+)', 'unit', 'm', 'y', F.cross(idx), 'yf', F.cross);
+  S(end + 1) = struct('key', 'along', 'panel', 7, 'side', 'L', 'name', [F.name '에서 거리'], 'unit', 'm', 'y', F.along(idx), 'yf', F.along);
+  S(end + 1) = struct('key', 'cross', 'panel', 7, 'side', 'R', 'name', '중심선 편차(우+)', 'unit', 'm', 'y', F.cross(idx), 'yf', F.cross);
 elseif isfield(G.v, 'gs')                                 % 없으면 GS 적분 이동거리 (이륙시작 / 접지 기준)
   if strcmp(type, 'to'), b = e.rollStart.i; else, b = e.touchdown.i; end, gs = fta_si(G, 'gs'); ii = (min(b, X.i0):max(b, X.i1))';
   d = fg_cumGS(gs, G.dt, b, ii); d = d(idx - ii(1) + 1);
-  S(end + 1) = struct('key', 'dist', 'panel', 6, 'side', 'L', 'name', iff(strcmp(type, 'to'), '이륙시작 기준 이동거리', '접지 기준 이동거리'), 'unit', 'm', 'y', d, 'yf', d);
+  S(end + 1) = struct('key', 'dist', 'panel', 7, 'side', 'L', 'name', iff(strcmp(type, 'to'), '이륙시작 기준 이동거리', '접지 기준 이동거리'), 'unit', 'm', 'y', d, 'yf', d);
 end
 pn = unique([S.panel]); np = numel(pn); info.panels = pn; info.signals = {S.key};
 ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      % 칸 사이를 좁게 (시간축 한 줄을 같이 씀)
@@ -48,13 +48,14 @@ for p = 1:np
     if any(strcmp(keys, 'mode')), set(b, 'YTick', tk, 'YTickLabel', tl); ylim(b, [-0.4, max(1, numel(tk) - 1) + 0.4]); end
     u = unique({ss.unit}); if numel(u) == 1 && ~isempty(u{1}), ylabel(b, ['[' u{1} ']']); end      % 신호 이름은 범례에
     if sd == 'R', set(b, 'XLim', X.xr); end
-    LG(end + 1, :) = {b, H, L, iff(sd == 'R', 'northeast', 'northwest')}; %#ok<AGROW>
+    LG(end + 1, :) = {b, H, L, {ss.name}}; %#ok<AGROW>
   end
+  if size(LG, 1) == 1 && numel(LG{1, 2}) >= 2 && numel(LG{1, 2}) <= 4, LG{1, 5} = 1; elseif ~isempty(LG), LG(:, 5) = {0}; end   % 0.90.0: 2~4개 = 선 끝 이름
   ftxaxis(a, X, p == np);
   if p < np, set(a, 'XTickLabel', {}); end
   evMarks(a, D, e, type, X, p == 1);
   ap = get(a, 'Position'); yt = ap(2) + ap(4);           % 범례는 마지막에 (Octave 자동 갱신 오류) · 축 오른쪽 바깥에 위에서부터 쌓음
-  for q = 1:size(LG, 1), lg = ftlegend(LG{q, 1}, LG{q, 2}, LG{q, 3}, 'Out', yt, 'Gap', 0.06); if ~isempty(lg), lp = get(lg, 'Position'); yt = lp(2) - 0.004; end, end
+  for q = 1:size(LG, 1), if LG{q, 5}, ftendlabels(LG{q, 1}, LG{q, 2}, LG{q, 4}); continue; end, lg = ftlegend(LG{q, 1}, LG{q, 2}, LG{q, 3}, 'Out', yt, 'Gap', 0.06); if ~isempty(lg), lp = get(lg, 'Position'); yt = lp(2) - 0.004; end, end
 end
 title(ax(1), fg_evTitle(D, type, k, sprintf('시간 그래프 (가로 = %s, 그림 구간 %s → %s)', X.label, X.from, X.to)));
 info.wheels = fg_wheelPts(D, e, type);
