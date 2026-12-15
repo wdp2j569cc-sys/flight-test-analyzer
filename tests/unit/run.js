@@ -382,8 +382,8 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
   is('recordOn: 오류 · 조각 안쪽 오류(miss 인자)가 missing 에 { field, error } 로', J(rec.missing), J([{ field: 'c', error: '없음 x' }, { field: 'd.e', error: '안쪽' }]));
   is('recordOn: 오류 없으면 missing = []', J(X.recordOn({ a: () => 0 }, { appVersion: '1', created: 'T' }).missing), '[]');
   const ex = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'examples', f), 'utf8'));
-  const EX = ['sample_record.json', 'v44_record.json', 'usar_record.json', 'weight_record.json', 'red_record.json'].map(ex);
-  is('예제 기록 5개 (v0.35~0.44): 그 버전까지 생긴 약속 경로가 모두 있음', J(EX.map(r => C.fieldsMissing(r))), J(EX.map(() => [])));
+  const EX = ['sample_record.json', 'v44_record.json', 'usar_record.json', 'weight_record.json', 'red_record.json', 'long_record.json'].map(ex);
+  is('예제 기록 6개 (v0.35~0.44 · 0.89.1 긴 샘플): 그 버전까지 생긴 약속 경로가 모두 있음', J(EX.map(r => C.fieldsMissing(r))), J(EX.map(() => [])));
   const v44 = EX[1], parts = Object.fromEntries(['testInfo', 'profile', 'results', 'verdict', 'criteria', 'traces', 'columnRes'].map(k => [k, () => v44[k]]));
   is('recordOn 으로 다시 모은 v0.44 기록: 0.44.3 이면 빠진 것 없음', C.contractMissing(X.recordOn(parts, { appVersion: '0.44.3', created: 'T' })), []);
   is('같은 조각을 0.69.0 기록이라 하면 그 뒤 생긴 것만 빠짐 (takeoffInfo 0.50 · plotRange 0.65)',
@@ -392,7 +392,7 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
   is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
   const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json', 'plan_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS · v0.79 시험 계획 예제 (기록 칸 일부만 — 이름 검사에만)
   is('연료 · 비행 성능 · GNSS · 시험 계획 예제 기록: results.fuel · perf · gnss · plan 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss', 'results.plan'][i])))), J([[], [], [], []]));
-  is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX, ...EXF])), '{}');
+  is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX.slice(0, 5), ...EXF])), '{}');
 }
 
 section('record.js 결과 칸 resultsOn(D, X) — 자료만으로 (v0.71, 검토 §26 2단계)');
@@ -526,6 +526,11 @@ section('fuel.js 연료 소모율 L/h → kg/h · 비행 전체 · 체계모드 
   const Fg = X.fuelOn(mk({ gap: true }));
   is('유량 빈칸 101 샘플: 그 앞뒤 102 s 를 빼고 적분 · 자료 비율 (3600−102)/3600 · 평균 kg/h 는 288 그대로', [Fg.rows[0].cover, Fg.rows[0].kgh, Fg.rows[0].kg], [(3600 - 102) / 3600, 288, 288 * (3600 - 102) / 3600], 1e-9);
   is('게이지 튐 한 샘플(+1000 kg)은 앞뒤 5 s 중앙값에서 빠짐 (중앙값이 한 샘플 옮겨 가 0.08 kg 이내)', X.fuelOn(mk({ spike: true })).rows[0].gauge, 288, 0.081);
+  { // 0.89.1: 연료량 파일이 먼저 끝나 끝 칸이 비면 창 안에서 값 있는 마지막 칸으로 당김 (긴 샘플 20 Hz: 끝 0.15 s 빈 칸)
+    const t = Float64Array.from({ length: 11 }, (_, i) => i), q = Float64Array.from(t, x => x >= 9 ? NaN : 100 - x);
+    const g = { N: 11, dt: 1, t, v: { fuel_l: q } }, c = { fuelGaugeWin: 5 };
+    is('연료량 끝 칸 빈 칸: t 10 → 값 있는 마지막 8 s (92) · t 20 (창 5 s 밖) → NaN · t 5 → 창 3 s 로 줄여 중앙값 95', [X.fuelGaugeAtOn(g, c, 10), X.fuelGaugeAtOn(g, c, 20), X.fuelGaugeAtOn(g, c, 5)], [92, NaN, 95], 1e-12);
+  }
   const Fx = X.fuelOn(mk({ drop: 300 }));
   is('연료량 감소 300 kg: 차이 +12 kg (+4.17 %) · 게이지로 본 ρ15 833.3 (설정은 꺼 둠 → 계산은 800)', [Fx.rows[0].diff, Fx.rows[0].diffPct, Fx.rho15Gauge, Fx.rho15, Fx.rhoSrc], [12, 100 * 12 / 288, 300 / 360 * 1000, 800, 'cfg'], 1e-6);
   const Fy = X.fuelOn(mk({ drop: 300, cfg: { fuelRhoGauge: true } }));

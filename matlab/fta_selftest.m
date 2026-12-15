@@ -443,6 +443,8 @@ Gh = struct('t', (0:3600)', 'N', 3601, 'dt', 1, 'hz', 1, 'v', struct('ff', 360 *
 Dh = struct('grid', Gh, 'cfg', struct('fuelRho15', 800), 'takeoffs', struct([]), 'landings', struct([]), 'record', struct());
 Fh = fta_fuel(Dh); ah = 594.5418 / 800^2; rh = 800 * exp(-ah * 20 * (1 + 0.8 * ah * 20));
 check('v0.74 연료 손계산: 360 L/h · 35 °C 한 시간 = 360 × ρ(35)/1000 kg (체계모드 한 줄, 비행 전체 없음)', [numel(Ff.rows) > 1, numel(Fh.rows), Fh.rows(1).kgh, Fh.rows(1).kg, Fh.rows(1).rho], [1, 1, 360 * rh / 1000, 360 * rh / 1000, rh], 1e-9);
+qg = 100 - (0:10)'; qg(10:11) = NaN;
+check('0.89.1 연료량 끝 칸 빈 칸 (HTML fuelGaugeAtOn 과 같음): t 10 → 값 있는 마지막 8 s · t 20 → NaN · t 5 → 창 3 s 중앙값', [gaugeat(qg, (0:10)', 1, 5, 10), gaugeat(qg, (0:10)', 1, 5, 20), gaugeat(qg, (0:10)', 1, 5, 5)], [92 NaN 95], 1e-12);
 Dn = Dh; Dn.grid.v = rmfield(Dn.grid.v, 'ff');
 check('v0.74 연료: 유량 열 없음 → []', isempty(fta_fuel(Dn)), 1, 0);
 ffg = fta_plot_fuel(Ff, 'Visible', vis, 'Quiet', true, 'Png', fullfile(tmp, 'fuel.png'));
@@ -517,6 +519,19 @@ check('v0.79 계획: 계획 없음 → []', isempty(fta_plan(Dl3)), 1, 0);
 fl = fta_plot_plan(Pl, 'Visible', vis, 'Quiet', true, 'D', Dl, 'Png', fullfile(tmp, 'plan.png'));
 check('v0.79 비행 범위 그림: 상자 5 + 자료 점 · 상태 범례 3 · 그림 파일', [numel(findobj(fl, 'type', 'line')) >= 6, exist(fullfile(tmp, 'plan.png'), 'file') > 0], [1 1], 0);
 close(fl);
+
+% --- v0.89.1: 긴 샘플 (HTML '긴 샘플 (모든 열)', 76분 · 모든 열) — tests/make_long.js 가 HTML 로 만든 예제
+D5 = fta_read(fullfile(here, 'examples', 'long_record.json'), 'auto');
+check('긴 샘플: 5 Hz 공통 시간축 자동으로 찾음 · 행 수 = 기록 · 이륙 1 · 착륙 1 · 신호 53', [D5.grid.hz, D5.grid.N == D5.gridInfo.points, numel(D5.takeoffs), numel(D5.landings), numel(D5.grid.keys)], [5 1 1 1 53], 0);
+check('긴 샘플: 비행시간 75분 넘음', (D5.grid.t(end) - D5.grid.t(1)) / 60 > 75, 1, 0);
+C5 = fta_recompute(D5);
+[ok5, T5] = fta_compare(D5, C5, 'Quiet', true);
+if istable_(T5), n5 = height(T5); else, n5 = numel(T5); end
+check('긴 샘플 ↔ HTML 기록: 이착륙 · 연료 · 비행 성능 · GNSS 253 항목 모두 허용 범위 안', [ok5 n5], [1 253], 0);
+check('긴 샘플: 연료 6 줄 (비행 전체 + 체계모드 5) · GNSS 나쁜 구간 1 · 순항 구간 있음', [numel(C5.fuel.rows), sum(strcmp({C5.fuel.rows.kind}, 'mode')), numel(C5.gnss.segs), numel(C5.perf.cruise) > 0], [6 5 1 1], 0);
+m5 = contract_missing(D5.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('긴 샘플: 기록 약속 필드 빠짐 없음', strjoin(m5, ','), '');
+f5 = fta_plot_fuel(C5.fuel, 'Visible', vis, 'Quiet', true); close(f5);
 
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end

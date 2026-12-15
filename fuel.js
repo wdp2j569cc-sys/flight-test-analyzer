@@ -72,7 +72,14 @@ function fuelTankKeys(grid) { const k = FUEL_TANKS.filter(x => grid.v[x]); retur
 function fuelGaugeAtOn(grid, cfg, t) {
   const ks = fuelTankKeys(grid); if (!ks.length || !isFinite(t)) return NaN;
   // 자료 끝에 걸리면 창을 양쪽 같게 줄임 (한쪽만 잘리면 줄어드는 연료량의 중앙값이 안쪽으로 치우침)
-  const t0 = grid.t[0], dt = grid.dt, w = Math.max(0, Math.min(+cfg.fuelGaugeWin || 0, t - t0, grid.t[grid.N - 1] - t));
+  // 0.89.1: 끝은 연료량 값이 있는 처음 · 마지막 칸 (연료량 파일이 먼저 끝나 빈 칸이면 창 안에서 그 칸으로 당김)
+  const has = i => ks.every(k => isFinite(grid.v[k][i]));
+  let a = 0, z = grid.N - 1; while (a < z && !has(a)) a++; while (z > a && !has(z)) z--;
+  if (!has(a)) return NaN;
+  const W = +cfg.fuelGaugeWin || 0, tA = grid.t[a], tB = grid.t[z];
+  if (t < tA - W - 1e-9 || t > tB + W + 1e-9) return NaN;
+  t = Math.min(Math.max(t, tA), tB);
+  const t0 = grid.t[0], dt = grid.dt, w = Math.max(0, Math.min(W, t - tA, tB - t));
   const i0 = Math.max(0, Math.floor((t - w - t0) / dt - 1e-9)), i1 = Math.min(grid.N - 1, Math.ceil((t + w - t0) / dt + 1e-9));
   const xs = [];
   for (let i = i0; i <= i1; i++) {

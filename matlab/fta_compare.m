@@ -13,7 +13,9 @@ function [ok, T] = fta_compare(D, C, varargin)
 %     판정           글자가 같아야 함
 %     연료 (v0.74)   비행 전체: 시작 · 끝 0.01 s, 시간 0.01 s, kg/h · 소모량 · 연료량 감소 0.01 + 0.01 % (CSV 반올림)
 %                    체계모드: 구간 끝이 HTML(원본 샘플) ↔ MATLAB(공통 시간축) 한 칸 안에서 달라
-%                    시간 2·구간수·dt + 0.01 s, 소모량 · 감소 0.01 + 0.1 % + 최대 kg/h × 2·구간수·dt
+%                    시간 2·구간수·dt + 0.01 s, 소모량 0.01 + 0.1 % + 최대 kg/h × 2·구간수·dt,
+%                    평균 kg/h 0.01 + 0.5 % + 최대 kg/h × 2·구간수·dt ÷ 시간, 연료량 감소는 경계의 중앙값 창도
+%                    한 칸씩 밀리므로 최대 kg/h × 4·구간수·dt (v0.89.1: 긴 샘플 5 Hz 예제처럼 공통 시간축이 원본보다 성길 때)
 %     비행 성능 (v0.75) 구간 수 · 칸 수는 같아야 함. 시각 2·dt + 0.01 s, 온도 차 0.01 °C, 밀도고도 0.5 m,
 %                    비항속거리 · 항속 · 상승률 · 보정 회전수 · 토크 0.001 + 0.2 %, 상승한도 1 m + 0.5 %
 %                    (같은 공통 시간축 · 같은 식 — 차이는 기록 4자리 반올림 · 전송 float32 정도)
@@ -100,10 +102,10 @@ for q = 1:numel(rows)
   if strcmp(kind, 'flight')
     ts = 0.01; tk = @(v) 0.01 + 1e-4 * abs(v); tg = tk;
   else
-    ts = 2 * n * dt + 0.01; tk = @(v) 0.01 + 1e-3 * abs(v) + kmax * 2 * n * dt / 3600; tg = tk;
+    ts = 2 * n * dt + 0.01; tk = @(v) 0.01 + 1e-3 * abs(v) + kmax * 2 * n * dt / 3600; tg = @(v) 0.01 + 1e-3 * abs(v) + kmax * 4 * n * dt / 3600;
   end
   T = num(T, ev, '시간 [s]', jnum(h, 'seconds'), m.seconds, ts);
-  T = num(T, ev, '평균 kg/h', jnum(h, 'kgh'), m.kgh, 0.01 + iff(strcmp(kind, 'flight'), 1e-4, 5e-3) * abs(m.kgh));
+  T = num(T, ev, '평균 kg/h', jnum(h, 'kgh'), m.kgh, 0.01 + iff(strcmp(kind, 'flight'), 1e-4, 5e-3) * abs(m.kgh) + iff(strcmp(kind, 'flight'), 0, kmax * 2 * n * dt / max(m.seconds, 1)));
   T = num(T, ev, '유량계 소모 [kg]', jnum(h, 'kg'), m.kg, tk(m.kg));
   T = num(T, ev, '연료량 감소 [kg]', jnum(h, 'gaugeDrop'), m.gauge, tg(m.gauge));
   T = num(T, ev, '차이 [kg]', jnum(h, 'diff'), m.diff, tk(m.kg) + tg(m.gauge));

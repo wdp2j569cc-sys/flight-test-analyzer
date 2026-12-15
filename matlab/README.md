@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 177 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 215 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -87,6 +87,17 @@ fta_demo              % 예제 자료로 한 바퀴
 9. v0.75 비행 성능 (`fta_perf`): HTML `perf.js` 로 만든 예제(`examples/perf_record.json` · `perf_grid.csv`, `tests/make_perf.js` — EAS 만 · 수직 속도 없음 · 외기 · 중량 환산)를 다시 계산해 기록과 85 항목이 허용 범위 안인지, 손계산(상승률 5 − 0.002h → 실용 상승한도 2246 m · 절대 2500 m, 보정 회전수 2000 · 보정 토크 100), 표 출력 · 그래프 4칸(`fta_plot_perf`).
 10. v0.78 GNSS 품질 (`fta_gnss`): HTML `gnss.js` 로 만든 예제(`examples/gnss_record.json` · `gnss_grid.csv`, `tests/make_gnss.js`)를 다시 계산해 기록과 24 항목이 허용 범위 안인지, 한 칸(0.5 s) 짜리는 구간이 아닌지, 활주 중 위치 σ 손계산(1.5 × 1.4 · 1.5 × 3.2), 열 없음 → `[]`, HDOP 열만 있을 때.
 11. v0.79 시험 계획 (`fta_plan` · `fta_plot_plan`): HTML `plan.js` 로 만든 예제(`examples/plan_record.json` · `plan_grid.csv`, `tests/make_plan.js` — 조종방식 조건 · 부족 · 읽기 오류 줄)를 다시 계산해 기록과 43 항목이 허용 범위 안인지, `'Plan'` 글로 바꿔 넣기, 계획 없음 → `[]`, 그림 파일.
+12. 0.89.1 긴 샘플 (모든 열): HTML '긴 샘플 (모든 열)' 버튼으로 분석한 약 76분 비행(`examples/long_record.json` · `long_grid_5Hz.csv`, `tests/make_long.js`)을 읽어 이착륙 · 연료 · 비행 성능 · GNSS 253 항목이 HTML 기록과 허용 범위 안인지, 기록 약속 필드가 빠짐없는지.
+
+긴 샘플을 MATLAB 에서 바로 보려면 다음과 같이 하세요.
+
+```matlab
+D = fta_read('examples/long_record.json', 'auto');   % 같은 폴더의 long_grid_5Hz.csv 도 함께 읽음
+C = fta_recompute(D);  fta_compare(D, C);            % HTML 결과와 비교 표
+fta_app('examples/long_record.json');                % 창으로 보기
+```
+
+HTML 원본(20 Hz)을 그대로 쓰려면 HTML 에서 '긴 샘플 (모든 열)' → 분석 → 'MATLAB 으로 바로 보내기' 를 쓰거나, '분석 기록 저장' · '공통 시간축 CSV' 로 내보낸 두 파일을 `fta_read` 로 읽으세요. 예제는 파일이 커지지 않게 공통 시간축을 5 Hz 로 줄였습니다.
 
 ## 2. HTML 에서 파일로 내보내기 (파일을 쓸 수 있을 때)
 
@@ -234,6 +245,8 @@ matlab/
     fuel_grid.csv         같은 예제의 공통 시간축 (2 Hz, 유량 · 연료 온도 · 좌우 연료량 · 조종방식 · 체계모드)
     perf_record.json      v0.75 비행 성능 예제: HTML perf.js 결과(results.perf) · 열 이름 · 설정만 담은 기록
     perf_grid.csv         같은 예제의 공통 시간축 (2 Hz, 고도 · 외기 · EAS · GS · 스로틀 · 회전수 · 토크 · 연료, 비행 구간)
+    long_record.json      0.89.1 긴 샘플 (모든 열, 약 76분) 을 HTML 로 분석한 기록 (이륙 · 복행 · 착륙 · 연료 · 성능 · GNSS)
+    long_grid_5Hz.csv     같은 분석의 공통 시간축 CSV (원본 20 Hz 를 5 Hz 로, 53 신호)
   tests/
     reference.py          같은 계산의 Python 구현 (MATLAB 결과 검증용)
     link_e2e.js           HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → Octave 창)
@@ -241,12 +254,13 @@ matlab/
     make_usar2.js         v0.52 판정 예제(usar2_case.json · usar2_grid.csv)를 HTML usar2.js 로 만들기 (--check 는 비교만)
     make_fuel.js          v0.74 연료 예제(fuel_record.json · fuel_grid.csv)를 HTML fuel.js 로 만들기 (--check 는 비교만)
     make_perf.js          v0.75 비행 성능 예제(perf_record.json · perf_grid.csv)를 HTML perf.js 로 만들기 (--check 는 비교만)
+    make_long.js          0.89.1 긴 샘플 예제(long_record.json · long_grid_5Hz.csv)를 HTML '긴 샘플' 버튼으로 만들기 (--check 는 비교만)
     usar2_check.py        v0.52 판정의 Python 독립 구현 (fta_usar2 와 따로)
 ```
 
 ## 6. 검증 상태
 
-- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 177/177 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
+- 이 패키지는 **GNU Octave 8.4 에서 실행해 시험**했습니다. 자체 시험은 215/215 통과했습니다(창 프로그램·그래프·AC 25-7D 바람 포함, 가상 화면). 그래프는 PNG 로 그려 눈으로도 확인했습니다. GitHub Actions 에서도 변경마다 돌립니다.
 - **파일 없이 보내기**는 실제 브라우저(Chromium, `file://` 로 연 HTML)에서 Octave 창(`fta_app` 'HTML 에서 받기')으로 보내 목록·재계산 비교까지 확인했습니다(`tests/link_e2e.js`, 9/9 — v0.74 연료 · v0.75 비행 성능 재계산 비교 포함). MATLAB 본체의 Java 로도 같은 함수(`javaObject`·`javaMethod`)를 쓰지만 아직 실행해 보지 않았습니다. 회사 PC 에서 한 번 해 보시고 안 되면 알려 주세요. 안 될 때는 클립보드(방법 2)를 쓰시면 됩니다.
 - **MATLAB 본체**: 사용자 PC 의 MATLAB 에서 `fta_selftest` 가 정상 동작함을 확인했습니다(2026-12-07). 그 과정에서 새 MATLAB 이 단추·표가 있는 창의 `print` 를 거부하는 문제를 찾아 `fta_app` 창 그림 저장을 `exportapp` 로 바꿨습니다. 다른 버전에서 실패 항목이 나오면 그 줄을 알려 주세요.
 - MATLAB 과 Octave 가 다른 곳은 코드에서 나눠 처리합니다: 표(table) 반환, 글자 인코딩(BOM), 숨긴 그림 저장, 한글 글자 수(Octave 는 바이트 단위).

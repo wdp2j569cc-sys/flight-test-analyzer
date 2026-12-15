@@ -63,6 +63,8 @@ jobs:
         run: node matlab/tests/make_gnss.js --check
       - name: 시험 계획 예제가 지금 HTML 계산(plan.js)과 같은지
         run: node matlab/tests/make_plan.js --check
+      - name: 긴 샘플 예제가 지금 HTML 분석(긴 샘플 버튼 → 분석 기록 · 공통 시간축 5 Hz)과 같은지
+        run: node matlab/tests/make_long.js --check
       - name: MATLAB 화면 · 출력 글 공문서 표기 (날짜 · 물결표 · 쌍점 · 줄표 · 명령형 · 맞춤법)
         run: node matlab/tests/ofc_check.js
       - name: HTML → MATLAB 바로 보내기 종단 시험 (브라우저 → 127.0.0.1 → Octave fta_app)
