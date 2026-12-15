@@ -23,7 +23,7 @@ module.exports = {
       const W = $('#evtWind'), TS = $('#evtTs'), M = $('#evtTrk');
       const crit = d => ((d && d.layout && d.layout.shapes) || []).filter(x => x.name === 'crit');
       // 바람: 정풍 +10 하나 · 측풍 ±2 둘 = 3 (배풍 0 → 없음), 띠는 제한선에서 바깥쪽
-      o.wind = crit(W).map(x => [Math.sign(x.y0) === Math.sign(x.y1), Math.min(Math.abs(x.y0), Math.abs(x.y1))].join()).sort();
+      o.wind = crit(W).map(x => [Math.sign(x.y0) === Math.sign(x.y1), +Math.min(Math.abs(x.y0), Math.abs(x.y1)).toFixed(6)].join()).sort();
       o.windLab = ((W.layout.annotations) || []).filter(a => /^평균 /.test(a.text || '')).map(a => a.xanchor);
       // 착륙 수직 속도 칸: 주의 · 부적합 띠 2, 이름표 있음
       const cs = crit(TS), ca = ((TS.layout.annotations) || []).filter(a => a.name === 'crit');
@@ -36,7 +36,7 @@ module.exports = {
     }, csv);
     is('가장자리 이벤트 이름표 = 왼쪽 끝만 안쪽(left)', r.anchor, ['left', 'right', 'right']);
     is('착륙 이벤트 있음', r.hasLd, true);
-    is('바람 기준 띠: 정풍 10 · 측풍 ±2 → 3개, 모두 제한선 바깥쪽', r.wind, ['true,10', 'true,2', 'true,2'].sort());
+    is('바람 기준 띠: 정풍 10 · 측풍 ±2 m/s → 3개 (그림 km/h: 36 · 7.2), 모두 제한선 바깥쪽', r.wind, ['true,36', 'true,7.2', 'true,7.2'].sort());
     is('바람 평균 이름표 = 평균 구간 가운데', r.windLab.length > 0 && r.windLab.every(x => x === 'center'), true);
     is('착륙 강하율 띠: 주의 · 부적합 둘 · 이름표 둘 · 아래(−) 쪽', r.sink, [2, 2, true, true, true]);
     is('구간 위치도: 범례 그림 안 · 겹침 0 · constrain range', r.map, [true, 0, 'range', 'range']);

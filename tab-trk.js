@@ -346,9 +346,10 @@ function evtHeight(e) { return evtHeightOn(evtDat(), e); }
 function evtWind(e, i0, i1) { return evtWindOn(evtDat(), e, i0, i1); }
 function acWin(e) { return acWinOn(evtDat(), e); }
 function acWind(e) { return acWindOn(evtDat(), e); }
-/* v0.50 이착륙 바람 그래프 (사용자 요청): 풍속 m/s · 정풍 칸 / 측풍 칸 · 대기속도 ÷ 10 (범례 '대기속도 × 10') · 착륙은 RALT ÷ 10 도
+/* v0.50 이착륙 바람 그래프 (사용자 요청): 정풍 칸 / 측풍 칸 · 대기속도 ÷ 10 (범례 '대기속도 × 10') · 착륙은 RALT ÷ 10 도
+ * 0.86.0 (사용자 요청): 풍속 m/s → km/h (그래프 · 표 · 축). 제한치 설정은 예전 그대로 m/s 로 넣고 그림에는 km/h 로 바꿔 그림
  * 제한치 (설정 m/s, 0 = 없음): 정풍 칸 +정풍 제한 · −배풍 제한, 측풍 칸 ±측풍 제한 → 빨간 선 */
-const EVT_WU = { k: 1 / 3.6, u: 'm/s' };
+const EVT_WU = { k: 1, u: 'km/h' }, WL_K = 3.6;
 function evtAirKey() { const V = S.grid.v; return ['cas', 'eas', 'tas'].find(k => V[k]) || null; }
 function renderEvtWind(e, i0, i1) {
   const div = $('#evtWind'), tb = $('#evtWindTbl'); if (!div) return;
@@ -359,7 +360,7 @@ function renderEvtWind(e, i0, i1) {
   }
   clearNote(div);
   const X = WD.T.map(tx), data = [];
-  const WU = EVT_WU;              // v0.50: 이착륙 바람은 늘 m/s (사용자 요청)
+  const WU = EVT_WU;              // 0.86.0: 이착륙 바람은 늘 km/h (사용자 요청, v0.50~0.85 는 m/s)
   const add = (Y, name, ax, color, dash,
       w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
   // 0.77.2: 정풍 · 측풍 = 고정 색 (MATLAB 과 같음), 측정 열과 기체 계산이 둘 다 있으면 기체 계산은 끊은 선
@@ -393,15 +394,16 @@ function renderEvtWind(e, i0, i1) {
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
     }); }
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
-  const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']].filter(([v]) => isFinite(v) && v !== 0);
-  for (const [v, ax, nm] of LIMS) {
+  const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']]
+    .filter(([v]) => isFinite(v) && v !== 0).map(([v, ax, nm]) => [v * WL_K, ax, nm, v]);      // 설정 m/s → 그림 km/h
+  for (const [v, ax, nm, ms] of LIMS) {
     { let m = Math.abs(v) * 1.12; for (const d of data) if ((d.yaxis || 'y') === ax && !d._scaled) for (const y of d.y) if (isFinite(y)) m = Math.max(m, Math.abs(y));      // 0.80.2: 제한 넘는 쪽 = 옅은 빨강 띠 (자료 끝까지, 세로 범위를 넓히지 않게)
       shapes.push({ type: 'rect', xref: 'x', yref: ax, x0: X[0], x1: X[X.length - 1], y0: v, y1: Math.sign(v) * m, layer: 'below', fillcolor: 'rgba(255,59,48,0.08)', line: { width: 0 }, name: 'crit' }); }
     shapes.push({ type: 'line', xref: 'paper', yref: ax, x0: 0, x1: 1, y0: v, y1: v, line: { color: '#ff3b30', width: LINE_W.ref, dash: 'dash' } });
-    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} m/s`, showarrow: false, font: { size: 10.5, color: FG() }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
+    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} ${WU.u} (${f(Math.abs(ms), 1)} m/s)`, showarrow: false, font: { size: 10.5, color: FG() }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
   }
   windCursorSetup(div, e, WD, data.filter(d => !d._scaled), shapes, ann);
-  const all = data.flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(10, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
+  const all = data.flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(10 * WL_K, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
   const cd = cursorDeco(div._cur);
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.16, _keep: 1 },

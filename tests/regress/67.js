@@ -1,7 +1,7 @@
 'use strict';
 /* 회귀 사례 67 (v0.68 tests/run.js 에서 사례별로 떼어 냄 — 내용 · 기대값 그대로). 실행기: tests/run.js */
 module.exports = {
-  id: '67', title: "67 v0.50: 이착륙 — 경로 구간(이륙대기 ~ 반대 EOR + 216 m · 진입 EOR − 216 m ~ 정지) · AGL · RALT · 이륙 정보 · 바람 m/s · ÷10 선 · 제한 빨간선 · ICD 자동 끔",
+  id: '67', title: "67 v0.50: 이착륙 — 경로 구간(이륙대기 ~ 반대 EOR + 216 m · 진입 EOR − 216 m ~ 정지) · AGL · RALT · 이륙 정보 · 바람 km/h(0.86.0) · ÷10 선 · 제한 빨간선 · ICD 자동 끔",
   async run(T) {
     const { URL, is, browser } = T;
     let r;
@@ -30,10 +30,10 @@ module.exports = {
           Math.abs(TI.hold.along - rwyPos(e.rwy, V.lat[TI.a], V.lon[TI.a], e.dir).along) < 1e-9, /이륙 정보/.test($('#tab-evt').innerText), /기준점 \(자동이륙 시작\) ↔ 활주로 EOR/.test($('#tab-evt').innerText)];
         const R = analysisRecord().results.takeoffs[0];
         o.rec = [!!R.takeoffInfo.mainOff, !!R.takeoffInfo.ralt15, !!R.takeoffInfo.holdToEor, R.agl.elev, R.agl.src];
-        // 바람 그래프: m/s · 대기속도 ÷ 10 (두 칸, 범례 하나) · 제한 빨간 선 4개
+        // 바람 그래프: km/h (0.86.0, 예전 m/s) · 대기속도 ÷ 10 (두 칸, 범례 하나) · 제한 빨간 선 4개
         const W = $('#evtWind'), WL = W.layout, sc = W.data.filter(d => /대기속도 × 10/.test(d.name));
-        o.wind = [/m\/s/.test(WL.yaxis.title.text), /m\/s/.test(WL.yaxis2.title.text), sc.length, sc.filter(d => d.showlegend).length,
-          WL.shapes.filter(s => s.line && s.line.color === '#ff3b30').map(s => s.y0).sort((a, b) => a - b).join(','), W.data.some(d => /RALT × 10/.test(d.name))];
+        o.wind = [/km\/h/.test(WL.yaxis.title.text), /km\/h/.test(WL.yaxis2.title.text), sc.length, sc.filter(d => d.showlegend).length,
+          WL.shapes.filter(s => s.line && s.line.color === '#ff3b30').map(s => +s.y0.toFixed(6)).sort((a, b) => a - b).join(','), W.data.some(d => /RALT × 10/.test(d.name))];
         // 착륙: 진입 EOR − 216 m ~ 착륙활주 끝(정지 없음) · RALT ÷ 10
         $('#evtSel').value = 'ld:0'; renderEvt(); await sleep(700);
         const l = S.ev.LD[0], Q = $('#evtProf')._prof, F2 = evtFrame(l, 0, g.N - 1), W2 = $('#evtWind');
@@ -52,7 +52,7 @@ module.exports = {
       is('AGL = WGS84 고도 − 활주로 중앙 170.5 m', r.aglVal, true);
       is('이륙 정보: 기준점 (v0.64 자동이륙 시작, 예전 브레이크 해제) · 주륜 좌·우 모두 떨어진 시각 · GS 적분 거리 · RALT 15 m 첫 점 · 기준점 ↔ EOR 거리 · 화면 표시', r.info, ['자동이륙 시작', true, true, true, true, true, true]);
       is('분석 기록: 이륙 정보 · AGL 기준', r.rec, [true, true, true, 170.5, '활주로 설정']);
-      is('바람 그래프: m/s · 대기속도 × 10 두 칸(범례 1) · 빨간 선 −8,−5,8,15 · 이륙은 RALT 없음', r.wind, [true, true, 2, 1, '-8,-5,8,15', false]);
+      is('바람 그래프: km/h · 대기속도 × 10 두 칸(범례 1) · 빨간 선 설정 −8,−5,8,15 m/s → km/h · 이륙은 RALT 없음', r.wind, [true, true, 2, 1, '-28.8,-18,28.8,54', false]);
       is('착륙: 진입 EOR − 216 m 넘는 점부터 · 정지(없으면 활주 끝)까지 · RALT × 10 · 대기속도 × 10 각 두 칸', r.ld, ['진입 EOR − 216 m', true, true, true, 2, 2]);
       is('RALT ÷ 10 로 그림 (마우스 글 = × 10 값)', r.raScale, true);
       is('열 지정 표: ICD 줄 단추 없음 · 켜면 불러오기 단추 보임', [r.icd, r.icdOn], [[false, 0, true], [true, false]]);

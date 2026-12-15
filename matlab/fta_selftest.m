@@ -9,7 +9,7 @@ function ok = fta_selftest()
 %   4) 일괄 처리·그림이 오류 없이 돎
 %   5) 창 프로그램   6) 파일 없이 받은 자료(HTML 'MATLAB 으로 바로 보내기' 꼴) 풀기
 %   7) 그래프 (fta_draw_graph · fta_plot · fta_frame · 창의 [그래프] 탭), 바람 AC 25-7D 구간 평균 · 돌풍 (fta_acwind)
-%   8) v0.50 이착륙 그림 (EOR ± 216 m · RALT · AGL · 바람 m/s · 제한선), v0.51 ESICD 정리 (fta_esicd) · 기체 프로필 (fta_profile)
+%   8) v0.50 이착륙 그림 (EOR ± 216 m · RALT · AGL · 바람 km/h · 제한선), v0.51 ESICD 정리 (fta_esicd) · 기체 프로필 (fta_profile)
 %   2b) Part 2 (USAR) 기준 속도 · 판정 다시 계산 (fta_usar_limits · fta_usar, 예제 usar_record.json)
 here = fileparts(mfilename('fullpath'));
 ex = fullfile(here, 'examples');
@@ -378,9 +378,9 @@ check('v0.65 착륙 그림 구간 = HTML 분석 기록 plotRange', double(isequa
 check('v0.50 착륙 시작 진행 거리 −216 m 근처', double(Is.range.x0 >= -216 && Is.range.x0 < -211), 1, 0);
 Dw = D; Dw.cfg.wlHead = 15; Dw.cfg.wlTail = 5; Dw.cfg.wlCross = 8;
 Iw = fta_draw_graph(fv, Dw, 'wind', 'ld', 1);
-check('v0.50 바람 제한 빨간 선: −8 −5 8 15 m/s', Iw.limits, [-8 -5 8 15], 0);
+check('0.86.0 바람 제한 빨간 선: 설정 −8 −5 8 15 m/s → 그림 km/h (× 3.6)', Iw.limits, [-8 -5 8 15] * 3.6, 1e-9);
 Pc = findall(fv, 'Tag', 'ftcrit'); yc = cell2mat(arrayfun(@(h) [min(get(h, 'YData')) max(get(h, 'YData'))], Pc(:), 'UniformOutput', false));
-check('v0.80.2 바람 기준 띠 4개 · 각각 제한선에서 바깥쪽 (|안쪽 끝| = 제한)', [numel(Pc), sort(min(abs(yc), [], 2))'], [4 5 8 8 15], 1e-9);
+check('v0.80.2 바람 기준 띠 4개 · 각각 제한선에서 바깥쪽 (|안쪽 끝| = 제한)', [numel(Pc), sort(min(abs(yc), [], 2))'], [4 [5 8 8 15] * 3.6], 1e-9);
 check('v0.81 공문서 날짜 표기 (= HTML ofcDate): 2026. 12. 4. · 24시각제 · 날짜 아닌 글 그대로', double([strcmp(ftdate('2026-12-04'), '2026. 12. 4.'), strcmp(ftdate(datenum(2026, 1, 5, 9, 5, 0), true), '2026. 1. 5. 09:05'), strcmp(ftdate('2026-12-04T13:07', true), '2026. 12. 4. 13:07'), strcmp(ftdate('12월 첫 주'), '12월 첫 주')]), [1 1 1 1], 0);
 check('v0.66 착륙 바람 그림 구간 = 경로 · 높이 그림 구간 (진입 EOR − 216 m → 끝) · HTML plotRange 대조 통과', [Iw.range.i0 Iw.range.i1 double(isequal(Iw.rangeMatch, true))], [Is.range.i0 Is.range.i1 1], 0);
 check('v0.66 착륙 바람 그림 가로 범위 = 그 구간 (접지 기준 s)', Iw.xrange, D.grid.t([Is.range.i0 Is.range.i1])' - D.grid.t(D.landings(1).touchdown.i), 1e-9);
@@ -419,7 +419,7 @@ same('v0.51 프로필: 이름 · 판', sprintf('%s 판 %d', Pf.name, Pf.rev), '�
 same('v0.51 프로필: 분해능 표 (열 이름 그대로 · 따옴표 이스케이프)', strjoin(arrayfun(@(e) sprintf('%s=%g', e.name, e.res), Pf.res, 'UniformOutput', false), '|'), 'RAD_ALT=0.25|rad_alt (m)=0.5|Q"X=2');
 check('v0.51 프로필 ↔ 기록: 이름 · 판 다름 · 설정 차이 있음 · D.cfg 바뀜', [Pf.sameRev, size(Pf.diff, 1) > 0, Dp.cfg.wlCross], [0 1 8], 0);
 Iw = fta_draw_graph(figure('Visible', vis), Dp, 'wind', 'to', 1); close(gcf);
-check('v0.51 프로필 설정으로 그래프: 바람 제한 빨간 선 −8 −5 8 15', Iw.limits, [-8 -5 8 15], 0);
+check('v0.51 프로필 설정으로 그래프: 바람 제한 빨간 선 설정 −8 −5 8 15 m/s → 그림 km/h', Iw.limits, [-8 -5 8 15] * 3.6, 1e-9);
 
 % --- v0.74: 연료 소모 (fta_fuel) — HTML fuel.js 가 만든 예제 (tests/make_fuel.js) 와 같은 값
 Df = fta_read(fullfile(here, 'examples', 'fuel_record.json'), fullfile(here, 'examples', 'fuel_grid.csv'));
