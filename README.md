@@ -44,7 +44,7 @@
 | `tool-perf.js` | 연료 소모·비행 성능 화면 (계산은 `fuel.js` · `perf.js`) |
 | `mlink.js` | MATLAB 으로 파일 없이 보내기 (127.0.0.1 · 클립보드) |
 | `scripts/single-html.js` | 단일 HTML 만들기 (`npm run single`) |
-| `scripts/dist.js` | 배포 파일 한 번에 (`npm run dist`): 단일 HTML + 커밋된 `matlab/` 압축. 커밋 안 한 변경이 있으면 멈춤. 종류마다 최근 3개보다 오래된 파일은 목록만, `-- --prune` 이면 지움 |
+| `scripts/dist.js` | 배포 파일 한 번에 (`npm run dist`): 단일 HTML + 커밋된 `matlab/` 압축. 커밋 안 한 변경이 있으면 멈춤. 0.85.2: 회사 PC 용 `fta-matlab-html-<버전>.zip`(MATLAB + 단일 HTML 을 `.txt` 로, 풀고 `.html` 로 바꿔 엶)도 같이. 종류마다 최근 3개보다 오래된 파일은 목록만, `-- --prune` 이면 지움 |
 | `scripts/check.js` | 커밋 전 HTML 시험 한 번에 (`npm run check -- --accept-html`: static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만, 처음 실패에서 멈춤) |
 | `scripts/matlab-check.js` | MATLAB 점검 한 번에 (`npm run matlab`: 기본값 표 · 예제 3종 `--check` → Octave 자체 시험 → 연동 e2e) |
 | `vendor/` | 외부 라이브러리(Plotly, mdb-reader, PowerPoint 틀)와 라이선스 |
