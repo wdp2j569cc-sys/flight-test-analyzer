@@ -13,8 +13,11 @@ function qualitySignalRowOn(D, k, s) {
   const fmt = D.fmt || qualityFmt, mk = (item, sig, value, status, note = '') => ({ item, sig, value, status, note });
     const T = s.t, Y = s.v, n = s.n, gapT = Math.max(5 * (s.mdt || 0), 0.5);
     let gaps = 0, gapSum = 0, longest = 0, longAt = NaN, jit = 0, normal = 0;
+    // 0.89.0: 레이더 고도 측정 상한(raMax)을 넘어 뺀 구간은 공백으로 치지 않음 (높이 올라가면 늘 생기는 헛경고)
+    const rc = D.raCut && D.raCut[k] ? D.raCut[k].segs : null; let rcN = 0;
     for (let i = 1; i < n; i++) {
       const d = T[i] - T[i - 1];
+      if (d > gapT && rc && rc.some(g => g.t0 >= T[i - 1] - 1e-9 && g.t1 <= T[i] + 1e-9)) { rcN++; continue; }
       if (d > gapT && !(s.deduped && Y[i] === Y[i - 1])) { gaps++; gapSum += d; if (d > longest) { longest = d; longAt = T[i - 1]; } }
       else if (d > 0 && !s.deduped) { normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) jit++; }
     }
@@ -50,6 +53,7 @@ function qualitySignalRowOn(D, k, s) {
     if (s.back) { issues.push(`시간 역순 ${s.back}곳 (정렬해서 사용)`); bump('경고'); }
     if (s.dup) { issues.push(`같은 시각 중복 ${s.dup}개`); bump('주의'); }
     if (gaps) { issues.push(`공백 ${gaps}곳, 합 ${f(gapSum, 1)} s, 최대 ${f(longest, 1)} s (${fmt(longAt)})`); bump(longest > 5 ? '경고' : '주의'); }
+    if (rcN) issues.push(`측정 상한 넘어 뺀 구간 ${rcN}곳 (공백 아님)`);
     if (jitP > 10) { issues.push(`주기 흔들림 ${f(jitP, 0)}%`); bump('주의'); }
     if (spikes) { issues.push(`튐 ${spikes}개 (처음 ${fmt(spikeAt)})`); bump('주의'); }
     if (icdOor) { issues.push(`ICD 범위 ${+icdLim[0].toPrecision(6)}~${+icdLim[1].toPrecision(6)}${icdLim[2] ? ' ' + icdLim[2] : ''} 밖 ${icdOor.toLocaleString()}개 (처음 ${fmt(icdAt)}, 가장 먼 값 ${+icdMax.toPrecision(6)})`); bump('주의'); }

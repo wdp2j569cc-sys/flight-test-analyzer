@@ -261,20 +261,27 @@ function bindFileUI() {
   });
   $('#previewSel').addEventListener('change', renderPreview);
   $('#concatBox').addEventListener('change', () => { cfgFromUI(); resetMapping(); filesChanged(); });
-  $('#btnSample').addEventListener('click', async () => {
-    const smp = makeSample(); uxEv('open');
+  // 샘플 불러오기 (짧은 샘플 · 0.89.0 긴 샘플 공통): 파일마다 [이름, 내용, 시간 열, 시각 보정 s]
+  const loadSample = async (smp, files, ato, ald, note) => {
+    uxEv('open');
     if (!S.sampleSnap) { S.sampleSnap = { ls: Object.fromEntries(SAMPLE_KEYS.map(k => [k, LS.getItem(k)])), cfg: JSON.stringify(S.cfg), modeNames: JSON.stringify(S.modeNames) }; saveLS('fta.sampleSnap', S.sampleSnap); }
     S.files = []; resetMapping();
-    await addFile('sample_fcc.csv', new Blob([smp.fcc]));
-    await addFile('sample_gps.csv', new Blob([smp.gps]));
-    for (const F of S.files) F.isSample = true;
-    S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18;
+    for (const [nm, txt] of files) await addFile(nm, new Blob([txt]));
+    files.forEach(([, , tc, off], i) => { S.files[i].isSample = true; if (tc) { S.files[i].tcol = tc; S.files[i].toff = off; } });
     if (!allRunways().length) S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }];
-    if (S.cfg.atoMode === '') S.cfg.atoMode = '2';
+    if (S.cfg.atoMode === '') S.cfg.atoMode = ato;
+    if (ald && S.cfg.aldMode === '') S.cfg.aldMode = ald;
     cfgSet(); cfgToUI();
-    filesChanged('샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로·자동이륙 방식·시각 보정은 샘플에만 쓰고, 실제 자료를 열거나 파일을 모두 빼면 원래 설정으로 되돌립니다.');
-    if (confirm('샘플 CSV 파일 2개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)')) { download('sample_fcc.csv', smp.fcc); download('sample_gps.csv', smp.gps); }
-  });
+    filesChanged(note);
+    if (confirm(`샘플 CSV 파일 ${files.length}개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)`)) for (const [nm, txt] of files) download(nm, txt);
+  };
+  $('#btnSample').addEventListener('click', () => { const smp = makeSample();
+    return loadSample(smp, [['sample_fcc.csv', smp.fcc], ['sample_gps.csv', smp.gps, 'GPS_TIME', -18]], '2', '',
+      '샘플 2개 파일(비행제어 50 Hz + GPS 5 Hz, GPS 시각이라 -18 s 보정)을 불러왔습니다. 샘플용 활주로·자동이륙 방식·시각 보정은 샘플에만 쓰고, 실제 자료를 열거나 파일을 모두 빼면 원래 설정으로 되돌립니다.'); });
+  $('#btnSampleLong').addEventListener('click', () => { const smp = makeSampleLong();
+    return loadSample(smp, [['long_fcc.csv', smp.fcc], ['long_eng.csv', smp.eng], ['long_gps.csv', smp.gps, 'GPS_TIME', -18]], String(LONG_MODES.ato), String(LONG_MODES.ald),
+      '긴 샘플 3개 파일(약 76분: 비행제어 20 Hz · 엔진/연료 2 Hz · GNSS 5 Hz, GNSS 는 GPS 시각이라 -18 s 보정)을 불러왔습니다. 임무 중 노브 · 점항법 · 자동임무 · 카메라 유도, 복행 한 번, ' +
+      '체계모드 · 연료 · GNSS 품질 · 엔진 열이 모두 들어 있습니다. 샘플용 설정은 실제 자료를 열면 원래대로 되돌립니다.'); });
   $('#btnApply').addEventListener('click', runAnalysis);
 }
 /* 분석 실행 · 탭 이동 · 시간 그래프 · 궤적 · X-Y · 이착륙 · 조종방식 표 · 내보내기 — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */

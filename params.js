@@ -239,7 +239,13 @@ function sensorNo(H) {
   return 0;
 }
 /* 항목 P 에 대한 열 점수와 근거 */
+/* 0.89.0: 열 이름의 단위가 이 항목의 양에도 있는 표기면 그 양의 단위로 본다 (수직 속도 'VS_m/s' 의 m/s 를 속도 km/h 쪽으로 읽어 감점하던 것) */
+function unitAs(P, H) {
+  if (!H || !H.unit || !P.qty || H.unit[0] === P.qty || !UNITS[P.qty] || !UNITS[P.qty].list[H.unit[1]]) return H;
+  return Object.assign({}, H, { unit: [P.qty, H.unit[1]] });
+}
 function scoreColumn(P, H, st) {
+  H = unitAs(P, H);
   let sc = 0; const why = [];
   const strong = P.strong.find(s => synHit(s, H)), weak = !strong && P.weak.find(s => synHit(s, H));
   if (strong) { sc += 12; why.push(`이름 '${[].concat(strong).join('+')}'`); }
@@ -348,7 +354,7 @@ function stanagCandidates(F, fi, refOf, exclude, skip) {
     }
     if (skip.has(key)) return;
     const P = PARAMS.find(x => x.key === key);
-    const H = headerInfo(h);
+    const H = unitAs(P, headerInfo(h));
     let llAuto = false;
     if (H.unit && P.qty && H.unit[0] === P.qty) { unit = H.unit[1]; why.push(`이름의 단위 ${unit}`); }   // 열 이름에 단위가 있으면 그것을 따름
     else if (!isFile && P.qty) {
@@ -399,6 +405,7 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
         const { sc, why } = r1;
         if (sc < 10) continue;
         // STANAG 파일인데 단위 표시가 없으면 SI 기본(rad·m/s·m·K)
+        H = unitAs(P, H);
         let unit = H.unit && P.qty && H.unit[0] === P.qty ? H.unit[1] : null;
         if (!unit && sg.isFile && P.qty) { unit = { angle: 'rad', speed: 'm/s', len: 'm', temp: 'K', vspeed: 'm/s', accel: 'm/s²' }[P.qty] || null; if (unit) why.push(`STANAG 파일 → 기본 단위 ${unit}`); }
         if (sc >= 10) cands.push({ key: P.key, ref: r, sc, why, unit, col: h, st, llAuto: (P.key === 'lat' || P.key === 'lon') && !unit });

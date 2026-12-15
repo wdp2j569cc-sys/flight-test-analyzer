@@ -704,6 +704,12 @@ section('geo.js geoRangeOn · mapsInRange (0.84.3)');
 
 /* vault.js: 잠금 화면은 브라우저 시험이 다루고, 여기서는 화면 없이 암호 세기 · 파일 암호화만 (Node webcrypto) */
 section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');
+
+// 0.89.0: 열 이름 단위가 이 항목의 양에도 있는 표기면 그 양으로 (수직 속도 'VS_m/s' 를 속도 쪽 m/s 로 읽어 감점하던 것)
+{ const P = X.PARAMS.find(x => x.key === 'vs'), E = X.PARAMS.find(x => x.key === 'eas'), st = X.colStats([['0.1'], ['0.2'], ['-0.3']], 0);
+  is('수직 속도 VS_m/s: 단위 맞음 (+3) · 자동 인식 점수 10 이상', [X.scoreColumn(P, X.headerInfo('ADC_VS_m/s'), st).sc >= 10, [...X.unitAs(P, X.headerInfo('ADC_VS_m/s')).unit].join()], [true, 'vspeed,m/s']);
+  is('대기속도 EAS_m/s 는 그대로 속도 단위', [...X.unitAs(E, X.headerInfo('ADC_EAS_m/s')).unit], ['speed', 'm/s']); }
+
 (async () => {
   const { webcrypto } = require('crypto');
   const store = {}, vctx = vm.createContext({ console, Math, Set, Map, Array, Object, String, Number, JSON, Uint8Array, Promise, Date, Error, TextEncoder, TextDecoder, isFinite,
