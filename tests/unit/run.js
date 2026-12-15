@@ -67,7 +67,10 @@ section('core.js 활주로 목록 파일 (v0.61) — runwaysFromText · mergeRun
   const m = X.mergeRunways(cur, [r.list[0], { name: 'C', lat1: '36', lon1: '127', lat2: '36.01', lon2: '127', n1: '', n2: '' }, Object.assign({}, cur[1], { name: 'B2' })]);
   is('mergeRunways: 같은 이름 · 방향 이름 → 바꿈, 같은 두 끝 좌표 → 바꿈, 나머지 → 더함', [m.list.length, m.added, m.replaced, m.list[0].lat2, m.list[1].name, m.list[2].name], [3, 1, 2, '37.0269495', 'B2', 'C']);
   const P = X.RWY_PRESET.map(X.rwyGeomOf).map(G => [G.label, Math.round(G.len), Math.round(G.hdg)]);
-  is('내장 활주로 (논산 · 포천): 좌표 → 이름 · 길이 · 진북 방위', JSON.stringify(P), JSON.stringify([['포천 G-217 04/22', 1082, 35], ['논산 G-536 11L/29R', 1199, 103], ['논산 G-536 11R/29L', 475, 109]]));
+  is('내장 활주로 (논산 · 포천): 좌표 → 이름 · 길이 · 진북 방위', JSON.stringify(P), JSON.stringify([['포천 G-217 04/22', 1082, 35], ['논산 G-536 11L/29R', 1199, 103]]));
+  { const old = { name: '논산 G-536', lat1: '36.2693', lon1: '127.1080', lat2: '36.2679', lon2: '127.1130', n1: '11R', n2: '29L', elev: '', width: '' }, mine = Object.assign({}, old, { lat1: '36.2694' });
+    const M7 = X.migrateCfg({ cfgVer: 6, runways: [X.RWY_PRESET[1], old, mine] });
+    is('0.84.1 설정 고치기: 예전 내장 논산 11R 만 지움 (고친 좌표 · 11L 은 그대로)', M7.runways.map(r => `${r.n1} ${r.lat1}`), ['11L 36.2707', '11R 36.2694']); }
   const back = X.runwaysFromText(X.runwaysToCsv(m.list));
   is('runwaysToCsv → runwaysFromText 왕복이 같음 (쉼표 든 이름 따옴표)', JSON.stringify(back.list), JSON.stringify(m.list.map(x => Object.fromEntries(X.RWY_KEYS.map(k => [k, String(x[k] ?? '')])))));
 }

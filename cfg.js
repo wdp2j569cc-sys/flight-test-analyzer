@@ -62,7 +62,7 @@ const CFG_SPEC = {
   bounceMinAir: { d: 0.1, l: '바운스 최소 공중시간(초)' },
   gsBridge: { d: 10, l: 'GS 공백 보간 최대(초)' },
   runways: { d: [] },
-  cfgVer: { d: 6, view: 1 },
+  cfgVer: { d: 7, view: 1 },
   icdScale: { d: false, l: 'ICD LSB·오프셋 적용' },
   maSettle: { d: 10, view: 1 },
   holdAlt: { d: 15, view: 1 },
@@ -246,6 +246,7 @@ function migrateCfg(c) {
     else if (!/^\s*(0x0*10|16)[\s=:,]/im.test(c.modeTable)) c.modeTable = '0x10 점검\n' + c.modeTable;   // 직접 고친 표에도 한 번 넣음 (그 뒤 지우면 그대로)
   }
   if (v < 6 && +c.sinkWin === 2) c.sinkWin = 1;                         // 0.31.0: 접지 강하율 구간 2 s → 1 s (접지 직전 1 s 평균)
+  if (v < 7 && Array.isArray(c.runways)) c.runways = dropRetiredRunways(c.runways).list;      // 0.84.1: 내장 논산 11R 뺌 (사용자: 11L 만 씀)
   c.cfgVer = DEF_CFG.cfgVer;
   return c;
 }

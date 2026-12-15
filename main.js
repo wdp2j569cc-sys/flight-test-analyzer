@@ -391,9 +391,9 @@ function bindRecordUI() {
 function bindRunwayButtons() {
   $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
   $('#rwyPreset').addEventListener('click', () => {
-    readRunwayUI(); const m = mergeRunways(S.cfg.runways, RWY_PRESET);
+    readRunwayUI(); const dr = dropRetiredRunways(S.cfg.runways), m = mergeRunways(dr.list, RWY_PRESET);
     cfgSet({ runways: m.list }, { rerun: true }); renderRunwayUI();
-    msg(`논산 · 포천 활주로 ${RWY_PRESET.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}). 공개 자료 좌표(약 ±10 m)이니 측량값으로 고치세요.${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''}`, 'ok');
+    msg(`논산 · 포천 활주로 ${RWY_PRESET.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}${dr.removed ? ` · 쓰지 않는 논산 11R ${dr.removed}개 지움` : ''}). 공개 자료 좌표(약 ±10 m)이니 측량값으로 고치세요.${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''}`, 'ok');
   });
   $('#rwyExport').addEventListener('click', () => { readRunwayUI(); download('runways.csv', runwaysToCsv(S.cfg.runways)); });
   $('#rwyFile').addEventListener('change', async e => {
