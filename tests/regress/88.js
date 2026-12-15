@@ -23,6 +23,30 @@ module.exports = {
     const user = await pg.evaluate(async () => { showTab('ts'); S.axes = { eas: 'R1' }; renderTs(); await new Promise(r => setTimeout(r, 600));
       return $('#tsPlot')._sp.series.find(x => x.key === 'eas').axis; });
     is('사용자가 바꾼 축(eas → 오른쪽)은 그대로', user, 'R1');
+    // Task 2: 선 끝 이름 (칸 안 신호 2~4개) — 그 선의 보이는 구간 마지막 값 높이 (±14 px)
+    const endLab = () => pg.evaluate(() => {
+      const div = $('#tsPlot'), fl = div._fullLayout, sp = div._sp, A = (div.layout.annotations || []).filter(a => /^endLab:/.test(a.name || ''));
+      const r = shownRange(div) || sp.tAll, H = fl._size.h, t0 = fl._size.t;
+      return A.map(a => { const k = a.name.slice(7), x = sp.series.find(s => s.key === k), ax = fl['yaxis' + (x.ax === 'y' ? '' : x.ax.slice(1))];
+        let i = lowerBound(x.T, r[1]); if (i >= x.T.length || x.T[i] > r[1]) i--; while (i > 0 && !isFinite(x.Y[i])) i--;
+        const py = ax._offset + ax.l2p(x.Y[i]), pa = t0 + (1 - a.y) * H;
+        const n = A.filter(b => sp.series.find(s => s.key === b.name.slice(7)).panel === x.panel).length;
+        return { k, txt: a.text.replace(/<[^>]+>/g, ''), panel: x.panel, d: Math.abs(py - pa) - 13 * (n - 1) };
+      });
+    });
+    await pg.evaluate(async () => { S.axes = {}; applyTsTemplate('기본'); await new Promise(r => setTimeout(r, 600)); });
+    const E1 = await endLab(), sp2 = E1.filter(e => e.k === 'eas' || e.k === 'gs');
+    is('속도 칸 선 끝 이름 2개 (대기속도 EAS · Ground Speed)', [sp2.length, sp2.some(e => /EAS/.test(e.txt)), sp2.some(e => /Ground Speed/.test(e.txt))], [2, true, true]);
+    is('선 끝 이름 높이 = 그 선 마지막 값 (±14 px, 값이 겹친 선은 13 px 씩 밀어 둠)', E1.filter(e => e.d > 14).map(e => e.k), []);
+    is('신호 하나인 칸(수직 속도 없음 · 방식)은 선 끝 이름 없음', E1.some(e => e.k === 'mode'), false);
+    await pg.evaluate(async () => { const r = $('#tsPlot')._sp.tAll; Plotly.relayout($('#tsPlot'), { 'xaxis.range': [tx(r[0]), tx((r[0] + r[1]) / 2)] }); await new Promise(res => setTimeout(res, 900)); });
+    const E2 = await endLab();
+    is('확대 뒤에도 선 끝 이름이 새 구간 마지막 값 높이 (±14 px)', [E2.length > 0, E2.filter(e => e.d > 14).map(e => e.k)], [true, []]);
+    const many = await pg.evaluate(async () => { S.panels = { alt_msl: 1, radalt: 1, alt_wgs: 1, eas: 1, gs: 1, pitch: 1 }; tsSelSet(['alt_msl', 'radalt', 'alt_wgs', 'eas', 'gs', 'pitch']); renderTs();
+      await new Promise(r => setTimeout(r, 700)); const A = $('#tsPlot').layout.annotations || [];
+      const p1 = $('#tsPlot')._sp.series.filter(x => x.panel === 1).map(x => x.key);
+      return [A.filter(a => /^endLab:/.test(a.name || '') && p1.includes(a.name.slice(7))).length, A.some(a => a.name === 'sigLeg')]; });
+    is('한 칸 신호 6개: 그 칸은 선 끝 이름 대신 오른쪽 범례', many, [0, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   }

@@ -596,6 +596,40 @@ function axTitleFit(names, unit, room, glyph) {
     return { names: N.map(n => { if (tw(n) <= each) return n; let s = ''; for (const ch of n) { if (tw(s + ch) > each - fs) break; s += ch; } return s + '…'; }), fs, pre };
   }
 }
+/* 0.90.0 선 끝 이름 (dataviz: 4개 이하는 선에 직접 이름). 칸마다 보이는 구간 r 의 마지막 유효값 높이, 13 px 안으로 붙으면 아래로 밀고
+ * 칸 아래를 넘으면 위로. 글자는 잉크색, 선 모양 표시(━ ┅)만 선 색. again = 확대 뒤 다시 (오른쪽 축 여백은 이미 layout 에) */
+const END_LAB_MAX = 4;
+function labWid(t) { return [...String(t)].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e80 ? 11 : 6.6), 0); }
+function labCut(t) { t = String(t); if (labWid(t) <= 132) return t; let o = ''; for (const c of t) { if (labWid(o + c) > 124) break; o += c; } return o + '…'; }
+function endLabels(series, layout, r, nR, again) {
+  const m = layout.margin, H = Math.max(1, layout.height - m.t - m.b), out = [], by = new Map(), GAP = 13;
+  for (const x of series) if (x._endLab && x.ax) { const k = x.panel ?? 99; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+  const xs = again ? ((layout.annotations || []).find(a => a.name === 'sigLeg' || /^endLab:/.test(a.name || '')) || {}).xshift : null;
+  for (const ps of by.values()) {
+    const it = [];
+    for (const x of ps) {
+      const ax = layout[x.ax === 'y' ? 'yaxis' : 'yaxis' + x.ax.slice(1)]; if (!ax || !ax.domain) continue;
+      let i = Math.min(x.T.length - 1, lowerBound(x.T, r[1])); if (x.T[i] > r[1]) i--;
+      while (i >= 0 && x.T[i] >= r[0] && !isFinite(x.Y[i])) i--;
+      if (i < 0 || x.T[i] < r[0]) continue;
+      const v = x.rank ? x.rank.indexOf(x.Y[i]) : x.Y[i];
+      let rg = ax.range;
+      if (!rg) { let mn = Infinity, mx = -Infinity; for (const y of x.Y) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; } const pd = (mx - mn) * 0.05 || 1; rg = [mn - pd, mx + pd]; }
+      const f = Math.min(1, Math.max(0, (v - rg[0]) / ((rg[1] - rg[0]) || 1)));
+      it.push({ x, py: (1 - (ax.domain[0] + f * (ax.domain[1] - ax.domain[0]))) * H, top: (1 - ax.domain[1]) * H, bot: (1 - ax.domain[0]) * H });
+    }
+    it.sort((a, b) => a.py - b.py);
+    for (let k = 1; k < it.length; k++) if (it[k].py - it[k - 1].py < GAP) it[k].py = it[k - 1].py + GAP;
+    const over = it.length ? it[it.length - 1].py - it[it.length - 1].bot : 0;
+    if (over > 0) for (const a of it) a.py = Math.max(a.top, a.py - over);
+    for (const a of it) {
+      const x = a.x, g = DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))];
+      out.push({ name: 'endLab:' + x.key, text: `<span style="color:${x.color}">${g}</span> ${esc(labCut(x.name))}`, showarrow: false, xref: 'paper', x: 1, xanchor: 'left',
+        xshift: xs != null ? xs : nR ? 64 : 6, yref: 'paper', y: 1 - a.py / H, yanchor: 'middle', align: 'left', font: { size: 11 } });
+    }
+  }
+  return out;
+}
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
   clearNote(div);
@@ -622,7 +656,9 @@ function stackPlot(div, series, opt = {}) {
   for (const x of series) { const c = x.color ? null : sigColor(x.key), u = usedOf(x); if (c && !u.has(c)) { x.color = c; u.add(c); } }
   const firstY = [], pNice = [], legP = [];
   // 0.79.2 (§29 안 5, MATLAB 'evtts' 와 같은 배치): 신호가 둘 이상인 칸은 오른쪽 바깥에 작은 범례 (선 모양 · 색 + 이름). 개요(opt.legend)는 위 한 줄 그대로
+  // 0.90.0 (설계 2026-12-15): 신호 2~4개인 칸은 선 오른쪽 끝에 이름 (endLabels), 5개 이상만 오른쪽 범례
   const legOn = !opt.legend && panels.some(ps => ps.length > 1);
+  for (const ps of panels) for (const x of ps) x._endLab = !opt.legend && ps.length >= 2 && ps.length <= END_LAB_MAX;
   panels.forEach((ps, pi) => {
     const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
     let first = null, pj = 0;      // 0.77.4: 선 모양은 칸 전체에서 차례로 (왼쪽 · 오른쪽 축 첫 선이 둘 다 실선이 되지 않게)
@@ -638,7 +674,8 @@ function stackPlot(div, series, opt = {}) {
       // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
       const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
       // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
-      const ttl = sers.length > 1 && legOn ? (unit ? unit.trim() : (tf.pre ? esc(tf.pre) : '') + tf.names.map(esc).join(' · '))
+      const ttl = sers.length > 1 && sers.every(x => x._endLab) ? (unit ? unit.trim() : '')      // 0.90.0: 이름은 선 끝에
+        : sers.length > 1 && legOn ? (unit ? unit.trim() : (tf.pre ? esc(tf.pre) : '') + tf.names.map(esc).join(' · '))
         : (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
       const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
@@ -654,13 +691,14 @@ function stackPlot(div, series, opt = {}) {
       layout[yi === 1 ? 'yaxis' : 'yaxis' + yi] = ax;
     }
     alignNice(pNice.splice(0));
-    if (legOn && ps.length > 1) legP.push({ hi, lo, ps });
+    if (legOn && ps.length > END_LAB_MAX) legP.push({ hi, lo, ps });
   });
+  const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name))))) : 0;
+  if (!legP.length && endW) layout.margin.r += endW;
   if (legP.length) {
-    const cw = c => c.charCodeAt(0) > 0x2e80 ? 11 : 6.6, wid = t => [...t].reduce((a, c) => a + cw(c), 0);
-    const cut = t => { t = String(t); if (wid(t) <= 132) return t; let o = ''; for (const c of t) { if (wid(o + c) > 124) break; o += c; } return o + '…'; };
+    const wid = labWid, cut = labCut;
     const LW = Math.min(160, 30 + Math.max(...legP.flatMap(p => p.ps.map(x => wid(cut(x.name))))));
-    layout.margin.r += LW;
+    layout.margin.r += Math.max(LW, endW);
     for (const p of legP) {
       const room = Math.max(1, Math.floor((p.hi - p.lo) * (height - mt - mb) / 15)), list = p.ps.slice(0, room);
       const txt = list.map(x => `<span style="color:${opt.modeColor ? (isDark() ? '#c7c7cc' : '#48484a') : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]}</span> ${esc(cut(x.name))}`)
@@ -709,6 +747,7 @@ function stackPlot(div, series, opt = {}) {
         bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });
     });
   }
+  ann.push(...endLabels(series, layout, opt.range || tAll, nR));
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
   topDummy(data, div._sp); bandLegend(data, div._sp);
@@ -738,6 +777,8 @@ function stackPlot(div, series, opt = {}) {
       if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
+      { const rr = r || sp.opt.range || sp.tAll, el = endLabels(sp.series, div.layout, rr, 0, true), keep = a => !/^endLab:/.test(a.name || '');
+        div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el); }
       sp.busy = true; sp.drawn = r;
       plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
         sp.busy = false;
