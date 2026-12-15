@@ -49,7 +49,7 @@ function tsApplyRange() {
 }
 function renderTsControls() {
   const q = ($('#tsFilter') && $('#tsFilter').value || '').trim().toLowerCase();
-  const pOpts = k => Array.from({ length: 16 }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
+  const pOpts = k => Array.from({ length: PANEL_MAX }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
   const aOpts = k => AX_LIST.map(a => `<option value="${a}"${axisOf(k) === a ? ' selected' : ''}>${AX_NAME[a]}</option>`).join('');
   $('#tsSignals').innerHTML = `<table class="ptab"><tr><th></th><th>신호</th><th title="같은 칸 = 한 그래프(위에서부터 칸 번호 순)">칸</th><th title="좌1·좌2·좌3 = 왼쪽 세로축, 우1·우2·우3 = 오른쪽 세로축. 같은 칸·같은 축은 한 눈금에 겹침">축</th></tr>` +
     Object.entries(S.sig).filter(([k, s]) => !q || s.label.toLowerCase().includes(q) || (s.col || '').toLowerCase().includes(q)).map(([k, s]) => `<tr><td><input type="checkbox" data-ts="${esc(k)}"${S.tsSel.includes(k) ? ' checked' : ''}></td>
@@ -150,7 +150,7 @@ function renderTs() {
   // 그래프 바로 위 칸별 왼쪽·오른쪽 세로축 편집기 (v0.27) — 고르면 바로 다시 그림, 보던 시간 구간은 그대로
   const colOf = Object.fromEntries(series.map(x => [x.key, x.color]));
   layoutAxisEd($('#tsAxEd'), { keys: () => S.tsSel, pa: k => [panelOf(k), axisOf(k)],
-    set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); S.panels[k] = Math.min(16, p); S.axes[k] = a; saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes); },
+    set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); S.panels[k] = Math.min(PANEL_MAX, p); S.axes[k] = a; saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes); },
     del: k => { S.tsSel = S.tsSel.filter(x => x !== k); } }, () => { S.tsRange = shownRange($('#tsPlot')); renderTsControls(); renderTs(); }, k => colOf[k]);
   { const np = new Set(S.tsSel.map(panelOf)).size, sm = $('#tsAxSum'); if (sm) sm.textContent = `${np}칸 · 신호 ${S.tsSel.length}개`; }      // v0.56: 접은 편집 칸 요약
   renderTsStats(series, S.tsRange); renderTsSummary(S.tsRange);

@@ -78,7 +78,7 @@ module.exports = {
       is('체계모드 선 = 순번 · 마우스 올리면 이름', r.hov, [true, true]);
       is('한 칸에 여럿이면 선 끝 이름(0.90.0) · 범례에 선 색 (예전 축 제목 색)', r.ttl, true);
       is('칩마다 선 색 표시', r.chip, true);
-      is('프로파일의 이착륙 배치 받기 (잘못된 축 버림, 칸 1~16)', r.prf, { gs: [2, 'R1'], aoa: [16, 'L2'] });
+      is('프로파일의 이착륙 배치 받기 (잘못된 축 버림, 칸 1~20 (PANEL_MAX, 0.90.2))', r.prf, { gs: [2, 'R1'], aoa: [20, 'L2'] });
       is('내보내는 그림은 WebGL 없이 (scattergl → scatter, v0.27.1)', r.gl, ['scatter', 'scatter']);
       is('JS 오류 없음', pe, []); await pg.close();
     }

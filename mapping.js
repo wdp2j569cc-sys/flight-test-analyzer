@@ -298,7 +298,7 @@ async function applyProfile(p) {
   if (p.xyAxes) xyAxesSet(lr(p.xyAxes));
   if (p.prAxes) { S.prAxes = lr(p.prAxes); saveLS('fta.prAxes', S.prAxes); }
   if (p.evtLay && typeof p.evtLay === 'object') { S.evtLay = Object.fromEntries(Object.entries(p.evtLay).filter(([, v]) => Array.isArray(v) && AX_LIST.includes(v[1]))
-    .map(([k, v]) => [String(k), [Math.max(1, Math.min(16, Math.round(+v[0]) || 1)), v[1]]])); saveLS('fta.evtLay', S.evtLay); }
+    .map(([k, v]) => [String(k), [Math.max(1, Math.min(PANEL_MAX, Math.round(+v[0]) || 1)), v[1]]])); saveLS('fta.evtLay', S.evtLay); }
   if (p.name) saveLS('fta.profileCur', p.name);
   cfgToUI();
   if (S.files.length) {

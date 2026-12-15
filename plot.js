@@ -100,7 +100,7 @@ function evtLabelAnns(EV, r, div, base = 0, maxRows = EVT_ROWS) {
 function markDeco(series, marks, W = 900) {
   const tr = [], ann = [];
   for (const m of marks || []) {
-    const x = series.find(s => s.key === m.key); if (!x || !x.T || !x.T.length || m.t < x.T[0] || m.t > x.T[x.T.length - 1]) continue;
+    const x = series.find(s => s.key === m.key) || series.find(s => (m.alt || []).includes(s.key)); if (!x || !x.T || !x.T.length || m.t < x.T[0] || m.t > x.T[x.T.length - 1]) continue;
     let i = Math.min(x.T.length - 1, lowerBound(x.T, m.t)); if (i > 0 && m.t - x.T[i - 1] < x.T[i] - m.t) i--;
     const y = x.Y[i]; if (!isFinite(y)) continue;
     const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
@@ -134,6 +134,20 @@ const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 1, agl: 1, eas: 2, cas: 2, tas: 2, gs: 2, gs_n: 2, gs_e: 2, vs: 3, aoa: 4, aos: 4, pitch: 4, roll: 4, hdg: 5, nz: 6,
   wow_n: 7, wow_l: 7, wow_r: 7, brake: 7, mode: 8, sysmode: 9, mach: 10, oat: 11, rpm: 12, trq: 13, thr: 14, elev: 15, ail: 15, rud: 15, lat: 16, lon: 17, time2: 18 };
 const DEFAULT_AXIS = {};      // 없으면 'L1' (axisOf)
+const PANEL_MAX = 20;         // 칸 고르기 · 편집기 최대 칸 (기본 배치가 18칸까지 씀)
+/* 0.90.2: 0.90 전에 칸 · 축을 바꿔 저장한 사용자는 바꾸지 않은 신호도 그때 기본값으로 둠 (새 기본값과 섞여 한 축에 단위가 섞이지 않게). 한 번만 옮김 */
+const LAY_089 = { p: { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4, wow_n: 5, wow_l: 5, wow_r: 5,
+  brake: 5, mode: 6, sysmode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 },
+  a: { eas: 'R1', cas: 'R1', tas: 'R1', gs: 'R1', gs_n: 'R1', gs_e: 'R1', vs: 'R1', pitch: 'R1', roll: 'R1', nz: 'R1', brake: 'R1', sysmode: 'R1', oat: 'R1', trq: 'R1', thr: 'R2', lon: 'R1' } };
+function migrateLay090() {
+  if (loadLS('fta.lay090', false)) return;
+  const P = S.panels || {}, A = S.axes || {};
+  if (Object.keys(P).length || Object.keys(A).length) {
+    for (const [k, v] of Object.entries(LAY_089.p)) { if (!(k in P)) P[k] = v; if (!(k in A)) A[k] = LAY_089.a[k] || 'L1'; }
+    S.panels = P; S.axes = A; saveLS('fta.panels2', P); saveLS('fta.axes', A);
+  }
+  saveLS('fta.lay090', true);
+}
 /* 이착륙 탭 시간 그래프 기본 배치: 키 → [칸, 축] (맨 아래 다음 칸 = 시단 거리·편차, 따로 붙음) */
 const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'L1'], vs: [3, 'L1'], pitch: [4, 'L1'], aoa: [4, 'L1'], wow_n: [5, 'L1'], wow_l: [5, 'L1'], wow_r: [5, 'L1'], brake: [5, 'L1'], mode: [6, 'L1'] };
 /* 보기 템플릿: 신호·칸·축을 한 번에 */
@@ -767,8 +781,10 @@ function stackPlot(div, series, opt = {}) {
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
     const EV = evtMerge(opt.events || []);
     EV.forEach(e => shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t))));     // 0.80.1: 자료 선 아래 · 흐리게
-    if (opt.evLabels !== false && EV.length) { const base = hasTop ? mt - 8 : 0, L = evtLabelAnns(EV, opt.range || tAll, div, base); ann.push(...L.ann);
-      const rows = L.more ? EVT_ROWS + 1 : L.rows; layout.margin.t += rows * EVT_ROW + 2; evL = { EV, base, rows: L.more ? EVT_ROWS : L.rows }; }
+    if (opt.evLabels !== false && EV.length) {      // 0.90.2: 위 띠는 전체 구간 · 지금 구간 중 많이 필요한 쪽으로 잡음 (확대한 채 다시 그려도 전체 보기 이름표가 들어감)
+      const base = hasTop ? mt - 8 : 0, L = evtLabelAnns(EV, opt.range || tAll, div, base), F = opt.range ? evtLabelAnns(EV, tAll, div, base) : L;
+      const cap = Math.max(1, F.more ? EVT_ROWS : F.rows, L.more ? EVT_ROWS : L.rows), note = !!(F.more || L.more); ann.push(...L.ann);
+      layout.margin.t += (cap + (note ? 1 : 0)) * EVT_ROW + 2; evL = { EV, base, cap, note }; }
   }
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
   const MD = markDeco(series, opt.marks, div.clientWidth); ann.push(...MD.ann);
@@ -805,7 +821,8 @@ function stackPlot(div, series, opt = {}) {
       if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
       { const rr = r || sp.opt.range || sp.tAll, el = endLabels(sp.series, div.layout, rr, 0, true), keep = a => !/^endLab:/.test(a.name || '');
         div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el);
-        if (sp.evL && sp.evL.rows) { const L = evtLabelAnns(sp.evL.EV, rr, div, sp.evL.base, sp.evL.rows).ann, ke = a => a.name !== 'evLab' && a.name !== 'evMore';      // 0.90.2: 확대하면 이름표 다시 배치
+        if (sp.evL) { const { EV, base, cap, note } = sp.evL; let P = evtLabelAnns(EV, rr, div, base, cap); if (P.more && !note) P = evtLabelAnns(EV, rr, div, base, cap - 1);
+          const L = P.ann, ke = a => a.name !== 'evLab' && a.name !== 'evMore';      // 0.90.2: 확대하면 이름표 다시 배치
           div.layout.annotations = div.layout.annotations.filter(ke).concat(L); sp.ann = sp.ann.filter(ke).concat(L); } }
       sp.busy = true; sp.drawn = r;
       plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {

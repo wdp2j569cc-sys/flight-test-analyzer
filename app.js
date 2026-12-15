@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.90.1';
+const APP_VERSION = '0.90.2';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -30,6 +30,7 @@ function loadState() {
   resReset();                                     // 열 분해능: 잠금 풀린 뒤 저장값에서 다시 읽음
   Object.assign(S, { cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))), modeNames: loadLS('fta.modeNames', {}),
     panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null) });
+  migrateLay090();      // 0.90.2: 옛 칸 배치 이어 쓰기 (plot.js)
 }
 function msg(t, cls = '') { const m = $('#msg'); m.textContent = t; m.title = t ? t + '\n(누르면 펼침)' : ''; m.className = cls; if (cls === 'err') uxEv('err'); }
 /* v0.56: 알림은 작업 순서 옆 한 줄 — 누르면 펼침 · 접힌 칸(시간 그래프 편집 · 시험 정보) 열림 상태 기억 */

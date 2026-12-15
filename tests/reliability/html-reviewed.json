@@ -136,7 +136,7 @@
   "tab-trk.js|{ t: e.type === 'to' ? AW.tb : AW.ta }",
   "tab-ts.js|(s.col || '').toLowerCase().includes(q)",
   "tab-ts.js|AX_NAME[a]",
-  "tab-ts.js|Array.from({ length: 16 }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</option>`)",
+  "tab-ts.js|Array.from({ length: PANEL_MAX }, (_, i) => `<option${panelOf(k) === i + 1 ? ' selected' : ''}>${i + 1}</optio",
   "tab-ts.js|Object.entries(S.sig)",
   "tab-ts.js|Object.keys(TS_TEMPLATES)",
   "tab-ts.js|a",

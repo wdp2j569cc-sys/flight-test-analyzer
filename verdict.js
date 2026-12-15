@@ -147,7 +147,7 @@ function vdMarksOn(D, e) {
     const m = VD_MARK.find(([p]) => r.item.startsWith(p)); if (!m) continue;
     const t = m[1](e, D), key = m[2](D); if (!isFinite(t) || !key || !D.sig[key]) continue;
     const nm = VD_ST[r.st] ? VD_ST[r.st][0] : r.st, mk = { ok: '✔', warn: '!', hold: '!', bad: '✖' }[r.st] || '·';
-    out.push({ t, key, item: r.item, st: r.st, text: `${mk} ${r.item.replace(/ \(.*\)$/, '')}: 측정 ${r.val == null ? '-' : r.val} ${r.unit} · 기준 ${r.lim} · ${nm}` });
+    out.push({ t, key, alt: key === 'cas' || key === 'eas' ? ['eas', 'cas', 'gs'] : [], item: r.item, st: r.st, text: `${mk} ${r.item.replace(/ \(.*\)$/, '')}: 측정 ${r.val == null ? '-' : r.val} ${r.unit} · 기준 ${r.lim} · ${nm}` });
   }
   return out;
 }
