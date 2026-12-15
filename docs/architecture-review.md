@@ -3,7 +3,7 @@
 > 지난 검토 · 진행 기록(§1~§32, v0.52~v0.82.13)은 [`architecture-history.md`](architecture-history.md) 로 옮김 (절 번호 그대로).
 > 이 파일에는 지금 모양과 남은 일만 둠. 새 검토는 §34 부터 이어 씀.
 
-## 지금 모양 (v0.82.13, §34 는 v0.84.1)
+## 지금 모양 (v0.82.13, §34 · §35 는 v0.84.1)
 
 - **HTML**: 빌드 도구 없는 전역 스크립트 45개 (`index.html` 순서), 단일 HTML 은 `scripts/single-html.js`. 잠금(`vault.js`) · 오프라인 · iPhone 제약.
 - **계산 핵심은 순수 함수** `xxxOn(D)` (`D = dataOf()` = 자료 · 설정): 사건 · 판정 · 불확도 · 연료 · 성능 · 품질 · GNSS · 시험 계획. Node 단위 시험(`tests/unit/run.js`)이 브라우저 없이 돌림.
@@ -96,5 +96,45 @@
 꼭 해야 하는 것은 없다. 안 1 은 다음 기능 작업에서 정적 시험이 멈추지 않게 하려면 먼저 하는 것이 좋다.
 
 ### 34.4 진행
+
+- (아직 없음)
+
+## 35. 구조 검토 (v0.84.1, 2026-12-15)
+
+검토만 했고 코드는 바꾸지 않았다. 잰 방법: index.html 의 스크립트 42개에서 최상위 `function` · `const` 정의 위치를 모으고, 다른 파일에서 `이름(` 으로 부르는 것을 셈 (주석 속 이름은 손으로 걸러냄).
+
+### 35.1 잰 값
+
+- HTML 42개 파일 10,855줄. 큰 파일: `plot.js` 837 · `tools.js` 601 · `ingest.js` 594 · `icd.js` 558 · `geo.js` 484. MATLAB `.m` 100개 (공개 39 · private 61).
+- 허브: `core.js` 를 36개 파일이 부름 (활주로 · 시간 · 거리 · 표본 값이 한 파일에). 그다음 `shell.js` 17 · `ingest.js` 16.
+- 전역 상태: `S` 필드 61개에 쓰기, 37개는 한 파일만 씀. 3개 파일 이상이 쓰는 필드는 `marks` · `uDef` 2개뿐 (§33 뒤로 좋아짐).
+- 계산 파일이 화면 쪽 함수를 부르는 곳 (한 방향 규칙 위반, 주석 빼고):
+  - `validity.js` `setVbOk` · `redund.js` `setRedRule`: 설정 저장 `cfgSet` (mapping.js) 과 `ref` · `unref` (mapstate.js) 를 부름. 계산 파일 안에 설정을 바꾸는 함수가 있음.
+  - `params.js` → `icd.js` (`icdFindEx` · `icdUnit`, typeof 로 감싼 선택 의존).
+  - `pipeline.js` → `computeDerived` (tools.js) · `fuelRefresh` · `perfRefresh` (tool-perf.js) · `computeQuality` (mapping.js). 다시 계산 순서를 잡는 파일이라 허용하지만, 계산 함수가 화면 파일에 있는 것이 문제.
+- 계산 파일끼리 순환: `usar2.js` ↔ `verdict.js` (usar2 가 `vdUpper` · `vdLower` 를 부르고, verdict 가 `ldDynRowsOn` · `rtoGaRowsOn` 을 부름). 나머지 순환 35쌍은 화면 파일끼리.
+- 같은 일을 두 곳에서: 평면 지도 범위를 `fitGeoRange` (tab-trk.js, 0.84.0 개요 · 비행경로) 와 `evtTrackPlot` 안 코드 (tab-evt.js, 이착륙 위치도) 가 따로 계산. 0.84.0 의 비행장 차이도 이 범위 규칙이 그림마다 달라서 생김.
+- HTML ↔ MATLAB 두 벌: 이착륙 그림 구간(`profRangeOn` ↔ `fg_profRange.m`) 은 0.84.0 에서 둘 다 고침. 그림 표시(15 m 기준선 · EOR 이름 · AGL 추정)는 HTML `renderSideProfile` (복잡도 58) 에만 있고 `fg_side.m` 에는 없음. 표시 규칙이 화면 함수 안에 묻혀 있어 MATLAB 이 따라 할 근거(기록)가 없음.
+
+### 35.2 개선안 (가치 ÷ 위험 순)
+
+| 안 | 문제 (근거) | 바꾸는 범위 | 얻는 것 | 위험 · 시험 | 크기 |
+|---|---|---|---|---|---|
+| A | 지도 범위 계산 두 벌 (위) | `geo.js` 에 순수 함수 `geoRangeOn(점들, 활주로, 여백)`, `fitGeoRange` · `evtTrackPlot` 이 같이 씀 | 그림마다 범위 규칙 하나. 포천 · 논산 좌표로 Node 단위 시험 가능 (§34 안 2 일부) | 낮음. 이착륙 위치도 여백이 조금 바뀔 수 있음 → E2E · 화면 비교 | 작음 |
+| B | 활주로 지식이 허브 `core.js` 에 섞임 (36개 파일이 부름) | 새 `runway.js`: `rwyGeomOf` · `RWY_PRESET` · `RWY_RETIRED` · `mergeRunways` · `pickRunwayIn` · `rwyPos` · `rwyDirOn` 옮김 (이름 그대로) | 비행장을 더하거나 뺄 때 볼 파일 하나. `core.js` 374 → 약 260줄 | 낮음. 이름이 같아 부르는 곳은 그대로. static FILES · unit vm 목록 · matlab-defaults.js 에 등록 | 작음 |
+| C | 계산 파일이 설정을 바꿈 (`setVbOk` · `setRedRule`) | 두 함수를 화면 쪽(`tool-valid.js` · `mapping.js`)으로. 계산 파일은 설정을 읽기만 | 계산 → 화면 의존 9개 파일 → 약 6개. 계산 파일을 Node 에서 그대로 시험 | 낮음. 회귀 기대값 그대로여야 함 | 작음 |
+| D | 이착륙 그림 표시 규칙이 화면 함수에만 (`renderSideProfile` 58, MATLAB 에 없음) | `evtgeom.js` 에 `sideSpecOn(dat, e)` → { 구간, 활주로 상자, 기준선 [{x, 이름}], 높이 기준선 15 m, AGL 기준 {값, 입력/추정} }. 화면은 그리기만. 분석 기록에 넣으면 MATLAB `fg_side.m` 이 같은 값으로 그림 | 그림 규칙 한 곳 · HTML/MATLAB 같은 그림 (§34 안 5 · 8 같이 해결) | 중간. 기록 필드 새로 → `fta_contract.json` · 예제 다시 만들기 · `npm run matlab` | 중간 |
+| E | `usar2.js` ↔ `verdict.js` 순환 | `vdUpper` · `vdLower` (기준 값 읽기) 를 `limits.js` 로 | 판정 파일 의존이 한 방향 | 낮음. 단위 · 회귀 그대로 | 작음 |
+| F | 큰 화면 파일 (`plot.js` 837, `tools.js` 601) | 보류. 기능 고칠 때 나눔 (§34 안 9 와 같이) | | | |
+
+### 35.3 단계
+
+1. 첫 단계 (하루 안, 결과 숫자 그대로): 안 B → C → E. 이름을 바꾸지 않고 옮기기만 해서 회귀 기대값을 고치지 않고 통과해야 함.
+2. 다음: 안 A (§34 안 2 비행장 비교 시험과 같이).
+3. MATLAB 그림을 고칠 때: 안 D (§34 안 5 · 8 대신).
+
+꼭 해야 하는 것은 없다. 비행장이 더 늘거나 MATLAB 그림을 HTML 과 맞춰야 할 때 안 A · B · D 의 값이 커진다.
+
+### 35.4 진행
 
 - (아직 없음)
