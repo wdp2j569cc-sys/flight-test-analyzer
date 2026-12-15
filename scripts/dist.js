@@ -20,7 +20,7 @@ console.log(`MATLAB 압축: dist/${path.basename(zip)} (${(fs.statSync(zip).size
 // 0.85.2 (사용자: 회사에서 .html 파일을 넘길 수 없음): MATLAB 압축 + 단일 HTML 을 .txt 로 바꿔 같은 폴더에 넣은 압축
 {
   const html = path.join(DIST, `flight-test-analyzer-${ver}.html`), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fta-dist-'));
-  const txt = path.join(tmp, `flight-test-analyzer-${ver}.txt`), how = path.join(tmp, 'HTML_사용법.txt'), zh = path.join(DIST, `fta-matlab-html-${ver}.zip`);
+  const txt = path.join(tmp, `flight-test-analyzer-${ver}.txt`), how = path.join(tmp, 'README_HTML.txt')      /* 영문 이름: git archive 가 한글 파일 이름을 깨뜨림 */, zh = path.join(DIST, `fta-matlab-html-${ver}.zip`);
   fs.copyFileSync(html, txt);
   fs.writeFileSync(how, [`비행시험 분석기 HTML (${ver})`, '', `flight-test-analyzer-${ver}.txt 는 HTML 파일입니다. 확장자를 .html 로 바꾼 뒤 브라우저(Edge · Chrome)로 여세요.`,
     `예: flight-test-analyzer-${ver}.txt -> flight-test-analyzer-${ver}.html`, '(Windows 탐색기에서 확장자가 보이지 않으면: 보기 > 파일 확장명 체크)', ''].join('\r\n'));
