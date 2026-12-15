@@ -382,7 +382,7 @@ function bindChrome() {
 /* ---------- 탭 ---------- */
 let curTab = 'map';
 // v0.76: 타임라인 접기 (탭마다 기억, 처음에는 개요 · 분석 도구만 접힘 — 결과가 위로 올라오게)
-function tlFoldSet() { return new Set(loadLS('fta.tlFold', matchMedia('(max-width:700px)').matches ? [...$$('#tabs button[data-tab]')].map(b => b.dataset.tab) : ['ov', 'tool'])); }      // 0.80: 휴대폰은 처음부터 모든 탭 접힘
+function tlFoldSet() { return new Set(loadLS('fta.tlFold', ['ov', 'tool'])); }      // 처음엔 개요 · 도구 탭만 접힘 (0.90.3: 휴대폰 기본값 뺌)
 function applyTlFold(t = curTab) {
   const on = tlFoldSet().has(t), was = document.body.classList.contains('tlfold'); document.body.classList.toggle('tlfold', on);
   if (was && !on) requestAnimationFrame(() => drawTimeline());

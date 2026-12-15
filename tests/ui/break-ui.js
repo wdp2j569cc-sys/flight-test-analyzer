@@ -2,7 +2,7 @@
 /* 화면 최악 자료 점검 (개발용, CI 아님) — node tests/ui/break-ui.js [출력 폴더] [상태…]
  * 상태: demo (내장 예제) · worst (실제형 1시간 비행 + 긴 열 이름 · 한글 열 이름 · 추가 열 120개 · 긴 파일 이름)
  *       · empty (지상에서만 30 s — 이착륙 0) · many (같은 열 구성 12개 파일 이어 붙여 이착륙 12회)
- * 자료는 사람이 쓰는 길(파일 열기 #file → 분석)로 넣고, 탭마다 폭 1500 · 1024 · 390(아이폰) · 다크에서
+ * 자료는 사람이 쓰는 길(파일 열기 #file → 분석)로 넣고, 탭마다 폭 1500 · 1024 · 다크에서
  *   ① 페이지 가로 넘침 ② 화면 밖으로 나간 요소(가로 스크롤 상자 안은 뺌) ③ 잘렸는데 전체를 볼 길(title)이 없는 글 을 재고 스크린샷을 남긴다. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
@@ -79,8 +79,8 @@ function measure() {
   for (const [name, mk] of Object.entries(STATES)) {
     if (ONLY.length && !ONLY.includes(name)) continue;
     const files = mk ? mk() : null;
-    for (const vp of [{ w: 1500, h: 950, theme: 'light' }, { w: 1024, h: 768, theme: 'light' }, { w: 390, h: 844, theme: 'light', mobile: true }, { w: 1500, h: 950, theme: 'dark' }]) {
-      const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1, isMobile: !!vp.mobile, hasTouch: !!vp.mobile });
+    for (const vp of [{ w: 1500, h: 950, theme: 'light' }, { w: 1024, h: 768, theme: 'light' }, { w: 1500, h: 950, theme: 'dark' }]) {
+      const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1 });
       const page = await ctx.newPage(); const errs = [];
       page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
       await page.route('https://server.arcgisonline.com/**', r => r.abort());
@@ -111,7 +111,7 @@ function measure() {
           await page.waitForTimeout(tab === 'trk' || tab === 'ov' || tab === 'ts' ? 1500 : 600);
           await bar();
           const m = await page.evaluate(measure);
-          await page.screenshot({ path: path.join(OUT, id + '.png'), fullPage: vp.w === 390 || tab === 'map' || tab === 'evt' || tab === 'tool' || tab === 'info' });
+          await page.screenshot({ path: path.join(OUT, id + '.png'), fullPage: tab === 'map' || tab === 'evt' || tab === 'tool' || tab === 'info' });
           report.push(Object.assign({ id }, m));
         } catch (e) { report.push({ id, err: e.message.split('\n')[0] }); }
       }

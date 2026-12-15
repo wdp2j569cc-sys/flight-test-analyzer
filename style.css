@@ -336,27 +336,10 @@ td select { max-width:260px; text-overflow:ellipsis; }
 @media (max-width:1300px) { .flowbar { flex-wrap:wrap; } .flowbar #msg { flex-basis:100%; margin:0 14px 6px; } }
 .flowbar #msg.err:not(.full) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; }
 /* 휴대폰 (아이폰 세로 390 px 등): 왼쪽 메뉴 236 px 고정이라 본문이 154 px 만 남던 것 → 메뉴를 위쪽 가로 탭 줄로 */
-@media (max-width:700px) {
-  .app { flex-direction:column; height:100vh; height:100dvh; }
-  .sidebar { width:auto; flex-direction:row; align-items:center; padding:4px 6px; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  .brand, .side-foot, .navsec, #tabs button kbd { display:none; }
-  #tabs { flex-direction:row; gap:2px; }
-  #tabs button { flex:none; white-space:nowrap; padding:6px 9px; }
-  .mainwrap { flex:1; min-height:0; }
-  .toolbar { height:auto; flex-wrap:wrap; padding:6px 10px; row-gap:6px; }
-  .toolbar h1 { display:none; }
-  .toolbar .sep { display:none; }
-  main { padding:10px 8px 14px; }
-  .card { padding:12px 10px; overflow-x:auto; }
-  .side { width:100%; position:static; }
-  .row { flex-direction:column; align-items:stretch; }
-  .flowbar .flow { overflow-x:auto; max-width:100%; }
-}
 /* 넓은 표: 카드 안에서 가로 · 세로 스크롤 (세로 높이를 막아 두어 표 머리글은 이 상자 위에 붙어 있음) */
 .hscroll { overflow:auto; max-height:75vh; }
 #infoMeta, #redBox, #tool-fuel .card, #tool-perf .card { overflow-x:auto; }
 .seg { max-width:100%; overflow-x:auto; }
-@media (max-width:700px) { .row { flex-wrap:nowrap; } .row > .card, .row > .side { width:auto !important; } }       /* 세로 배치에서 wrap 이면 줄 폭이 가장 넓은 내용만큼 커짐 */
 /* v0.76: 위쪽 띠 줄이기 — 분석 뒤 작업 순서 줄을 얇게, 타임라인은 탭마다 접기 */
 .flow.done { padding-top:4px; padding-bottom:4px; }
 .flow.done .fstep { padding:2px 8px 2px 4px; }
@@ -369,8 +352,6 @@ body.tlfold #timeline .tlbar #tlMark { margin-left:auto; }
 /* v0.76: 판정 색 칠한 배지 · 켠 칩 — 다크에서는 밝은 색 바탕이라 글자를 어둡게 (흰 글자 대비 2:1 → 5:1 이상) */
 html[data-theme="dark"] .vdall, html[data-theme="dark"] button.vdchip.on:not(.all) { color:#1d1d1f; }
 html[data-theme="dark"] .fstep.cur { color:var(--ac2); }
-/* v0.76: 휴대폰 터치 크기 (손가락 40 px 이상) */
-@media (max-width:700px) { button.btn, label.btn, #tabs button, .seg button, select, input[type=text], input[type=number] { min-height:40px; } button.btn, label.btn { white-space:nowrap; } }
 #vdTable tr.vdr:not(.vdfirst) .vdev { display:none; }   /* v0.76: 구분 이름은 거른 뒤 보이는 첫 줄에만 (vdMarkFirst) */
 
 /* v0.79.1 설정 찾기 · 고급 머리 (§29 안 8) */
@@ -396,19 +377,6 @@ button.btn:disabled { opacity:.6; }
 .kpis div.vt::before { background:var(--c, transparent); }
 #evtVd .vtna { grid-column:1 / -1; order:-1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0; padding:8px 12px; border-radius:12px; background:var(--hover); font-size:13px; color:var(--text); }
 #evtVd .vtna span { flex:1 1 260px; }
-/* 0.80 (디자인 평가 2): 휴대폰 — 탭은 아래 고정 막대 (아이콘 + 짧은 이름, 옆으로 밀면 더), 도구 막대 한 줄,
-   작업 순서는 지금 단계 · 확인할 단계만 이름, 타임라인 설명 글 숨김 (타임라인은 기본 접힘: shell.js tlFoldSet) */
-@media (max-width:700px) {
-  .sidebar { order:2; border-bottom:0; border-top:1px solid var(--line); padding:2px 4px calc(2px + env(safe-area-inset-bottom));
-    -webkit-mask-image:linear-gradient(90deg, #000 88%, transparent); mask-image:linear-gradient(90deg, #000 88%, transparent); }
-  #tabs button { flex-direction:column; gap:1px; padding:4px 8px; font-size:11px; min-width:58px; }
-  #tabs button span { white-space:nowrap; }
-  .toolbar { flex-wrap:nowrap; overflow-x:auto; }
-  .toolbar #themeSeg, .toolbar .grow { display:none; }
-  .flow .fstep:not(.cur):not(.warn):not(.t-warn):not(.t-bad):not(.t-hold) > span { display:none; }
-  .flow .fsep { flex-basis:10px; }
-  #timeline #tlNow { display:none; }
-}
 /* 0.80: 기준 없음 안내 글자 크기 · 이착륙 결과 표 항목 이름이 세 줄로 접히지 않게 · 끌어 놓기 칸은 넓게 */
 #evtVd .vtna b { font-size:inherit; font-weight:600; }
 #evtKpi td:first-child, #evtKpi th:first-child { width:58%; }

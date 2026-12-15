@@ -97,7 +97,7 @@ function evtLabelAnns(EV, r, div, base = 0, maxRows = EVT_ROWS) {
   return { ann, rows: ends.length, more };
 }
 // 0.90.1 판정 지점 (verdict.js vdMarksOn): 그 신호 칸에 점(판정 색, 흰 테두리) + 화살표 이름표. 그 신호가 그래프에 없거나 구간 밖이면 뺌
-function markDeco(series, marks, W = 900) {
+function markDeco(series, marks) {
   const tr = [], ann = [];
   for (const m of marks || []) {
     const x = series.find(s => s.key === m.key) || series.find(s => (m.alt || []).includes(s.key)); if (!x || !x.T || !x.T.length || m.t < x.T[0] || m.t > x.T[x.T.length - 1]) continue;
@@ -106,8 +106,7 @@ function markDeco(series, marks, W = 900) {
     const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
     tr.push({ type: 'scatter', mode: 'markers', name: 'vdMark', x: [tx(m.t)], y: [y], yaxis: x.ax, showlegend: false, hoverinfo: 'skip',
       marker: { size: 9, color: col, line: { color: '#fff', width: 2 } } });
-    const nar = W < 600, txt = nar ? esc(m.text).replace(': ', ':<br>').split(' · ').join('<br>') : esc(m.text);      // 0.90.2: 좁은 화면은 줄을 나눔
-    ann.push({ name: 'vdMark', text: txt, align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: nar ? -60 : -30,
+    ann.push({ name: 'vdMark', text: esc(m.text), align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
       font: { size: 11 }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
   }
   return { tr, ann };
@@ -787,7 +786,7 @@ function stackPlot(div, series, opt = {}) {
       layout.margin.t += (cap + (note ? 1 : 0)) * EVT_ROW + 2; evL = { EV, base, cap, note }; }
   }
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
-  const MD = markDeco(series, opt.marks, div.clientWidth); ann.push(...MD.ann);
+  const MD = markDeco(series, opt.marks); ann.push(...MD.ann);
   div.setAttribute('role', 'figure');      // 0.90.2 접근성: 화면 읽기 프로그램이 그래프 이름을 읽음
   div.setAttribute('aria-label', opt.ariaLabel || `그래프: ${[...new Set(series.map(x => x.name))].slice(0, 12).join(', ')}`);
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);

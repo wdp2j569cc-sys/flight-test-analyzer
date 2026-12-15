@@ -1,7 +1,7 @@
 'use strict';
 /* 회귀 사례 90 (0.90.2, 접근성 · 극단 자료 점검 — docs/reviews/2026-12-a11y.md)
  *  확인: 사건 이름 색 대비 4.5:1 · 그래프 이름(role · aria-label) · 품질 '그래프' 단추 이름 구별,
- *        사건 20개 몰림 · 같은 값 선 4개 · 긴 신호 이름 · 좁은 화면(390 px)에서 글자 겹침 · 잘림 없음. */
+ *        사건 20개 몰림 · 같은 값 선 4개 · 긴 신호 이름에서 글자 겹침 · 잘림 없음 (0.90.3: 좁은 화면 확인은 뺌, PC 전용). */
 module.exports = {
   id: '90', title: '90 접근성 · 극단 자료',
   async run(T) {
@@ -58,16 +58,6 @@ module.exports = {
       is('값이 같은 선 4개의 선 끝 이름 겹침 0', b.same, 0);
       is('잘린 긴 신호 이름은 마우스를 올리면 전체 이름', b.long, true);
       is('페이지 오류 없음', pe, []);
-      await pg.close(); }
-    { const { pg, pe } = await open(390); await pg.evaluate(HELP);
-      const n = await pg.evaluate(async () => {
-        const d = __mk(370), long = '좌측 엔진 1번 고압 압축기 출구 온도 (T3, 계통 B 필터 적용 후)';
-        stackPlot(d, [__ser('a', long, 0), __ser('b', 'ENG1_N1_PCT', 1)], { events: [], marks: [{ t: S.t0 + 300, key: 'a', st: 'bad', text: '✖ 접지 강하율: 측정 3.12 m/s · 기준 주의 > 1.83 · 부적합 > 2.13 · 부적합' }] }); await __w(700);
-        const r = d.getBoundingClientRect(), M = __box(d, 'vdMark');
-        return [d._fullLayout._size.w / r.width >= 0.45, M.length, M.every(x => x.left >= r.left - 1 && x.right <= r.right + 1)];
-      });
-      is('좁은 화면(370 px 그래프): 그림 폭 45% 이상 · 판정 지점 이름표가 그래프 안', n, [true, 1, true]);
-      is('페이지 오류 없음 (좁은 화면)', pe, []);
       await pg.close(); }
   }
 };
