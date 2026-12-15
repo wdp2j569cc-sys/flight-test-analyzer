@@ -292,6 +292,25 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
     [false, '브레이크 해제를 찾지 못해 GS > 30 km/h부터 (브레이크 열 없음)']);
 }
 
+// 0.90.1 판정 지점 표시 (설계 2026-12-15 그래프 읽기): 판정 줄 → 그래프 위 점 · 이름표. 지점 · 신호가 없으면 뺌
+{
+  const { D, g } = FL, ev = X.computeEventsOn(D), TO = ev.TO[0], LD = ev.LD[0];
+  const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
+  const D2 = Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 0, caution: 0 } }, sig: Object.assign({}, D.sig, { nz: sig(g.t, g.t.map(() => 1)) }) });
+  const M = X.vdMarksOn(D2, LD), MT = X.vdMarksOn(D2, TO);
+  is('vdMarksOn 착륙: 접지 강하율(레이더 고도) · 접지 하중 nz 2개, 접지 시각, 글에 측정 · 기준 · 판정 이름',
+    [M.map(m => m.key).sort().join(), M.every(m => Math.abs(m.t - LD.pts.D.t) < 1e-9), M.every(m => /측정 /.test(m.text) && /기준 /.test(m.text) && / · (적합|주의|부적합|기준 없음|판정 보류)$/.test(m.text))],
+    ['nz,radalt', true, true]);
+  is('vdMarksOn 강하율: 판정 줄과 같은 값 · 판정 (3 > 2 부적합 → ✖)', (() => { const m = M.find(x => x.key === 'radalt'), r = X.verdictRowsOn(D2).find(x => x.type === 'ld' && x.item.startsWith('접지 강하율'));
+    return [m.st, r.st, m.text.includes(`측정 ${r.val} m/s`), m.text[0]]; })(), ['bad', 'bad', true, '✖']);
+  is('vdMarksOn 이륙: VR (기수 들기 26.5 s) · V15m (이륙완료) 2개, 대기속도 열(CAS)', [MT.map(m => m.key).join(), MT[0].t, MT[1].t === TO.pts.C.t], ['cas,cas', 26.5, true], 1e-9);
+  const sg3 = Object.assign({}, D2.sig); delete sg3.radalt; delete sg3.vs;
+  let M3 = null, err = '';
+  try { M3 = X.vdMarksOn(Object.assign({}, D2, { sig: sg3 }), LD); } catch (x) { err = String(x); }
+  is('vdMarksOn: 레이더 고도 · 수직 속도 열 없음 → 강하율 점 없음 · 오류 없음', [err, M3 && M3.some(m => /강하율/.test(m.item)), M3 && M3.length], ['', false, 1]);
+  is('vdMarksOn: 이벤트 없음 → 빈 목록', X.vdMarksOn(D2, null), []);
+}
+
 section('redund.js · validity.js 신호 고치기 한 곳 sigFixOn (v0.74.1, 검토 §27 안 4) — 손계산');
 {
   // 고도 #1 = 100, #2 = 200 (0~30 s, 1 Hz). #1 유효 비트가 10~19 s 동안 0(무효) → 빼고, 그동안 자동 모드는 #2

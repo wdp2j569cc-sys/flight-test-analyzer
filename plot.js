@@ -92,6 +92,21 @@ function evtLabelAnns(EV, r, div, base = 0) {
   });
   return { ann, rows: ends.length };
 }
+// 0.90.1 판정 지점 (verdict.js vdMarksOn): 그 신호 칸에 점(판정 색, 흰 테두리) + 화살표 이름표. 그 신호가 그래프에 없거나 구간 밖이면 뺌
+function markDeco(series, marks) {
+  const tr = [], ann = [];
+  for (const m of marks || []) {
+    const x = series.find(s => s.key === m.key); if (!x || !x.T || !x.T.length || m.t < x.T[0] || m.t > x.T[x.T.length - 1]) continue;
+    let i = Math.min(x.T.length - 1, lowerBound(x.T, m.t)); if (i > 0 && m.t - x.T[i - 1] < x.T[i] - m.t) i--;
+    const y = x.Y[i]; if (!isFinite(y)) continue;
+    const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
+    tr.push({ type: 'scatter', mode: 'markers', name: 'vdMark', x: [tx(m.t)], y: [y], yaxis: x.ax, showlegend: false, hoverinfo: 'skip',
+      marker: { size: 9, color: col, line: { color: '#fff', width: 2 } } });
+    ann.push({ name: 'vdMark', text: esc(m.text), xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
+      font: { size: 11 }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
+  }
+  return { tr, ann };
+}
 function eventMarks(only) {
   const out = [];
   const add = (p, label, color) => { if (p) out.push({ t: p.t, label, color }); };
@@ -746,9 +761,10 @@ function stackPlot(div, series, opt = {}) {
     if (opt.evLabels !== false && EV.length) { const L = evtLabelAnns(EV, opt.range || tAll, div, hasTop ? mt - 8 : 0); ann.push(...L.ann); layout.margin.t += L.rows * EVT_ROW + 2; }
   }
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
+  const MD = markDeco(series, opt.marks); ann.push(...MD.ann);
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0] };
-  topDummy(data, div._sp); bandLegend(data, div._sp);
+  topDummy(data, div._sp); bandLegend(data, div._sp); data.push(...MD.tr);
   const cdeco = cursorDeco(div._cur);
   layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
@@ -771,7 +787,7 @@ function stackPlot(div, series, opt = {}) {
       const sp = div._sp; if (!sp) return;
       if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
       const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
-      topDummy(rd, sp); bandLegend(rd, sp);
+      topDummy(rd, sp); bandLegend(rd, sp); rd.push(...markDeco(sp.series, sp.opt.marks).tr);
       if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
       if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
       if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
