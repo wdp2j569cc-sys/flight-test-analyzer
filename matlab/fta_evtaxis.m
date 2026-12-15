@@ -3,7 +3,7 @@ function X = fta_evtaxis(D, type, k)
 %
 %   X = fta_evtaxis(D, 'to', 1)
 %     X.t0     기준 시각 [s]  이륙 = 이륙시작 (없으면 이륙), 착륙 = 접지
-%     X.ref    기준 이름 ('이륙시작' · '이륙' · '접지'),  X.label = '이륙시작 기준 시간 [s]'
+%     X.ref    기준 이름 ('이륙시작' · '이륙' · '접지'),  X.label = '이륙시작 기준 시간 [s] (− 이전 · + 이후)' (0.87.0 부호 뜻)
 %     X.i0,i1  그림 구간 = 경로 · 높이 그림 구간 (이륙: 자동이륙 시작 → 반대쪽 EOR + 216 m, 착륙: 진입 EOR − 216 m → 정지)
 %     X.xr     가로축 범위 [t(i0) t(i1)] − t0
 %     X.step   눈금 간격 [s] (0.5 · 1 · 2 · 5 · 10 · 15 · 30 · 60 … 중 구간 ÷ 간격 ≤ 9 인 가장 작은 값), X.ticks 눈금
@@ -19,6 +19,6 @@ else
 end
 xr = [G.t(I.range.i0) G.t(I.range.i1)] - t0;
 [st, tk] = fttick(xr);
-X = struct('t0', t0, 'ref', ref, 'label', sprintf('%s 기준 시간 [s]', ref), 'i0', I.range.i0, 'i1', I.range.i1, ...
+X = struct('t0', t0, 'ref', ref, 'label', sprintf('%s 기준 시간 [s] (− 이전 · + 이후)', ref), 'i0', I.range.i0, 'i1', I.range.i1, ...
   'from', I.range.from, 'to', I.range.to, 'xr', xr, 'step', st, 'ticks', tk);
 end

@@ -1,9 +1,19 @@
 'use strict';
 /* 보고서 · 분석 기록 (v0.58, app.js 에서 떼어 냄 — index.html 에서 app.js 다음, 이 순서대로 읽음) */
 /* ---------- 보고서: 분석 정보·품질·비행시간·이착륙 결과·조종방식 시간표·그림을 한 페이지로 (인쇄 → PDF) ---------- */
-async function snapPlot(id, w = 1000, h, inch = REPORT_IN) {
+/* 0.87.0 (사용자: 보고서 그림의 축 글자가 너무 큼): 그림을 실제로 놓는 크기(인치)를 먼저 정하고 그 크기에서 글자 = 설정 pt.
+ * 예전에는 A4 폭(7.1 in) 기준으로 글자를 정한 뒤 높이 제한으로 줄여 놓거나 화면 폭(1050 px)으로 늘려 그림마다 글자 크기가 달랐음.
+ * 놓는 폭 = min(본문 폭 × frac, 최대 높이 × 가로/세로), 보고서 img 에 같은 폭(in)을 적어 화면 · 인쇄 모두 같은 크기 */
+const REPORT_MAXH = 4.9;       // 그림 최대 높이 (in, 약 125 mm)
+async function snapPlot(id, w = 1000, h, { frac = 1, maxH = REPORT_MAXH } = {}) {
   const d = $(id); if (!d || !d.data || d.dataset.note) return null;
-  return presImage(d, w, h || d._fullLayout?.height || 500, { placeIn: inch, keepTitle: true, scale: 1.5 });     // 글자 = 설정 pt (A4 본문 폭 기준)
+  h = h || d._fullLayout?.height || 500;
+  const inch = Math.min(REPORT_IN * frac, maxH * w / h);
+  const src = await presImage(d, w, h, { placeIn: inch, keepTitle: true, scale: 2 });
+  return src ? { src, inch: +inch.toFixed(2) } : null;
+}
+function evtTsSize() {        // 이착륙 시간 그래프: 칸 수만큼 세로로 (화면 비율 그대로, 650~1400)
+  const d = $('#evtTs'), L = d && d._fullLayout; return L ? Math.round(Math.min(1400, Math.max(650, L.height * 1000 / Math.max(500, L.width)))) : 650;
 }
 async function makeReport() {
   const w = window.open('', '_blank');
@@ -15,19 +25,20 @@ async function makeReport() {
     msg('보고서 만드는 중…');
     const img = { ev: [] };
     showTab('trk'); selectWholeRange(); renderTrack(); await sleep(300);
-    img.track = await snapPlot('#trkPlot', 900, 650); img.prof = await snapPlot('#trkProf', 1000, 380);
+    img.track = await snapPlot('#trkPlot', 900, 650); img.prof = await snapPlot('#trkProf', 1000, 440);
     showTab('evt');
     const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
     for (const [v, e] of evs) {
       $('#evtSel').value = v; renderEvt(); await sleep(300);
       img.ev.push({ e, title: $('#evtTitle').textContent, kpi: $('#evtKpi').outerHTML, pts: $('#evtPts').outerHTML, wind: $('#evtWindTbl').innerHTML,
-        side: await snapPlot('#evtProf', 1000, 640), windImg: await snapPlot('#evtWind', 1000, 380), map: await snapPlot('#evtTrk', 640, 720, REPORT_IN * 0.62), ts: await snapPlot('#evtTs', 1000, 650) });
+        side: await snapPlot('#evtProf', 1000, 780), windImg: await snapPlot('#evtWind', 1000, 720), map: await snapPlot('#evtTrk', 640, 960, { frac: 0.48, maxH: 4.9 }), ts: await snapPlot('#evtTs', 1000, evtTsSize(), { maxH: 8.4 }) });
     }
     showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(200);
     const flights = $('#mtFlights').innerHTML, mtable = $('#mtBox').innerHTML;
     img.gantt = await snapPlot('#modeGantt', 1000, 650);
     const c = S.cfg, Q = S.quality, rec = analysisRecord(), sysRep = sysModeHtml(1000, false);
-    const fig = (src, cap, cls = '') => src ? `<figure${cls ? ` class="${cls}"` : ''}><img src="${src}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
+    let figN = 0;      // 0.87.0: 그림 번호 [그림 1] … (문서에 놓이는 차례 = 템플릿을 읽는 차례)
+    const fig = (im, cap, cls = '') => im ? `<figure${cls ? ` class="${cls}"` : ''}><img src="${im.src}" style="width:${im.inch}in"><figcaption>[그림 ${++figN}] ${esc(cap)}</figcaption></figure>` : '';
     const cfgRows = [['WOW 접지 값', c.wowGround], ['상태 변화 유지시간', c.debounce + ' s'], ['접지 판정', { mainAny: '주륜 중 먼저', mainBoth: '주륜 둘 다', any: '아무 바퀴' }[c.tdRef]],
       ['바운스 확인 구간', c.bounceWin + ' s'], ['지상활주 시작 기준', { brake: '브레이크 해제', mode: '자동이륙 방식 진입', gs: 'GS 기준값' }[c.rollRef]], ['브레이크 해제 값', c.brakeRel],
       ['자동이륙 방식', c.atoMode === '' ? '-' : modeName(+c.atoMode)], ['GS 기준값', c.rollGs + ' km/h'], ['이륙완료', `${c.toRef === 'radalt' ? '레이더 고도' : '해발고도 상승량'} ${c.toHeight} m`],
@@ -39,13 +50,14 @@ async function makeReport() {
       table{border-collapse:collapse;margin:6px 0;width:auto} th,td{border:1px solid #c0c4ca;padding:3px 8px;text-align:left;vertical-align:top;word-break:keep-all} th{background:#f1f3f4}
       td.num,th.num{text-align:right} .muted,.hint{color:#8e8e93;font-size:11px} .sw{display:inline-block;width:10px;height:10px;margin-right:4px}
       figure{margin:8px 0;page-break-inside:avoid;break-inside:avoid} img{max-width:100%;border:1px solid #e0e0e0} figcaption{font-size:11px;color:#8e8e93}
-      figure img{display:block;max-height:125mm;width:auto;height:auto;margin:0 auto} figure.half img{max-height:95mm}
+      figure img{display:block;max-width:100%;height:auto;margin:0 auto} figcaption{text-align:center}
       .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start} .row2>*{min-width:0} .row2 table{font-size:11px}
       table{page-break-inside:auto} tr{break-inside:avoid}
       .kpis{display:flex;gap:10px} .kpis div{border:1px solid #c0c4ca;padding:6px 12px} .kpis span{display:block;font-size:11px;color:#8e8e93} .kpis b{font-size:17px} .kpis i{display:block;font-size:10px;font-style:normal;color:#8e8e93}
       .ev{margin-top:10px} .bar{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd}
       .bar button{font-size:13px;padding:6px 14px;margin-right:6px} @media print{.bar{display:none} body{margin:0}} .ok{color:#248a3d} .bad{color:#d70015} .cau{color:#c93400}
       .vdhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0} .vdall{color:#fff;font-weight:700;padding:3px 10px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact} .vdchip{border:1.5px solid;border-radius:12px;padding:1px 8px}
+      ul.brief{margin:6px 0 4px;padding-left:20px;line-height:1.65} ul.brief li{margin:2px 0} ul.brief ul{margin:2px 0;padding-left:18px}
       .rptEnd{margin-top:14px;padding-left:1em} .vdtab tr.vdfirst td{border-top:2px solid #8e8e93} .vdtab small{color:#8e8e93} .sign{margin-top:10px} .sign td{width:120px;height:26px} .ti th{width:90px} .ti td{min-width:160px}
     </style></head><body>
     <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';document.body.appendChild(a);a.click();})()">HTML 파일로 저장</button></div>
@@ -56,6 +68,7 @@ async function makeReport() {
       <tr><th>보고서 작성</th><td>${ofcDate(new Date(), true)} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
       <tr><th>기본값과 다른 판정 설정</th><td>${cfgDiff().map(x => esc(`${x.name} ${x.cur}`)).join(', ') || '없음 (모두 기본값)'}</td></tr>
       <tr><th>데이터 품질</th><td>${Q ? `<span class="${Q.summary.warn ? 'bad' : Q.summary.caution ? 'cau' : 'ok'}">경고 ${Q.summary.warn} · 주의 ${Q.summary.caution}</span> (점검 ${Q.summary.items}항목, '분석 정보' 장)` : '-'}</td></tr></table>
+    ${reportBriefHtml()}
     ${verdictReportHtml()}
     <h2>1. 비행시간</h2>${flights}
     <h2>2. 이륙·착륙 결과 요약</h2>
@@ -71,7 +84,9 @@ async function makeReport() {
     <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작~종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
     ${S.fuel ? `<h3>연료 소모 (비행 전체 · 체계모드별, 연료량 감소 비교)</h3>${fuelHtml(S.fuel, 'rFuelTbl')}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
-    ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도)', 'half')}</div>${fig(x.side, '경로(위, 진행 = 왼쪽 → 오른쪽)와 높이 변화(아래)')}${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분', 'half')}${fig(x.ts, '시간 그래프')}</div>`).join('')}
+    ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도, 색 = 비행구간)', 'half')}</div>` +
+      `${fig(x.side, '평면 경로(위, 위에서 내려다봄. 진행 = 왼쪽 → 오른쪽, 아래 = 진행 방향 오른쪽)와 지면 위 높이(아래)')}` +
+      `${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분 (km/h, 10 m 높이 보정. 정풍 + = 앞에서, 측풍 + = 오른쪽에서)')}${fig(x.ts, '시간 그래프 (가로 = 기준 시각부터 초, − 이전 · + 이후)')}</div>`).join('')}
     <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
       <table><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256</th><th>시간 열 / 보정</th></tr>${rec.files.filter(x => x.used).map(x => `<tr>`
           + `<td>${esc(x.name)}</td><td class="num">${fmtSize(x.size)}</td><td class="num">${(x.rows || 0).toLocaleString()}</td><td style="font-family:monospace;font-size:10px">${x.sha256 || '-'}</td>`
@@ -95,6 +110,24 @@ async function makeReport() {
   }
 }
 
+/* 0.87.0 (사용자: 상관에게 바로 보고할 수 있게): 보고서 맨 앞 '보고 요지'. 결론(종합 판정) → 시험 개요 → 이착륙 핵심 수치 → 확인 필요 항목 → 연료 → 자료 품질 */
+function reportBriefHtml() {
+  const R = verdictRows(), n = verdictCount(R), o = verdictOverall(n), g = S.grid, FL = flightList(), Q = S.quality, TO = S.ev.TO, LD = S.ev.LD;
+  const ft = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0), side = x => !isFinite(x) ? '-' : `${x > 0.05 ? '오른쪽 ' : x < -0.05 ? '왼쪽 ' : ''}${f(Math.abs(x), 1)} m`;
+  const li = [`종합 판정: <b style="color:${VD_ST[o][1]}">${!TO.length && !LD.length ? '판정 없음 (이착륙 없음)' : VD_ST[o][0]}</b> (적합 ${n.ok} · 주의 ${n.warn} · 부적합 ${n.bad} · 판정 보류 ${n.hold} · 기준 없음 ${n.na})`,
+    `시험 개요: ${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])} 기록 (${fmtDur(g.t[g.N - 1] - g.t[0])}), 비행 ${FL.length}회 · 총 비행시간 ${hms(ft, 0)}, 이륙 ${TO.length}회 · 착륙 ${LD.length}회`];
+  for (const e of TO) li.push(`이륙 #${e.k} (${fmtT(e.pts.L.t)}${e.rwy ? `, 활주로 ${esc(e.rwy.label)}` : ''}): ` +
+    `지상활주 <b>${f(e.rollGS, 1)} m</b>${uncTxt(eventUnc(e).rollU)} · ${f(e.rollT, 1)} s, 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.totGS) ? `, 이륙완료까지 ${f(e.totGS, 0)} m` : ''}`);
+  for (const e of LD) li.push(`착륙 #${e.k} (${fmtT(e.pts.D.t)}${e.rwy ? `, 활주로 ${esc(e.rwy.label)}` : ''}): ` +
+    `접지 강하율 <b>${f(e.sink, 2)} m/s</b>, 접지 GS ${f(e.pts.D.gs, 0)} km/h` +
+    `${isFinite(e.pts.D.along) ? `, 접지점 시단에서 ${f(e.pts.D.along, 0)} m · 중심선 ${side(e.pts.D.cross)}` : ''}, 지상활주 ${f(e.rollGS, 1)} m, 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}`);
+  const chk = R.filter(r => r.st === 'bad' || r.st === 'hold' || r.st === 'warn');
+  li.push(chk.length ? `확인 필요 ${chk.length}건:<ul>${chk.map(r => `<li><span style="color:${VD_ST[r.st][1]}">${VD_ST[r.st][0]}</span> ${esc(r.ev)} ${esc(r.item)}: ${vdValTxt(r)} (기준 ${esc(r.lim)})</li>`).join('')}</ul>` : '확인 필요 항목: 없음');
+  const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight');
+  if (fl) li.push(`연료: 비행 전체 <b>${f(fl.kg, 1)} kg</b> (평균 ${f(fl.kgh, 1)} kg/h${isFinite(fl.gauge) ? `, 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}). 체계모드별 소모량은 '비행조종방식 · 체계모드' 장`);
+  if (Q) li.push(`자료 품질: 경고 ${Q.summary.warn} · 주의 ${Q.summary.caution} (점검 ${Q.summary.items}항목)${Q.summary.warn ? '. 경고가 있어 결과 신뢰성을 확인하세요' : ''}`);
+  return `<h2>보고 요지</h2><ul class="brief">${li.map(x => `<li>${x}</li>`).join('')}</ul>`;
+}
 /* 보고서 항목 기호 (v0.81, 행정업무운영 편람 항목 구분): 큰 제목 h2 = 1. 2. 3. …, 그 아래 h3 = 가. 나. 다. …, h4 = 1) 2) …
  * 순서는 보고서에 실제로 들어간 제목대로 다시 매김 (선택 장 '시험점 · 메모' 등이 빠지거나 들어가도 번호가 비지 않게). 제목에 붙어 있던 번호는 지움 */
 const OFC_GA = '가나다라마바사아자차카타파하';

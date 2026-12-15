@@ -28,8 +28,9 @@ if ~F.noPlan
   plot(a, F.along(pIdx), F.cross(pIdx), 'LineWidth', 2.25, 'Color', [0.1 0.45 0.91]);
   fg_ptMarks(a, e, type, F, [], i0, i1);
   ylim(a, [-40 40]);                               % v0.64: 중심선 편차 축 ± 40 m 고정 (HTML PLAN_Y)
+  set(a, 'YDir', 'reverse');                       % 0.87.0: 위에서 내려다본 그림 (진행 방향 오른쪽 = 아래, HTML 과 같음)
 end
-ylabel(a, '중심선 편차 [m] (+ 오른쪽)');
+ylabel(a, '중심선 편차 [m] (+ = 오른쪽, 아래)');
 title(a, sprintf('%s: 평면 경로 (0 = %s, 진행 방위 %s)', fg_evTitle(D, type, k, ''), F.name, fg_num2strNaN(F.hdg, '%.0f°')));
 % 높이: RALT · AGL 만
 a = ax(2); hold(a, 'on'); ftgrid(a); box(a, 'on');
@@ -69,7 +70,7 @@ if isfinite(F.len)                                 % 그림 구간 기준선: �
   yy = ylim(a); text(a, refX, yy(2), [rl ' '], 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top', 'Color', mu, 'FontSize', 9);
 end
 ftlegend(a, H, L);
-xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '높이 [m]');
+xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '지면 위 높이 [m]');
 tt = sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName);
 note = ''; if warnAgl, note = '⚠ AGL 자료 추정 (RALT 없음): 활주로 설정에 중앙점 WGS84 고도를 넣으세요'; end
 if warnAgl, title(a, {tt, note}, 'Color', [0.84 0 0.08]); else, title(a, tt); end

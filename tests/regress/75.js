@@ -37,6 +37,10 @@ module.exports = {
       o.sig = [kk.unit, kk.label, kk.derived, mn, mx];
       showTab('tool'); TOOL.sub = 'fuel'; renderTool();
       const tb = $('#fuelTbl'); o.tool = [!!tb, tb && tb.rows.length, /15 °C 밀도 800\.0 kg\/m³/.test($('#tool-fuel').textContent), /첫 이륙에 이어진 자동이륙 구간 시작/.test($('#tool-fuel').textContent), !!$('#fuelCopy')];
+      // v0.87: 개요 체계모드별 연료 카드 · 체계모드 합계 표의 연료 열 · KPI
+      showTab('ov'); renderOverview(); { const ov = $('#ovFuelTbl'), sm = $('#sysSumTbl');
+        o.ov = [!$('#ovFuelCard').hidden, !!ov && ov.rows.length > 2, !!ov && /지상/.test(ov.textContent) && /임무/.test(ov.textContent),
+          !!sm && /연료 소모 kg/.test(sm.textContent), /연료 소모 \(비행 전체\)/.test($('#ovKpis').textContent)]; }
       const rec = analysisRecord(); o.rec = rec; o.recF = rec.results.fuel && [rec.results.fuel.rho15, rec.results.fuel.rows.length, rec.results.fuel.rows[0].name, rec.results.fuel.window.basis];
       // 연료량으로 본 15 °C 밀도: 감소 = 유량계 소모라 800 에 가까움 · 켜면 계산에 씀
       o.gauge = [F.rho15Gauge];
@@ -77,6 +81,7 @@ module.exports = {
     is('비행 전체: 360 L/h × ρ(35 °C) = kg/h · 소모량 = kg/h × 시간 (0.01 kg 안) · 자료 비율 1 · 온도 35 · 밀도 ρ(35)',
       [r.flight[0], +r.flight[1].toFixed(4), Math.abs(r.flight[3]) < 0.01, r.flight[4], +r.flight[5].toFixed(4), +r.flight[6].toFixed(4)], ['비행 전체', +KGH.toFixed(4), true, 1, 35, +RHO35.toFixed(4)]);
     is('연료량 감소 ≈ 유량계 소모 (같은 속도로 줄게 만든 자료): 차이 0.05 kg · 0.1 % 안', [Math.abs(r.flight[7]) < 0.05, Math.abs(r.flight[8]) < 0.1], [true, true]);
+    is('v0.87: 개요에 체계모드별 연료 카드(표 · 지상 · 임무) · 체계모드 합계에 연료 열 · 연료 KPI', r.ov, [true, true, true, true, true]);
     is('체계모드 줄: 1(지상, 두 구간 합침) · 3(임무) · 평균 kg/h 는 모두 같은 유량', r.modes, [['지상', 2, +KGH.toFixed(6)], ['임무', 1, +KGH.toFixed(6)]]);
     is('계산 신호 ff_kg: kg/h · "연료 유량 (질량)" · 값 = 360 × ρ(35)', [r.sig[0], r.sig[1], r.sig[2], +r.sig[3].toFixed(6), +r.sig[4].toFixed(6)], ['kg/h', '연료 유량 (질량)', true, +KGH.toFixed(6), +KGH.toFixed(6)]);
     is('도구 탭 "연료 소모": 표 (머리 + 비행 전체 + 모드 2) · 밀도 안내 · 비행 전체 근거 · 표 복사', r.tool, [true, 4, true, true, true]);

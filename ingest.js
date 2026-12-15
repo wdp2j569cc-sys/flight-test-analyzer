@@ -496,10 +496,18 @@ function sysModeStats() {
 function sysModeHtml(maxRows = 300, bars = true) {
   const M = sysModeStats(); if (!M) return '';
   const tot = M.tot || 1, sw = v => `<span class="sw" style="background:${sysColor(v)}"></span>`;
-  const sum = `<table><tr><th>체계모드</th>${bars ? '<th></th>' : ''}<th class="num">유지 시간</th><th class="num">전체 대비</th><th class="num">횟수</th><th>처음 시작</th><th>마지막 종료</th></tr>` +
+  // 0.87.0 (사용자 요청): 체계모드별 연료 소모 (fuel.js 표 S.fuel 의 체계모드 줄 = 그 모드 구간 전체 합). 유량 열이 없으면 칸 없음
+  const FR = S.fuel ? new Map(S.fuel.rows.filter(x => x.kind === 'mode').map(x => [x.v, x])) : null, fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight');
+  const fSum = FR ? [...FR.values()].reduce((a, x) => a + (isFinite(x.kg) ? x.kg : 0), 0) : NaN;
+  const fTd = v => { if (!FR) return ''; const x = FR.get(v); return `<td class="num">${x ? f(x.kg, 1) : '-'}</td><td class="num">${x ? f(x.kgh, 1) : '-'}</td><td class="num">${x && fSum > 0 ? f(100 * x.kg / fSum, 1) + '%' : '-'}</td>`; };
+  const sum = `<table id="sysSumTbl"><tr><th>체계모드</th>${bars ? '<th></th>' : ''}<th class="num">유지 시간</th><th class="num">전체 대비</th><th class="num">횟수</th><th>처음 시작</th><th>마지막 종료</th>` +
+    (FR ? '<th class="num" title="그 체계모드 구간 전체에서 유량계로 적분한 연료 (밀도 · 온도 보정)">연료 소모 kg</th><th class="num">평균 kg/h</th><th class="num">연료 비율</th>' : '') + '</tr>' +
     M.values.map(v => { const x = M.stat[v]; return `<tr><td>${sw(v)}${esc(sysModeName(v))}</td>${bars ? `<td style="width:26%"><div style="height:7px;border-radius:4px;background:${sysColor(v)};width:${Math.max(2, 100 * x.tot / tot)}%"></div></td>` : ''}
-      <td class="num">${hms(x.tot, 0)}</td><td class="num">${f(100 * x.tot / tot, 1)}%</td><td class="num">${x.n}</td><td>${fmtT(x.t0)}</td><td>${fmtT(x.t1)}</td></tr>`; }).join('') +
-    `<tr><th>합계</th>${bars ? '<th></th>' : ''}<th class="num">${hms(M.tot, 0)}</th><th class="num">100%</th><th class="num">${M.segs.length}</th><th>${fmtT(M.t0)}</th><th>${fmtT(M.t1)}</th></tr></table>`;
+      <td class="num">${hms(x.tot, 0)}</td><td class="num">${f(100 * x.tot / tot, 1)}%</td><td class="num">${x.n}</td><td>${fmtT(x.t0)}</td><td>${fmtT(x.t1)}</td>${fTd(v)}</tr>`; }).join('') +
+    `<tr><th>합계</th>${bars ? '<th></th>' : ''}<th class="num">${hms(M.tot, 0)}</th><th class="num">100%</th><th class="num">${M.segs.length}</th><th>${fmtT(M.t0)}</th><th>${fmtT(M.t1)}</th>` +
+    (FR ? `<th class="num">${f(fSum, 1)}</th><th class="num">${fSum > 0 ? f(fSum / (M.tot / 3600), 1) : '-'}</th><th class="num">100%</th>` : '') + '</tr></table>' +
+    (FR ? `<div class="hint">연료 소모 = 유량계(L/h)를 연료 온도로 밀도 보정해 적분한 값 (15 °C 밀도 ${f(S.fuel.rho15, 1)} kg/m³). ` +
+      `합계는 체계모드 기록 전체${fl ? `, 비행 전체(이착륙 기준 구간)는 ${f(fl.kg, 1)} kg` : ''}. 연료량 감소와 비교는 분석 도구 '연료 소모'.</div>` : '');
   // 순서표 (v0.27): 비행 시작(첫 이륙)부터 비행 종료(마지막 접지)까지 수행한 순서대로 + 이륙·착륙 시각을 사이에 끼움. 경과 = 비행 시작 기준
   const rows = M.segs.slice(0, maxRows), TO = S.ev ? S.ev.TO.filter(e => e.pts.L) : [], LD = S.ev ? S.ev.LD.filter(e => e.pts.D) : [];
   const fs = TO.length ? TO[0].pts.L.t : NaN, fe = LD.length ? LD[LD.length - 1].pts.D.t : NaN;

@@ -27,8 +27,9 @@ function timeAxis(range) {
 /* v0.77: 이착륙 그래프 가로축 — 기준(이륙시작 · 접지)부터 초로 눈금 (evtgeom.js evtT0On · relTickVals, MATLAB fta_evtaxis 와 같음)
  * 자료의 x 는 그대로 tx(t) (커서 · 확대 · 표가 그대로 동작), 눈금 자리와 글만 기준 초로 */
 function relTicks(r, rel) {
-  const R = relTickVals(r[0] - rel.t, r[1] - rel.t);
-  return { tickmode: 'array', tickvals: R.vals.map(v => tx(rel.t + v)), ticktext: R.vals.map(v => String(v)), _step: R.step };
+  const R = relTickVals(r[0] - rel.t, r[1] - rel.t), ms = R.step / minorSub(R.step), mv = [];      // 0.87.0: 보조 눈금 자리
+  for (let k = Math.ceil((r[0] - rel.t) / ms - 1e-9); k * ms <= r[1] - rel.t + 1e-9; k++) if (Math.abs(k * ms / R.step - Math.round(k * ms / R.step)) > 1e-6) mv.push(tx(rel.t + k * ms));
+  return { tickmode: 'array', tickvals: R.vals.map(v => tx(rel.t + v)), ticktext: R.vals.map(v => String(v)), _step: R.step, _minorVals: mv };
 }
 function evtXAxis(rel, range) {
   return Object.assign(timeAxis(range), relTicks(range, rel), { title: { text: rel.label }, tickfont: { size: 10 } });
@@ -407,8 +408,23 @@ function drawPlot(div, data, layout) {
   div._baseAnn = layout.annotations || [];
   if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
   { const g = new Set(); let n = 0; for (const t of data) if (t && t.name && t.showlegend !== false && !(t.legendgroup && g.has(t.legendgroup))) { n++; if (t.legendgroup) g.add(t.legendgroup); } layout._legN = n; }
-  themeLayout(layout);
+  themeLayout(layout); if (MINOR_IDS.has(div.id)) minorAxes(layout);
   return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => { bindLabelClick(div); return fitLegend(div); });
+}
+/* 0.87.0 (사용자 요청): 이착륙 탭 그래프 = 주 눈금 + 보조 눈금 · 보조 격자 (주 간격 1 · 5 배수 → 5칸, 2 배수 → 4칸).
+ * 눈금을 직접 준 축(tickmode array)은 _minorVals 가 있을 때만 (이착륙 시간축 = relTicks), 상태 이름 축 · 겹친 축(overlaying)은 빼고 */
+const MINOR_IDS = new Set(['evtProf', 'evtWind', 'evtTs', 'evtTrk']);
+function minorSub(st) { const m = st / Math.pow(10, Math.floor(Math.log10(st) + 1e-9)); return Math.abs(m - 2) < 1e-6 ? 4 : 5; }
+function minorAxes(lay) {
+  const gc = isDark() ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.055)';
+  for (const [k, ax] of Object.entries(lay)) {
+    if (!/^[xy]axis\d*$/.test(k) || !ax || ax.visible === false || ax.minor || ax.type === 'category' || ax.overlaying) continue;
+    const m = { ticks: 'outside', ticklen: 3, tickcolor: gc.replace('0.055', '0.35'), showgrid: ax.showgrid !== false, gridcolor: gc };
+    if (ax.tickmode === 'array') { if (!ax._minorVals) continue; Object.assign(m, { tickmode: 'array', tickvals: ax._minorVals }); }
+    else if (isFinite(ax.dtick) && ax.dtick > 0) m.dtick = ax.dtick / minorSub(ax.dtick);
+    else if (ax.type === 'date') continue;
+    ax.minor = m;
+  }
 }
 /* 범례 자리 (0.77.1, MATLAB ftlegend 와 같은 규칙): 그래프 안 여섯 자리(위 · 아래 × 설정 쪽 · 반대쪽 · 가운데) 중
  * 그린 점 · 선(점 사이까지) · 글과 겹치지 않는 곳. 빈 자리가 없으면 그래프 오른쪽 밖. 그래프 안에 둔 범례(placeLegend _in)만 */
@@ -702,7 +718,7 @@ function stackPlot(div, series, opt = {}) {
   layout.shapes = shapes.concat(cdeco.shapes); layout.annotations = ann.concat(cdeco.ann, div._labels || []);
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
   if (opt.hint) opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 확대하면 원본 샘플로 다시 그립니다.' : '';
-  themeLayout(layout);
+  themeLayout(layout); if (MINOR_IDS.has(div.id)) minorAxes(layout);
   plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => {
     if (!div.data) return;
     renderCursor(div);

@@ -14,8 +14,9 @@ function tdHtml(D) {
   return `<table class="mt" id="tdTable"><tr><th>착륙</th><th>활주로</th><th class="num">시단 거리 m</th><th class="num">조준점 대비 m</th><th class="num">중심선 편차 m<br><small>(오른쪽 +)</small></th><th class="num">접지 GS km/h</th><th class="num">강하율 m/s</th><th>목표 상자</th></tr>` +
     D.pts.map(p => `<tr><td>#${p.k}</td><td>${esc(p.rwy)}</td><td class="num">${f(p.along, 1)}</td><td class="num">${f(p.along - D.aim, 1)}</td><td class="num">${f(p.cross, 2)}</td><td class="num">${f(p.gs, 1)}</td><td class="num">${f(p.sink, 2)}</td><td>${p.inside === null ? '-' : p.inside ? '<span class="ok">안</span>' : '<span class="bad">밖</span>'}</td></tr>`).join('')
         +
-    `<tr><th colspan="2">평균 (σ)</th><th class="num">${f(D.A.m, 1)} (${f(D.A.sd, 1)})</th><th class="num">${f(D.A.m - D.aim, 1)}</th><th class="num">${f(D.X.m, 2)} (${f(D.X.sd, 2)})</th><th></th><th></th><th>${D.on ? f(D.inPct, 0) + '% 안' : '-'}</th></tr>` +
-    `<tr><th colspan="2">2σ 범위 (약 95 %)</th><th class="num">± ${f(2 * D.A.sd, 1)}</th><th></th><th class="num">± ${f(2 * D.X.sd, 2)}</th><th colspan="3" class="hint">${D.on ? `목표 상자: 조준점 ${D.aim} m ± ${D.bl} m, 중심선 ± ${D.bc} m` : '목표 상자 없음 (상자 크기 0)'}</th></tr></table>`;
+    `<tr><th colspan="2">평균${D.pts.length > 1 ? ' (σ)' : ''}</th><th class="num">${f(D.A.m, 1)}${D.pts.length > 1 ? ` (${f(D.A.sd, 1)})` : ''}</th><th class="num">${f(D.A.m - D.aim, 1)}</th>` +
+      `<th class="num">${f(D.X.m, 2)}${D.pts.length > 1 ? ` (${f(D.X.sd, 2)})` : ''}</th><th></th><th></th><th>${D.on ? f(D.inPct, 0) + '% 안' : '-'}</th></tr>` +
+    (D.pts.length > 1 ? `<tr><th colspan="2">2σ 범위 (약 95 %)</th><th class="num">± ${f(2 * D.A.sd, 1)}</th><th></th><th class="num">± ${f(2 * D.X.sd, 2)}</th>` : `<tr><th colspan="5" class="hint">착륙 1회라 분산(σ)은 없습니다</th>`) + `<th colspan="3" class="hint">${D.on ? `목표 상자: 조준점 ${D.aim} m ± ${D.bl} m, 중심선 ± ${D.bc} m` : '목표 상자 없음 (상자 크기 0)'}</th></tr></table>`;
 }
 function tdReportHtml() { const D = tdDispersion(); return D.pts.length ? `<h3>접지점 분산</h3>${tdHtml(D)}` : ''; }
 function renderTdDisp() {
@@ -30,7 +31,7 @@ function renderTdDisp() {
     { type: 'line', x0: Math.min(0, D.aim - 2 * D.bl), x1: D.aim + 2 * D.bl, y0: 0, y1: 0, line: { color: '#888', width: 1 } }];
   if (D.pts.length > 2 && isFinite(D.A.sd)) shapes.push({ type: 'circle', x0: D.A.m - 2 * D.A.sd, x1: D.A.m + 2 * D.A.sd, y0: D.X.m - 2 * D.X.sd, y1: D.X.m + 2 * D.X.sd, line: { color: '#007aff', dash: 'dot' } });
   drawPlot($('#tdPlot'), data, { margin: { l: 70, r: 20, t: 30, b: 50 }, shapes, showlegend: false, title: { text: D.on ? '접지점 분산 (초록 점선 = 목표 상자, 파란 점선 = 2σ 타원)' : '접지점 분산 (목표 상자 없음, 파란 점선 = 2σ 타원)', font: { size: 13 } },
-    xaxis: { title: { text: '활주로 시단부터 거리 (m)' } }, yaxis: { title: { text: '중심선 편차 (m, 오른쪽 +)' }, zeroline: true } });
+    xaxis: { title: { text: '활주로 시단부터 거리 (m)' } }, yaxis: { title: { text: '중심선 편차 (m, + = 오른쪽, 아래)' }, zeroline: true, autorange: 'reversed' } });      // 0.87.0: 위에서 내려다본 그림 (이착륙 평면 경로와 같음)
 }
 
 /* ==================== 자료 끊김 · 데이터링크 (품질 탭) ====================

@@ -50,7 +50,7 @@ function evtKpiTo(e, K) {     // 이륙 결과 표
   { const TI = toInfo(e), dd = x => `<b>${f(x.gs, 1)}</b> / ${f(x.geo, 1)}`;
     sec(`이륙 정보 (${TI.aName} 기준, GS 적분 / 위경도 직선, m)`);
     kv(`기준점 (${TI.aName}) 시각`, fmtT(g.t[TI.a]));
-    kv(`지상활주 거리: → ${TI.main.src} 떨어짐 (${fmtT(TI.main.t)})`, dd(TI.main), 'm');
+    kv(`지상활주 거리 (${TI.main.src} 떨어질 때까지, ${fmtT(TI.main.t)})`, dd(TI.main), 'm');
     kv(`RALT ${PROF_H} m 도달 거리${TI.r15 ? ` (${fmtT(TI.r15.t)})` : ''}`, TI.r15 ? dd(TI.r15) : S.sig.radalt ? `RALT ${PROF_H} m 못 찾음` : '레이더 고도 열 없음', TI.r15 ? 'm' : '');
     kv(`기준점 (${TI.aName}) ↔ 활주로 EOR`, TI.hold ? `${TI.hold.end} 끝에서 활주로 방향 <b>${f(TI.hold.along, 1)}</b> m · 직선 ${f(TI.hold.direct, 1)} m · 중심선 ${TI.hold.cross >= 0 ? '우' : '좌'} ${f(Math.abs(TI.hold.cross), 1)} m` : '활주로 좌표 필요 (설정 → 활주로)'); }
   sec('지상활주');
@@ -162,7 +162,7 @@ function evtTsPlot(e, i0, i1, range, G, rwyName) {     // 시간 그래프 (칸 
   if (G && g.v.lat) {
     const pos = Array.from(T, (_, j) => rwyPos(G, g.v.lat[i0 + j], g.v.lon[i0 + j], e.dir));
     series.push({ key: 'along', panel: 6, axis: 'L1', name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: FG() });
-    series.push({ key: 'cross', panel: 6, axis: 'R1', name: '중심선 편차(우+)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#d70015' });
+    series.push({ key: 'cross', panel: 6, axis: 'R1', name: '중심선 편차(+ 오른쪽)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#d70015' });
   } else if (g.v.gs) {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
     series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });

@@ -161,6 +161,24 @@ function updateOvCursor(t) {
 }
 
 /* ---- 개요 ---- */
+/* 0.87.0 (사용자 요청): 개요의 체계모드별 연료 소모 카드. 계산은 fuel.js (S.fuel), 줄 = 비행 전체 + 체계모드마다 (여러 번이면 합). 막대 = 연료 비율 */
+function ovFuelHtml(F) {
+  const M = F.rows.filter(x => x.kind === 'mode'), fl = F.rows.find(x => x.kind === 'flight'), tot = M.reduce((a, x) => a + (isFinite(x.kg) ? x.kg : 0), 0);
+  if (!M.length && !fl) return '';
+  const tr = (x, bar) => `<tr${x.kind === 'flight' ? ' style="font-weight:600"' : ''}><td>${x.kind === 'mode' ? `<span class="sw" style="background:${sysColor(x.v)}"></span>` : ''}${esc(x.name)}</td>` +
+    `<td style="width:28%">${bar && tot > 0 && isFinite(x.kg) ? `<div style="height:7px;border-radius:4px;background:${sysColor(x.v)};width:${Math.max(2, 100 * x.kg / tot)}%"></div>` : ''}</td>` +
+    `<td class="num">${hms(x.t, 0)}</td><td class="num">${f(x.kg, 1)}</td><td class="num">${bar && tot > 0 ? f(100 * x.kg / tot, 1) + '%' : '-'}</td><td class="num">${f(x.kgh, 1)}</td><td class="num">${f(x.lph, 1)}</td></tr>`;
+  return `<table id="ovFuelTbl"><tr><th>구간</th><th></th><th class="num">시간</th><th class="num">연료 소모 kg</th><th class="num">비율</th><th class="num">평균 kg/h</th><th class="num">평균 L/h</th></tr>` +
+    (fl ? tr(fl, false) : '') + M.map(x => tr(x, true)).join('') +
+    (M.length ? `<tr><th>체계모드 합계 (기록 전체)</th><th></th><th class="num">${hms(M.reduce((a, x) => a + x.t, 0), 0)}</th><th class="num">${f(tot, 1)}</th><th class="num">100%</th><th></th><th></th></tr>` : '') + '</table>' +
+    `<div class="hint">비행 전체 = ${esc(FUEL_BASIS[F.window.how] || '')}. 체계모드 줄은 기록 전체(이륙 전 · 착륙 후 지상 포함)를 모드별로 나눈 값이라 합계가 비행 전체보다 클 수 있습니다. ` +
+    `15 °C 밀도 ${f(F.rho15, 1)} kg/m³ (${F.rhoSrc === 'gauge' ? '연료량 감소로 구한 값' : '설정 값'}), 연료 온도 ${F.tempSig ? '열로 보정' : '열이 없어 15 °C 로 봄'}. 연료량 감소와 비교는 분석 도구 '연료 소모'.</div>`;
+}
+function renderOvFuel() {
+  const card = $('#ovFuelCard'); if (!card) return;
+  const h = S.fuel ? ovFuelHtml(S.fuel) : ''; card.hidden = !h; $('#ovFuel').innerHTML = h;
+  const b = $('#ovFuelCopy'); if (b) b.onclick = () => copyTables(['#ovFuelTbl']);
+}
 function renderOverview() {
   const g = S.grid, V = g.v, FL = flightList(), Q = S.quality;
   const ft = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
@@ -177,6 +195,7 @@ function renderOverview() {
       isFinite(TO[0].totGS) ? `이륙완료까지 ${f(TO[0].totGS, 0)} m` : '', rollRefTxt(TO[0]).ok ? '' : '⚠ ' + rollRefTxt(TO[0]).txt].filter(Boolean).join(' · ') : '', TO.some(e => !rollRefTxt(e).ok) ? 'warn' : '') +
     kp('착륙 지상활주', LD.length ? `${f(LD[0].rollGS, 0)} m` : '-', LD.length ? `접지 GS ${f(LD[0].pts.D.gs, 0)} km/h` : '') +
     kp('최대 접지 강하율', isFinite(maxSink) ? `${f(maxSink, 2)} m/s` : '-', `바운스 ${nb}회`, isFinite(maxSink) && maxSink > 2 ? 'warn' : '') +
+    (() => { const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight'); return fl ? kp('연료 소모 (비행 전체)', `${f(fl.kg, 1)} kg`, `평균 ${f(fl.kgh, 0)} kg/h${isFinite(fl.gauge) ? ` · 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}`) : ''; })() +      // 0.87.0
     kp('데이터 품질', Q ? (Q.summary.warn ? `경고 ${Q.summary.warn}` : '양호') : '-', Q ? `주의 ${Q.summary.caution} · 점검 ${Q.summary.items}항목` : '', Q ? (Q.summary.warn ? 'bad' : Q.summary.caution ? 'warn' : 'good') : '');
   const { a, b } = viewIdx();
   // 비행경로 + 커서 점
@@ -222,6 +241,7 @@ function renderOverview() {
   const SH = sysModeHtml();
   $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)}~${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 위에서 아래로 = 수행한 순서, 비행 경과 = 첫 이륙(비행 시작) 기준. 흐린 행 = 비행 전·후. 행을 누르면 그 시각으로 커서가 갑니다.</div>
     <div style="max-height:420px;overflow:auto">${SH.seg}</div><details style="margin-top:8px"><summary>모드별 합계 (유지 시간 · 횟수)</summary>${SH.sum}</details>` : '<div class="hint">체계모드 열이 없습니다.</div>';
+  renderOvFuel();
   renderMarks();
   // 품질
   if (Q) {

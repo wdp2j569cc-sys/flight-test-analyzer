@@ -14,7 +14,7 @@ idx = (i0:i1)'; t0 = X.t0; x = G.t(idx) - t0;
 ax = fg_mkAxes(parent, 2, 1);
 for a = ax, P0 = get(a, 'Position'); set(a, 'Position', [P0(1) P0(2) P0(3) - 0.2 P0(4)]); end      % v0.78: 오른쪽 여백 = 범례
 K = 1;                                                       % 0.86.0: 그림 km/h 그대로 (예전 1 / 3.6 = m/s)
-lab = {'정풍 [km/h, 10 m] (+ 앞에서, − = 배풍)', '측풍 [km/h, 10 m] (+ 오른쪽에서)'};
+lab = {'정풍 [km/h, 10 m] (+ 앞에서, − 뒤에서)', '측풍 [km/h, 10 m] (+ 오른쪽에서, − 왼쪽에서)'};
 Y = {W.head, W.cross}; M = [W.headMean, W.crossMean];
 ak = ''; for q = {'cas', 'eas', 'tas'}, if isfield(G.v, q{1}), ak = q{1}; break; end, end
 if ~isempty(ak), air = fta_si(G, ak) * 3.6 / 10; else, air = []; end

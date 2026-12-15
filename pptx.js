@@ -182,6 +182,10 @@ function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
   if (lay.margin) for (const s of ['l', 'b', 'r', 't']) if (lay.margin[s] && (s !== 't' || keepTitle)) lay.margin[s] = Math.round(lay.margin[s] * Math.min(Math.max(k, 1), 1.8));
   lay.width = w; lay.height = h; lay.autosize = false;
   figTidy(lay, div.data || [], w, h, px);
+  { const sl = (lay.annotations || []).filter(a => a.name === 'sigLeg');      // 0.87.0: 시간 그래프 칸 오른쪽 범례 — 글자를 키운 만큼 오른쪽 여백도 (전에는 잘림)
+    if (sl.length) { for (const a of sl) a.xshift = Math.round((a.xshift || 0) * Math.max(1, k));
+      const need = Math.max(...sl.flatMap(a => String(a.text).split('<br>').map(t => textW(t, px)))) + px, xs = Math.max(...sl.map(a => a.xshift));
+      lay.margin.r = Math.max(lay.margin.r || 0, Math.round(xs + need + 8)); } }
   // 칸이 낮아 상태값 눈금(조종방식 이름 등)이 겹치면 몇 개씩 건너 표시
   const ph = h - ((lay.margin && lay.margin.t) || 30) - ((lay.margin && lay.margin.b) || 40);
   for (const [k2, ax] of Object.entries(lay)) {
@@ -203,7 +207,18 @@ function figTidy(lay, data, w, h, px) {
   const tText = ax => ax && ax.title ? (typeof ax.title === 'string' ? ax.title : ax.title.text || '') : '';
   // v0.82.13 (기술 부채 §32 안 11): 단계마다 함수 하나, 순서 그대로 (칸 → 축 이름 두 줄 → 지도 → 범례)
   const T = { lay, data, w, h, px, M, yax, tText };
-  figTidyStack(T); figTidyWrap(T); figTidyMaps(T); figTidyLegend(T);
+  // v0.87: 주석 속 <span style="font-size:11px"> (그림 제목 옆 회색 설명)은 화면 px 그대로라 보고서 그림에서 글자가 너무 작음 → 한 크기(px) 비율로
+  for (const an of lay.annotations || []) if (typeof an.text === 'string' && /font-size:\s*\d/.test(an.text)) an.text = an.text.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (_, n) => `font-size:${Math.round(px * Math.min(1, n / 13) * 0.92)}px`);
+  figTidyStack(T); figTidyWrap(T); figTidyMaps(T); figTidyLegend(T); figTidyTicks(T);
+}
+function figTidyTicks(T) {     // 4) v0.87: 글자로 준 눈금(위쪽 경과 시각 등)이 그림 폭에 안 들어가면 건너뛰어 씀 (보고서 좁은 그림에서 글자가 겹침)
+  const { lay, w, px, M } = T, pw = w - M.l - M.r;
+  for (const k of Object.keys(lay)) {
+    const ax = /^xaxis\d*$/.test(k) && lay[k]; if (!ax || !Array.isArray(ax.tickvals) || !Array.isArray(ax.ticktext) || ax.tickvals.length < 3) continue;
+    const dw = ((ax.domain || [0, 1])[1] - (ax.domain || [0, 1])[0]) * pw, tw = Math.max(...ax.ticktext.map(t => textW(String(t), px))) * 1.15 + px * 2;
+    const fit = Math.max(2, Math.floor(dw / tw)), step = Math.ceil(ax.tickvals.length / fit); if (step <= 1) continue;
+    ax.tickvals = ax.tickvals.filter((_, i) => i % step === 0); ax.ticktext = ax.ticktext.filter((_, i) => i % step === 0);
+  }
 }
 function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 길면 칸 위 주석으로 · 칸 높이 다시
   const { lay, h, px, M, yax, tText } = T;
@@ -212,7 +227,10 @@ function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 �
     const ph = h - M.t - M.b;
     const long = yax.some(k => { const d = lay[k].domain || [0, 1], t = tText(lay[k]); return t && textW(t, px) > (d[1] - d[0]) * ph * 0.92; });
     if (long) {
-      const g = Math.min(0.12, (px * 1.7) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
+      // v0.87: 칸 사이 = 옮긴 축 이름 한 줄 + 눈금 글자 반 줄씩 (칸 제목이 있으면 두 줄). 예전 1.7 줄은 위 칸 맨 아래 눈금과 아래 칸 이름 · 눈금이 겹침
+      const hasPT = (lay.annotations || []).some(an => an.yref === 'paper' && an.xref === 'paper' && (an.x || 0) < 0.5 && doms.some(d => Math.abs(an.y - d[1]) < 1e-6));
+      const inGap = (lay.annotations || []).some(an => an.yref === 'paper' && typeof an.y === 'number' && doms.some((d, i) => i < doms.length - 1 && an.y > d[1] + 1e-9 && an.y < doms[i + 1][0] - 1e-9));
+      const g = Math.min(0.18, (px * (hasPT || inGap ? 3.3 : 2.7)) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
       // 맨 위 칸에 세로로 쓴 사건 이름표(이륙시작 등)가 있으면 그 칸을 이름표 길이만큼 높임
       const vlab = (lay.annotations || []).filter(an => an.yref === 'paper' && Math.abs(an.textangle || 0) === 90 && an.y >= doms[doms.length - 1][0]);
       if (vlab.length) { const need = Math.max(...vlab.map(an => textW(an.text || '', px))) * 1.1 / (av * ph), H0 = hs.reduce((a, x) => a + x, 0), top = hs.length - 1;
@@ -227,8 +245,10 @@ function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 �
         const ppx = (nd[1] - nd[0]) * ph; if (!Array.isArray(ax.tickvals)) { delete ax.dtick; delete ax.tick0; ax.tickmode = 'auto'; } ax.nticks = Math.max(4, Math.min(8, Math.floor(ppx / (px * 2.2))));
         const t = tText(ax); if (!t) continue;
         // 칸 위에 이미 칸 제목(종이 기준 주석)이 있으면 축 이름은 오른쪽 끝에
-        const hasT = lay.annotations.slice(0, n0).some(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - od2top(od)) < 1e-6 && (an.x || 0) < 0.5);
-        const right = ax.side === 'right' || hasT;
+        // v0.87: 오른쪽 끝에 두면 긴 칸 제목 설명과 겹침 → 축 이름은 왼쪽, 칸 제목은 한 줄 위로
+        const pt = lay.annotations.slice(0, n0).filter(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - od2top(od)) < 1e-6 && (an.x || 0) < 0.5);
+        for (const an of pt) if (!an._up) { an.yshift = (an.yshift || 0) + px * 1.45; an._up = 1; }
+        const right = ax.side === 'right';
         lay.annotations.push({ xref: 'paper', yref: 'paper', x: right ? 1 : 0, xanchor: right ? 'right' : 'left', y: nd[1], yanchor: 'bottom', yshift: 1,
           text: t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#1d1d1f' } });
         ax.title = { text: '' };
@@ -237,6 +257,9 @@ function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 �
       for (const an of lay.annotations.slice(0, n0)) {
         if (an.yref !== 'paper' || typeof an.y !== 'number') continue;
         // 옛 칸 안의 위치 → 새 칸 안의 같은 비율 위치 (칸 사이면 가까운 칸 끝)
+        { const ds = [...map].map(([od, nd]) => [JSON.parse(od), nd]).sort((p, q) => p[0][0] - q[0][0]);      // v0.87: 칸 사이 주석(바람 평균 구간 등)은 새 칸 사이 위쪽에 (아래 칸 축 이름과 겹치지 않게)
+          const gi = ds.findIndex((x, i) => i < ds.length - 1 && an.y > x[0][1] + 1e-9 && an.y < ds[i + 1][0][0] - 1e-9);
+          if (gi >= 0) { an.y = ds[gi + 1][1][0]; an.yanchor = 'top'; an.yshift = -2; continue; } }
         let best = null, bd = Infinity;
         for (const [od, nd] of map) { const d = JSON.parse(od), dist = an.y < d[0] ? d[0] - an.y : an.y > d[1] ? an.y - d[1] : 0;
           if (dist < bd) { bd = dist; best = [d, nd]; } }
@@ -283,6 +306,7 @@ function figTidyLegend(T) {     // 2) 범례: 그림 안이면 아래로 옮기�
   M.b = Math.round(tickH + titleH + gap + legH + 6);
   const ph2 = h - M.t - M.b;
   Object.assign(L, { orientation: 'h', x: 0, xanchor: 'left', y: -(tickH + titleH + gap) / ph2, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)', borderwidth: 0 });
+  if (/grouped/.test(L.traceorder || 'grouped')) L.traceorder = /reversed/.test(L.traceorder || '') ? 'reversed' : 'normal';      // v0.87: 무리(legendgroup)가 있으면 가로 범례가 무리마다 세로로 쌓여 그림이 눌림 → 한 줄로 이어 씀
   if (L.title && L.title.text) L.title = Object.assign({}, L.title, { side: 'left' });
   if (xa.title && typeof xa.title === 'object') xa.title.standoff = undefined;
 }

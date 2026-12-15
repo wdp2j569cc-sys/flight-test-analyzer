@@ -372,7 +372,7 @@ section('evtgeom.js 이착륙 공통 시간축 (v0.77) — 기준 · 눈금 간�
   is('relTickVals 착륙 예제 [−28.86, 10.58] → 5 s 간격 −25 … 10', [R2.step, ...R2.vals], [5, -25, -20, -15, -10, -5, 0, 5, 10]);
   const e = { type: 'to', pts: { R: { t: 100 }, L: { t: 118 } } }, eL = { type: 'ld', pts: { D: { t: 500 } } };
   is('evtT0On: 이륙 = 이륙시작 · 없으면 이륙 · 착륙 = 접지', [X.evtT0On(e).name, X.evtT0On(e).t, X.evtT0On({ type: 'to', pts: { L: { t: 118 } } }).label, X.evtT0On(eL).t],
-    ['이륙시작', 100, '이륙 기준 시간 [s]', 500]);
+    ['이륙시작', 100, '이륙 기준 시간 [s] (− 이전 · + 이후)', 500]);
 }
 section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토 §26)');
 {

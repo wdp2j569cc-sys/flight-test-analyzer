@@ -148,6 +148,7 @@
     <div class="col">
       <div class="card"><h2>비행조종방식</h2><div id="ovModes"></div></div>
       <div class="card"><h2>체계모드 <span class="hint">(비행 시작부터 종료까지 수행한 순서 · 시각)</span></h2><div id="ovSys"></div></div>
+      <div class="card" id="ovFuelCard" hidden><h2>체계모드별 연료 소모 <span class="hint">(유량계 L/h × 연료 온도 보정 밀도, 구간 적분)</span> <button class="btn sub" id="ovFuelCopy" style="float:right">표 복사</button></h2><div id="ovFuel"></div></div>
     </div>
   </div>
 </section>
@@ -517,7 +518,7 @@
     <!-- v0.32: 긴 결과 표 옆에 측면 프로필 · 바람 · 위치 지도를 차례로 쌓음 (오른쪽 빈 칸 없앰) -->
     <div class="fill col">
       <div class="card"><div id="evtProf" class="plot" style="height:600px"></div></div>
-      <div class="card"><h2>이착륙 바람: 정풍 · 측풍 성분 (km/h) <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
+      <div class="card"><h2>이착륙 바람: 정풍 · 측풍 성분 (km/h, 10 m 높이 보정) <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
         <div class="row" style="gap:12px;flex-wrap:wrap;font-size:12px;margin:0 0 4px">
           <span class="hint">풍속 제한치 (그래프에 빨간 선, 0 = 없음):</span>
           <label>측풍 ± <input type="number" data-cfg="wlCross" min="0" step="1" style="width:60px"> km/h</label>

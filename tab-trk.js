@@ -332,11 +332,12 @@ function renderSideProfile(e, i0, i1) {
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
     xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
-    yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [-cm, cm], fixedrange: true, title: { text: '중심선 편차 (m, + 오른쪽)' }, zeroline: false, visible: !F.noPlan },
-    yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '높이 (m)' } },
+    // 0.87.0 (사용자: 축 이름 · 부호 검토): 위에서 내려다본 그림 = 진행 방향(→)의 오른쪽이 아래. 예전에는 + 오른쪽을 위로 그려 좌우가 뒤집혀 보였음
+    yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [cm, -cm], fixedrange: true, title: { text: '중심선 편차 (m, + = 진행 방향 오른쪽 = 아래)' }, zeroline: false, visible: !F.noPlan },
+    yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '지면 위 높이 (m)' } },
     annotations: [
       ...(F.noPlan ? []
-          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
+          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
@@ -408,7 +409,7 @@ function renderEvtWind(e, i0, i1) {
   const cd = cursorDeco(div._cur);
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
     xaxis: Object.assign(evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
-    yaxis: yax([0.54, 1], `정풍 ${WU.u} (10 m, − = 배풍)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (10 m, +우)`) });
+    yaxis: yax([0.54, 1], `정풍 ${WU.u} (+ 앞에서, − 뒤에서)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (+ 오른쪽에서, − 왼쪽에서)`) });      // 0.87.0: 부호 뜻을 풀어 씀 (10 m 보정은 카드 제목)
   div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
   renderCursor(div);
   { const k0 = Math.min(i0, AW.W.a), k1 = Math.max(i1, AW.W.b);      // 표 값(지점 · AC 구간 평균)은 그림 구간과 상관없이 기준 구간 전체 자료로

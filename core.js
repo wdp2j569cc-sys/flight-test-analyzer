@@ -12,7 +12,10 @@ function atOn(D, key, t) { return D.at ? D.at(key, t) : sampleAt(D.sig[key], t, 
 
 /* ---------- 글자 · 숫자 표시 ---------- */
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function f(v, d = 1) { return (v === null || v === undefined || !isFinite(v)) ? '-' : Number(v).toFixed(d); }
+function f(v, d = 1) {      // 0.87.0: 반올림해서 0 이면 '-0.0' 대신 '0.0'
+  if (v === null || v === undefined || !isFinite(v)) return '-';
+  const s = Number(v).toFixed(d); return /^-0(\.0*)?$/.test(s) ? s.slice(1) : s;
+}
 
 /* ---------- 시간/숫자 ---------- */
 const NUM_RE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;

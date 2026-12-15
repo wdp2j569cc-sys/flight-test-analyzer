@@ -251,7 +251,7 @@ check('v0.77 눈금 간격 표 (HTML timeStepOf 와 같음): 4 · 9 · 9.1 · 30
 [~, tk1] = fttick([-11.6 59.5]); [~, tk2] = fttick([-28.86 10.58]);
 check('v0.77 눈금 (HTML relTickVals 와 같음): [−11.6 59.5] → −10:10:50, [−28.86 10.58] → −25:5:10', [tk1 tk2], [-10:10:50 -25:5:10], 1e-9);
 Xt = fta_evtaxis(D, 'to', 1); Xl = fta_evtaxis(D, 'ld', 1);
-same('v0.77 기준: 이륙 = 이륙시작 · 착륙 = 접지', [Xt.label ' / ' Xl.label], '이륙시작 기준 시간 [s] / 접지 기준 시간 [s]');
+same('v0.77 기준: 이륙 = 이륙시작 · 착륙 = 접지', [Xt.label ' / ' Xl.label], '이륙시작 기준 시간 [s] (− 이전 · + 이후) / 접지 기준 시간 [s] (− 이전 · + 이후)');
 check('v0.77 기준 시각 = 기록 rollStart.t · touchdown.t, 구간 = HTML 기록 plotRange (1.5 표본 안)', [Xt.t0 - D.takeoffs(1).rollStart.t, Xl.t0 - D.landings(1).touchdown.t, ...
   abs(Xt.xr + Xt.t0 - [D.takeoffs(1).plotRange.t0 D.takeoffs(1).plotRange.t1]) <= 1.5 * D.grid.dt, abs(Xl.xr + Xl.t0 - [D.landings(1).plotRange.t0 D.landings(1).plotRange.t1]) <= 1.5 * D.grid.dt], [0 0 1 1 1 1], 1e-9);
 nx = [0 0]; badq = {};

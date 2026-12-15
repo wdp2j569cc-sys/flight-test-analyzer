@@ -11,7 +11,7 @@ const EG_D2R = Math.PI / 180, EG_R2D = 180 / Math.PI;
 const EVT_TSTEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 function evtT0On(e) {
   const p = e.type === 'to' ? (e.pts.R && isFinite(e.pts.R.t) ? ['이륙시작', e.pts.R] : ['이륙', e.pts.L]) : ['접지', e.pts.D];
-  return { t: p[1].t, name: p[0], label: `${p[0]} 기준 시간 [s]` };
+  return { t: p[1].t, name: p[0], label: `${p[0]} 기준 시간 [s] (− 이전 · + 이후)` };      // 0.87.0: 부호 뜻
 }
 function timeStepOf(span) { return EVT_TSTEPS.find(s => span / s <= 9) || 7200; }     // (구간 ÷ 간격) ≤ 9 인 가장 작은 간격
 function relTickVals(x0, x1) {        // 기준부터 초 [x0, x1] 의 눈금 (0 을 지나는 간격의 배수)
