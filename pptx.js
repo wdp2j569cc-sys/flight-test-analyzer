@@ -172,8 +172,9 @@ function figTraces(data, px) {               // 점 이름표·색 막대 글자
     return c;
   });
 }
-function figLayout(div, w, h, { placeIn = 0, keepTitle = false } = {}) {
+function figLayout(div, w, h, { placeIn = 0, keepTitle = false, xRange = null } = {}) {
   const lay = JSON.parse(JSON.stringify(div.layout, (k, v) => ArrayBuffer.isView(v) ? Array.from(v) : v));
+  if (xRange) for (const [k2, ax] of Object.entries(lay)) if (/^xaxis\d*$/.test(k2) && ax && ax.type !== 'category') Object.assign(ax, { range: [tx(xRange[0]), tx(xRange[1])], autorange: false });      // 0.88.0: 긴 기록을 시간대별로 나눠 찍기
   const px = Math.round(figFontPx(w, placeIn) * 10) / 10, k = px / 11;     // 화면 글자는 약 11 px
   lay.font = Object.assign({}, lay.font, { size: px });
   setFonts(lay, px);
@@ -230,7 +231,9 @@ function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 �
       // v0.87: 칸 사이 = 옮긴 축 이름 한 줄 + 눈금 글자 반 줄씩 (칸 제목이 있으면 두 줄). 예전 1.7 줄은 위 칸 맨 아래 눈금과 아래 칸 이름 · 눈금이 겹침
       const hasPT = (lay.annotations || []).some(an => an.yref === 'paper' && an.xref === 'paper' && (an.x || 0) < 0.5 && doms.some(d => Math.abs(an.y - d[1]) < 1e-6));
       const inGap = (lay.annotations || []).some(an => an.yref === 'paper' && typeof an.y === 'number' && doms.some((d, i) => i < doms.length - 1 && an.y > d[1] + 1e-9 && an.y < doms[i + 1][0] - 1e-9));
-      const g = Math.min(0.18, (px * (hasPT || inGap ? 3.3 : 2.7)) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
+      // 0.88.0: 위 칸 아래에도 가로 눈금이 있으면(바람 그림 x2) 그 글자 한 줄만큼 더
+      const midX = Object.keys(lay).some(k => /^xaxis\d+$/.test(k) && lay[k] && lay[k].anchor && lay[k].side !== 'top' && lay[k].showticklabels !== false && lay['yaxis' + lay[k].anchor.slice(1)] && (lay['yaxis' + lay[k].anchor.slice(1)].domain || [0, 1])[0] > 0.01);
+      const g = Math.min(0.24, (px * ((hasPT || inGap ? 3.3 : 2.7) + (midX ? 1.6 : 0))) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
       // 맨 위 칸에 세로로 쓴 사건 이름표(이륙시작 등)가 있으면 그 칸을 이름표 길이만큼 높임
       const vlab = (lay.annotations || []).filter(an => an.yref === 'paper' && Math.abs(an.textangle || 0) === 90 && an.y >= doms[doms.length - 1][0]);
       if (vlab.length) { const need = Math.max(...vlab.map(an => textW(an.text || '', px))) * 1.1 / (av * ph), H0 = hs.reduce((a, x) => a + x, 0), top = hs.length - 1;
@@ -311,9 +314,9 @@ function figTidyLegend(T) {     // 2) 범례: 그림 안이면 아래로 옮기�
   if (xa.title && typeof xa.title === 'object') xa.title.standoff = undefined;
 }
 /* 그래프 div → 그림 (지금 화면과 같은 내용, 글자는 한 크기). 기본: 발표용 PNG dataURL, 제목은 슬라이드 제목으로 뺌 */
-async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2 } = {}) {
+async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2, xRange = null } = {}) {
   if (!div || !div.data || div.dataset.note) return null;
-  const { lay, px } = figLayout(div, w, h, { placeIn: placeIn ?? slotIn(w, h, slot), keepTitle });
+  const { lay, px } = figLayout(div, w, h, { placeIn: placeIn ?? slotIn(w, h, slot), keepTitle, xRange });
   try { return await Plotly.toImage({ data: figTraces(div.data, px), layout: lay, config: { staticPlot: true } }, { format, width: w, height: h, scale }); }
   catch (e) { console.warn(e); return null; }
 }

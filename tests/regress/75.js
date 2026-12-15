@@ -19,6 +19,18 @@ module.exports = {
       cfgToUI(); renderRunwayUI(); o.ui = ['fuelRho15', 'fuelGaugeWin', 'aldMode', 'fuelRhoGauge'].map(k => !!$(`[data-cfg="${k}"]`));
       filesChanged(); await runAnalysis();
       o.map = ['ff', 'fuel_t', 'fuel_l', 'fuel_r', 'sysmode'].map(k => S.sig[k] ? S.sig[k].col + ' ' + S.sig[k].unit : null);
+      // 0.88.0 시간 그래프 구간 필터: 체계모드 1 을 빼면 3 안에서 쓴 조종방식만 자동 체크, 그림은 체계모드 3 구간만 (나머지 NaN)
+      showTab('ts'); await new Promise(r => setTimeout(r, 150));
+      { const c1 = $('[data-tss="1"]'), g = S.grid, G = tsModeGrid(), used = new Set(); if (c1) { c1.checked = false; c1.dispatchEvent(new Event('change', { bubbles: true })); }
+        await new Promise(r => setTimeout(r, 400));
+        for (let i = 0; i < g.N; i++) if (G.s[i] === 3) used.add(G.m[i]);
+        const tr = $('#tsPlot').data.filter(d => d.x && d.x.length > 50 && d.x[0] != null), bad = [], ok = [];
+        for (const d of tr) d.x.forEach((x, i) => { if (d.y[i] == null || !isFinite(d.y[i])) return; const t = typeof x === 'number' ? x : NaN; ok.push(1); });
+        const k = tsKeepMask(); let n3 = 0, nk = 0; for (let i = 0; i < g.N; i++) { if (G.s[i] === 3) n3++; if (k && k[i]) nk++; }
+        o.tsf = [$$('[data-tss]').length, S.tsSysSel.join(), S.tsModeSel.join() === S.modes.values.filter(v => used.has(v)).join(), !!k && nk === n3 && n3 > 0, tr.length > 0 && ok.length > 0,
+          tr.every(d => d.y.filter(y => y != null && isFinite(y)).length < d.y.length)];
+        $('#tsZoomSel').click(); await new Promise(r => setTimeout(r, 150)); o.tsf.push(/^고른 조합 /.test($('#tsRangeMsg').textContent));
+        $('#tsAll').click(); o.tsf.push(tsKeepMask() === null, $$('[data-tss]').every(x => x.checked)); }
       // 비행 전체 구간을 시험 쪽에서 따로 (v0.74, 이착륙 탭 방식): 시작 = 이착륙 탭 자동이륙 구간(atoSeg) 시작,
       // 끝 = 마지막 착륙 정지부터 거꾸로 접지 120 s 앞까지 처음 만나는 9 → 그 연속 구간 다음 칸의 시각
       const g = S.grid, M = g.v.mode, e0 = S.ev.TO[0], e1 = S.ev.LD[S.ev.LD.length - 1], AS = atoSeg(e0);
@@ -92,6 +104,7 @@ module.exports = {
     is('15 °C 밀도 820 이면 kg/h 가 ρ820(35 °C) / ρ800(35 °C) 배', +r.rho820[0].toFixed(9), +R820.toFixed(9));
     is('"연료량으로 본 밀도 쓰기" 켜면 그 값을 씀', [r.useG[0], Math.abs(r.useG[1] - 800) < 0.5], ['gauge', true]);
     is('유량 열이 없으면: 표 없음 · 안내 · 기록 fuel = null · 계산 신호 없음', r.none, [null, false, true, null, false]);
+    is('0.88.0 시간 그래프 구간 필터: 체계모드 2개 · 1 빼면 [3] · 조종방식 = 3 안에서 쓴 것 · 고른 칸 = 체계모드 3 칸 · 그림 자료 있음 · 빠진 구간은 빈 칸 · 고른 구간 확대 · 모두 되돌림', r.tsf, [2, '3', true, true, true, true, true, true, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   },

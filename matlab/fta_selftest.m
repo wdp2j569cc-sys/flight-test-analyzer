@@ -445,6 +445,11 @@ Fh = fta_fuel(Dh); ah = 594.5418 / 800^2; rh = 800 * exp(-ah * 20 * (1 + 0.8 * a
 check('v0.74 연료 손계산: 360 L/h · 35 °C 한 시간 = 360 × ρ(35)/1000 kg (체계모드 한 줄, 비행 전체 없음)', [numel(Ff.rows) > 1, numel(Fh.rows), Fh.rows(1).kgh, Fh.rows(1).kg, Fh.rows(1).rho], [1, 1, 360 * rh / 1000, 360 * rh / 1000, rh], 1e-9);
 Dn = Dh; Dn.grid.v = rmfield(Dn.grid.v, 'ff');
 check('v0.74 연료: 유량 열 없음 → []', isempty(fta_fuel(Dn)), 1, 0);
+ffg = fta_plot_fuel(Ff, 'Visible', vis, 'Quiet', true, 'Png', fullfile(tmp, 'fuel.png'));
+check('v0.88 체계모드별 연료 그림: 2칸 (평균 kg/h · 소모 kg) · 그림 파일', [numel(findobj(ffg, 'type', 'axes', '-not', 'tag', 'legend')), exist(fullfile(tmp, 'fuel.png'), 'file') > 0], [2 1], 0);
+txtF = evalc('close(fta_plot_fuel(Ff, ''Visible'', ''off''));'); close(ffg);
+iM = find(strcmp({Ff.rows.kind}, 'mode'), 1);
+check('v0.88 체계모드별 연료 표: 평균 kg/h 열 · 체계모드 줄의 평균 kg/h 값', [~isempty(strfind(txtF, '평균 kg/h')), ~isempty(strfind(txtF, sprintf('%.1f', Ff.rows(iM).kgh))), ~isempty(strfind(txtF, '체계모드 합계'))], [1 1 1], 0);
 
 % --- v0.75: 비행 성능 (fta_perf) — HTML perf.js 가 만든 예제 (tests/make_perf.js) 와 같은 값
 Dp = fta_read(fullfile(here, 'examples', 'perf_record.json'), fullfile(here, 'examples', 'perf_grid.csv'));

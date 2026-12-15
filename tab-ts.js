@@ -55,9 +55,7 @@ function renderTsControls() {
     Object.entries(S.sig).filter(([k, s]) => !q || s.label.toLowerCase().includes(q) || (s.col || '').toLowerCase().includes(q)).map(([k, s]) => `<tr><td><input type="checkbox" data-ts="${esc(k)}"${S.tsSel.includes(k) ? ' checked' : ''}></td>
       <td title="${esc(s.col)} · ${f(s.hz, 2)} Hz">${esc(s.label)} <span class="muted">${f(s.hz, s.hz < 10 ? 1 : 0)}Hz</span></td>
       <td><select data-panel="${esc(k)}">${pOpts(k)}</select></td><td><select data-axis="${esc(k)}">${aOpts(k)}</select></td></tr>`).join('') + '</table>';
-  $('#tsModes').innerHTML = S.modes ? S.modes.values.map(v =>
-    `<label class="chk"><input type="checkbox" data-tsm="${v}"${S.tsModeSel.includes(v) ? ' checked' : ''}> <span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))}</label>`).join('')
-    : '<span class="muted">조종방식 열 없음</span>';
+  tsModeFilterHtml();
   $('#tsTpl').innerHTML = Object.keys(TS_TEMPLATES).map(n => `<button class="btn sub" data-tpl="${n}">${n}</button>`).join('');
   $('#tsXBot').value = S.cfg.timeDisp; $('#tsXTop').value = S.xTop;
   tsSegOptions(); tsRangeIn();
@@ -65,7 +63,53 @@ function renderTsControls() {
 /* 시간 그래프 고른 신호(S.tsSel) · 보여 줄 구간(S.tsRange)은 이 파일의 함수로만 바꿈 (v0.82.13) */
 function tsSelSet(keys) { S.tsSel = keys.filter(k => S.sig[k]); if (!S.tsSel.length) S.tsSel = Object.keys(S.sig).slice(0, 4); }
 function tsSelReset() { S.tsSel = null; }
-function tsModeSelAll() { S.tsModeSel = S.modes ? S.modes.values.slice() : null; }      // 조종방식 고르기: 모두
+function tsModeSelAll() { S.tsModeSel = S.modes ? S.modes.values.slice() : null; S.tsSysSel = sysModeStats() ? sysModeStats().values.slice() : null; }      // 조종방식 · 체계모드 고르기: 모두
+/* 0.88.0 (사용자): 체계모드 → 조종방식 순서로 골라 그 구간 자료만 보기. 예) 임무 → 노브 · 점항법 · 자동임무.
+ * 공통 시간축 칸마다 [조종방식, 체계모드] 를 한 번 구해 두고(자료가 바뀌면 다시), 고른 조합의 시간 · 처음~끝을 셈 */
+function tsModeGrid() {
+  const g = S.grid; if (!g) return null;
+  if (g._tsMG) return g._tsMG;
+  return (g._tsMG = { m: S.sig.mode ? modeAtTimes(g.t, 'mode') : null, s: S.sig.sysmode ? modeAtTimes(g.t, 'sysmode') : null });
+}
+function tsKeepMask() {      // 고른 체계모드 · 조종방식에 드는 공통 시간축 칸 (모두 고르면 null)
+  const g = S.grid, G = tsModeGrid(); if (!g || !G) return null;
+  const M = S.modes, Y = sysModeStats();
+  const fm = M && G.m && S.tsModeSel && S.tsModeSel.length < M.values.length ? new Set(S.tsModeSel) : null;
+  const fs = Y && G.s && S.tsSysSel && S.tsSysSel.length < Y.values.length ? new Set(S.tsSysSel) : null;
+  if (!fm && !fs) return null;
+  const k = new Uint8Array(g.N);
+  for (let i = 0; i < g.N; i++) k[i] = (!fm || fm.has(G.m[i])) && (!fs || fs.has(G.s[i])) ? 1 : 0;
+  return k;
+}
+function tsModeFilterHtml() {
+  const g = S.grid, G = tsModeGrid(), Y = sysModeStats(), M = S.modes, el = $('#tsModes'), es = $('#tsSys'); if (!el) return;
+  if (Y && !S.tsSysSel) S.tsSysSel = Y.values.slice();
+  if (es) es.innerHTML = Y ? Y.values.map(v => `<label class="chk"><input type="checkbox" data-tss="${v}"${S.tsSysSel.includes(v) ? ' checked' : ''}> ` +
+    `<span class="sw" style="background:${sysColor(v)}"></span>${esc(sysModeName(v))} <span class="muted">${hms(Y.stat[v].tot, 0)}</span></label>`).join('')
+    : '<span class="muted">체계모드 열 없음</span>';
+  if (!M) { el.innerHTML = '<span class="muted">조종방식 열 없음</span>'; return; }
+  // 고른 체계모드 안에서 각 조종방식이 쓰인 시간 (0 이면 흐리게)
+  const fs = Y && S.tsSysSel ? new Set(S.tsSysSel) : null, dur = {};
+  if (g && G && G.m) for (let i = 0; i < g.N; i++) if (!fs || !G.s || fs.has(G.s[i])) dur[G.m[i]] = (dur[G.m[i]] || 0) + g.dt;
+  el.innerHTML = M.values.map(v => `<label class="chk"${dur[v] ? '' : ' style="opacity:.45"'}><input type="checkbox" data-tsm="${v}"${S.tsModeSel.includes(v) ? ' checked' : ''}> ` +
+    `<span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))} <span class="muted">${dur[v] ? hms(dur[v], 0) : '없음'}</span></label>`).join('');
+}
+function tsSysChanged() {      // 체계모드를 바꾸면: 그 안에서 쓰인 조종방식만 체크
+  S.tsSysSel = $$('[data-tss]').filter(x => x.checked).map(x => +x.dataset.tss);
+  const g = S.grid, G = tsModeGrid(), fs = new Set(S.tsSysSel), used = new Set();
+  if (S.modes && g && G && G.m && G.s) { for (let i = 0; i < g.N; i++) if (fs.has(G.s[i])) used.add(G.m[i]); S.tsModeSel = S.modes.values.filter(v => used.has(v)); }
+  tsModeFilterHtml(); renderTs();
+}
+function tsZoomSel() {         // 고른 조합이 처음 ~ 끝으로 나오는 시간으로 확대
+  const g = S.grid; if (!g) return;
+  const k = tsKeepMask();
+  if (!k) { $('#tsRangeMsg').textContent = ''; setView(null); return; }
+  let a = -1, b = -1, n = 0; for (let i = 0; i < g.N; i++) if (k[i]) { if (a < 0) a = i; b = i; n++; }
+  if (a < 0) { $('#tsRangeMsg').textContent = '고른 체계모드 · 조종방식 조합의 자료가 없습니다.'; return; }
+  const t0 = g.t[a], t1 = g.t[b] + g.dt, pad = Math.max(2, (t1 - t0) * 0.02);
+  $('#tsRangeMsg').textContent = `고른 조합 ${hms(n * g.dt, 0)} · ${fmtT(t0)}~${fmtT(t1)}`;
+  setView([Math.max(g.t[0], t0 - pad), Math.min(g.t[g.N - 1], t1 + pad)]);
+}
 function tsRangeSet(r) { S.tsRange = r; }
 // 신호 찾기 칸: 체크된 신호는 남기고, 목록에서 체크를 뗀 신호는 뺌
 function tsFilterInput() {
@@ -84,18 +128,19 @@ function renderTs() {
   if (!S.tsRange && S.view) S.tsRange = S.view;
   S.tsSel = $$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts).concat(S.tsSel.filter(k => S.sig[k] && !$(`[data-ts="${CSS.escape(k)}"]`)));
   if (S.modes) S.tsModeSel = $$('[data-tsm]').filter(x => x.checked).map(x => +x.dataset.tsm);
+  if (sysModeStats() && $$('[data-tss]').length) S.tsSysSel = $$('[data-tss]').filter(x => x.checked).map(x => +x.dataset.tss);
   const src = $('input[name=tsSrc]:checked').value;
-  const filt = S.modes && S.tsModeSel.length < S.modes.values.length;
+  const keep = tsKeepMask(), g = S.grid;
   const series = S.tsSel.filter(k => S.sig[k]).map(k => {
     const s = sigSeries(k, src, null);
     s.panel = panelOf(k); s.axis = axisOf(k);
-    if (filt) {
-      const md = modeAtTimes(s.T), keep = new Set(S.tsModeSel);
-      s.Y = Float64Array.from(s.Y, (y, i) => keep.has(md[i]) ? y : NaN);
+    if (keep) {      // 0.88.0: 체계모드 · 조종방식 둘 다 맞는 시각만 (공통 시간축 칸으로 찾음)
+      const t0 = g.t[0], dt = g.dt;
+      s.Y = Float64Array.from(s.Y, (y, i) => { const j = Math.round((s.T[i] - t0) / dt); return j >= 0 && j < g.N && keep[j] ? y : NaN; });
     }
     return s;
   });
-  stackPlot($('#tsPlot'), series, { bands: $('#tsBands').checked, events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint'),
+  stackPlot($('#tsPlot'), series, { bands: false,      /* 0.88.0 (사용자): 배경 채움은 개요만 */ events: $('#tsEvents').checked ? eventMarks() : [], range: S.tsRange, hint: $('#tsHint'),
     modeColor: $('#tsModeColor').checked, cursorEl: $('#tsCursor'), xTop: S.xTop });
   // 그래프 바로 위 칸별 왼쪽·오른쪽 세로축 편집기 (v0.27) — 고르면 바로 다시 그림, 보던 시간 구간은 그대로
   const colOf = Object.fromEntries(series.map(x => [x.key, x.color]));

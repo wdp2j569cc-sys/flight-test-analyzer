@@ -380,13 +380,18 @@ function renderEvtWind(e, i0, i1) {
   const shapes = [], ann = [], bOn = AW.tb > T0 && AW.ta < T1, xa = tx(Math.max(AW.ta, T0)), xb = tx(Math.min(AW.tb, T1));
   if (bOn) {
     shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: xa, x1: xb, y0: 0, y1: 1, layer: 'below', fillcolor: 'rgba(161,66,244,0.08)', line: { width: 0 } });
-    ann.push({ text: `AC 25-7D 평균 구간: ${AW.W.aName} → ${AW.W.bName}${AW.ta < T0 || AW.tb > T1 ? ' (그림 구간 밖은 잘림)' : ''}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: 'paper', x: xa, y: 0.5, xanchor: 'left', yanchor: 'middle' });
+    // 0.88.0 (사용자: 보고서 그림 정리): 칸 사이 설명 글 대신 범례 한 줄 (칸 이름 · 눈금과 겹치지 않게)
+    data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], name: 'AC 25-7D 평균 구간',
+      marker: { symbol: 'square', size: 14, color: 'rgba(161,66,244,0.22)', line: { width: 0 } }, hoverinfo: 'skip', _scaled: 1 });
   }
+  const meanTxt = [];
   for (const [st, ax] of [[AW.head, 'y'], [AW.cross, 'y2']]) if (bOn && st && isFinite(st.mean)) {
     shapes.push({ type: 'line', xref: 'x', yref: ax, x0: xa, x1: xb, y0: st.mean * WU.k, y1: st.mean * WU.k, line: { color: seriesPal()[2], width: LINE_W.ref } });
-    ann.push({ text: `평균 ${f(st.mean * WU.k, 1)} ${WU.u}`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'x', yref: ax, x: tx((Math.max(AW.ta, T0) + Math.min(AW.tb, T1)) / 2), y: st.mean * WU.k, xanchor: 'center', yanchor: 'bottom',
-      bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.7)' });      // 0.80.2: 구간 가운데 (끝은 이륙완료 · 50 ft 세로선과 겹침)
+    meanTxt.push(`${ax === 'y' ? '정풍' : '측풍'} ${f(st.mean * WU.k, 1)}`);      // 0.88.0: 평균 값은 범례에 (그림 안 글자는 사건 표시와 겹침)
   }
+  if (meanTxt.length) data.push({ type: 'scatter', mode: 'lines', x: [null], y: [null], name: `평균 (${meanTxt.join(' · ')} ${WU.u})`, line: { color: seriesPal()[2], width: LINE_W.ref },
+    hoverinfo: 'skip', _scaled: 1 });
+
   { const EV = evtMerge(eventMarks(e).filter(x => x.t >= T0 && x.t <= T1)),      // 0.80.2: 2 s 안 이벤트 합침 (시간 그래프와 같게)
       lv = evtLabelLevels(EV, [T0, T1], div), step = evtLabelStep(div, EV);
     EV.forEach((m, k) => {
@@ -401,14 +406,19 @@ function renderEvtWind(e, i0, i1) {
     { let m = Math.abs(v) * 1.12; for (const d of data) if ((d.yaxis || 'y') === ax && !d._scaled) for (const y of d.y) if (isFinite(y)) m = Math.max(m, Math.abs(y));      // 0.80.2: 제한 넘는 쪽 = 옅은 빨강 띠 (자료 끝까지, 세로 범위를 넓히지 않게)
       shapes.push({ type: 'rect', xref: 'x', yref: ax, x0: X[0], x1: X[X.length - 1], y0: v, y1: Math.sign(v) * m, layer: 'below', fillcolor: 'rgba(255,59,48,0.08)', line: { width: 0 }, name: 'crit' }); }
     shapes.push({ type: 'line', xref: 'paper', yref: ax, x0: 0, x1: 1, y0: v, y1: v, line: { color: '#ff3b30', width: LINE_W.ref, dash: 'dash' } });
-    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} ${WU.u}`, showarrow: false, font: { size: 10.5, color: FG() }, xref: 'paper', yref: ax, x: 0, y: v, xanchor: 'left', yanchor: v > 0 ? 'bottom' : 'top' });
+    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} ${WU.u}`, showarrow: false, font: { size: 10.5, color: '#d70015' }, xref: 'paper', yref: ax, x: 1, y: v, xanchor: 'right', yanchor: v > 0 ? 'bottom' : 'top',
+      bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.75)' });      // 0.88.0: 오른쪽 끝 (왼쪽은 축 이름 · 이벤트 이름과 겹침)
   }
   windCursorSetup(div, e, WD, data.filter(d => !d._scaled), shapes, ann);
   const all = data.flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(36, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
   const cd = cursorDeco(div._cur);
+  // 0.88.0 (사용자: 가로축이 이상함): 위 칸(정풍)에도 같은 가로 눈금을 보이게 → 위 칸 선은 x2 (x 와 같은 범위)
+  for (const d of data) if ((d.yaxis || 'y') === 'y') d.xaxis = 'x2';
+  const xa0 = evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]);
   drawPlot(div, data, { margin: { l: 70, r: 20, t: 26, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
-    xaxis: Object.assign(evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]), { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
+    xaxis: Object.assign({}, xa0, { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
+    xaxis2: Object.assign(JSON.parse(JSON.stringify(xa0)), { anchor: 'y', matches: 'x', title: { text: '' } }),
     yaxis: yax([0.54, 1], `정풍 ${WU.u} (+ 앞에서, − 뒤에서)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (+ 오른쪽에서, − 왼쪽에서)`) });      // 0.87.0: 부호 뜻을 풀어 씀 (10 m 보정은 카드 제목)
   div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
   renderCursor(div);

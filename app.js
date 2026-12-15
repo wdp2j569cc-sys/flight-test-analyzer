@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.87.0';
+const APP_VERSION = '0.88.0';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -22,7 +22,7 @@ const S = {
   cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null),
-  tsSel: null, tsModeSel: null, tsRange: null,
+  tsSel: null, tsModeSel: null, tsSysSel: null, tsRange: null,
 };
 
 /* 잠금을 푼 뒤 저장된 설정을 다시 읽음 (처음 읽을 때는 잠겨 있어 기본값) */

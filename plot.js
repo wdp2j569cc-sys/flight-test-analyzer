@@ -34,8 +34,8 @@ function relTicks(r, rel) {
 function evtXAxis(rel, range) {
   return Object.assign(timeAxis(range), relTicks(range, rel), { title: { text: rel.label }, tickfont: { size: 10 } });
 }
-function modeAtTimes(T) {        // 각 시각의 조종방식(직전값)
-  const ms = S.sig.mode, out = new Float64Array(T.length).fill(NaN);
+function modeAtTimes(T, key = 'mode') {        // 각 시각의 조종방식(직전값). key = 'sysmode' 이면 체계모드 (0.88.0)
+  const ms = S.sig[key], out = new Float64Array(T.length).fill(NaN);
   if (!ms) return out;
   let j = 0;
   for (let i = 0; i < T.length; i++) {

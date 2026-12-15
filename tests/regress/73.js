@@ -22,7 +22,7 @@ module.exports = {
           $('#evtSel').value = k; renderEvt(); await wait(400);
           const e = ty === 'to' ? S.ev.TO[0] : S.ev.LD[0], PR = $('#evtProf')._prof, t0 = S.grid.t[PR.a], t1 = S.grid.t[PR.b], L = $('#evtProf').layout;
           const rect = L.shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 0);
-          const ts = $('#evtTs').layout.xaxis.range.map(x => +x), w = $('#evtWind').data.filter(d => d.x && d.x.length).map(d => [d.x[0], d.x[d.x.length - 1]]);
+          const ts = $('#evtTs').layout.xaxis.range.map(x => +x), w = $('#evtWind').data.filter(d => d.x && d.x.length && d.x[0] != null)      /* 0.88.0: 범례용 빈 선(x = [null]) 빼고 */.map(d => [d.x[0], d.x[d.x.length - 1]]);
           const near = (a, b) => Math.abs(a - b) < 0.05;
           o[ty] = [PR.aName, rect ? rect.y1 - rect.y0 : null, L.yaxis.range, L.yaxis.fixedrange,
             near(ts[0], tx(t0)) && near(ts[1], tx(t1)),

@@ -288,7 +288,7 @@ function bindTabUI() {
   $('#tsDraw').addEventListener('click', renderTs);
   $('#tsRangeGo').addEventListener('click', tsApplyRange);
   for (const id of ['#tsT0', '#tsT1']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') tsApplyRange(); });
-  $('#tsRangeAll').addEventListener('click', () => { $('#tsRangeMsg').textContent = ''; $('#tsSeg').value = ''; if (S.modes) { tsModeSelAll(); for (const c of $$('[data-tsm]')) c.checked = true; } setView(null); });
+  $('#tsRangeAll').addEventListener('click', () => { $('#tsRangeMsg').textContent = ''; $('#tsSeg').value = ''; tsModeSelAll(); tsModeFilterHtml(); setView(null); });
   $('#tsSeg').addEventListener('change', e => tsPickSeg(e.target.value));
   $('#tab-ts').addEventListener('change', e => {
     if (e.target.id === 'tsFilter') return;
@@ -301,7 +301,10 @@ function bindTabUI() {
   $('#tsPanelReset').addEventListener('click', () => applyTsTemplate('기본'));
   $('#tsTpl').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) applyTsTemplate(b.dataset.tpl); });
   $('#tsFilter').addEventListener('input', tsFilterInput);
-  $('#tsAll').addEventListener('click', () => { for (const x of $$('[data-tsm]')) x.checked = true; renderTs(); });
+  $('#tsAll').addEventListener('click', () => { tsModeSelAll(); tsModeFilterHtml(); renderTs(); });
+  $('#tsZoomSel').addEventListener('click', () => { renderTs(); tsZoomSel(); });
+  $('#tsModes').addEventListener('change', e => { if (e.target.matches('[data-tsm]')) renderTs(); });
+  $('#tsSys').addEventListener('change', e => { if (e.target.matches('[data-tss]')) tsSysChanged(); });
   $('#tab-trk').addEventListener('change', renderTrack);
   $('#tab-xy').addEventListener('change', e => { if (!e.target.closest('#xyAxEd')) renderXY(); });
   $('#xyPresets').addEventListener('click', e => { const b = e.target.closest('[data-xy]'); if (!b) return; const [x, y] = b.dataset.xy.split(','); $('#xyX').value = x; xyAxesSet({ L: [y], R: [] }); renderXY(); });

@@ -69,7 +69,7 @@ async function scenario(browser, theme) {
     await page.fill('#tsFilter', 'WOW'); await wait(150); await page.fill('#tsFilter', '');
     for (const [i, v] of [[0, 2], [1, 3]]) { const el = (await page.$$('#tsSignals select'))[i]; if (el) { await el.selectOption({ index: v }); await wait(300); } }
     await page.click('#tsPanelReset');
-    for (const id of ['#tsModeColor', '#tsBands', '#tsEvents']) { await page.click(id); await wait(150); await page.click(id); }
+    for (const id of ['#tsModeColor', '#tsEvents']) { await page.click(id); await wait(150); await page.click(id); }
     const st = await page.$('#tsStatCopy'); if (st) await st.click();
     await page.evaluate(() => Plotly.relayout($('#tsPlot'), { 'xaxis.range': [tx(S.grid.t[3000]), tx(S.grid.t[9000])] })); await wait(600);
     const cm = await page.$('.ptool input[value=cursor]'); if (cm) { await cm.check(); const bb = await page.$eval('#tsPlot', d => { const r = d.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }); await page.mouse.click(bb[0] + bb[2] * 0.4, bb[1] + bb[3] * 0.3); await page.mouse.click(bb[0] + bb[2] * 0.6, bb[1] + bb[3] * 0.3); await page.$eval('.ptool input[value=label]', e => e.click()); }

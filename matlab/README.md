@@ -158,6 +158,7 @@ fta_demo              % 예제 자료로 한 바퀴
 | `P = fta_plan(D)` · `fta_plot_plan(P, 'D', D)` | v0.79 **시험 계획 대비 실적**: 계획(기록 설정 `testPlan`, 또는 `'Plan', 'plan.csv'`) 시험점마다 공중에서 허용 상자 안 가장 긴 유지 구간 → 완료 · 부족 · 미실시, 가장 가까이 간 정도 k (HTML `plan.js` 와 같은 정의). `fta_plot_plan` = 표 + 비행 범위 그림 (속도 – 고도, 상자 완료 실선 · 부족 파선 · 미실시 점선). `fta_recompute` 가 `C.plan` 로 넣고 `fta_compare` 가 기록 `results.plan` 과 비교 |
 | `Q = fta_gnss(D)` | v0.78 **GNSS 품질**: 위성 수 < `gnssMinSat` 또는 HDOP > `gnssMaxHdop` 인 칸이 `gnssMinDur` 초 이상 이어진 구간 · 최소 위성 · 최대 · 평균 HDOP, 이착륙 활주 중 위치 σ = `uPos` × max(1, 최대 HDOP) (HTML `gnss.js` 와 같은 정의). `fta_recompute` 가 `C.gnss` 로 넣고 `fta_compare` 가 기록 `results.gnss` · 이착륙 `gnss` 와 비교 (두 열 모두 없으면 `[]`) |
 | `P = fta_perf(D)` | v0.75 **비행 성능**: ① 대기 상태(표준대기 온도 차 · 밀도비 σ · 밀도고도) ② 순항 구간 비항속거리(공기 · 땅) · 남은 연료로 항속 시간 · 거리 ③ 고도 칸별 표준일 · 중량 환산 상승률, 직선 맞춤 실용 · 절대 상승한도, 하강률 · 활공비 ⑥ 스로틀 고정 칸별 보정 회전수 N/√θ · 보정 토크 Q/δ (HTML `perf.js` 와 같은 정의, 4장). `fta_recompute` 가 `C.perf` 로 넣고 `fta_compare` 가 기록 `results.perf` 와 구간 · 칸마다 비교 |
+| `fta_plot_fuel(F, 'D', D)` | v0.88 연료 표(구간 · 시간 · 소모 kg · 비율 · 평균 kg/h · 평균 L/h, 체계모드 합계)를 명령 창에 쓰고 체계모드별 막대 2칸(평균 kg/h + 비행 전체 평균 점선 · 소모 kg + 비율). `'Png'` · `'Visible'` · `'Quiet'` 선택지 |
 | `fta_plot_perf(P)` | v0.75 비행 성능 표를 명령 창에 쓰고 그래프 4칸(비항속거리 – TAS · 고도 – 상승률 + 맞춤선 · 회전수 / 토크 – 스로틀). `'Png', 'perf.png'` 로 저장, `'Quiet', true` 면 표 없이 |
 | `[x, 단위] = fta_si(D.grid, 'gs')` | 신호를 SI 단위로 (km/h·kt·mph → m/s, ft → m) |
 

@@ -4,12 +4,13 @@
 /* 0.87.0 (사용자: 보고서 그림의 축 글자가 너무 큼): 그림을 실제로 놓는 크기(인치)를 먼저 정하고 그 크기에서 글자 = 설정 pt.
  * 예전에는 A4 폭(7.1 in) 기준으로 글자를 정한 뒤 높이 제한으로 줄여 놓거나 화면 폭(1050 px)으로 늘려 그림마다 글자 크기가 달랐음.
  * 놓는 폭 = min(본문 폭 × frac, 최대 높이 × 가로/세로), 보고서 img 에 같은 폭(in)을 적어 화면 · 인쇄 모두 같은 크기 */
-const REPORT_MAXH = 4.9;       // 그림 최대 높이 (in, 약 125 mm)
-async function snapPlot(id, w = 1000, h, { frac = 1, maxH = REPORT_MAXH } = {}) {
+const REPORT_SPLIT_S = 2700;  // 0.88.0: 이보다 1.2 배 넘게 긴 기록은 조종방식 그림을 45분씩 나눠 더 넣음
+const REPORT_MAXH = 6.3;       // 그림 최대 높이 (in, 약 160 mm). 0.88.0 (사용자: 그림을 너무 작게 하지 않아도 됨) 4.9 → 6.3
+async function snapPlot(id, w = 1000, h, { frac = 1, maxH = REPORT_MAXH, xRange = null } = {}) {
   const d = $(id); if (!d || !d.data || d.dataset.note) return null;
   h = h || d._fullLayout?.height || 500;
   const inch = Math.min(REPORT_IN * frac, maxH * w / h);
-  const src = await presImage(d, w, h, { placeIn: inch, keepTitle: true, scale: 2 });
+  const src = await presImage(d, w, h, { placeIn: inch, keepTitle: true, scale: 2, xRange });
   return src ? { src, inch: +inch.toFixed(2) } : null;
 }
 function evtTsSize() {        // 이착륙 시간 그래프: 칸 수만큼 세로로 (화면 비율 그대로, 650~1400)
@@ -31,11 +32,15 @@ async function makeReport() {
     for (const [v, e] of evs) {
       $('#evtSel').value = v; renderEvt(); await sleep(300);
       img.ev.push({ e, title: $('#evtTitle').textContent, kpi: $('#evtKpi').outerHTML, pts: $('#evtPts').outerHTML, wind: $('#evtWindTbl').innerHTML,
-        side: await snapPlot('#evtProf', 1000, 780), windImg: await snapPlot('#evtWind', 1000, 720), map: await snapPlot('#evtTrk', 640, 960, { frac: 0.48, maxH: 4.9 }), ts: await snapPlot('#evtTs', 1000, evtTsSize(), { maxH: 8.4 }) });
+        side: await snapPlot('#evtProf', 1000, 780), windImg: await snapPlot('#evtWind', 1000, 720), map: await snapPlot('#evtTrk', 640, 960, { frac: 0.5, maxH: 5.4 }), ts: await snapPlot('#evtTs', 1000, evtTsSize(), { maxH: 9.2 }) });
     }
     showTab('info'); $('#mtRange').value = '0'; renderModeTimes(); await sleep(200);
     const flights = $('#mtFlights').innerHTML, mtable = $('#mtBox').innerHTML;
     img.gantt = await snapPlot('#modeGantt', 1000, 650);
+    img.ganttParts = [];      // 0.88.0 (사용자: 긴 비행 보고서 그래프): 기록이 길면 시간대별로 나눠 한 장씩 더 (가로 1 in 에 최대 약 7분)
+    { const g = S.grid, T0 = g.t[0], T1 = g.t[g.N - 1] + g.dt, dur = T1 - T0, n = dur > REPORT_SPLIT_S * 1.2 ? Math.min(8, Math.ceil(dur / REPORT_SPLIT_S)) : 0;
+      for (let k = 0; k < n; k++) { const a = T0 + dur * k / n, b = T0 + dur * (k + 1) / n;
+        const im = await snapPlot('#modeGantt', 1000, 560, { xRange: [a, b] }); if (im) img.ganttParts.push(Object.assign(im, { cap: `시간대 ${k + 1}/${n}: ${fmtT(a).replace(/\.\d+$/, '')}~${fmtT(b).replace(/\.\d+$/, '')}` })); } }
     const c = S.cfg, Q = S.quality, rec = analysisRecord(), sysRep = sysModeHtml(1000, false);
     let figN = 0;      // 0.87.0: 그림 번호 [그림 1] … (문서에 놓이는 차례 = 템플릿을 읽는 차례)
     const fig = (im, cap, cls = '') => im ? `<figure${cls ? ` class="${cls}"` : ''}><img src="${im.src}" style="width:${im.inch}in"><figcaption>[그림 ${++figN}] ${esc(cap)}</figcaption></figure>` : '';
@@ -81,7 +86,8 @@ async function makeReport() {
           + `<td>강하율 ${f(e.sink, 2)} m/s · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}</td></tr>`).join('')}</table>
     ${tdReportHtml()}
     ${S.marks.length ? `<h2>시험점 · 메모</h2><table><tr><th>시각</th><th>이름</th><th>조종방식</th></tr>${S.marks.map(m => `<tr><td>${fmtT(m.t)}</td><td>${esc(m.name)}</td><td>${S.sig.mode ? esc(modeName(sigAt('mode', m.t))) : '-'}</td></tr>`).join('')}</table>` : ''}
-    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작~종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
+    <h2>3. 비행조종방식 · 체계모드 (전체 기록)</h2>${mtable}${fig(img.gantt, '시간에 따른 조종방식과 비행구간')}` +
+    `${img.ganttParts.length ? `<h3>시간대별 확대 (기록이 길어 ${img.ganttParts.length}부분으로 나눔)</h3>` + img.ganttParts.map(x => fig(x, '조종방식과 비행구간, ' + x.cap)).join('') : ''}${sysRep ? `<h3>체계모드 수행 순서 (비행 시작~종료)</h3>${sysRep.seg}<h3>체계모드별 유지 시간</h3>${sysRep.sum}` : ''}
     ${S.fuel ? `<h3>연료 소모 (비행 전체 · 체계모드별, 연료량 감소 비교)</h3>${fuelHtml(S.fuel, 'rFuelTbl')}` : ''}
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도, 색 = 비행구간)', 'half')}</div>` +
@@ -124,7 +130,9 @@ function reportBriefHtml() {
   const chk = R.filter(r => r.st === 'bad' || r.st === 'hold' || r.st === 'warn');
   li.push(chk.length ? `확인 필요 ${chk.length}건:<ul>${chk.map(r => `<li><span style="color:${VD_ST[r.st][1]}">${VD_ST[r.st][0]}</span> ${esc(r.ev)} ${esc(r.item)}: ${vdValTxt(r)} (기준 ${esc(r.lim)})</li>`).join('')}</ul>` : '확인 필요 항목: 없음');
   const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight');
-  if (fl) li.push(`연료: 비행 전체 <b>${f(fl.kg, 1)} kg</b> (평균 ${f(fl.kgh, 1)} kg/h${isFinite(fl.gauge) ? `, 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}). 체계모드별 소모량은 '비행조종방식 · 체계모드' 장`);
+  if (fl) li.push(`연료: 비행 전체 <b>${f(fl.kg, 1)} kg</b> (평균 ${f(fl.kgh, 1)} kg/h${isFinite(fl.gauge) ? `, 연료량 감소 ${f(fl.gauge, 1)} kg` : ''})`);
+  { const MR = S.fuel ? S.fuel.rows.filter(x => x.kind === 'mode' && isFinite(x.kgh)) : [];      // 0.88.0 (사용자): 체계모드별 평균 연료 소모율
+    if (MR.length) li.push(`체계모드별 평균 연료 소모율: ${MR.map(x => `${esc(x.name)} <b>${f(x.kgh, 1)} kg/h</b> (${f(x.kg, 1)} kg)`).join(' · ')}`); }
   if (Q) li.push(`자료 품질: 경고 ${Q.summary.warn} · 주의 ${Q.summary.caution} (점검 ${Q.summary.items}항목)${Q.summary.warn ? '. 경고가 있어 결과 신뢰성을 확인하세요' : ''}`);
   return `<h2>보고 요지</h2><ul class="brief">${li.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }

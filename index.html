@@ -432,14 +432,16 @@
         <label class="chk"><input type="radio" name="tsSrc" value="raw" checked> 원본 샘플(각자 주기)</label>
         <label class="chk"><input type="radio" name="tsSrc" value="grid"> 공통 시간축(보간)</label>
         <label class="chk"><input type="checkbox" id="tsModeColor"> 선 색 = 조종방식 <span class="hint">(같은 칸은 선 모양으로 구분)</span></label>
-        <label class="chk"><input type="checkbox" id="tsBands" checked> 조종방식 배경색</label>
         <label class="chk"><input type="checkbox" id="tsEvents" checked> 이착륙 이벤트 선</label>
       </div>
       <div class="card">
-        <h2>조종방식 필터</h2>
-        <div class="hint">체크한 방식 구간의 데이터만 표시</div>
+        <h2>구간 필터 (체계모드 → 조종방식)</h2>
+        <div class="hint">체계모드를 고르면 그 안에서 쓰인 조종방식만 체크됩니다. 둘 다 맞는 시간의 자료만 그립니다 (예: 임무 → 노브 · 점항법).</div>
+        <h3 style="margin:6px 0 2px;font-size:12px">체계모드</h3>
+        <div id="tsSys"></div>
+        <h3 style="margin:6px 0 2px;font-size:12px">비행조종방식 <span class="hint">(고른 체계모드 안에서 쓴 시간)</span></h3>
         <div id="tsModes"></div>
-        <button class="btn sub" id="tsAll" style="margin-top:4px">전체 선택</button>
+        <div style="display:flex;gap:4px;margin-top:4px"><button class="btn sub" id="tsAll">전체 선택</button><button class="btn sub" id="tsZoomSel">고른 구간으로 확대</button></div>
       </div>
       <button class="btn" id="tsDraw" style="width:100%">다시 그리기</button>
     </div>
