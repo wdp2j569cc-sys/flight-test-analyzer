@@ -272,7 +272,7 @@ function renderSideProfile(e, i0, i1) {
   const PC = profCtx(e, i0, i1);
   if (PC.err) { note(div, PC.err); return; }
   clearNote(div);
-  const { F, hk, gref, AG, PR } = PC; div._prof = PR;
+  const { F, hk, gref, AG, PR } = PC, SP = sideSpecOn(evtDat(), e, PC); div._prof = PR; div._side = SP;      // 0.85.0: 기준선 · 높이 기준 = evtgeom.js sideSpecOn
   const idx = stepIdx(PR.a, PR.b, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
   const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const data = [], mk = [];
@@ -299,16 +299,16 @@ function renderSideProfile(e, i0, i1) {
       data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `활주로 ${F.G.label} (${f(F.len, 0)} × ${f(w, 0)} m)${F.disp ? ' · 그림용' : ''}`,
         marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: 1 } } });
     }
-    for (const xe of [0, F.len]) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
-    const xr = e.type === 'to' ? F.len + PROF_EOR : -PROF_EOR;      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m) — 활주로가 짧아도 어디까지가 기준인지 보이게
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xr, x1: xr, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dashdot' } });
-    rAnn.push({ xref: 'x', yref: 'paper', x: xr, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false,
-      text: e.type === 'to' ? `EOR + ${PROF_EOR} m` : `EOR − ${PROF_EOR} m`, font: { size: 11, color: MUTED() } });
+    for (const xe of SP.eor) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
+    if (SP.ref) {      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m). 0.85.0: 값은 sideSpecOn (MATLAB fg_side 와 같음)
+      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: SP.ref.x, x1: SP.ref.x, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dashdot' } });
+      rAnn.push({ xref: 'x', yref: 'paper', x: SP.ref.x, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false, text: SP.ref.label, font: { size: 11, color: MUTED() } });
+    }
   }
-  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: PROF_H, y1: PROF_H, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
-  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: PROF_H, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${PROF_H} m (50 ft)`, font: { size: 11, color: MUTED() } });
-  const aglTxt = !AG ? '' : AG.el.src === '활주로 설정' ? `AGL: 활주로 중앙 ${f(AG.el.v, 1)} m 입력`      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
-    : `<span style="color:${V.radalt ? MUTED() : EVC().D}">${V.radalt ? '' : '⚠ '}AGL: 활주로 중앙 ${f(AG.el.v, 1)} m 자료 추정${V.radalt ? '' : ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)'}</span>`;
+  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: SP.h15, y1: SP.h15, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
+  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: SP.h15, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${SP.h15} m (50 ft)`, font: { size: 11, color: MUTED() } });
+  const HA = SP.height.agl, aglTxt = !HA ? '' : !HA.est ? `AGL: 활주로 중앙 ${f(HA.elev, 1)} m 입력`      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
+    : `<span style="color:${SP.height.warn ? EVC().D : MUTED()}">${SP.height.warn ? '⚠ ' : ''}AGL: 활주로 중앙 ${f(HA.elev, 1)} m 자료 추정${SP.height.warn ? ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)' : ''}</span>`;
   if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
     const B = tdBoxOn(c), { aim, bl, bc } = B;
     if (B.on) {      // v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳 (전에는 조준점도 0 보다 커야 그림)

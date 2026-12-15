@@ -58,11 +58,25 @@ yl = ylim(a); ylim(a, [min(0, yl(1)) yl(2)]);
 if isfinite(F.len)                                 % 활주로 양 끝 (EOR)
   for q = 0:1, xe = q * F.len; plot(ax(1), [xe xe], ylim(ax(1)), ':', 'Color', [0.5 0.5 0.5], 'HandleVisibility', 'off'); plot(a, [xe xe], ylim(a), ':', 'Color', [0.5 0.5 0.5], 'HandleVisibility', 'off'); end
 end
+% 0.85.0 (§34 안 5 · §35 안 D): HTML sideSpecOn 과 같은 기준선 · 높이 기준 (분석 기록 side 와 대조)
+h15 = 15; refX = NaN; warnAgl = ~isempty(A.h) && ~strcmp(A.src, '활주로 설정') && isempty(ra);
+mu = [0.45 0.47 0.5];
+xl = xlim(a); plot(a, xl, [h15 h15], ':', 'Color', mu, 'HandleVisibility', 'off');
+text(a, xl(2), h15, sprintf('%g m (50 ft) ', h15), 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', 'Color', mu, 'FontSize', 9);
+if isfinite(F.len)                                 % 그림 구간 기준선: 이륙 EOR + 216 m · 착륙 EOR − 216 m
+  if strcmp(type, 'to'), refX = F.len + 216; rl = 'EOR + 216 m'; else, refX = -216; rl = 'EOR − 216 m'; end
+  for hx2 = [ax(1) a], yy = ylim(hx2); plot(hx2, [refX refX], yy, '-.', 'Color', mu, 'HandleVisibility', 'off'); end
+  yy = ylim(a); text(a, refX, yy(2), [rl ' '], 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top', 'Color', mu, 'FontSize', 9);
+end
 ftlegend(a, H, L);
 xlabel(a, sprintf('진행 거리 [m] (0 = %s, 왼쪽 → 오른쪽으로 진행)', F.name)); ylabel(a, '높이 [m]');
-title(a, sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName));
+tt = sprintf('높이 변화 (%s) · %s → %s', strjoin(hn, ' · '), aName, bName);
+note = ''; if warnAgl, note = '⚠ AGL 자료 추정 (RALT 없음): 활주로 설정에 중앙점 WGS84 고도를 넣으세요'; end
+if warnAgl, title(a, {tt, note}, 'Color', [0.84 0 0.08]); else, title(a, tt); end
 info.frame = F.check; info.len = F.len; info.hdg = F.hdg; info.width = w; info.planY = ylim(ax(1));
 info.range = struct('i0', i0, 'i1', i1, 'from', aName, 'to', bName, 'x0', F.along(i0), 'x1', F.along(i1));
 info.rangeMatch = fg_rangeCheck(G, e, type, k, info.range);
 info.agl = rmfield(A, 'h');
+info.side = struct('refX', refX, 'h15', h15, 'warn', warnAgl, 'note', note);
+info.sideMatch = fg_sideCheck(e, type, k, info.side);
 end

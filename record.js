@@ -50,6 +50,13 @@ function takeoffInfoRecOn(D, e) {
   return TI && { from: TI.aName, t0: r(D.grid.t[TI.a]), mainOff: { t: r(TI.main.t), gs: r(TI.main.gs), geo: r(TI.main.geo), by: TI.main.src },
     ralt15: TI.r15 && { t: r(TI.r15.t), gs: r(TI.r15.gs), geo: r(TI.r15.geo) }, holdToEor: TI.hold && { end: TI.hold.end, along: r(TI.hold.along), direct: r(TI.hold.direct), cross: r(TI.hold.cross) } };
 }
+/* 0.85.0 (§35 안 D): 경로 · 높이 그림 기준선 · 높이 기준 (sideSpecOn). MATLAB fg_side 가 자기 값과 대조 */
+function sideRecOn(D, e) {
+  const r = recNum, S2 = sideSpecOn(D, e); if (!S2) return null;
+  const H = S2.height;
+  return { frame: S2.frame, runway: S2.runway && { label: S2.runway.label, len: r(S2.runway.len), width: r(S2.runway.width) }, refX: S2.ref ? r(S2.ref.x) : null, refLabel: S2.ref ? S2.ref.label : null,
+    h15: S2.h15, ralt: H.ralt, agl: H.agl && { elev: r(H.agl.elev), src: H.agl.src, est: H.agl.est }, warn: H.warn };
+}
 function aglRecOn(D, e) { const A = rwyElevOn(D, e); return A && { elev: recNum(A.v), src: A.src }; }
 function resultsOn(D, X, miss = []) {
   const r = recNum, P = p => recPoint(D, p), g = D.grid, ev = D.ev, T = (f, fn) => recTry(miss, f, fn);
@@ -61,11 +68,11 @@ function resultsOn(D, X, miss = []) {
     takeoffs: ev.TO.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, rollStartBy: e.rollUsed, rollStart: P(e.pts.R), liftoff: P(e.pts.L), complete: P(e.pts.C),
       rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), totalGS: r(e.totGS), rollU: r(U(e).rollU), tU: r(U(e).tU),
       wind: T(`results.takeoffs[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.takeoffs[${j}].attitude`, () => attRecOn(D, e)),
-      takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)), ...gnssEvtRec(U(e)) })),
+      takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)), side: T(`results.takeoffs[${j}].side`, () => sideRecOn(D, e)), ...gnssEvtRec(U(e)) })),
     landings: ev.LD.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
       sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(U(e).rollU), tU: r(U(e).tU), sinkU: r(U(e).sinkU),
       wind: T(`results.landings[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.landings[${j}].attitude`, () => attRecOn(D, e)), agl: aglRecOn(D, e),
-      plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)), ...gnssEvtRec(U(e)) })),
+      plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), side: T(`results.landings[${j}].side`, () => sideRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)), ...gnssEvtRec(U(e)) })),
     flights: flightListOn(ev).map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),
     modes: D.modes ? Object.fromEntries(D.modes.values.map(v => [String(v), { name: X.modeName(v), seconds: r(D.modes.stat[v].tot), segments: D.modes.stat[v].n }])) : null,
     quality: D.quality ? D.quality.summary : null,

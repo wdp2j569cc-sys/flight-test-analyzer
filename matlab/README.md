@@ -222,7 +222,7 @@ matlab/
   fta_contract.json       MATLAB 이 이름으로 읽는 기록 필드 · 판정 항목 목록 (HTML 시험이 확인)
   fta_runways.json        내장 활주로 논산 · 포천 (HTML core.js RWY_PRESET 에서 만듦: node scripts/matlab-defaults.js)
   private/                fta_*.m 끼리 같이 쓰는 도움 함수 (cfgv 설정 값 · fnum · fstr · iff · 판정 종합 등)
-  private/fg_*.m          fta_draw_graph 의 그림 종류별 파일 (fg_overview · fg_side · fg_wind · fg_perf · fg_evtts · fg_evtmap · fg_disp) 과 그 그림들이 같이 쓰는 도움 함수 (fg_mkAxes · fg_evTitle · fg_pts …). fta_draw_graph 는 종류를 고르기만 함. 새 그림 = fg_새이름.m 하나 + fta_draw_graph switch 한 줄
+  private/fg_*.m          fta_draw_graph 의 그림 종류별 파일 (fg_overview · fg_side (0.85.0: 15 m 선 · EOR ± 216 m 선 · AGL 추정 경고, 기록 side 와 대조 fg_sideCheck) · fg_wind · fg_perf · fg_evtts · fg_evtmap · fg_disp) 과 그 그림들이 같이 쓰는 도움 함수 (fg_mkAxes · fg_evTitle · fg_pts …). fta_draw_graph 는 종류를 고르기만 함. 새 그림 = fg_새이름.m 하나 + fta_draw_graph switch 한 줄
   examples/
     sample_record.json    HTML 내장 샘플을 분석한 기록 (시험 정보·합격 기준 넣음)
     sample_grid.csv       같은 분석의 공통 시간축 CSV (50 Hz)

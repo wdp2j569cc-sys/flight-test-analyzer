@@ -321,6 +321,14 @@ section('evtgeom.js 이착륙 그림 구간 · 이륙 정보 · 바람 (v0.65, �
   is('atoSegOn: 자동이륙(82) 구간 = 15 s ~ 자료 끝', [T(A.a), A.b], [15, g.N - 1]);
   const P = X.evtPlotRangeOn(dat, e);
   is('evtPlotRangeOn 이륙: 자동이륙 시작 15 s → 반대쪽 EOR + 216 m (시단 3216 m = 97.9 s)', [P.from, P.to, T(P.i0), T(P.i1)], ['자동이륙 시작', '반대쪽 EOR + 216 m', 15, 97.9], 0.11);
+  { const SP = X.sideSpecOn(dat, e);      // 0.85.0 (§35 안 D): 그림 기준선 · 높이 기준 한 곳 (화면 · 기록 side · MATLAB fg_side)
+    is('sideSpecOn 이륙: 활주로 좌표 · 기준선 3000 + 216 m · EOR 0 / 3000 · 15 m · RALT 만 (AGL 없음 · 경고 없음)', [SP.frame, SP.ref.x, SP.ref.label, SP.eor.map(Math.round).join(), SP.h15, SP.height.ralt, SP.height.agl, SP.height.warn],
+      ['runway', 3216, 'EOR + 216 m', '0,3000', 15, true, null, false], 1e-6);
+    const gw = Object.assign({}, g, { v: Object.assign({}, g.v, { alt_wgs: Float64Array.from(g.v.radalt, x => 180 + x) }) }); delete gw.v.radalt;
+    const W1 = X.sideSpecOn({ grid: gw, sig: {}, cfg }, e).height, W2 = X.sideSpecOn({ grid: gw, sig: {}, cfg }, Object.assign({}, e, { rwy: Object.assign({}, G, { elev: 180 }) })).height;
+    is('sideSpecOn: RALT 없고 중앙점 고도 추정 → 경고 · 활주로 설정에 넣으면 경고 없음', [W1.agl.est, W1.warn, W2.agl.src, W2.warn], [true, true, '활주로 설정', false]);
+    const R = X.sideRecOn(Object.assign({ ev: { TO: [e], LD: [] } }, dat), e);
+    is('sideRecOn (기록 side): refX · h15 · warn · 활주로 길이', [R.refX, R.h15, R.warn, R.runway.len, R.frame], [3216, 15, false, 3000, 'runway']); }
   const TI = X.toInfoOn(dat, e);
   is('toInfoOn: 기준점 자동이륙 시작 · 지상활주 ∫2(t−10) (15~30 s) = 375 m · RALT 15 m(35 s) 까지 575 m · 기준점 시단 125 m', [TI.aName, TI.main.gs, T(TI.r15.i), TI.r15.gs, TI.hold.along], ['자동이륙 시작', 375, 35, 575, 125], 1e-3);
   const P2 = X.evtPlotRangeOn({ grid: g, sig: {}, cfg: Object.assign({}, cfg, { atoMode: '' }) }, Object.assign({}, e));

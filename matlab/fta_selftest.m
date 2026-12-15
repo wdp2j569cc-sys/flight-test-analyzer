@@ -337,6 +337,15 @@ check('v0.50 이륙 끝 = 활주로 길이 + 216 m 를 처음 넘는 점', doubl
 check('v0.50 AGL 기준 고도: 자료 추정 ≈ 175 m (HTML 174.91)', Is.agl.elev, 174.91, 0.05);
 Da = D; Da.takeoffs(1).agl = struct('elev', 170.5, 'src', '활주로 설정'); Aa = fta_agl(Da, 'to', 1);
 check('v0.50 AGL: 기록의 활주로 중앙 고도 170.5 m → AGL = WGS84 − 170.5', max(abs(Aa.h - (fta_si(D.grid, 'alt_wgs') - 170.5))), 0, 1e-9);
+% 0.85.0 (§35 안 D): 그림 기준선 · 높이 기준 = HTML sideSpecOn (기록 side 와 대조)
+check('0.85.0 이륙 그림 기준선 = 활주로 길이 + 216 m · 높이 기준선 15 m · RALT 있으면 AGL 추정 경고 없음', [Is.side.refX - Is.len, Is.side.h15, double(Is.side.warn)], [216 15 0], 1e-9);
+check('0.85.0 옛 기록 (side 없음) → 대조 안 함 (빈 값)', double(isempty(Is.sideMatch)), 1, 0);
+Ds = D; Ds.takeoffs(1).side = struct('refX', Is.side.refX, 'h15', 15, 'warn', false); fo = figure('Visible', vis); Id = fta_draw_graph(fo, Ds, 'side', 'to', 1); close(fo);
+check('0.85.0 기록 side 와 같으면 sideMatch = true', double(isequal(Id.sideMatch, true)), 1, 0);
+Ds.takeoffs(1).side.refX = Is.side.refX + 30; fo = figure('Visible', vis); lastwarn(''); Id = fta_draw_graph(fo, Ds, 'side', 'to', 1); close(fo); [~, wid] = lastwarn();
+check('0.85.0 기준선이 HTML 과 30 m 다르면 경고 (fta:side) · sideMatch = false', double(isequal(Id.sideMatch, false) && strcmp(wid, 'fta:side')), 1, 0);
+Dn = D; Dn.grid.v = rmfield(Dn.grid.v, 'radalt'); fo = figure('Visible', vis); In = fta_draw_graph(fo, Dn, 'side', 'to', 1); close(fo);
+check('0.85.0 RALT 없고 AGL 자료 추정 → 경고 (그림 제목 ⚠ · side.warn)', double(In.side.warn && strncmp(In.side.note, '⚠ AGL 자료 추정', 6)), 1, 0);
 Is = fta_draw_graph(fv, D, 'side', 'ld', 1);
 same('v0.50 착륙 그림 구간: 진입 EOR − 216 m 부터', Is.range.from, '진입 EOR − 216 m');
 % v0.67 (검토 F3): 판정 활주로 없이 HTML 이 추정 활주로로 그린 착륙 — 기록 plotRange.runway 로 MATLAB 도 같은 활주로로 그림 · 바람은 활주 방향

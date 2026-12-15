@@ -138,6 +138,20 @@ function profCtxOn(dat, e, i0, i1) {
   const hOf = i => V.radalt && isFinite(V.radalt[i]) ? V.radalt[i] : AG ? AG.f(i) : hk ? V[hk][i] - gref : NaN;
   return { F, hk, gref, AG, hOf, PR: profRangeOn(dat, e, i0, i1, F, hOf) };
 }
+/* 0.85.0 (§35 안 D · §34 안 5 · 8): 이착륙 경로 · 높이 그림의 기준선과 높이 기준을 한 곳에서. 화면(renderSideProfile) · 분석 기록(side) · MATLAB fg_side 가 같은 값을 씀.
+ *  ref = 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m, 활주로 좌표일 때만), h15 = 높이 15 m (≈ 50 ft) 기준선
+ *  height.warn = AGL 이 자료 추정인데 RALT 도 없음 (높이 기준이 비행장마다 달라질 수 있어 그림에 경고) */
+function sideSpecOn(dat, e, PC) {
+  PC = PC || evtPlotRangeOn(dat, e).PC;
+  if (!PC || PC.err || !PC.F) return null;
+  const { F, AG, hk } = PC, ralt = !!dat.grid.v.radalt, rw = isFinite(F.len) && !!F.G, est = !!AG && AG.el.src !== '활주로 설정';
+  return { frame: F.noPlan ? 'gs' : F.G ? 'runway' : 'track',
+    runway: rw ? { label: F.G.label, len: F.len, width: rwyWidthOf(F.G, dat.cfg), ends: F.ends, disp: !!F.disp } : null,
+    eor: rw ? [0, F.len] : [],
+    ref: rw ? (e.type === 'to' ? { x: F.len + PROF_EOR, label: `EOR + ${PROF_EOR} m` } : { x: -PROF_EOR, label: `EOR − ${PROF_EOR} m` }) : null,
+    h15: PROF_H,
+    height: { ralt, agl: AG ? { elev: AG.el.v, src: AG.el.src, est } : null, alt: !AG && hk ? hk : null, warn: est && !ralt } };
+}
 /* 이착륙 탭 그림 구간 (v0.64): 이벤트 앞뒤 창(설정 winBefore · winAfter — GS 적분 좌표일 때만 씀) 안에서 profCtxOn 의 구간. 못 찾으면 창 그대로.
  * 분석 기록 plotRange (안 H) 와 이착륙 탭이 이 한 함수를 씀 */
 function evtPlotRangeOn(dat, e) {
