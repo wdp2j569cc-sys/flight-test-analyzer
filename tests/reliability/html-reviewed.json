@@ -2,8 +2,6 @@
  "note": "정적 시험 HTML 주입 경로: 사람이 검토해 문제없다고 본 값 (숫자·고정 문구·escape 된 조각). 새 값이 생기면 static.js 가 실패하고, 검토 뒤 --accept-html 로 갱신",
  "reviewed": [
   "core.js|ENUM_CACHE.get(txt)",
-  "core.js|la0",
-  "core.js|lo0",
   "core.js|m",
   "fuel.js|{ name, kind, v, n: segs.length, t: acc.t, cover: acc.t > 0 ? acc.tOk / acc.t : NaN, lph: h > 0 ? acc.L / h : ",
   "geo.js|i",
@@ -82,6 +80,8 @@
   "report.js|cls",
   "report.js|html",
   "report.js|src",
+  "runway.js|la0",
+  "runway.js|lo0",
   "shell.js|EVC().D",
   "shell.js|EVC().L",
   "shell.js|FH",

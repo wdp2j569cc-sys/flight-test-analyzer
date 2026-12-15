@@ -45,7 +45,6 @@ function redPairs() {
 }
 function redRules(c = S.cfg) { try { const o = JSON.parse(c.redRule || '{}'); return o && typeof o === 'object' ? o : {}; } catch (x) { return {}; } }
 function redRule(fam, c = S.cfg) { const r = redRules(c)[fam] || {}; return { mode: ['auto', '1', '2', 'sw'].includes(r.mode) ? r.mode : 'auto', sel: String(r.sel || ''), sw: String(r.sw || '') }; }
-function setRedRule(fam, k, v) { const o = redRules(); o[fam] = Object.assign(redRule(fam), { [k]: String(v).replace(/[<>&"]/g, '').slice(0, 200) }); cfgSet({ redRule: JSON.stringify(o).slice(0, 2000) }, { rerun: true }); }
 /* 선택 신호 열 후보: 묶음 낱말 + sel/active/선택 … , 계통 번호 없음, 값이 정수 몇 개 */
 function redSelCands(fam) {
   const out = [], fw = fam === '#' ? /(^|[^a-z])(ch|chan|channel)([^a-z]|$)|채널|계통/i : new RegExp(`(^|[^a-z가-힣])${fam.toLowerCase()}([^a-z]|$)|${fam}`, 'i');

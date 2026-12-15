@@ -1,5 +1,5 @@
 {
- "about": "HTML 내장 활주로 (core.js RWY_PRESET, 설정 > 활주로 > 논산 · 포천 활주로 넣기) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것. 공개 자료(OurAirports) 좌표, 약 ±10 m — 측량값은 HTML 활주로 칸에 넣으면 분석 기록으로 MATLAB 에 옴",
+ "about": "HTML 내장 활주로 (runway.js RWY_PRESET, 설정 > 활주로 > 논산 · 포천 활주로 넣기) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것. 공개 자료(OurAirports) 좌표, 약 ±10 m — 측량값은 HTML 활주로 칸에 넣으면 분석 기록으로 MATLAB 에 옴",
  "runways": [
   {
    "name": "포천 G-217",

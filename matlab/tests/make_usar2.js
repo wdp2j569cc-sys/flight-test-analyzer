@@ -20,7 +20,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..'), EX = path.join(ROOT, 'matlab', 'examples');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 ctx.document = { addEventListener() {} };
-for (const f of ['core.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['core.js', 'runway.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'modea.js', 'verdict.js', 'limits.js', 'usar2.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 delete ctx.document;
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });
 

@@ -19,7 +19,7 @@ module.exports = {
       const ra = makeFlight({ noWow: true }), csvRa = ra.head + '\n' + ra.rows.map(([, r]) => { const c = r.split(','); if (c[7] !== '') c[7] = (+c[7] + 0.8).toFixed(3); return c.join(','); }).join('\n') + '\n';
       const r = await pg.evaluate(async ([csvGap, csvRa, csvMain]) => {
         const o = {};
-        o.keep = [S.cfg.modeTable, S.cfg.cfgVer];
+        o.keep = [S.cfg.modeTable, S.cfg.cfgVer === DEF_CFG.cfgVer];
         await applyProfile({ cfg: { rwy1Lat: '37.5', rwy1Lon: '127', rwy2Lat: '37.52', rwy2Lon: '127', gridHz: 10, tReverse: false } });
         o.prof = [S.cfg.runways.length, S.cfg.gridHz, S.cfg.tReverse];
         (localStorage.clear(), VAULT._testClear()); S.cfg = cleanCfg(migrateCfg({})); S.cfg.runways = []; cfgToUI();
@@ -43,7 +43,7 @@ module.exports = {
       is('개요 비행별 요약: 1회 · 이륙 400 m · 착륙 382.64 m · 상승/강하율 · 최대 고도 · 표', r.fs, [1, true, true, true, true, true, 2]);
       is('열 지정 준비 표시: 6개 모두 찾음 (✓)', r.ready, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
       is('항목별 시간 열은 접어 두고(전용 시간 열을 쓰는 항목이 있으면 펼침) 체크하면 보임 · 못 찾은 추가 항목은 숨기고 체크하면 보임', [r.hidT, r.showT, r.optHid, r.optShow], [true, true, true, 0]);
-      is('저장된 새 설정(cfgVer 6 → 7)은 다시 열어도 이름표 그대로', r.keep, ['0x20 노브\n0x52 자동이륙', 7]);
+      is('저장된 새 설정(cfgVer 6 → 최신)은 다시 열어도 이름표 그대로', r.keep, ['0x20 노브\n0x52 자동이륙', true]);
       is('예전 프로파일(cfgVer 없음): 활주로 옮김 · gridHz 10→자동 · tReverse 켬', r.prof, [1, 0, true]);
       is('표시용 설정(시간 표시·지도 투명도)만 바꾸면 재현 확인 일치', r.cmp, [true, 0]);
       is('예전 기록에 없던 설정이 기본값이면 같음', r.cmpOld, true);

@@ -7,12 +7,6 @@
  * 판정 규칙(설정 accRule): guard = 불확도 고려(ISO 14253-1 방식 — 값+U ≤ 기준이면 적합, 값−U > 기준이면 부적합, 그 사이는 판정 보류),
  *                          simple = 측정값만 비교. 기준값 0 = 그 항목 기준 없음(값만 보임). */
 const VD_ST = { ok: ['적합', 'var(--ok,#1a6e2f)'], warn: ['주의', 'var(--warn,#ff9500)'], bad: ['부적합', 'var(--bad,#ff3b30)'], hold: ['판정 보류', '#8e24aa'], na: ['기준 없음', 'var(--mu,#8e8e93)'] };
-function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하나
-  if (!isFinite(v)) return 'na';
-  if (!(lim > 0)) return 'na';
-  const u = rule === 'simple' || !isFinite(U) ? 0 : U;
-  return v + u <= lim ? 'ok' : v - u > lim ? 'bad' : 'hold';
-}
 function vdXwind(e) {            // 측풍 (AC 25-7D 9.5.2.3, v0.35): 이륙 브레이크 해제 → 50 ft · 착륙 50 ft → 시험 끝, 10 m 보정, 돌풍 포함(가운데 이동평균 최대 |값|)
   return S.grid ? vdXwindOn(e, dataOf()) : NaN;
 }
@@ -23,7 +17,6 @@ function vdXwindOn(e, D) {       // v0.67 (검토 I′): 자료 D 만 읽음 —
  * 기체 제원(설정 ac*)으로 속도 하한을 만들고 이착륙마다 비교. 속도는 km/h(CAS) (v0.43 부터, 그 전 설정의 kt 값은 읽을 때 km/h 로 바꿈). 대기속도 열 = CAS/IAS 가 있으면 그것, 없으면 EAS (지상 근처 EAS ≈ CAS).
  * 속도계 위치오차 교정(USAR 1323) 여부는 설정 asCal (v0.52 기본 = 교정 완료) → 근거에 표시. */
 const KMH_PER_KT = 1.852, FTS = 0.3048;
-function usarOn(c = S.cfg) { return c.critSet !== 'faa'; }
 function sinkLim(c = S.cfg) { return usarOn(c) ? +c.sinkUsar : +c.sinkWarn; }          // 부적합 강하율 (USAR 473(d) 설계 제한 강하속도 · FAA 25.473 10 ft/s)
 function asCalTxt(c = S.cfg) { return c.asCal ? '교정 완료 (USAR 1323)' : '교정 전'; }   // v0.52: 대기속도 위치오차 교정 여부 (설정)
 function asSrcIn(sig) { return sig.cas ? 'cas' : sig.eas ? 'eas' : ''; }
@@ -45,11 +38,6 @@ function usarLims(c = S.cfg) {
   };
   for (const k in L) if (isFinite(L[k].v)) L[k].v = +L[k].v.toFixed(2);
   return L;
-}
-function vdLower(v, U, lim, rule = S.cfg.accRule) {          // 하한 기준 하나 (vdUpper 와 대칭)
-  if (!isFinite(v) || !(lim > 0)) return 'na';
-  const u = rule === 'simple' || !isFinite(U) ? 0 : U;
-  return v - u >= lim ? 'ok' : v + u < lim ? 'bad' : 'hold';
 }
 /* 기수 들기(VR) 시점: 피치각 원본 샘플. 활주 앞쪽 절반의 중앙값 = 활주 자세, 이륙 순간에서 거꾸로 가며 활주 자세 + vrPitch° 를 처음 넘은 곳(직선 보간) */
 function rotationTOn(e, D) {      // v0.55: 자료 D 를 받는 판 (Node 시험)

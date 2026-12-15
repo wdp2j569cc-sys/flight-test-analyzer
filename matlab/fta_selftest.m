@@ -124,7 +124,7 @@ Dr = D; Dr.cfg.runways = struct('name', '포천 G-217', 'lat1', '37.8627', 'lon1
 check('HTML 에서 고친 활주로(1번 끝 위도 +0.0002°)를 꺼내 내장과 비교: 1번 끝 22.3 m · 2번 끝 0 m · 중앙 고도 125', [numel(Hr) Tr.d1 Tr.d2 Hr.elev], [1 22.26 0 125], 0.05);
 same('HTML 활주로 출처 · 맞춘 내장 활주로', [Hr.src ' ' Tr.builtin], 'HTML 포천 G-217 04/22');
 Da = fta_runways(Dr, 'add'); La = fta_runways(Da);
-same('기록에 없는 내장 활주로만 더함 (기록 값이 먼저)', sprintf('%d %s %.4f', numel(La), La(1).src, La(1).lat1), '2 HTML 37.8627');
+same('기록에 없는 내장 활주로만 더함 (기록 값이 먼저)', sprintf('%d %s %.4f', numel(La), La(1).src, La(1).lat1), sprintf('%d HTML 37.8627', numel(Rb)));   % 0.84.2: 개수는 내장 활주로 수
 same('분석 기록 파일에서 바로 (예제: 샘플 활주로)', strjoin({fta_runways(fullfile(ex, 'sample_record.json')).label}, '|'), '샘플 03/21');
 
 % --- v0.60 M3 · M5 · M6 ----------------------------------------------------------------

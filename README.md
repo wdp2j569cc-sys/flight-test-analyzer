@@ -44,6 +44,7 @@
 | `tool-perf.js` | 연료 소모·비행 성능 화면 (계산은 `fuel.js` · `perf.js`) |
 | `mlink.js` | MATLAB 으로 파일 없이 보내기 (127.0.0.1 · 클립보드) |
 | `scripts/single-html.js` | 단일 HTML 만들기 (`npm run single`) |
+| `scripts/dist.js` | 배포 파일 한 번에 (`npm run dist`): 단일 HTML + 커밋된 `matlab/` 압축. 커밋 안 한 변경이 있으면 멈춤. 종류마다 최근 3개보다 오래된 파일은 목록만, `-- --prune` 이면 지움 |
 | `scripts/check.js` | 커밋 전 HTML 시험 한 번에 (`npm run check -- --accept-html`: static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만, 처음 실패에서 멈춤) |
 | `scripts/matlab-check.js` | MATLAB 점검 한 번에 (`npm run matlab`: 기본값 표 · 예제 3종 `--check` → Octave 자체 시험 → 연동 e2e) |
 | `vendor/` | 외부 라이브러리(Plotly, mdb-reader, PowerPoint 틀)와 라이선스 |
@@ -370,7 +371,7 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (v0.74.1, 실제형 12시간 분석 5.7 s, 탭 0.2~0.5 s) |
 | `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산 · HTML 기록과 줄마다 대조(판정 · 연료 · 성능 · GNSS · 시험 계획) · 그림 · 기록 계약 · 예제 기록 | 197 / 197 (0.82.4) |
 | `node matlab/tests/link_e2e.js` | **HTML → MATLAB 파일 없이 보내기** 종단: Octave 창이 127.0.0.1 에서 기다림 · 브라우저 사전 확인(CORS·사설망) · HTML 메뉴로 보냄 · 내려받기 없음 · 창에 목록·비교 통과 · 연료 표 = MATLAB fta_fuel (v0.74) · 파일 안 생김 | 8 / 8 (v0.74.1; 단일 HTML 은 v0.34.0) |
-| `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E+단위) | 구문 98.7% · 분기 99.6% · 함수 95.6% (0.82.14) |
+| `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E+단위) | 구문 98.7% · 분기 99.6% · 함수 95.7% (0.84.2) |
 | `npm run soak` | 장시간 무작위 조작 1500번(휠·끌기·탭·타임라인·테마·칩·창 크기), **실제형 12시간 비행 자료**: 오류·빠진 선·2D WebGL·멈춤 0, 메모리·DOM 증가 < 50 % (CI 400번) | 씨앗 3개 × 1500번 실패 0, DOM +1 % 이하 (v0.29.1) |
 | `npm run sample -- 파일.csv [시간] [씨앗]` | 실제형 비행시험 가상 자료 만들기 (기본 12시간, 열 64개, 20/10/5/1 Hz) | — |
 

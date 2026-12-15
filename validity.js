@@ -41,7 +41,6 @@ function vbOkMap(c = S.cfg) { try { const o = JSON.parse(c.valOk || '{}'); retur
 /* 유효 값 글: "1" · "1,3" (기본: 이름에 SSM → 3, 그 밖 1) */
 function vbOkTxt(h, c = S.cfg) { const o = vbOkMap(c); return o[h] != null && String(o[h]).trim() ? String(o[h]) : /ssm/i.test(h) ? '3' : '1'; }
 function vbOkSet(h, c = S.cfg) { const s = new Set(vbOkTxt(h, c).split(/[,;\s]+/).map(Number).filter(isFinite)); return s.size ? s : new Set([1]); }
-function setVbOk(h, v) { const o = vbOkMap(); v = String(v).replace(/[^0-9.,;\s\-]/g, '').trim().slice(0, 40); if (v) o[h] = v; else delete o[h]; cfgSet({ valOk: JSON.stringify(o).slice(0, 2000) }, { rerun: true }); }
 /* 항목(또는 c1:·c2: 계통 신호) → 유효 비트 열 ref */
 function vbRefOf(key, colRef) {
   const o = (S.val2 || {})[key];

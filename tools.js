@@ -367,7 +367,9 @@ function renderSteady() {
   const c = steadyCfg(), R = TOOL.steady;
   $('#tool-steady').innerHTML = `<div class="row"><div class="card" style="width:330px;flex:none"><h2>안정 구간 조건</h2>
     <p class="hint">고른 신호가 모두 ±허용 범위 안에서 정해진 시간 이상 유지된 구간을 찾습니다 (성능·트림 시험점).</p>
-    <table class="cur">${c.crit.map((x, i) => `<tr><td><input type="checkbox" data-scon="${i}"${x.on ? ' checked' : ''}></td><td><select data-sck="${i}" style="width:150px">${sigOpts(x.k)}</select></td><td>± <input type="number" data-sctol="${i}" value="${esc(x.tol)}" step="0.1" style="width:60px"></td><td><button class="lnk" data-scdel="${i}">✕</button></td></tr>`).join('')}</table>
+    <table class="cur">${c.crit.map((x, i) => `<tr><td><input type="checkbox" data-scon="${i}"${x.on ? ' checked' : ''}></td>`
+        + `<td><select data-sck="${i}" style="width:150px">${sigOpts(x.k)}</select></td><td>± <input type="number" data-sctol="${i}" value="${esc(x.tol)}" step="0.1" style="width:60px">`
+        + `</td><td><button class="lnk" data-scdel="${i}">✕</button></td></tr>`).join('')}</table>
     <button class="lnk" id="scAdd">＋ 조건 추가</button>
     <label class="chk">최소 지속 시간 <input type="number" id="scMin" value="${esc(c.minDur)}" min="1" step="1" style="width:60px"> 초</label>
     <label class="chk"><input type="checkbox" id="scAir"${c.air ? ' checked' : ''}> 비행 중만 (지상활주 제외)</label>

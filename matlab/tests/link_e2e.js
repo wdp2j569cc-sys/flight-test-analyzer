@@ -82,7 +82,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('MATLAB 창: 받은 자료로 이착륙 목록 · HTML↔MATLAB 비교 통과', r && +r[1] >= 2 && r[2] === '1' && r[3] === '1', out.slice(-1500));
   const w = out.match(/RUNWAY n=(\d+) pocheon=(\d) lat1=([\d.]+) d1=([\d.]+) info=(\d)/);
   ok('MATLAB fta_runways: HTML 에서 넣고 고친 활주로를 받음 (샘플 + 논산(11L) · 포천 2, 포천 1번 끝 37.8627 · 내장과 22 m) · 창 위에 표시',
-    w && +w[1] === 3 && w[2] === '1' && w[3] === '37.8627' && Math.abs(+w[4] - 22.3) < 0.2 && w[5] === '1', out.slice(-1500));
+    w && +w[1] === 1 + JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_runways.json'), 'utf8')).runways.length && w[2] === '1' && w[3] === '37.8627' && Math.abs(+w[4] - 22.3) < 0.2 && w[5] === '1', out.slice(-1500));
   const fu = out.match(/FUEL n=(\d+) pass=(\d) basis=(\w+) rows=(\d+)/);
   ok('MATLAB fta_fuel: HTML 연료 표와 같음 (밀도 · 구간 · 비행 전체 · 체계모드 줄, 근거 mode)', fu && +fu[1] >= 19 && fu[2] === '1' && fu[3] === 'mode' && +fu[4] === 3, out.slice(-1500));
   const pf = out.match(/PERF n=(\d+) pass=(\d) cru=(\d+) clb=(\d+) dsc=(\d+)/);

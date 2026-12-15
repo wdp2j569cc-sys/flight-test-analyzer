@@ -16,7 +16,7 @@ const espree = require('espree');
 const globals = require('globals');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
+const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
 const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
 const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -155,7 +155,7 @@ for (const k of Object.keys(OPTIONAL)) { const n = k.split(':')[1];
   if (!optSeen.has(k)) hidden.push(`${k} — OPTIONAL 목록에만 있고 코드에는 없음 (목록에서 빼세요)`);
   else if (!BROWSER_OPT.has(n) && !defined(n)) hidden.push(`${k} — 앱 파일 어디에도 정의가 없음`); }
 // 7) 긴 줄: 늘지 않게 (손댈 때 나누고 max 를 낮춤)
-const LONG = { len: 300, max: 56 }, longLines = [];
+const LONG = { len: 300, max: 43 }, longLines = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LONG.len) longLines.push(`${f}:${i + 1} (${l.length}자)`); });
 const longOver = longLines.length > LONG.max;
 // 8) 전역 상태 주인: S.필드 = 값 · S.필드.push 같은 쓰기가 주인 파일 밖에 있으면 실패

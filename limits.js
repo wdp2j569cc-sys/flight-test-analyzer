@@ -139,3 +139,17 @@ function excRecord() {
   return R.length ? R.map(L => ({ line: L.line, key: L.key || null, min: r(L.lo), max: r(L.hi), minDur: L.dur, phase: L.ph, level: L.lv, error: L.err || null, count: L.n || 0,
     episodes: (L.eps || []).slice(0, 50).map(x => ({ t0: r(x.t0), t1: r(x.t1), side: x.side, peak: r(x.peak) })) })) : null;
 }
+
+/* 판정 기준 하나 비교 · 기준 세트 (0.84.2, verdict.js 에서 옮김 — §35 안 E: usar2.js ↔ verdict.js 서로 부르던 것 끊음) */
+function usarOn(c = S.cfg) { return c.critSet !== 'faa'; }
+function vdUpper(v, U, lim, rule = S.cfg.accRule) {         // 상한 기준 하나
+  if (!isFinite(v)) return 'na';
+  if (!(lim > 0)) return 'na';
+  const u = rule === 'simple' || !isFinite(U) ? 0 : U;
+  return v + u <= lim ? 'ok' : v - u > lim ? 'bad' : 'hold';
+}
+function vdLower(v, U, lim, rule = S.cfg.accRule) {          // 하한 기준 하나 (vdUpper 와 대칭)
+  if (!isFinite(v) || !(lim > 0)) return 'na';
+  const u = rule === 'simple' || !isFinite(U) ? 0 : U;
+  return v - u >= lim ? 'ok' : v + u < lim ? 'bad' : 'hold';
+}

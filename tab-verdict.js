@@ -14,7 +14,8 @@ function verdictHtml(R = verdictRows(), { report = false } = {}) {
   const iss = n.bad + n.hold + n.warn;
   const J = R.length - n.na;      // v0.76: 판정 있는 줄 (기준 없음 뺌) — 기준 없음이 섞여 있으면 처음에는 이것만 보임
   const pre = report ? ''
-      : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b></button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
+      : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b>`
+          + `</button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
   const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${pre}${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
     <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 (기준과 겹치면 판정 보류)'}</span></div>`;
   let last = '';

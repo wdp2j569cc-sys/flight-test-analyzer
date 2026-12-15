@@ -390,3 +390,7 @@ document.addEventListener('change', e => {
   if (t.dataset.vbok !== undefined) { setVbOk(t.dataset.vbok, t.value); return; }
   if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; saveMapping(); renderVb(); }
 });
+
+/* 설정 바꾸는 함수 (0.84.2, §35 안 C: validity.js · redund.js 는 설정을 읽기만, 저장은 화면 쪽) */
+function setVbOk(h, v) { const o = vbOkMap(); v = String(v).replace(/[^0-9.,;\s\-]/g, '').trim().slice(0, 40); if (v) o[h] = v; else delete o[h]; cfgSet({ valOk: JSON.stringify(o).slice(0, 2000) }, { rerun: true }); }
+function setRedRule(fam, k, v) { const o = redRules(); o[fam] = Object.assign(redRule(fam), { [k]: String(v).replace(/[<>&"]/g, '').slice(0, 200) }); cfgSet({ redRule: JSON.stringify(o).slice(0, 2000) }, { rerun: true }); }

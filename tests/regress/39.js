@@ -40,9 +40,9 @@ module.exports = {
       const pg = await browser.newPage(); await pg.goto(URL);
       const c = await pg.evaluate(() => [cleanCfg(migrateCfg({ cfgVer: 4, modeTable: '0x20 내 이름' })).modeTable, cleanCfg(migrateCfg({ cfgVer: 5, modeTable: '0x20 내 이름' })).modeTable,
         cleanCfg(migrateCfg({ cfgVer: 4, modeTable: '0x10 내 점검\n0x20 노브' })).modeTable, (() => { localStorage.setItem('fta.cfg', JSON.stringify({ cfgVer: 4, modeTable: '0x20 A' })); return 1; })()]);
-      await pg.reload(); const c2 = await pg.evaluate(() => [S.cfg.modeTable, S.cfg.cfgVer]); await pg.close();
+      await pg.reload(); const c2 = await pg.evaluate(() => [S.cfg.modeTable, S.cfg.cfgVer === DEF_CFG.cfgVer]); await pg.close();
       is('직접 고친 이름표(예전 설정)에 0x10 점검 추가 / 새 설정·이미 있으면 그대로', c.slice(0, 3), ['0x10 점검\n0x20 내 이름', '0x20 내 이름', '0x10 내 점검\n0x20 노브']);
-      is('저장된 예전 설정을 열면 0x10 추가, 설정 버전 7', c2, ['0x10 점검\n0x20 A', 7]);
+      is('저장된 예전 설정을 열면 0x10 추가, 설정 버전 = 최신 (DEF_CFG.cfgVer)', c2, ['0x10 점검\n0x20 A', true]);
     }
 
   },

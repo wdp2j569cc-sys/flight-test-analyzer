@@ -6,14 +6,14 @@
  *   node scripts/matlab-defaults.js           → 파일 씀
  *   node scripts/matlab-defaults.js --check   → 다르면 끝 코드 1
  * 0.77.2: 신호별 고정 색(cfg.js SIG_COLOR · SERIES_COLORS 라이트)도 matlab/fta_style.json 으로 — MATLAB private/ftstyle.m 이 읽음
- * v0.63: 내장 활주로(core.js RWY_PRESET, 논산 · 포천)도 matlab/fta_runways.json 으로 — MATLAB fta_runways() 가 읽음 (한 곳에서만 고침) */
+ * v0.63: 내장 활주로(runway.js RWY_PRESET, 논산 · 포천)도 matlab/fta_runways.json 으로 — MATLAB fta_runways() 가 읽음 (한 곳에서만 고침) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'matlab', 'fta_defaults.json'), OUT_RWY = path.join(ROOT, 'matlab', 'fta_runways.json'), OUT_STY = path.join(ROOT, 'matlab', 'fta_style.json');
 let CTX = null;
 function ctx() {
   if (CTX) return CTX;
   CTX = vm.createContext({ console, Math, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt, Set, Map });
-  for (const f of ['core.js', 'params.js', 'geo.js', 'cfg.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), CTX, { filename: f });
+  for (const f of ['core.js', 'runway.js', 'params.js', 'geo.js', 'cfg.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), CTX, { filename: f });
   return CTX;
 }
 function defaults() {
@@ -27,14 +27,14 @@ function style() {
 }
 const textSty = () => JSON.stringify({ about: 'HTML 그래프 신호별 고정 색 (cfg.js SIG_COLOR · SERIES_COLORS 라이트) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것', sig: style() }, null, 1) + '\n';
 const text = () => JSON.stringify(defaults(), null, 1) + '\n';
-const textRwy = () => JSON.stringify({ about: 'HTML 내장 활주로 (core.js RWY_PRESET, 설정 > 활주로 > 논산 · 포천 활주로 넣기) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것. 공개 자료(OurAirports) 좌표, 약 ±10 m — 측량값은 HTML 활주로 칸에 넣으면 분석 기록으로 MATLAB 에 옴',
+const textRwy = () => JSON.stringify({ about: 'HTML 내장 활주로 (runway.js RWY_PRESET, 설정 > 활주로 > 논산 · 포천 활주로 넣기) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 말 것. 공개 자료(OurAirports) 좌표, 약 ±10 m — 측량값은 HTML 활주로 칸에 넣으면 분석 기록으로 MATLAB 에 옴',
   runways: runways() }, null, 1) + '\n';
 module.exports = { defaults, runways, style, text, textRwy, textSty, OUT, OUT_RWY, OUT_STY };
 if (require.main === module) {
   if (process.argv.includes('--check')) {
     const same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === text(), sameR = fs.existsSync(OUT_RWY) && fs.readFileSync(OUT_RWY, 'utf8') === textRwy();
     console.log(same ? 'matlab/fta_defaults.json = cfg.js DEF_CFG' : 'matlab/fta_defaults.json 이 cfg.js 와 다름 — node scripts/matlab-defaults.js');
-    console.log(sameR ? 'matlab/fta_runways.json = core.js RWY_PRESET' : 'matlab/fta_runways.json 이 core.js 와 다름 — node scripts/matlab-defaults.js');
+    console.log(sameR ? 'matlab/fta_runways.json = runway.js RWY_PRESET' : 'matlab/fta_runways.json 이 runway.js 와 다름 — node scripts/matlab-defaults.js');
     const sameS = fs.existsSync(OUT_STY) && fs.readFileSync(OUT_STY, 'utf8') === textSty();
     console.log(sameS ? 'matlab/fta_style.json = cfg.js SIG_COLOR' : 'matlab/fta_style.json 이 cfg.js 와 다름 — node scripts/matlab-defaults.js');
     process.exit(same && sameR && sameS ? 0 : 1);
