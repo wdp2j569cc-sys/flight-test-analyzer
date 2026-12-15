@@ -34,12 +34,12 @@ module.exports = {
         pick($('#evtAxEd [data-add="0|R"]'), 'hdg'); await sleep(900);
         o.evt = [S.evtLay && S.evtLay.hdg, JSON.parse(LS.getItem('fta.evtLay') || '{}').hdg, $('#evtTs').data.some(t => t.meta && t.meta.key === 'hdg')];
         $('#evtAxEd [data-rm$="|brake"]').click(); await sleep(900); o.evtRm = [S.evtLay.brake === undefined, $('#evtTs').data.some(t => t.meta && t.meta.key === 'brake')];
-        // 시간 그래프: 칸 1 오른쪽에 기수방위(단위 다름 → 우2), 왼쪽에 브레이크(단위 다름 → 좌2), × 로 빼기, 새 칸
+        // 시간 그래프: 칸 1 오른쪽에 기수방위(0.90.0: 칸 1 은 고도만 · 오른쪽 축 없음 → 우1), 왼쪽에 브레이크(단위 다름 → 좌2), × 로 빼기, 새 칸
         showTab('ts'); await sleep(700);
         o.tsRows = $$('#tsAxEd .axrow').length;
         pick($('#tsAxEd [data-add="0|R"]'), 'hdg'); await sleep(700);
         o.addR = [S.tsSel.includes('hdg'), panelOf('hdg') === panelOf('alt_msl'), axisOf('hdg'), $('#tsPlot').data.some(t => t.meta && t.meta.key === 'hdg'), $('[data-ts="hdg"]').checked];
-        pick($('#tsAxEd [data-add="0|R"]'), 'tas'); await sleep(700); o.same = axisOf('tas');       // km/h = EAS 와 같은 눈금
+        pick($('#tsAxEd [data-add="0|R"]'), 'w:trk'); await sleep(700); o.same = axisOf('w:trk');       // ° = 기수방위와 같은 눈금
         pick($('#tsAxEd [data-add="0|L"]'), 'brake'); await sleep(700); o.addL = [axisOf('brake'), panelOf('brake') === panelOf('alt_msl')];
         $('#tsAxEd [data-rm$="|hdg"]').click(); await sleep(700);
         o.rm = [S.tsSel.includes('hdg'), $('#tsPlot').data.some(t => t.meta && t.meta.key === 'hdg'), $('[data-ts="hdg"]').checked];
@@ -69,8 +69,8 @@ module.exports = {
       is('이착륙 시간 그래프: 칸 1 오른쪽에 기수방위 넣기 → 바로 그림 · 저장', r.evt, [[1, 'R1'], [1, 'R1'], true]);
       is('이착륙 시간 그래프: × 로 브레이크 빼기', r.evtRm, [true, false]);
       is('시간 그래프 편집기: 칸마다 한 줄', r.tsRows >= 3, true);
-      is('칸 1 오른쪽에 기수방위(°) → 같은 칸 우2 · 바로 그림 · 신호 목록 체크', r.addR, [true, true, 'R2', true, true]);
-      is('단위가 같으면 같은 눈금 (TAS → EAS 의 우1)', r.same, 'R1');
+      is('칸 1 오른쪽에 기수방위(°) → 같은 칸 우1 (0.90.0 기본은 오른쪽 축 없음) · 바로 그림 · 신호 목록 체크', r.addR, [true, true, 'R1', true, true]);
+      is('단위가 같으면 같은 눈금 (항적 방위 → 기수방위의 우1)', r.same, 'R1');
       is('칸 1 왼쪽에 브레이크(단위 다름) → 다른 칸에서 옮겨 와 좌2', r.addL, ['L2', true]);
       is('× 로 빼면 그림·목록에서 빠짐', r.rm, [false, false, false]);
       is('＋ 새 칸 → 맨 아래 새 칸 왼쪽', r.row, [1, true, 'L1']);

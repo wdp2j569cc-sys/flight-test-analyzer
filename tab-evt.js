@@ -158,14 +158,14 @@ function evtTsPlot(e, i0, i1, range, G, rwyName) {     // 시간 그래프 (칸 
   const LAY = S.evtLay || EVT_LAYOUT;      // 칸·축 배치: 그래프 위 편집기로 바꿈 (v0.27, 저장됨)
   const keysTs = Object.keys(LAY).filter(k => S.sig[k]);
   const series = keysTs.map(k => Object.assign(sigSeries(k, 'raw', range), { panel: LAY[k][0], axis: LAY[k][1] }));
-  const T = g.t.subarray(i0, i1 + 1);
+  const T = g.t.subarray(i0, i1 + 1), PD = Math.max(0, ...Object.values(LAY).map(v => +v[0] || 0)) + 1;      // 0.90.0: 시단 거리 칸 = 배치 맨 아래 다음 칸
   if (G && g.v.lat) {
     const pos = Array.from(T, (_, j) => rwyPos(G, g.v.lat[i0 + j], g.v.lon[i0 + j], e.dir));
-    series.push({ key: 'along', panel: 6, axis: 'L1', name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: FG() });
-    series.push({ key: 'cross', panel: 6, axis: 'R1', name: '중심선 편차(+ 오른쪽)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#d70015' });
+    series.push({ key: 'along', panel: PD, axis: 'L1', name: `${rwyName} 시단에서 거리`, unit: 'm', T, Y: Float64Array.from(pos, p => p.along), color: FG() });
+    series.push({ key: 'cross', panel: PD, axis: 'R1', name: '중심선 편차(+ 오른쪽)', unit: 'm', T, Y: Float64Array.from(pos, p => p.cross), color: '#d70015' });
   } else if (g.v.gs) {
     const base = e.type === 'to' ? e.R : e.D, cd = cumDist(i0, i1), off = cd[base - i0] || 0;
-    series.push({ key: 'dist', panel: 6, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
+    series.push({ key: 'dist', panel: PD, axis: 'L1', name: e.type === 'to' ? '이륙시작 기준 이동거리' : '접지 기준 이동거리', unit: 'm', T, Y: Float64Array.from(cd, x => x - off), color: FG() });
   }
   { const vsx = series.find(x => x.key === 'vs'), k = vsx && (/^m\/s$/i.test(vsx.unit || '') ? 1 : /^(ft\/min|fpm)$/i.test(vsx.unit || '') ? 196.85 : 0);
     if (e.type === 'ld' && k) {      // 0.80.2 착륙 수직속도 칸: 강하율 주의 · 부적합 띠 (판정 줄 '강하율' 과 같은 기준, verdict.js sinkLim)

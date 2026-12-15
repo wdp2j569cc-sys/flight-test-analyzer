@@ -108,23 +108,21 @@ const seriesPal = () => SERIES_COLORS[isDark() ? 'dark' : 'light'];
 /* 신호 고정 색 (0.77.2): 표에 있으면 그 색, 없으면 null (그래프마다 남은 색) */
 function sigColor(key) { const k = SIG_COLOR[key]; return k == null ? null : seriesPal()[k]; }
 const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
-const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4,
-  wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6, sysmode: 6, mach: 7, oat: 7, rpm: 8, trq: 8, thr: 8, elev: 9, ail: 9, rud: 9, lat: 10, lon: 10, time2: 11 };
-const DEFAULT_AXIS = { alt_msl: 'L1', alt_wgs: 'L1', eas: 'R1', cas: 'R1', tas: 'R1', gs: 'R1', gs_n: 'R1', gs_e: 'R1', radalt: 'L1', vs: 'R1', aoa: 'L1', aos: 'L1', pitch: 'R1', roll: 'R1',
-  hdg: 'L1', nz: 'R1', wow_n: 'L1', wow_l: 'L1', wow_r: 'L1', brake: 'R1', mode: 'L1', sysmode: 'R1', mach: 'L1', oat: 'R1', rpm: 'L1', trq: 'R1', thr: 'R2', elev: 'L1', ail: 'L1', rud: 'L1', lat: 'L1', lon: 'R1', time2: 'L1' };
-/* 이착륙 탭 시간 그래프 기본 배치: 키 → [칸, 축] (6 칸 = 시단 거리·편차, 따로 붙음) */
-const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'L1'], vs: [2, 'R1'], pitch: [3, 'L1'], aoa: [3, 'R1'], wow_n: [4, 'L1'], wow_l: [4, 'L1'], wow_r: [4, 'L1'], brake: [4, 'R1'], mode: [5, 'L1'] };
+// 0.90.0 (설계 2026-12-15 그래프 읽기): 한 칸에 단위 하나 · 모두 왼쪽 축 (두 축 겹침은 사용자가 고를 때만)
+const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 1, agl: 1, eas: 2, cas: 2, tas: 2, gs: 2, gs_n: 2, gs_e: 2, vs: 3, aoa: 4, aos: 4, pitch: 4, roll: 4, hdg: 5, nz: 6,
+  wow_n: 7, wow_l: 7, wow_r: 7, brake: 7, mode: 8, sysmode: 9, mach: 10, oat: 11, rpm: 12, trq: 13, thr: 14, elev: 15, ail: 15, rud: 15, lat: 16, lon: 17, time2: 18 };
+const DEFAULT_AXIS = {};      // 없으면 'L1' (axisOf)
+/* 이착륙 탭 시간 그래프 기본 배치: 키 → [칸, 축] (맨 아래 다음 칸 = 시단 거리·편차, 따로 붙음) */
+const EVT_LAYOUT = { gs: [1, 'L1'], eas: [1, 'L1'], radalt: [2, 'L1'], alt_msl: [2, 'L1'], vs: [3, 'L1'], pitch: [4, 'L1'], aoa: [4, 'L1'], wow_n: [5, 'L1'], wow_l: [5, 'L1'], wow_r: [5, 'L1'], brake: [5, 'L1'], mode: [6, 'L1'] };
 /* 보기 템플릿: 신호·칸·축을 한 번에 */
 const TS_TEMPLATES = {
   '기본': { sel: ['alt_msl', 'eas', 'gs', 'radalt', 'vs', 'aoa', 'aos', 'pitch', 'roll', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode', 'sysmode'], panels: {}, axes: {} },
   '이착륙': { sel: ['gs', 'eas', 'radalt', 'alt_msl', 'vs', 'pitch', 'wow_n', 'wow_l', 'wow_r', 'brake', 'mode'],
-    panels: { gs: 1, eas: 1, radalt: 2, alt_msl: 2, vs: 2, pitch: 3, wow_n: 4, wow_l: 4, wow_r: 4, brake: 4, mode: 5 },
-    axes: { gs: 'L1', eas: 'L1', radalt: 'L1', alt_msl: 'L1', vs: 'R1', pitch: 'L1', wow_n: 'L1', wow_l: 'L1', wow_r: 'L1', brake: 'R1', mode: 'L1' } },
+    panels: { gs: 1, eas: 1, radalt: 2, alt_msl: 2, vs: 3, pitch: 4, wow_n: 5, wow_l: 5, wow_r: 5, brake: 5, mode: 6 }, axes: {} },
   '자세·공력': { sel: ['eas', 'alt_msl', 'aoa', 'aos', 'pitch', 'roll', 'hdg', 'nz', 'mode'],
-    panels: { alt_msl: 1, eas: 1, aoa: 2, aos: 2, pitch: 3, roll: 3, hdg: 4, nz: 4, mode: 5 },
-    axes: { alt_msl: 'L1', eas: 'R1', aoa: 'L1', aos: 'R1', pitch: 'L1', roll: 'R1', hdg: 'L1', nz: 'R1', mode: 'L1' } },
+    panels: { alt_msl: 1, eas: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 5, mode: 6 }, axes: {} },
   '엔진·조종면': { sel: ['rpm', 'trq', 'thr', 'eas', 'elev', 'ail', 'rud', 'mode'],
-    panels: { rpm: 1, trq: 1, thr: 2, eas: 2, elev: 3, ail: 3, rud: 3, mode: 4 }, axes: { rpm: 'L1', trq: 'R1', thr: 'L1', eas: 'R1', elev: 'L1', ail: 'L1', rud: 'L1', mode: 'L1' } },
+    panels: { rpm: 1, trq: 2, thr: 3, eas: 4, elev: 5, ail: 5, rud: 5, mode: 6 }, axes: {} },
 };
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];
