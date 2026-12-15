@@ -151,6 +151,19 @@ function vdMarksOn(D, e) {
   }
   return out;
 }
+// 0.90.1 그래프 아래 한 줄 요약 (설계 2026-12-15): 구간 [t0, t1] 의 최고 고도 · 최대 대기속도 · 그 구간 사건(이륙 = 이륙 순간, 착륙 = 접지)의 판정 수
+function rangeSummaryOn(D, r) {
+  const mx = k => { const s = D.sig[k]; if (!s || !s.t) return NaN; let m = -Infinity; for (let i = lowerBound(s.t, r[0]); i < s.t.length && s.t[i] <= r[1]; i++) if (s.v[i] > m) m = s.v[i]; return m; };
+  const num = (v, u) => `${Math.round(v).toLocaleString('en-US')}${u ? ' ' + u : ''}`, P = [];
+  const ak = ['alt_msl', 'alt_wgs', 'radalt'].find(k => isFinite(mx(k))), sk = ['eas', 'cas'].find(k => isFinite(mx(k)));
+  if (ak) P.push(`최고 ${ak === 'radalt' ? '레이더 고도' : '고도'} ${num(mx(ak), D.sig[ak].unit)}`);
+  if (sk) P.push(`최대 ${sk.toUpperCase()} ${num(mx(sk), D.sig[sk].unit)}`);
+  const inR = row => { const e = row.type === 'to' ? D.ev.TO[row.idx] : row.type === 'ld' ? D.ev.LD[row.idx] : null, p = e && (e.type === 'to' ? e.pts.L : e.pts.D);
+    return !!p && p.t >= r[0] && p.t <= r[1]; };
+  const V = D.ev ? verdictRowsOn(D).filter(inR) : [], n = st => V.filter(x => x.st === st).length;
+  P.push(`판정 ${n('bad') ? `부적합 ${n('bad')} · ` : ''}주의 ${n('warn')} · 확인 필요 ${n('hold')}`);
+  return '이 구간: ' + P.join(' · ');
+}
 function verdictRows() { return S.ev ? verdictRowsOn(verdictData()) : []; }
 function verdictData() { return Object.assign(dataOf(), { ev: S.ev, quality: S.quality, unc: eventUnc, att: evAttitude, dyn: ldDyn, exc: excResult }); }
 // 이륙 판정 줄 (verdictRowsOn 에서 나눔, v0.82.16)

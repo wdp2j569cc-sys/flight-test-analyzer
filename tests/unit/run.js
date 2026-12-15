@@ -314,6 +314,20 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   is('vdMarksOn: 피치각 열 없음 → VR 점 없음 · 오류 없음 (V15m 은 그대로)', [err4, M4 && M4.map(m => m.item.slice(0, 2)).join()], ['', '15']);
 }
 
+// 0.90.1 그래프 아래 한 줄 요약 rangeSummaryOn (verdict.js): 최고 고도 · 최대 대기속도 · 구간 안 사건의 판정 수
+{
+  const { D, g } = FL, ev = X.computeEventsOn(D);
+  const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
+  const D2 = Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 0, caution: 0 } } });
+  const VR = X.verdictRowsOn(D2).filter(r => r.type), n = st => VR.filter(r => r.st === st).length;
+  is('rangeSummaryOn 전체 구간: 레이더 고도 최고 90 · CAS 최대 158 · 판정 수 (두 사건 모두 안)', X.rangeSummaryOn(D2, [g.t[0], g.t[g.N - 1]]),
+    `이 구간: 최고 레이더 고도 90 · 최대 CAS 158 · 판정 ${n('bad') ? `부적합 ${n('bad')} · ` : ''}주의 ${n('warn')} · 확인 필요 ${n('hold')}`);
+  is('rangeSummaryOn 이륙 전 10 s: 모두 0 · 판정 0', X.rangeSummaryOn(D2, [0, 10]), '이 구간: 최고 레이더 고도 0 · 최대 CAS 0 · 판정 주의 0 · 확인 필요 0');
+  const sgA = Object.assign({}, D2.sig, { alt_msl: Object.assign(sig(g.t, g.t.map(t => 1000 + 20 * t)), { unit: 'm' }) });
+  is('rangeSummaryOn: 해발 고도 있으면 그것 · 천 단위 쉼표 · 단위', X.rangeSummaryOn(Object.assign({}, D2, { sig: sgA }), [0, 100]).split(' · ')[0], '이 구간: 최고 고도 3,000 m');
+  is('rangeSummaryOn: 고도 · 속도 열 없음 → 판정만', X.rangeSummaryOn(Object.assign({}, D2, { sig: {}, ev: { TO: [], LD: [] } }), [0, 10]), '이 구간: 판정 주의 0 · 확인 필요 0');
+}
+
 section('redund.js · validity.js 신호 고치기 한 곳 sigFixOn (v0.74.1, 검토 §27 안 4) — 손계산');
 {
   // 고도 #1 = 100, #2 = 200 (0~30 s, 1 Hz). #1 유효 비트가 10~19 s 동안 0(무효) → 빼고, 그동안 자동 모드는 #2

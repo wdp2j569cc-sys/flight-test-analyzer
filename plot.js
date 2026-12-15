@@ -785,7 +785,7 @@ function stackPlot(div, series, opt = {}) {
     // (버리면 화면 범위는 넓어졌는데 자료는 이전 좁은 구간만 남아 그래프가 사라진 것처럼 보였음)
     const redraw = r => {
       const sp = div._sp; if (!sp) return;
-      if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); }
+      if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); renderTsSummary(r); }
       const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
       topDummy(rd, sp); bandLegend(rd, sp); rd.push(...markDeco(sp.series, sp.opt.marks).tr);
       if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
@@ -848,6 +848,11 @@ function bandLegend(data, sp) {
     marker: { symbol: 'square', size: 13, color: sysColor(v), opacity: 0.45, line: { color: sysColor(v), width: 1 } } }));
 }
 /* 선택 구간 통계 (시험점 정상상태 평균 등): 그려진 신호마다 원본 샘플로 */
+// 0.90.1 시간 그래프 아래 한 줄 요약 (verdict.js rangeSummaryOn): 보이는 구간 (확대 · 이동하면 다시)
+function renderTsSummary(r) {
+  const el = $('#tsSummary'), sp = $('#tsPlot')._sp; if (!el) return;
+  el.textContent = sp && S.grid ? rangeSummaryOn(verdictData(), r || sp.tAll) : '';
+}
 function renderTsStats(series, r) {
   const el = $('#tsStats'); if (!el) return;
   if (!r) { el.innerHTML = '<span class="hint">타임라인을 드래그하거나 그래프를 확대해 구간을 고르면, 그 구간의 평균·최소·최대·표준편차·변화량을 여기에 계산합니다 (정상상태 시험점 분석).</span>'; return; }

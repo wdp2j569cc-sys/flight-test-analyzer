@@ -29,6 +29,18 @@ module.exports = {
       return [err, A.some(a => /강하율/.test(a.text))];
     });
     is('레이더 고도 · 수직 속도 열 없음 → 강하율 점 없음 · 오류 없음', r2, ['', false]);
+    // 0.90.1 Task 8: 그래프 아래 한 줄 요약 (확대하면 바뀜) · 보고서 시간 그래프 그림 설명
+    const sm = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); showTab('ts'); await w(900); const d = $('#tsPlot'), s1 = ($('#tsSummary') || {}).textContent || '';
+      const a = d._sp.tAll; await Plotly.relayout(d, { 'xaxis.range': [tx(a[0]), tx(a[0] + (a[1] - a[0]) * 0.1)] }); await w(1200);
+      return [s1, ($('#tsSummary') || {}).textContent || ''];
+    });
+    is('시간 그래프 아래 한 줄 요약: 이 구간: … · 확대하면 바뀜', [sm[0].startsWith('이 구간: '), /판정 /.test(sm[0]), sm[1].startsWith('이 구간: '), sm[1] !== sm[0]], [true, true, true, true]);
+    const [rp] = await Promise.all([pg.context().waitForEvent('page'), pg.evaluate(() => { makeReport(); })]);
+    await rp.waitForFunction(() => document.getElementById('rptEnd'), null, { timeout: 90000 });
+    const caps = await rp.evaluate(() => [...document.querySelectorAll('figcaption')].map(x => x.textContent).filter(t => /시간 그래프/.test(t)));
+    await rp.close();
+    is('보고서 이착륙 시간 그래프 그림 설명에 이 구간: 요약', [caps.length > 0, caps.every(t => /이 구간: /.test(t))], [true, true]);
     // 0.90.1 Task 7: 품질 점검의 시각 있는 항목(GNSS 나쁜 구간) 누름 → 시간 그래프 그 구간 ±30 s, 위성 수 · HDOP 신호 더함
     await pg.evaluate(() => { localStorage.clear(); VAULT._testClear(); $('#btnSampleLong').click(); });
     await pg.waitForFunction(() => S.files.length === 3 && !$('#btnRun').disabled, null, { timeout: 120000 });
