@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.90.6",
+  "appVersion": "0.90.8",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.90.6",
+    "appVersion": "0.90.8",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -1137,8 +1137,8 @@
     },
     "quality": {
       "warn": 0,
-      "caution": 2,
-      "items": 56
+      "caution": 3,
+      "items": 57
     },
     "redundancy": null,
     "fuel": {
@@ -2270,7 +2270,7 @@
     {
       "ev": "자료",
       "item": "데이터 품질",
-      "value": "경고 0 · 주의 2",
+      "value": "경고 0 · 주의 3",
       "u95": null,
       "unit": "",
       "limit": "경고 0",

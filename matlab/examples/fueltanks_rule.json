@@ -1,0 +1,10488 @@
+{
+ "note": "HTML params.js fuelTanksOn 결과 (make_fueltanks.js 가 만듦)",
+ "cases": [
+  {
+   "has": [],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [],
+   "names": []
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel"
+   ],
+   "names": [
+    "연료 전체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l"
+   ],
+   "names": [
+    "연료 좌"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c"
+   ],
+   "names": [
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r"
+   ],
+   "names": [
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "deice"
+   ],
+   "names": [
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l"
+   ],
+   "gauge": [
+    "fuel_l"
+   ],
+   "sum": [
+    "fuel_l"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_l",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_c"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r"
+   ],
+   "isSynth": false,
+   "weight": [
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": true,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "",
+   "synth": true,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "PFMU1 FUEL QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUS TANK QTY",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 동체",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOTAL FUEL QTY [kg]",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "TOT_FUEL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "총 연료량",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "연료량 합계",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": true,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUEL TOTALIZER",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "fuel",
+    "deice"
+   ],
+   "name": "FUSELAGE TOTAL",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액"
+   ]
+  }
+ ]
+}

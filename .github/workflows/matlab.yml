@@ -61,6 +61,8 @@ jobs:
         run: node matlab/tests/make_perf.js --check
       - name: GNSS 예제가 지금 HTML 계산(gnss.js)과 같은지
         run: node matlab/tests/make_gnss.js --check
+      - name: 연료 탱크 규칙 예제가 HTML 결과와 같은지
+        run: node matlab/tests/make_fueltanks.js --check
       - name: 시험 계획 예제가 지금 HTML 계산(plan.js)과 같은지
         run: node matlab/tests/make_plan.js --check
       - name: 긴 샘플 예제가 지금 HTML 분석(긴 샘플 버튼 → 분석 기록 · 공통 시간축 5 Hz)과 같은지

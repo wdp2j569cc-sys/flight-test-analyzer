@@ -760,7 +760,7 @@ section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 �
   for (let m = 0; m < 32; m++) {          // 32가지 조합을 규칙 글로 따로 계산해 비교
     const on = new Set(KS.filter((_, i) => m >> i & 1)), has = k => on.has(k), R = X.fuelTanksOn(has);
     const tanks = ['fuel_l', 'fuel_c', 'fuel_r'].filter(has), gauge = tanks.length ? tanks : has('fuel') ? ['fuel'] : [];
-    const want = { fusFromFuel: has('fuel') && !has('fuel_c') && (has('fuel_l') || has('fuel_r')), tanks, gauge, sum: ['fuel_l', 'fuel_r', 'fuel_c'].filter(has), synth: tanks.length >= 2,
+    const want = { fusFromFuel: has('fuel') && !has('fuel_c') && (has('fuel_l') || has('fuel_r')), fuelTotal: false, tanks, gauge, sum: ['fuel_l', 'fuel_r', 'fuel_c'].filter(has), synth: tanks.length >= 2,
       weight: gauge.concat(has('deice') ? ['deice'] : []).map(k => [k, NM[k]]) };
     if (J(R) !== J(want)) bad.push(`${[...on].join('+') || '없음'}: ${J(R)}`);
   }
@@ -769,6 +769,10 @@ section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 �
   is('탱크 없이 전체 열 하나: 이름에 동체 · fus · body 가 있으면 동체 탱크, 합성한 총 연료량은 옮기지 않음',
     [X.fuelTanksOn(has, { fuelName: 'FUS TANK QTY' }).fusFromFuel, X.fuelTanksOn(has, { fuelName: '연료량 동체' }).fusFromFuel, X.fuelTanksOn(has, { fuelName: 'FUEL QTY' }).fusFromFuel,
       X.fuelTanksOn(k => k === 'fuel' || k === 'fuel_l', { fuelSynth: true }).fusFromFuel], [true, true, false, false]);
+  const LR = k => ['fuel_l', 'fuel_r', 'fuel'].includes(k), mv = n => [X.fuelTanksOn(LR, { fuelName: n }).fusFromFuel, X.fuelTanksOn(LR, { fuelName: n }).fuelTotal];
+  is('0.90.8 좌 · 우 + 전체 합계로 보이는 열(TOTAL · TOT_ · 총 연료량 · 합계)은 동체로 옮기지 않음, TOTALIZER · 동체 이름은 옮김',
+    ['TOTAL FUEL QTY [kg]', 'TOT_FUEL', '총 연료량', '연료량 합계', 'FUEL TOTALIZER', 'FUSELAGE TOTAL', 'PFMU1 FUEL QTY'].map(n => J(mv(n))),
+    [J([false, true]), J([false, true]), J([false, true]), J([false, true]), J([true, false]), J([true, false]), J([true, false])]);
   is('중량 항목 이름 (verdict wtPartsIn): 좌 · 동체 · 우 · 제빙액 차례', J(X.wtPartsIn({ fuel_r: 1, deice: 1, fuel: 1, fuel_l: 1, fuel_c: 1 })), J([['fuel_l', '연료 좌'], ['fuel_c', '연료 동체'], ['fuel_r', '연료 우'], ['deice', '제빙액']]));
   is('연료 게이지 키 (fuel.js fuelTankKeys): 탱크 우선, 없으면 전체 열', [J(X.fuelTankKeys({ v: { fuel: [1], fuel_r: [1] } })), J(X.fuelTankKeys({ v: { fuel: [1] } })), J(X.fuelTankKeys({ v: {} }))], [J(['fuel_r']), J(['fuel']), J([])]);
   const ch = h => { const c = X.chanOf(h); return c && [c.no, c.base]; };
@@ -778,7 +782,7 @@ section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 �
   const t5 = [0, 1, 2, 3, 4], cfg = { maxGap: 0 };
   const D1 = X.derivedSigsOn({ gs_n: sg('VN', t5, [3, 3, 3, 3, 3]), gs_e: sg('VE', [0.5, 1.5, 2.5, 3.5, 4.5], [4, 4, 4, 4, 4]) }, cfg);
   is('파생 신호: GS = √(N² + E²), E 는 시각으로 보간 (끝 밖 NaN)', [Array.from(D1.put.gs.v).slice(1).join(), isNaN(D1.put.gs.v[0]), D1.put.gs.col, J(D1.del)], ['5,5,5,5', true, '√(VN² + VE²)', '[]']);
-  is('파생 신호: GS 열이 있으면 만들지 않음', J(X.derivedSigsOn({ gs: sg('GS', t5, t5), gs_n: sg('VN', t5, t5), gs_e: sg('VE', t5, t5) }, cfg)), J({ put: {}, del: [] }));
+  is('파생 신호: GS 열이 있으면 만들지 않음', J(X.derivedSigsOn({ gs: sg('GS', t5, t5), gs_n: sg('VN', t5, t5), gs_e: sg('VE', t5, t5) }, cfg)), J({ put: {}, del: [], notes: [] }));
   const sig2 = { fuel: sg('PFMU1 FUEL QTY', t5, [300, 300, 300, 300, 300]), fuel_l: sg('L', t5, [100, 90, 80, 70, 60]), fuel_r: sg('R', [0, 2, 4], [200, 180, 160]) };
   const D2 = X.derivedSigsOn(sig2, cfg);
   is('파생 신호: 좌 · 우와 함께 있는 연료량 열 → 동체 탱크, 총 연료량 = 좌 + 우 + 동체 (우는 보간)',
@@ -786,7 +790,12 @@ section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 �
     ['PFMU1 FUEL QTY', 'fuel_c', '[]', '총 연료량 (좌 + 우 + 동체 합성)', '600,580,560,540,520', 'L + R + PFMU1 FUEL QTY', 'PFMU1 FUEL QTY']);
   const D3 = X.derivedSigsOn({ fuel: sg('FUEL QTY', t5, t5), fuel_l: sg('L', t5, t5) }, cfg);
   is('파생 신호: 좌 + 연료량 열 → 동체로 옮기고 좌 + 동체 합', [D3.put.fuel_c.col, D3.put.fuel.label, Array.from(D3.put.fuel.v).join()], ['FUEL QTY', '총 연료량 (좌 + 동체 합성)', '0,2,4,6,8']);
-  is('파생 신호: 연료량 열 하나뿐이면 그대로 (옮김 · 합성 없음)', J(X.derivedSigsOn({ fuel: sg('FUEL QTY', t5, t5) }, cfg)), J({ put: {}, del: [] }));
+  is('파생 신호: 연료량 열 하나뿐이면 그대로 (옮김 · 합성 없음)', J(X.derivedSigsOn({ fuel: sg('FUEL QTY', t5, t5) }, cfg)), J({ put: {}, del: [], notes: [] }));
+  const D4 = X.derivedSigsOn({ fuel: sg('TOTAL FUEL QTY', t5, [9, 9, 9, 9, 9]), fuel_l: sg('L', t5, t5), fuel_r: sg('R', t5, t5) }, cfg);
+  is('0.90.8 파생 신호: 합계 열 + 좌 · 우 → 옮기지 않고 총 연료량 = 좌 + 우, 품질 점검 알림 하나',
+    [!!D4.put.fuel_c, D4.put.fuel.label, Array.from(D4.put.fuel.v).join(), D4.notes.length, D4.notes[0] && D4.notes[0].sig, D4.notes[0] && D4.notes[0].value],
+    [false, '총 연료량 (좌 + 우 합성)', '0,2,4,6,8', 1, '연료량 (TOTAL FUEL QTY)', '좌 · 우 탱크 합으로 대신함']);
+  is('0.90.8 동체로 옮긴 경우는 알림 없음', D2.notes.length, 0);
 }
 
 (async () => {

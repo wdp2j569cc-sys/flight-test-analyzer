@@ -133,7 +133,7 @@ function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 �
     const X = sigFixOn({ sig: S.sig, cfg: S.cfg, grid: null, vbOf: S.vbOf, pairs: S.redPairs, map: S.map });
     Object.assign(S.sig, X.put); S.raCut = X.raCut; S.vb = X.vb; S.frz = X.frz; S.red = X.red; }
   for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(`${s.label} (${s.col}): 유효 비트·값 고정으로 모두 뺌`); delete S.sig[k]; }
-  { const X = derivedSigsOn(S.sig, S.cfg, S.grid); for (const k of X.del) delete S.sig[k]; Object.assign(S.sig, X.put); }      // 0.90.7: 파생 신호 (계산은 params.js derivedSigsOn)
+  { const X = derivedSigsOn(S.sig, S.cfg, S.grid); for (const k of X.del) delete S.sig[k]; Object.assign(S.sig, X.put); S.sigNote = X.notes; }      // 0.90.7: 파생 신호 (계산은 params.js derivedSigsOn)
 }
 function anaUnitFix() {              // 속도 단위 확인: 위경도 이동 속도와 맞지 않으면 단위를 바꾸고 true (다시 읽기), 애매하면 알림만
   const fx = S._uFixing ? null : speedUnitFix();

@@ -133,6 +133,7 @@ function qcAirspaceOn(D, add, fmt) {     // 공역 이탈
 }
 function qcEmptyOn(D, add, fmt) {     // 값 0개 열
   for (const x of D.emptySig || []) add('신호', x, '값 0개', '경고', '이 열에서 숫자로 읽은 값이 없습니다(소수점 쉼표·글자·빈 칸?). 열 지정과 CSV 형식을 확인하세요.');
+  for (const x of D.sigNote || []) add('신호', x.sig, x.value, '주의', x.msg);      // 0.90.8: 파생 신호 알림 (params.js derivedSigsOn notes)
 }
 function qcLandingOn(D, add, fmt) {     // 착륙 접지 하중 · 바운스 · 활주 끝
   for (const e of D.ev.LD) { const c = D.cfg;

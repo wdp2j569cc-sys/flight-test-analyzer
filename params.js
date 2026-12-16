@@ -454,8 +454,9 @@ function chanOf(h) {
 
 /* ==================== 연료 탱크 규칙 한 곳 (0.90.7, 구조 검토 §36 안 A) ====================
  * has(k) = 그 신호(또는 열)가 있는지. 열 지정 · 신호 합성 · 중량 · 연료 소모 · MATLAB(private/fueltanks.m)이 이 규칙만 씀.
- *  ① fusFromFuel: '연료량'(fuel) 이 있고 동체 탱크가 없으며, 좌 · 우 탱크가 있거나 열 이름(opt.fuelName)에 동체 · fus · body
- *     → 그 열은 동체(중앙) 탱크. 이미 합성한 총 연료량(opt.fuelSynth)은 옮기지 않음
+ *  ① fusFromFuel: '연료량'(fuel) 이 있고 동체 탱크가 없으며, 열 이름(opt.fuelName)에 동체 · fus · body 가 있거나
+ *     좌 · 우 탱크가 있고 이름이 전체 합계(TOTAL · TOT · 합계 · 총 연료)로 보이지 않으면 → 그 열은 동체(중앙) 탱크.
+ *     이미 합성한 총 연료량(opt.fuelSynth)은 옮기지 않음. 0.90.8: 합계 열을 옮기면 좌 + 우가 두 번 더해짐 (fuelTotal = 합계로 봄)
  *  ② tanks: 있는 탱크 (좌 · 동체 · 우 차례). gauge: 연료량 합에 쓰는 키 = tanks, 없으면 전체 열 fuel
  *  ③ synth: 탱크가 둘 이상이면 총 연료량 = 그 합 (따로 지정한 전체 열보다 먼저). sum = 합 차례 (좌 · 우 · 동체, 이름표 · 시간축 기준)
  *  ④ weight: 중량 항목 [키, 이름] = gauge + 제빙액   (이륙 · 착륙 중량 = 기준중량 + 이 항목 합) */
@@ -463,13 +464,16 @@ const FUEL_TANK_KEYS = ['fuel_l', 'fuel_c', 'fuel_r'];
 const FUEL_PART_NAME = { fuel_l: '연료 좌', fuel_c: '연료 동체', fuel_r: '연료 우', fuel: '연료 전체', deice: '제빙액' };
 const FUEL_SUM_KEYS = ['fuel_l', 'fuel_r', 'fuel_c'];
 const FUEL_TANK_SHORT = { fuel_l: '좌', fuel_c: '동체', fuel_r: '우' };
+const FUEL_FUS_RE = /동체|fus|body/i, FUEL_TOTAL_RE = /(^|[^a-z])tot(al)?([^a-z]|$)|합계|총\s*연료|^\s*총/i;
 function fuelTanksOn(has, opt = {}) {
-  const fusFromFuel = !!(has('fuel') && !has('fuel_c') && !opt.fuelSynth && (has('fuel_l') || has('fuel_r') || /동체|fus|body/i.test(opt.fuelName || '')));
+  const nm = opt.fuelName || '', byName = FUEL_FUS_RE.test(nm), fuelTotal = !!(has('fuel') && !byName && FUEL_TOTAL_RE.test(nm));
+  const fusFromFuel = !!(has('fuel') && !has('fuel_c') && !opt.fuelSynth && (byName || ((has('fuel_l') || has('fuel_r')) && !fuelTotal)));
   const tanks = FUEL_TANK_KEYS.filter(k => has(k)), gauge = tanks.length ? tanks : has('fuel') ? ['fuel'] : [];
-  return { fusFromFuel, tanks, gauge, sum: FUEL_SUM_KEYS.filter(k => has(k)), synth: tanks.length >= 2, weight: [...gauge, ...(has('deice') ? ['deice'] : [])].map(k => [k, FUEL_PART_NAME[k]]) };
+  return { fusFromFuel, fuelTotal, tanks, gauge, sum: FUEL_SUM_KEYS.filter(k => has(k)), synth: tanks.length >= 2, weight: [...gauge, ...(has('deice') ? ['deice'] : [])].map(k => [k, FUEL_PART_NAME[k]]) };
 }
 
-/* 파생 신호 (0.90.7, 구조 검토 §36 안 C) — 계산만, 전역 S 를 읽지 않음: sig → { put: {키: 신호}, del: [키] }
+/* 파생 신호 (0.90.7, 구조 검토 §36 안 C) — 계산만, 전역 S 를 읽지 않음: sig → { put: {키: 신호}, del: [키], notes: [{ sig, value, msg }] }
+ *  notes (0.90.8): 연료량 열을 탱크 합으로 대신했으면 품질 점검 '주의' 줄로 알림
  *  ① GS 합성: GS 가 없고 북 · 동 성분이 있으면 √(N² + E²) (STANAG 등)
  *  ② 연료 탱크 규칙 (params.js fuelTanksOn): 좌 · 우 탱크가 있는 '연료량' 열 → 동체(중앙) 탱크, 탱크가 둘 이상이면 총 연료량 = 그 합
  * 다른 신호 값은 시각으로 보간 (sampleAt, grid = 지난 시간축 · 없으면 null) */
@@ -479,13 +483,16 @@ function derivedSigsOn(sig, cfg, grid = null) {
     const N = get('gs_n'), E = get('gs_e');
     put.gs = Object.assign({}, N, { v: Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], at('gs_e', t))), label: 'Ground Speed (북·동 성분 합성)', col: `√(${N.col}² + ${E.col}²)`, missT: 0, back: 0, dup: 0 });
   }
-  if (fuelTanksOn(has).fusFromFuel) { put.fuel_c = Object.assign({}, get('fuel'), { key: 'fuel_c', label: '연료량 동체(중앙)' }); del.push('fuel'); }
+  const F0 = sig.fuel, notes = [];
+  if (fuelTanksOn(has, { fuelName: F0 && F0.col }).fusFromFuel) { put.fuel_c = Object.assign({}, get('fuel'), { key: 'fuel_c', label: '연료량 동체(중앙)' }); del.push('fuel'); }
   const T = fuelTanksOn(has);
   if (T.synth) {
     const K = T.sum, A = get(K[0]);
     put.fuel = Object.assign({}, A, { v: Float64Array.from(A.t, (t, i) => K.reduce((a, k, j) => a + (j ? at(k, t) : A.v[i]), 0)), key: 'fuel',
       label: `총 연료량 (${K.map(k => FUEL_TANK_SHORT[k]).join(' + ')} 합성)`, col: K.map(k => get(k).col).join(' + '), missT: 0, back: 0, dup: 0 });
     const j = del.indexOf('fuel'); if (j >= 0) del.splice(j, 1);
+    if (F0 && !put.fuel_c) notes.push({ sig: `연료량 (${F0.col})`, value: `${K.map(k => FUEL_TANK_SHORT[k]).join(' · ')} 탱크 합으로 대신함`,
+      msg: '이 열은 전체 합계로 보거나 동체 탱크가 따로 있어 동체 탱크로 보지 않았습니다. 총 연료량 · 중량은 탱크 열의 합으로 계산합니다. 이 열이 동체 탱크이면 열 지정에서 연료량 동체로 지정하세요.' });
   }
-  return { put, del };
+  return { put, del, notes };
 }

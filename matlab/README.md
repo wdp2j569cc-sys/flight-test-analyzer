@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 228 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 230 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -88,6 +88,7 @@ fta_demo              % 예제 자료로 한 바퀴
 10. v0.78 GNSS 품질 (`fta_gnss`): HTML `gnss.js` 로 만든 예제(`examples/gnss_record.json` · `gnss_grid.csv`, `tests/make_gnss.js`)를 다시 계산해 기록과 24 항목이 허용 범위 안인지, 한 칸(0.5 s) 짜리는 구간이 아닌지, 활주 중 위치 σ 손계산(1.5 × 1.4 · 1.5 × 3.2), 열 없음 → `[]`, HDOP 열만 있을 때.
 11. v0.79 시험 계획 (`fta_plan` · `fta_plot_plan`): HTML `plan.js` 로 만든 예제(`examples/plan_record.json` · `plan_grid.csv`, `tests/make_plan.js` — 조종방식 조건 · 부족 · 읽기 오류 줄)를 다시 계산해 기록과 43 항목이 허용 범위 안인지, `'Plan'` 글로 바꿔 넣기, 계획 없음 → `[]`, 그림 파일.
 12. 0.89.1 긴 샘플 (모든 열): HTML '긴 샘플 (모든 열)' 버튼으로 분석한 약 76분 비행(`examples/long_record.json` · `long_grid_5Hz.csv`, `tests/make_long.js`)을 읽어 이착륙 · 연료 · 비행 성능 · GNSS 253 항목이 HTML 기록과 허용 범위 안인지, 기록 약속 필드가 빠짐없는지.
+13. 연료 탱크 규칙 (`private/fueltanks.m`): HTML `params.js fuelTanksOn` 결과 352가지(`examples/fueltanks_rule.json`, `tests/make_fueltanks.js`)와 한 줄씩 같은지, 전체 합계 열(TOTAL FUEL QTY)을 동체 탱크로 옮기지 않는지.
 
 긴 샘플을 MATLAB 에서 바로 보려면 다음과 같이 하세요.
 

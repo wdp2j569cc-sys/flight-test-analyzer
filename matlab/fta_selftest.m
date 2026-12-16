@@ -574,6 +574,23 @@ same('0.90.7 연료 탱크 규칙: 32가지 조합 (동체로 옮김 · 게이�
 F7 = fueltanks({'deice', 'fuel_r', 'fuel_c', 'fuel_l'}); F8 = fueltanks({'fuel', 'deice'}, 'FUS TANK QTY'); F9 = fueltanks({'fuel', 'fuel_l'}, '', true);
 same('0.90.7 중량 항목 이름 · 합 차례', [strjoin(F7.names, ' + ') ' / ' strjoin(F7.sum, ',')], '연료 좌 + 연료 동체 + 연료 우 + 제빙액 / fuel_l,fuel_r,fuel_c');
 check('0.90.7 이름에 FUS 인 전체 열 → 동체, 합성한 총 연료량은 그대로', [F8.fusFromFuel, F9.fusFromFuel], [1 0], 0);
+% --- 0.90.8: HTML fuelTanksOn 결과(examples/fueltanks_rule.json, make_fueltanks.js)와 한 줄씩 직접 대조 · 합계 열
+Jf = jsondecode(fta_readtext(fullfile(ex, 'fueltanks_rule.json'))); Cf = Jf.cases; c2s = @(x) strjoin(reshape(cellstr(x), 1, []), ','); bd8 = {};
+for q = 1:numel(Cf)
+  cq = Cf(q); hv = {}; if iscell(cq.has) || ischar(cq.has), hv = reshape(cellstr(cq.has), 1, []); end
+  F = fueltanks(hv, cq.name, cq.synth); ok = F.fusFromFuel == cq.fusFromFuel && F.fuelTotal == cq.fuelTotal && F.synth == cq.isSynth;
+  for f = {'tanks', 'gauge', 'sum', 'weight', 'names'}
+    w = cq.(f{1}); if isempty(w), w = ''; else, w = c2s(w); end
+    g = F.(f{1}); if isempty(g), g = ''; else, g = c2s(g); end
+    ok = ok && strcmp(g, w);
+  end
+  if ~ok, bd8{end + 1} = sprintf('%s/%s', c2s([hv {'-'}]), cq.name); end %#ok<AGROW>
+end
+same(sprintf('0.90.8 연료 탱크 규칙 HTML ↔ MATLAB 직접 대조 %d 경우 (탱크 조합 32 × 열 이름 · 합성)', numel(Cf)), strjoin(bd8, ' ; '), '');
+Gt = struct('t', (0:9)', 'N', 10, 'keys', {{'fuel_l', 'fuel_r', 'fuel'}}, 'v', struct('fuel_l', 10 * ones(10, 1), 'fuel_r', 11 * ones(10, 1), 'fuel', 21 * ones(10, 1)), ...
+  'unit', struct('fuel_l', 'kg', 'fuel_r', 'kg', 'fuel', 'kg'), 'head', struct('fuel_l', '연료량 좌측[kg]', 'fuel_r', '연료량 우측[kg]', 'fuel', 'TOTAL FUEL QTY[kg]'));
+Gt = gridfuel(Gt, struct('results', struct('signals', struct('fuel', struct('column', 'TOTAL FUEL QTY [kg]')))));
+check('0.90.8 전체 합계 열(TOTAL FUEL QTY)은 동체로 옮기지 않음 · 총 연료량 = 좌 + 우 (두 번 더하지 않음)', [Gt.fuelMoved, isfield(Gt.v, 'fuel_c'), Gt.v.fuel(1)], [0 0 21], 0);
 % --- 0.90.6: 구간 고르기 (HTML 시간 그래프 '구간 고르기' 카드) · 구간 시간 그래프 · 세로축 제목 = 신호 이름
 Rs = fta_segments(D5, 'Sys', '임무', 'Quiet', true); Rm = fta_segments(D5, 'Sys', '임무', 'Mode', '자동임무', 'Quiet', true);
 check('0.90.6 구간: 임무 체계모드 8 구간 (연속) · 임무 + 자동임무 1 구간 720 s', [numel(Rs), all([Rs(2:end).i0] == [Rs(1:end-1).i1] + 1), numel(Rm), Rm(1).dur], [8 1 1 720], 1e-9);

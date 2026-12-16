@@ -329,7 +329,7 @@ function qualityIcdLim(k) {      // ICD 최소 · 최대 (ICD 단위 → 분석 
   return [Math.min(a, b), Math.max(a, b), fd && fd.qty ? fd.unit : ie.u];
 }
 function qualityData() {
-  return Object.assign(dataOf(), { ev: S.ev, modes: S.modes, emptySig: S.emptySig, raCut: S.raCut, fmt: fmtT, icdLim: qualityIcdLim, airspace: airspaceCheck,
+  return Object.assign(dataOf(), { ev: S.ev, modes: S.modes, emptySig: S.emptySig, sigNote: S.sigNote || [], raCut: S.raCut, fmt: fmtT, icdLim: qualityIcdLim, airspace: airspaceCheck,
     extra: [redQuality, vbQuality] });
 }
 function computeQuality() { S.quality = qualityOn(qualityData()); }

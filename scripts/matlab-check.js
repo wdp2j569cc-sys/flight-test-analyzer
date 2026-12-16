@@ -13,6 +13,7 @@ const STEPS = [
   ['연료 예제', ...node(['matlab/tests/make_fuel.js', '--check'])],
   ['성능 예제', ...node(['matlab/tests/make_perf.js', '--check'])],
   ['GNSS 예제', ...node(['matlab/tests/make_gnss.js', '--check'])],
+  ['연료 탱크 규칙 예제', ...node(['matlab/tests/make_fueltanks.js', '--check'])],
   ['시험 계획 예제', ...node(['matlab/tests/make_plan.js', '--check'])],
   ['긴 샘플 예제', ...node(['matlab/tests/make_long.js', '--check'])],
   ['공문서 표기 (MATLAB 글)', ...node(['matlab/tests/ofc_check.js'])],
