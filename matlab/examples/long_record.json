@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.91.0",
+  "appVersion": "0.91.1",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.91.0",
+    "appVersion": "0.91.1",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,

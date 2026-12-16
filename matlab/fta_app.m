@@ -10,7 +10,8 @@ function app = fta_app(recordFile, varargin)
 %     또는 HTML 'MATLAB 용 복사' → '붙여넣기'
 %
 %   화면
-%     위   : 기록 열기 · HTML 에서 받기 · 붙여넣기 · 여러 비행(폴더) · 비교표 저장 · 화면 그림 저장 / 시험 정보
+%     위   : 기록 열기 · HTML 에서 받기 · 붙여넣기 · 여러 비행(폴더) · 비교표 저장 · 화면 그림 저장 · 임무장비 / 시험 정보
+%            '임무장비…' : 임무장비 1~4 (kg, 0 = 없음)를 넣으면 이착륙 표의 총 중량 · 판정을 다시 계산 (fta_weight)
 %     왼쪽 : 이착륙 목록 (고르면 오른쪽이 바뀜), 종합 판정
 %     오른쪽 탭
 %       [이착륙 성능]   고른 이착륙의 성능 표(측정값 ± 95 % 불확도, 판정)
@@ -26,7 +27,8 @@ function app = fta_app(recordFile, varargin)
 %     mcc -m fta_app.m -a fta_*.m
 %
 %   app = fta_app(...) 는 시험·자동화용 손잡이를 돌려줌:
-%     app.fig, app.open(file 또는 D), app.receive(초), app.paste(글자), app.select(n), app.tab(name), app.batch(folder), app.snap(png)
+%     app.fig, app.open(file 또는 D), app.receive(초), app.paste(글자), app.select(n), app.tab(name), app.batch(folder), app.snap(png),
+%     app.payload([p1 p2 p3 p4]) (임무장비 넣기, 창 없이), app.data() (임무장비를 넣은 D)
 p = struct('Visible', 'on');
 for q = 1:2:numel(varargin), p.(varargin{q}) = varargin{q + 1}; end
 
@@ -45,7 +47,8 @@ btn('붙여넣기', 0.161, 0.06, @(~, ~) onPaste(fig, []));
 btn('여러 비행(폴더)…', 0.224, 0.085, @(~, ~) onBatch(fig, ''));
 btn('비교표 저장…', 0.312, 0.07, @(~, ~) onSaveCompare(fig, ''));
 btn('화면 그림 저장…', 0.385, 0.08, @(~, ~) onSnap(fig, ''));
-U.info = uicontrol('Parent', top, 'Style', 'text', 'Units', 'normalized', 'Position', [0.47 0.04 0.525 0.92], ...
+btn('임무장비…', 0.468, 0.062, @(~, ~) onPayload(fig, []));      % 0.91.1: 임무장비 1~4 (kg) 넣고 총 중량 · 판정 다시
+U.info = uicontrol('Parent', top, 'Style', 'text', 'Units', 'normalized', 'Position', [0.535 0.04 0.46 0.92], ...
   'String', sprintf(['분석 기록(*_record.json)을 열거나, ''HTML 에서 받기'' 를 누른 뒤 HTML 내보내기 → ''MATLAB 으로 바로 보내기'' (파일 없음).\n', ...
   '같은 폴더에 공통 시간축 CSV(*_grid_*Hz.csv)가 있으면 그래프·재계산도 됩니다.']), ...
   'HorizontalAlignment', 'left', 'FontSize', 9, 'BackgroundColor', bg);
@@ -127,7 +130,8 @@ showTab(fig, 'perf');
 app = struct('fig', fig, 'open', @(f) onOpen(fig, f), 'select', @(n) selectEvent(fig, n), ...
   'tab', @(t) showTab(fig, t), 'batch', @(d) onBatch(fig, d), 'snap', @(f) onSnap(fig, f), ...
   'saveCompare', @(f) onSaveCompare(fig, f), 'state', @() getState(fig), ...
-  'receive', @(t) onReceive(fig, t), 'paste', @(x) onPaste(fig, x), 'graph', @(g) setGraph(fig, g));
+  'receive', @(t) onReceive(fig, t), 'paste', @(x) onPaste(fig, x), 'graph', @(g) setGraph(fig, g), ...
+  'payload', @(v) onPayload(fig, v), 'data', @() getappdata(fig, 'D'));
 if nargin >= 1 && ~isempty(recordFile), onOpen(fig, recordFile); end
 if nargout == 0, clear app; end
 end
@@ -329,6 +333,7 @@ V = D.verdict; if ~isempty(V), V = V(strcmp({V.ev}, nm)); end
 ovE = vdoverall(V);                                 % v0.76: 제목 색 = 그 이착륙 판정
 set(U.perfTitle, 'String', sprintf('%s 성능   (%s)   판정: %s', nm, rwy(e), ovE), 'ForegroundColor', iff(strcmp(ovE, '기준 없음'), [0.2 0.2 0.2], vdColor(ovE)));
 R = fta_verdict_table(D, ty, j, C);
+R = weightRows(R, D, nm);      % 0.91.1: 총 중량 = 기준중량 + 임무장비 1~4 + 연료 + 제빙액 (fta_weight)
 for q = 1:size(R, 1), R{q, 3} = mark(R{q, 3}); end
 set(U.perfTable, 'Data', R);
 fta_draw_event(U.ax, D, ty, j);
@@ -336,6 +341,34 @@ title(U.ax(1), sprintf('%s: 대지속도·높이 (기준 지점부터 초)', nm)
 title(U.ax(3), '대지속도 – 거리');
 setappdata(fig, 'sel', n);
 drawGraph(fig);
+end
+
+function R = weightRows(R, D, nm)
+W = fta_weight(D, 'Quiet', true); if isempty(W), return; end
+W = W(strcmp({W.ev}, nm)); if isempty(W) || ~(W.baseWeight > 0 || ~isempty(fieldnames(W.parts))), return; end
+if isfinite(W.w), wt = sprintf('%.1f kg', W.w); elseif ~(W.baseWeight > 0), wt = '기준중량 입력 필요 (HTML 기체 제원)'; else, wt = '그 시각 연료 · 제빙액 값 없음'; end
+R(end + 1, :) = {'총 중량 = 기준중량 + 임무장비 + 연료 + 제빙액', wt, W.verdict};
+R(end + 1, :) = {'└ 기준중량', iff(W.baseWeight > 0, sprintf('%.1f kg', W.baseWeight), '-'), ''};
+for q = find(W.payload > 0), R(end + 1, :) = {sprintf('└ 임무장비 %d', q), sprintf('%.1f kg', W.payload(q)), ''}; end %#ok<AGROW>
+R(end + 1, :) = {'└ 연료 · 제빙액 (기록 값)', iff(isfinite(W.fluids), sprintf('%.1f kg', W.fluids), '-'), ''};
+R(end + 1, :) = {iff(strcmp(W.type, 'to'), '  최대이륙중량', '  설계착륙중량'), iff(W.lim > 0, sprintf('%.1f kg', W.lim), '입력 안 함'), ''};
+end
+
+function onPayload(fig, v)
+% 0.91.1: 임무장비 1~4 (kg). v 가 비면 입력 창. 넣은 값은 D 에 저장 (app.data() · fta_usar · fta_perf 가 씀)
+D = getappdata(fig, 'D'); U = getappdata(fig, 'U');
+if isempty(D), set(U.info, 'String', '먼저 분석 기록을 여세요. 임무장비는 연 기록에 넣습니다.'); return; end
+if isempty(v)
+  W = fta_weight(D, 'Quiet', true); cur = zeros(1, 4); if ~isempty(W), cur = W(1).payload; end
+  a = inputdlg({'임무장비 1 (kg)', '임무장비 2 (kg)', '임무장비 3 (kg)', '임무장비 4 (kg)'}, '임무장비 1~4 (0 = 없음)', 1, ...
+    arrayfun(@(x) sprintf('%g', x), cur, 'UniformOutput', false));
+  if isempty(a), return; end
+  v = cellfun(@str2double, a(:)');
+end
+[~, D] = fta_weight(D, 'Payload', v, 'Quiet', true);
+setappdata(fig, 'D', D);
+n = getappdata(fig, 'sel'); if isempty(n), n = 1; end
+selectEvent(fig, n);
 end
 
 function onBatch(fig, folder)

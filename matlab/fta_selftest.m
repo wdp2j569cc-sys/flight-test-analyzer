@@ -90,6 +90,18 @@ same('중량: 착륙 1260 > 설계착륙중량 1255 → 주의', Tw{il, 6}, '주
 Rp = jsondecode(fta_readtext(fullfile(ex, 'weight_record.json'))); Rp.criteria.aircraft.payload = [20; 0; 7.5; 5];      % 0.91.0 임무장비 1~4 (옛 기록에는 없음 = 0)
 [sp, Tp] = fta_usar(Rp, true);
 check('0.91.0 중량: 임무장비 20 + 7.5 + 5 를 더함 (이륙 1268.5 + 32.5 = 1301, 착륙 1260 + 32.5 = 1292.5)', [Tp{iw, 3} Tp{il, 3}], [1301 1292.5], 1e-6);
+% --- 0.91.1: MATLAB 에서 임무장비 1~4 입력 (fta_weight · fta_app '임무장비…')
+Dw = fta_read(fullfile(ex, 'weight_record.json'));
+W0 = fta_weight(Dw, 'Quiet', true);
+check('0.91.1 fta_weight: 임무장비 없음 = HTML 기록 값 (이륙 1268.5 · 착륙 1260)', [W0.w], [1268.5 1260], 1e-6);
+[W1, Dw1] = fta_weight(Dw, 'Payload', [20 0 7.5 5], 'Quiet', true);
+check('0.91.1 fta_weight: 임무장비 20 · 0 · 7.5 · 5 → 1301 · 1292.5 kg, 임무장비 합 32.5', [W1.w W1(1).payloadSum], [1301 1292.5 32.5], 1e-6);
+same('0.91.1 fta_weight: 판정 (이륙 1301 > 1250 부적합 · 착륙 1292.5 > 1255 주의)', strjoin({W1.verdict}, ','), '부적합,주의');
+check('0.91.1 fta_weight: D 에 저장 (설정 acPay1~4 · 기록 기체 제원 payload)', [Dw1.cfg.acPay1 Dw1.cfg.acPay2 Dw1.cfg.acPay3 Dw1.cfg.acPay4 reshape(Dw1.record.criteria.aircraft.payload, 1, [])], [20 0 7.5 5 20 0 7.5 5], 0);
+W2 = fta_weight(Dw1, 'Quiet', true); [~, Tq] = fta_usar(Dw1, true);
+check('0.91.1 fta_weight: 다시 부르면 저장한 임무장비 · fta_usar 와 같은 값', [W2.w Tq{strcmp(Tq(:, 2), 'USAR 25 이륙 중량'), 3}], [1301 1292.5 1301], 1e-6);
+try, fta_weight(Dw, 'Payload', [1 2 3], 'Quiet', true); eb = ''; catch err, eb = err.message; end
+same('0.91.1 fta_weight: 임무장비는 4개 (아니면 알림)', iff(isempty(strfind(eb, '4개')), eb, '4개'), '4개');
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);
@@ -199,6 +211,12 @@ fta_plot_event(D, 'ld', 1, 'Visible', vis, 'Png', fullfile(tmp, 'ld1.png'));
 fta_plot_event(D, 'to', 1, 'Visible', vis, 'Png', fullfile(tmp, 'to1.png'));
 check('이륙·착륙 그림 파일', double([exist(fullfile(tmp, 'to1.png'), 'file'), exist(fullfile(tmp, 'ld1.png'), 'file')] > 0), [1 1], 0);
 % --- 5) 창 프로그램 (fta_app) ------------------------------------------------
+% 0.91.1: '임무장비…' (app.payload) → 이륙 성능 표에 총 중량 · 임무장비 줄
+appW = fta_app(fullfile(ex, 'weight_record.json'), 'Visible', vis); appW.payload([20 0 7.5 5]); stW = appW.state();
+iW = find(strncmp(stW.perf(:, 1), '총 중량', numel('총 중량')), 1);
+same('0.91.1 창: 임무장비 넣으면 이륙 성능 표에 총 중량 1301.0 kg · 부적합', iff(isempty(iW), '(줄 없음)', [stW.perf{iW, 2} ' / ' stW.perf{iW, 3}]), '1301.0 kg / ✖ 부적합');
+check('0.91.1 창: 임무장비 줄 (넣은 칸만: 1 · 3 · 4)', double(sum(strncmp(stW.perf(:, 1), '└ 임무장비', numel('└ 임무장비')))), 3, 0);
+close(appW.fig);
 app = fta_app(fullfile(ex, 'sample_record.json'), 'Visible', vis);
 st = app.state();
 check('창: 이착륙 목록 2개 · 이륙 성능 표 10줄 이상', [numel(st.events), size(st.perf, 1) >= 10], [2 1], 0);

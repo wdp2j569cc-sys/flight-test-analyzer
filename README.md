@@ -370,7 +370,7 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | 회귀 1002 / 1002 (v0.34.0) · E2E 114 / 114 (v0.34.0) |
 | `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (v0.34.0, CI 는 시험용 임시 암호) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (0.90.9, 실제형 12시간 분석 5.4 s, 탭 0.2~0.5 s) |
-| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산 · HTML 기록과 줄마다 대조(판정 · 연료 · 성능 · GNSS · 시험 계획) · 그림 · 기록 계약 · 예제 기록 | 233 / 233 (0.91.0) |
+| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산 · HTML 기록과 줄마다 대조(판정 · 연료 · 성능 · GNSS · 시험 계획) · 그림 · 기록 계약 · 예제 기록 | 241 / 241 (0.91.1) |
 | `node matlab/tests/link_e2e.js` | **HTML → MATLAB 파일 없이 보내기** 종단: Octave 창이 127.0.0.1 에서 기다림 · 브라우저 사전 확인(CORS·사설망) · HTML 메뉴로 보냄 · 내려받기 없음 · 창에 목록·비교 통과 · 연료 표 = MATLAB fta_fuel (v0.74) · 파일 안 생김 | 8 / 8 (v0.74.1; 단일 HTML 은 v0.34.0) |
 | `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E+단위) | 구문 98.7% · 분기 99.4% · 함수 95.8% (0.90.9) |
 | `npm run soak` | 장시간 무작위 조작 1500번(휠·끌기·탭·타임라인·테마·칩·창 크기), **실제형 12시간 비행 자료**: 오류·빠진 선·2D WebGL·멈춤 0, 메모리·DOM 증가 < 50 % (CI 400번) | 씨앗 3개 × 1500번 실패 0, DOM +1 % 이하 (v0.29.1) |
