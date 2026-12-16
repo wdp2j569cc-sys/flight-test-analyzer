@@ -110,7 +110,7 @@ function spRecOn(D, e) {          // 기록 speeds (v0.73.1: 자료 D 만 읽음
 }
 /* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
  * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
-const WT_PARTS = [['fuel_l', '연료 좌'], ['fuel_c', '연료 중앙'], ['fuel_r', '연료 우'], ['deice', '제빙액']];
+const WT_PARTS = [['fuel_l', '연료 좌'], ['fuel_c', '연료 동체'], ['fuel_r', '연료 우'], ['deice', '제빙액']];
 function wtPartsIn(sig) { const p = WT_PARTS.filter(([k]) => sig[k]); if (!p.some(([k]) => k !== 'deice') && sig.fuel) p.unshift(['fuel', '연료 전체']); return p; }
 function acWeightAtOn(D, t) {
   const base = +D.cfg.acBaseW, P = wtPartsIn(D.sig), parts = P.map(([k, n]) => ({ k, n, v: atOn(D, k, t) }));

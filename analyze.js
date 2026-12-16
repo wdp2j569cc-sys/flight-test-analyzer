@@ -138,6 +138,12 @@ function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 �
     const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
     S.sig.gs = Object.assign({}, N, { v, label: 'Ground Speed (북·동 성분 합성)', col: `√(${N.col}² + ${E.col}²)`, missT: 0, back: 0, dup: 0 });
   }
+  { // 0.90.4: 총 연료량 = 좌 + 우 + 동체(중앙) 탱크 합 (GS 합성처럼). 전체 열이 따로 있으면 그것을 씀 · 중량 · 연료 계산은 탱크별 열을 먼저 쓰므로 두 번 더하지 않음
+    const K = ['fuel_l', 'fuel_r', 'fuel_c'].filter(k => S.sig[k]);
+    if (!S.sig.fuel && K.length >= 2) { const A = S.sig[K[0]], nm = { fuel_l: '좌', fuel_r: '우', fuel_c: '동체' };
+      const v = Float64Array.from(A.t, (t, i) => K.reduce((a, k, j) => a + (j ? sigAt(k, t) : A.v[i]), 0));
+      S.sig.fuel = Object.assign({}, A, { v, key: 'fuel', label: `총 연료량 (${K.map(k => nm[k]).join(' + ')} 합성)`, col: K.map(k => S.sig[k].col).join(' + '), missT: 0, back: 0, dup: 0 }); }
+  }
 }
 function anaUnitFix() {              // 속도 단위 확인: 위경도 이동 속도와 맞지 않으면 단위를 바꾸고 true (다시 읽기), 애매하면 알림만
   const fx = S._uFixing ? null : speedUnitFix();

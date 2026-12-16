@@ -130,14 +130,15 @@ const PARAMS = [
   { key: 'fuel', label: '연료량', kind: 'cont', group: 'extra',
     strong: ['fuel', 'fuelqty', 'fqty', ['fuel', 'qty'], ['fuel', 'quantity'], ['fuel', 'level'], ['fuel', 'remain'], ['fuel', 'rem'], '연료', '연료량', '잔여연료', '연료잔량'], weak: [],
     neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', '유량', '압력', '온도',
-      'l', 'r', 'c', 'left', 'right', 'center', 'centre', 'ctr', 'lh', 'rh', 'lt', 'rt', '좌', '우', '중앙', '센터'] },   // 탱크별 열은 아래 fuel_l·fuel_c·fuel_r (v0.39)
+      'l', 'r', 'c', 'left', 'right', 'center', 'centre', 'ctr', 'lh', 'rh', 'lt', 'rt', '좌', '우', '중앙', '센터', 'fus', 'fuse', 'fuselage', 'fsl', 'body', '동체'] },   // 탱크별 열은 아래 fuel_l·fuel_c·fuel_r (v0.39)
   // 중량 (v0.39): 연료 탱크별 · 제빙액 (kg). 전체 중량 = 기준중량(기체 제원) + 이 값들
   { key: 'fuel_l', label: '연료량 좌측', kind: 'cont', group: 'extra', range: [-1, 1e6],
     strong: [['fuel', 'l'], ['fuel', 'left'], ['fuel', 'lh'], ['fuel', 'lt'], ['left', 'fuel'], ['lh', 'fuel'], 'fuell', 'lfuel', '좌측연료', '좌연료', '연료좌', '연료좌측', '좌측연료량', '연료량좌측'],
         weak: [],
         neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', 'sw', 'switch', 'fail', 'warn', 'low', '유량', '압력', '온도', '경고'] },
-  { key: 'fuel_c', label: '연료량 중앙', kind: 'cont', group: 'extra', range: [-1, 1e6],
-    strong: [['fuel', 'c'], ['fuel', 'center'], ['fuel', 'centre'], ['fuel', 'ctr'], ['center', 'fuel'], ['ctr', 'fuel'], 'fuelc', 'cfuel', '중앙연료', '센터연료', '연료중앙', '중앙연료량', '연료량중앙'],
+  { key: 'fuel_c', label: '연료량 동체(중앙)', kind: 'cont', group: 'extra', range: [-1, 1e6],      // 0.90.4: 동체 탱크 = 셋째 탱크 (총 연료량 = 좌 + 우 + 동체)
+    strong: [['fuel', 'fus'], ['fuel', 'fuse'], ['fuel', 'fuselage'], ['fuel', 'fsl'], ['fuel', 'body'], ['fus', 'fuel'], ['fuselage', 'fuel'], ['body', 'fuel'], ['동체', '연료'],
+      ['fuel', 'c'], ['fuel', 'center'], ['fuel', 'centre'], ['fuel', 'ctr'], ['center', 'fuel'], ['ctr', 'fuel'], 'fuelc', 'cfuel', '중앙연료', '센터연료', '연료중앙', '중앙연료량', '연료량중앙'],
         weak: [],
         neg: ['flow', 'ff', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'rate', 'used', 'filter', 'sw', 'switch', 'fail', 'warn', 'low', '유량', '압력', '온도', '경고'] },
   { key: 'fuel_r', label: '연료량 우측', kind: 'cont', group: 'extra', range: [-1, 1e6],
