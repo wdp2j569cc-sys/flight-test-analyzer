@@ -87,6 +87,9 @@ iw = find(strcmp(Tw(:, 2), 'USAR 25 이륙 중량')); il = find(strcmp(Tw(:, 2),
 check('중량: 1000 + 연료 99.4×2 + 50 + 제빙액 19.7 = 1268.5 · 접지 1260, HTML 판정과 같음', [sw Tw{iw, 3} Tw{il, 3}], [1 1268.5 1260], 1e-6);
 same('중량: 이륙 1268.5 > 최대이륙중량 1250 → 부적합', Tw{iw, 6}, '부적합');
 same('중량: 착륙 1260 > 설계착륙중량 1255 → 주의', Tw{il, 6}, '주의');
+Rp = jsondecode(fta_readtext(fullfile(ex, 'weight_record.json'))); Rp.criteria.aircraft.payload = [20; 0; 7.5; 5];      % 0.91.0 임무장비 1~4 (옛 기록에는 없음 = 0)
+[sp, Tp] = fta_usar(Rp, true);
+check('0.91.0 중량: 임무장비 20 + 7.5 + 5 를 더함 (이륙 1268.5 + 32.5 = 1301, 착륙 1260 + 32.5 = 1292.5)', [Tp{iw, 3} Tp{il, 3}], [1301 1292.5], 1e-6);
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);

@@ -95,7 +95,7 @@ function xwSpdOn(e, D) {         // v0.67 (검토 I′): 자료 D 만 읽음
 /* 분석 기록: 기준 세트 · 기체 제원 · 기준 속도 (MATLAB fta_usar · Python usar_check 가 같은 규칙으로 다시 판정) */
 function critRec() {
   const c = S.cfg, L = usarLims();
-  return { set: usarOn() ? 'USAR' : 'FAA', rule: c.accRule, aircraft: { engines: c.acEng, baseWeight: +c.acBaseW, mtow: +c.acMtow, mlw: +c.acMlw, wingArea: +c.acWingS, VS0: +c.acVs0, VS1: +c.acVs1, VMC: +c.acVmc, VREF: +c.acVref, DH: +c.acDh },
+  return { set: usarOn() ? 'USAR' : 'FAA', rule: c.accRule, aircraft: { engines: c.acEng, baseWeight: +c.acBaseW, payload: PAY_KEYS.map(k => +c[k] || 0), mtow: +c.acMtow, mlw: +c.acMlw, wingArea: +c.acWingS, VS0: +c.acVs0, VS1: +c.acVs1, VMC: +c.acVmc, VREF: +c.acVref, DH: +c.acDh },
     speedUnit: 'km/h', windUnit: windU().u, sinkLimit: sinkLim(), sinkCaution: +c.sinkCaution, vrPitch: +c.vrPitch, apprWin: +c.apprWin,
     limits: Object.fromEntries(Object.entries(L).map(([k, x]) => [k, isFinite(x.v) ? x.v : null])) };
 }
@@ -105,22 +105,24 @@ function spRecOn(D, e) {          // 기록 speeds (v0.73.1: 자료 D 만 읽음
   for (const k of ['vr', 'tR', 'vlof', 'v15', 'vgate', 'vapp', 'vtd']) if (k in o) out[k] = r(o[k]);
   if (e.type === 'ld') { const d = dirCtlOn(e, D); out.dirCtl = d ? { maxCross: r(d.max), gs50: r(d.gs50), reached: d.reached } : null; }
   out.xwind = r(xwSpdOn(e, D));
-  { const P = e.type === 'to' ? e.pts.R : e.pts.D, W = acWeightAtOn(D, P ? P.t : NaN); out.weight = { w: r(W.w), base: r(W.base), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r(P && P.t) }; }
+  { const P = e.type === 'to' ? e.pts.R : e.pts.D, W = acWeightAtOn(D, P ? P.t : NaN); out.weight = { w: r(W.w), base: r(W.base), payload: r(W.payload), parts: Object.fromEntries(W.parts.map(x => [x.k, r(x.v)])), t: r(P && P.t) }; }
   return out;
 }
-/* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
+/* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 임무장비 1~4 (0.91.0, 입력, 0 = 없음) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
  * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
+const PAY_KEYS = ['acPay1', 'acPay2', 'acPay3', 'acPay4'];      // 임무장비 1~4 설정 키
 function wtPartsIn(sig) { return fuelTanksOn(k => !!sig[k]).weight; }      // 중량 항목: 연료 탱크 규칙 한 곳 (params.js fuelTanksOn)
 function acWeightAtOn(D, t) {
   const base = +D.cfg.acBaseW, P = wtPartsIn(D.sig), parts = P.map(([k, n]) => ({ k, n, v: atOn(D, k, t) }));
+  const pays = PAY_KEYS.map((k, i) => ({ k, n: `임무장비 ${i + 1}`, v: +D.cfg[k] })).filter(x => x.v > 0), payload = pays.reduce((a, x) => a + x.v, 0);
   const fl = parts.reduce((a, x) => a + x.v, 0);
-  return { base, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + fl : NaN,
+  return { base, pays, payload, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + payload + fl : NaN,
     why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? '그 시각 연료·제빙액 값 없음' : '' };
 }
 function acWeightAt(t) { return acWeightAtOn(dataOf(), t); }
 function evWeightOn(D, e) { const P = e.type === 'to' ? e.pts.R : e.pts.D; return acWeightAtOn(D, P ? P.t : NaN); }   // 이륙 = 이륙 시작(브레이크 해제), 착륙 = 접지
 function evWeight(e) { return evWeightOn(dataOf(), e); }
-function wtTxt(W) { return W.parts.map(x => `${x.n} ${f(x.v, 1)}`).join(' + '); }
+function wtTxt(W) { return [...W.pays, ...W.parts].map(x => `${x.n} ${f(x.v, 1)}`).join(' + '); }
 function wtRow(R, nm, e, D) {
   const W = evWeightOn(D, e), to = e.type === 'to', lim = +(to ? D.cfg.acMtow : D.cfg.acMlw), idx = (to ? D.ev.TO : D.ev.LD).indexOf(e);
   if (!W.parts.length && !(W.base > 0)) return;

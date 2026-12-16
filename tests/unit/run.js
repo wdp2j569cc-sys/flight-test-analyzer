@@ -280,6 +280,10 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   is('중량 = 기준 1000 + 연료 좌 100 + 우 150 = 1250 kg', [W.w, W.parts.length], [1250, 2]);
   const W2 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acBaseW: 0 }) }), 50);
   is('기준중량 없으면 NaN · 이유 표시', [W2.w, W2.why], [NaN, '기준중량 입력 필요']);
+  // 0.91.0 (사용자): 총 중량 = 기준중량 + 임무장비 1~4 (비행마다 정해진 값, 입력) + 연료 3탱크 + 제빙액
+  const W3 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acPay1: 20, acPay2: 0, acPay3: 7.5, acPay4: 'x' }) }), 50);
+  is('임무장비: 1000 + (20 + 7.5) + 연료 250 = 1277.5 kg · 넣은 칸만 항목 · 합', [W3.w, W3.payload, JSON.stringify(W3.pays.map(x => [x.k, x.n, x.v]))], [1277.5, 27.5, JSON.stringify([['acPay1', '임무장비 1', 20], ['acPay3', '임무장비 3', 7.5]])]);
+  is('임무장비를 넣지 않으면 0 · 항목 없음 (전과 같은 값)', [W.payload, W.pays.length, W.w], [0, 0, 1250]);
   // v0.74.1 (§27 안 3): 판정 줄 전체가 자료 D 만으로 — S · 화면 없이
   const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
   const VR = X.verdictRowsOn(Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 1, caution: 0 } } })), st = it => (VR.find(r => r.item.startsWith(it)) || {}).st;

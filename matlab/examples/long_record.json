@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.90.9",
+  "appVersion": "0.91.0",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.90.9",
+    "appVersion": "0.91.0",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -133,6 +133,10 @@
       "acVref": 0,
       "acDh": 0,
       "acBaseW": 0,
+      "acPay1": 0,
+      "acPay2": 0,
+      "acPay3": 0,
+      "acPay4": 0,
       "redRule": "",
       "valAct": "drop",
       "valOk": "",
@@ -835,6 +839,7 @@
           "weight": {
             "w": null,
             "base": 0,
+            "payload": 0,
             "parts": {
               "fuel_l": 149.672,
               "fuel_c": 59.752,
@@ -993,6 +998,7 @@
           "weight": {
             "w": null,
             "base": 0,
+            "payload": 0,
             "parts": {
               "fuel_l": 96.798,
               "fuel_c": 33.39,
@@ -2283,6 +2289,12 @@
     "aircraft": {
       "engines": "single",
       "baseWeight": 0,
+      "payload": [
+        0,
+        0,
+        0,
+        0
+      ],
       "mtow": 0,
       "mlw": 0,
       "wingArea": 0,

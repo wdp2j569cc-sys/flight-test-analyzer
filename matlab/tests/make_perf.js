@@ -12,7 +12,7 @@
  *         → 2400 s 까지 순항 (±0.4 m 흔들림) → 하강 −5 m/s → 2800 s 접지 뒤 0
  *   EAS 열만 (TAS = EAS ÷ √σ): 상승 TAS 150, 순항 TAS 180 (1330 ~ 1800) · 200 (1800 ~ 2400), 하강 160 km/h
  *   외기: 표준 + 8 + 1.5 sin(x/200) °C.  스로틀 10 / 90 / 60 / 70 / 20, 회전수 2000 √θ (1 + 0.01 sin(x/37)) · 토크 100 δ
- *   연료: 유량 300 L/h (상승 380) · 연료 온도 20 °C · 좌우 연료량이 유량계 소모대로 줄어듦. 기준중량 3000 kg · 기준 중량 3500 kg (중량 환산) */
+ *   연료: 유량 300 L/h (상승 380) · 연료 온도 20 °C · 좌우 연료량이 유량계 소모대로 줄어듦. 기준중량 2900 kg + 임무장비 60 · 40 kg · 기준 중량 3500 kg (중량 환산) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..'), EX = path.join(ROOT, 'matlab', 'examples');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
@@ -43,14 +43,14 @@ const kg = X.fuelRhoOn(800, 20) / 1000;
 let K = 0; v.fuel_l = new Float64Array(N); v.fuel_r = new Float64Array(N);
 for (let i = 0; i < N; i++) { if (i) K += (v.ff[i - 1] + v.ff[i]) / 2 * kg * DT / 3600; v.fuel_l[i] = r4(400 - K / 2); v.fuel_r[i] = r4(380 - K / 2); }
 const ph = xs.map(phaseOf), st = Int8Array.from(ph, p => (p === 'to_air' || p === 'air' || p === 'appr' ? 0 : 1));
-const cfg = Object.assign({}, X.DEF_CFG, { fuelRho15: 800, fuelGaugeWin: 5, fuelRhoGauge: false, acBaseW: 3000, perfWref: 3500, cruMin: 120 });
+const cfg = Object.assign({}, X.DEF_CFG, { fuelRho15: 800, fuelGaugeWin: 5, fuelRhoGauge: false, acBaseW: 2900, acPay1: 60, acPay3: 40, perfWref: 3500, cruMin: 120 });      // 0.91.0: 기준중량 2900 + 임무장비 60 + 40 = 예전 3000 과 같은 값
 const grid = { N, dt: DT, hz: 1 / DT, t, v };
 const sig = Object.fromEntries(['fuel_l', 'fuel_r'].map(k => [k, { t, v: v[k], n: N, kind: 'cont', mdt: DT }]));
 const D = { grid, sig, cfg, st };
 const perf = X.perfRecOn(D);
 const HEAD = { alt_msl: '해발/기압 고도[m]', oat: '외기온도[°C]', eas: 'EAS[km/h]', gs: '대지속도[km/h]', thr: '스로틀·파워 레버', rpm: '엔진 회전수[rpm]', trq: '엔진 토크',
   ff: '연료 유량[L/h]', fuel_t: '연료 온도[°C]', fuel_l: '연료량 좌[kg]', fuel_r: '연료량 우[kg]' };
-const PK = ['fuelRho15', 'fuelGaugeWin', 'fuelRhoGauge', 'acBaseW', 'cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'];
+const PK = ['fuelRho15', 'fuelGaugeWin', 'fuelRhoGauge', 'acBaseW', 'acPay1', 'acPay2', 'acPay3', 'acPay4', 'cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'];
 const rec = {
   type: 'flight-test-analysis-record', appVersion: '0.75.0', created: '2026-12-10T00:00:00.000Z',
   about: 'v0.75 비행 성능 MATLAB 대조 예제 — matlab/tests/make_perf.js 가 HTML perf.js 로 만듦 (기록 칸은 비행 성능 · 열 이름 · 설정만)',

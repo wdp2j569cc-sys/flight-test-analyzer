@@ -17,7 +17,7 @@ function P = fta_perf(D, varargin)
 %     하강   강하율 · 활공비 = (TAS/3.6) ÷ 강하율
 %     엔진   공중 · 스로틀이 ±1 s 동안 engBin/2 안인 칸을 round(스로틀/engBin) 로 묶음 (10 s 넘는 묶음만).
 %            보정 회전수 = N/√θ, 보정 토크 = Q/δ
-%   kg/h = fta_fuel 칸마다 값 (HTML 계산 신호 ff_kg). 중량 = 기준중량 acBaseW + 연료 좌 · 중앙 · 우 (+ 제빙액) 공통 시간축 보간
+%   kg/h = fta_fuel 칸마다 값 (HTML 계산 신호 ff_kg). 중량 = 기준중량 acBaseW + 임무장비 acPay1~4 + 연료 좌 · 중앙 · 우 (+ 제빙액) 공통 시간축 보간
 %   (HTML 은 원본 샘플 보간이라 조금 다를 수 있음 — fta_compare 는 중량을 비교하지 않음)
 %
 %   P.atmosphere  oat · isaDevMean · isaDevMin · isaDevMax · densAltMax      P.tasSource · P.rocSource
@@ -198,9 +198,10 @@ ok = ok(:); d = diff([false; ok; false]); a = find(d == 1); b = find(d == -1) - 
 k = tg(b) - tg(a) >= minDur; rr = [a(k) b(k)];
 end
 function W = weightOf(G, c, tg)
-% HTML acWeightAtOn: 기준중량 + 연료 좌 · 중앙 · 우 · 제빙액 (없으면 연료량 전체) — 여기는 공통 시간축 보간
+% HTML acWeightAtOn: 기준중량 + 임무장비 1~4 + 연료 좌 · 중앙 · 우 · 제빙액 (없으면 연료량 전체) — 여기는 공통 시간축 보간
 base = cfgv(c, 'acBaseW', 0); K = getfield(fueltanks(G.v), 'weight');      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
 if ~(base > 0) || isempty(K), W = @(t) NaN; return; end
 X = zeros(G.N, 1); for q = 1:numel(K), X = X + double(G.v.(K{q})(:)); end
-W = @(t) base + interp1(tg, X, t, 'linear', NaN);
+pay = 0; for q = 1:4, p = cfgv(c, sprintf('acPay%d', q), 0); if isfinite(p) && p > 0, pay = pay + p; end, end      % 0.91.0 임무장비 1~4
+W = @(t) base + pay + interp1(tg, X, t, 'linear', NaN);
 end

@@ -100,6 +100,7 @@ const CFG_SPEC = {
   acVref: { d: 0, view: 1, live: 1, vd: 1 },
   acDh: { d: 0, view: 1, live: 1, vd: 1 },
   acBaseW: { d: 0, view: 1, live: 1, vd: 1 },
+  acPay1: { d: 0, view: 1, live: 1, vd: 1 }, acPay2: { d: 0, view: 1, live: 1, vd: 1 }, acPay3: { d: 0, view: 1, live: 1, vd: 1 }, acPay4: { d: 0, view: 1, live: 1, vd: 1 },      // 0.91.0 임무장비 1~4 (kg, 비행마다 정해진 값)
   redRule: { d: '', n: 2000 },
   valAct: { d: 'drop', e: ['drop', 'mark'] },
   valOk: { d: '', n: 2000 },

@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 232 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 233 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
@@ -162,7 +162,7 @@ HTML 원본(20 Hz)을 그대로 쓰려면 HTML 에서 '긴 샘플 (모든 열)' 
 | `[lim, basis] = fta_sink_limit(cfg)` | 강하율 부적합 기준 (m/s): 기준 세트 Part 2(USAR) → `sinkUsar`(2.13 = 7 ft/s), FAA 또는 기준 세트가 없는 예전 기록(≤ v0.37) → `sinkWarn`(3.05). `fta_recompute`·그래프·일괄 처리 추이 그림이 이 값을 씀 |
 | `fta_verdict_upper(값, U95, 기준, 규칙)` | 상한 기준 판정 (적합·판정 보류·부적합) |
 | `L = fta_usar_limits(ac)` | **Part 2 (USAR = STANAG 4671) 기준 속도** (기록 단위, v0.43 부터 km/h): `ac.engines` 'single'/'multi', `ac.VS0`·`VS1`·`VMC` → `L.vr`(51(a)) · `L.v15`(51(b)) · `L.vref`(73) · `L.xw`(233(a) 0.2 VS0) |
-| `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d), v0.39 중량 = 기준중량 + 연료 좌·동체(중앙)·우 (좌 · 우 탱크가 있으면 '연료량' 열은 동체 탱크로 읽음, 총 연료량 = 좌 + 우 + 동체 합성, 0.90.6) + 제빙액)을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |
+| `[same, T] = fta_usar('분석기록.json')` | 분석 기록(v0.38~)의 USAR 판정(51(a)(b) · 73 · 75(a) · 233(a) · 473(d), v0.39 중량 = 기준중량 + 임무장비 1~4 (0.91.0) + 연료 좌·동체(중앙)·우 (좌 · 우 탱크가 있으면 '연료량' 열은 동체 탱크로 읽음, 총 연료량 = 좌 + 우 + 동체 합성, 0.90.6) + 제빙액)을 기체 제원과 측정 속도로 **다시 계산해 HTML 판정과 비교**. `T` = 줄마다 구분·항목·값·기준·HTML 판정·다시 계산 |
 | `[same, R] = fta_usar2('examples/usar2_case.json', 'examples/usar2_grid.csv')` | v0.60 **v0.52 판정 독립 확인**: 이륙 포기(U1490(e) · U1492: 시작 · 결심 · 정지 · 가속-정지 거리 · 감속도) · 복행(U1490(f) · USAR 77: 최저 높이 · 상승 구배) · 착륙 퍼포이징 · 지상 루프(USAR 75(c))를 공통 시간축에서 **따로 다시 계산해 HTML 결과와 비교**. `R = fta_usar2(G, cfg, landing)` 은 계산만. 활주로는 HTML 설정에 입력한 양 끝 위경도(`cfg.runways`)로 — 남은 활주로 · 최대 중심선 편차 · 복행 최저점 시단 거리 · 편차 · 착륙 활주로 방위 차까지 다시 계산 |
 | `S = fta_speeds(D, 'to', 1)` | v0.60 이착륙 속도: VR(피치가 활주 자세 + `vrPitch`° 를 넘는 점, HTML 과 같은 규칙) · VLOF · V15m · 가속도 / 착륙 접지 속도 · 감속도. `fta_recompute` · 그래프가 씀 |
 | `[R, T] = fta_runways(D)` | v0.63 **활주로 — HTML 과 연동**: HTML 활주로 칸의 값(측량값으로 고친 값 포함)은 분석 기록 설정에 같이 와서 `fta_receive` · `fta_read` · `fta_profile` 결과(또는 기록 · 프로필 파일 이름)로 꺼냄. `T` = 내장 활주로와 양 끝 · 길이 · 방위 차이. `R = fta_runways()` = **내장 논산 · 포천** (포천 G-217 04/22 · 논산 G-536 11L/29R (0.84.1 11R 뺌), HTML '논산 · 포천 활주로 넣기' 와 같은 값 — `fta_runways.json` 은 HTML core.js 에서 `node scripts/matlab-defaults.js` 로 만듦, 공개 자료 약 ±10 m). `D = fta_runways(D, 'add')` = 기록에 없는 내장 활주로만 더함. 출력 없이 부르면 표. 창(`fta_app`) 위 막대에도 받은 활주로 이름 |
