@@ -41,8 +41,7 @@ function guessMapping(fresh = false) {
     }
     if (S.map[fd.key]) used.add(S.map[fd.key]);
   }
-  // 0.90.5: 0.90.4 전에는 동체 탱크 열이 '연료량 전체'로 잡혀 저장됨 → 동체(중앙) 탱크로 옮김 (중량 · 총 연료량에 들어가게)
-  { const u = S.map.fuel && unref(S.map.fuel); if (u && !S.map.fuel_c && /동체|fus|body/i.test(u.h)) { S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: '저장', why: ['지난번 연료량 전체 열 → 동체 탱크'] }; delete S.guess.fuel; if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; } }
+  fuelToFus('지난번 연료량 전체 열');      // 0.90.5 · 0.90.6: 동체 탱크 열이 '연료량 전체'로 잡혀 저장된 것 → 동체(중앙) 탱크
   // 나머지는 열 이름·단위·값으로 판단 (params.js)
   const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
   const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);
@@ -53,12 +52,21 @@ function guessMapping(fresh = false) {
     S.umap[fd.key] = g.unit || defUnitOf(fd);
     S.uDef = S.uDef || {}; if (g.unit) delete S.uDef[fd.key]; else if (fd.qty) S.uDef[fd.key] = S.umap[fd.key];
   }
+  fuelToFus('연료량 열');
   for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) { S.umap[fd.key] = defUnitOf(fd); (S.uDef = S.uDef || {})[fd.key] = S.umap[fd.key]; }
   for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
   S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
   S.red2 = {}; for (const [k, h] of Object.entries(saved.map2 || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.red2[k] = r; }
   S.val2 = {}; for (const [k, h] of Object.entries(saved.mapv || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.val2[k] = r; }
   for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
+}
+/* 0.90.6: 좌 · 우 탱크 열이 있으면 '연료량' 열은 동체(중앙) 탱크 (총 연료량 = 좌 + 우 + 동체 는 analyze.js 가 합성).
+   이름에 동체 · fus · body 가 있어도 동체 탱크. 동체 탱크 열이 이미 따로 있으면 그대로 둠 */
+function fuelToFus(why) {
+  const u = S.map.fuel && unref(S.map.fuel); if (!u || S.map.fuel_c) return;
+  if (!(S.map.fuel_l || S.map.fuel_r || /동체|fus|body/i.test(u.h))) return;
+  S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: (S.guess.fuel && S.guess.fuel.conf) || '저장', why: [`${why} → 연료량 동체 (좌 · 우 탱크와 함께 총 연료량)`] }; delete S.guess.fuel;
+  if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; if (S.tmap.fuel) { S.tmap.fuel_c = S.tmap.fuel; S.tmap.fuel = ''; }
 }
 function renderFiles() {
   renderFlow();

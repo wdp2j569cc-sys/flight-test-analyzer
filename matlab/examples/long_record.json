@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.90.5",
+  "appVersion": "0.90.6",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.90.5",
+    "appVersion": "0.90.6",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -421,7 +421,7 @@
         "elev": "승강타 변위[°]",
         "ail": "도움날개 변위[°]",
         "rud": "방향타 변위[°]",
-        "fuel": "연료량",
+        "fuel": "총 연료량 (좌 + 우 + 동체 합성)",
         "fuel_l": "연료량 좌측",
         "fuel_c": "연료량 동체(중앙)",
         "fuel_r": "연료량 우측",
@@ -643,7 +643,7 @@
         "hz": 10
       },
       "fuel": {
-        "column": "long_eng.csv: FUEL_QTY_TOT_kg",
+        "column": "long_eng.csv: FUEL_QTY_L_kg + long_eng.csv: FUEL_QTY_R_kg + long_eng.csv: FUEL_QTY_C_kg",
         "timeColumn": "TIME_UTC",
         "samples": 9127,
         "hz": 2

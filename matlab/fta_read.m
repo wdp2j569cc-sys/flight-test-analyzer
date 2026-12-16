@@ -88,7 +88,7 @@ if strcmpi(gridFile, 'auto')
   end
 end
 if ~isempty(gridFile)
-  D.grid = fta_read_grid(gridFile, D.gridInfo);
+  D.grid = gridfuel(fta_read_grid(gridFile, D.gridInfo), R);     % 0.90.6: 동체 연료 열 · 총 연료량 합성
   % 예전 기록(v0.33.0 이하)은 지점의 행 번호가 없음 → 시각으로 가장 가까운 행
   D.takeoffs = fillIdx(D.takeoffs, {'rollStart', 'liftoff', 'complete'}, D.grid);
   D.landings = fillIdx(D.landings, {'gate', 'touchdown', 'rollEnd'}, D.grid);

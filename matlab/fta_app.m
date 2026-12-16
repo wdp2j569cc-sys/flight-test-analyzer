@@ -80,6 +80,7 @@ U.ax(3) = axes('Parent', P, 'Units', 'normalized', 'Position', [0.48 0.07 0.5 0.
 % [그래프]: 종류 고르기 + 그림 영역 (고른 이착륙 기준)
 GK = {'perf', '이착륙 성능 해석 (Vr·회전·공중 거리·가속도 / 접근·강하율·감속도)'; 'side', '측면 프로필 (평면 경로 · 높이–진행 거리)'; ...
   'wind', '바람 성분 (정풍·측풍)'; 'evtts', '이착륙 시간 그래프 (속도 · 높이 · 피치 · 바퀴 · 조종방식 · 시단 거리)'; ...
+  'seg', '구간 시간 그래프 (체계모드 → 조종방식 → 구간, 오른쪽에서 구간 고르기)'; ...
   'evtmap', '구간 위치도 (위도·경도, 지점 · 바퀴 떨어짐/접지)'; 'time', '대지속도·높이–시간, 대지속도–거리'; 'overview', '개요 (비행경로 · 고도 · 속도)'; ...
   'dispersion', '접지점 분산'};
 uicontrol('Parent', U.panel.graph, 'Style', 'text', 'Units', 'normalized', 'Position', [0.01 0.955 0.06 0.035], ...
@@ -90,6 +91,9 @@ uicontrol('Parent', U.panel.graph, 'Style', 'pushbutton', 'Units', 'normalized',
   'String', '새 창으로', 'FontSize', 10, 'Callback', @(~, ~) graphWindow(fig, ''));
 uicontrol('Parent', U.panel.graph, 'Style', 'pushbutton', 'Units', 'normalized', 'Position', [0.65 0.955 0.1 0.04], ...
   'String', '그림 저장…', 'FontSize', 10, 'Callback', @(~, ~) graphWindow(fig, '?'));
+U.gSeg = uicontrol('Parent', U.panel.graph, 'Style', 'popupmenu', 'Units', 'normalized', 'Position', [0.76 0.955 0.23 0.04], ...
+  'String', {'(구간 없음)'}, 'Value', 1, 'FontSize', 10, 'Visible', 'off', 'TooltipString', '구간 고르기: 고른 조합 전체 또는 구간 하나 (fta_segments)', ...
+  'Callback', @(~, ~) drawGraph(fig));      % 0.90.6: HTML 시간 그래프 '구간 고르기'
 U.gArea = uipanel('Parent', U.panel.graph, 'Units', 'normalized', 'Position', [0 0 1 0.95], 'BackgroundColor', 'w', 'BorderType', 'none');
 U.gKeys = GK(:, 1);
 
@@ -154,6 +158,19 @@ function [kind, ty, j] = graphSel(fig)
 U = getappdata(fig, 'U'); EV = getappdata(fig, 'EV'); n = getappdata(fig, 'sel');
 kind = U.gKeys{get(U.gKind, 'Value')}; ty = 'to'; j = 1;
 if ~isempty(EV) && ~isempty(n) && n >= 1 && n <= size(EV, 1), ty = EV{n, 1}; j = EV{n, 2}; end
+set(U.gSeg, 'Visible', iff(strcmp(kind, 'seg'), 'on', 'off'));
+if strcmp(kind, 'seg')        % 0.90.6: 구간 목록 = fta_segments (처음 한 번 만들어 둠), 첫 줄 = 고른 조합 전체
+  R = getappdata(fig, 'segR'); D = getappdata(fig, 'D');
+  if isempty(R) && ~isempty(D)
+    try, R = fta_segments(D, 'Quiet', true); catch, R = []; end %#ok<NOCOM>
+    setappdata(fig, 'segR', R);
+    if isempty(R), L = {'(조종방식 · 체계모드 구간 없음)'}; else
+      L = [{sprintf('고른 조합 전체: 처음~끝 (%d개 구간)', numel(R))}, arrayfun(@(r) sprintf('%s · %s~%s', r.name, r.clock0, r.clock1), R, 'UniformOutput', false)];
+    end
+    set(U.gSeg, 'String', L, 'Value', 1);
+  end
+  v = get(U.gSeg, 'Value'); if isempty(R), ty = []; elseif v <= 1, ty = R; else, ty = R(min(v - 1, numel(R))); end
+end
 end
 
 function drawGraph(fig)
@@ -176,7 +193,8 @@ D = getappdata(fig, 'D');
 if isempty(D), return; end
 [kind, ty, j] = graphSel(fig);
 if strcmp(file, '?')
-  [f, d] = uiputfile('*.png', '그림 저장', sprintf('%s_%s%d.png', kind, ty, j));
+  if isstruct(ty) || isempty(ty), nm = sprintf('%s.png', kind); else, nm = sprintf('%s_%s%d.png', kind, ty, j); end
+  [f, d] = uiputfile('*.png', '그림 저장', nm);
   if isequal(f, 0), return; end
   file = fullfile(d, f);
 end
@@ -242,7 +260,7 @@ if ~isempty(file)
     return;
   end
 end
-setappdata(fig, 'D', D);
+setappdata(fig, 'D', D); setappdata(fig, 'segR', []);      % 0.90.6: 구간 목록은 새 자료로 다시
 C = [];
 if ~isempty(D.grid)
   try, C = fta_recompute(D); catch err, warning('fta:app', '재계산 실패: %s', err.message); end %#ok<NOCOM>

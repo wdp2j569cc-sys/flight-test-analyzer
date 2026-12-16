@@ -21,7 +21,8 @@ elseif isfield(G.v, 'gs')                                 % 없으면 GS 적분 
 end
 pn = unique([S.panel]); np = numel(pn); info.panels = pn; info.signals = {S.key};
 ax = zeros(1, np); gy = 0.022; h = (1 - 0.1 - 0.075 - gy * (np - 1)) / np;      % 칸 사이를 좁게 (시간축 한 줄을 같이 씀)
-for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [0.07, 1 - 0.1 - p * h - (p - 1) * gy, 0.71, h], 'FontSize', 10); end   % v0.78: 오른쪽 여백 = 범례 (선을 가리지 않게)
+x0 = ftleft(parent, D, S);      % 0.90.6: 조종방식 눈금 이름이 길면 왼쪽 여백을 넓혀 축 제목이 보이게 (HTML rankAx 여백과 같음)
+for p = 1:np, ax(p) = axes('Parent', parent, 'Units', 'normalized', 'Position', [x0, 1 - 0.1 - p * h - (p - 1) * gy, 0.78 - x0, h], 'FontSize', 10); end   % v0.78: 오른쪽 여백 = 범례 (선을 가리지 않게)
 ST = ftstyle(); PAL = lines(8); ci = 0;
 for p = 1:np
   a = ax(p); hold(a, 'on'); ftgrid(a); box(a, 'on'); LG = {}; pj = 0;     % 0.77.4: 선 모양은 칸 전체 차례 (HTML stackPlot 과 같게)
@@ -46,7 +47,7 @@ for p = 1:np
     keys = {ss.key};
     if all(ismember(keys, {'wow_n', 'wow_l', 'wow_r', 'brake'})), ylim(b, [-0.2 1.2]); set(b, 'YTick', [0 1]); end
     if any(strcmp(keys, 'mode')), set(b, 'YTick', tk, 'YTickLabel', tl); ylim(b, [-0.4, max(1, numel(tk) - 1) + 0.4]); end
-    u = unique({ss.unit}); if numel(u) == 1 && ~isempty(u{1}), ylabel(b, ['[' u{1} ']']); end      % 신호 이름은 범례에
+    u = unique({ss.unit}); ftylabel(b, {ss.name}, iff(numel(u) == 1, u{1}, ''));      % 0.90.6: 축 제목 = 신호 이름 + [단위] (HTML 0.90.5 와 같음)
     if sd == 'R', set(b, 'XLim', X.xr); end
     LG(end + 1, :) = {b, H, L, {ss.name}}; %#ok<AGROW>
   end
@@ -85,13 +86,13 @@ for q = 1:numel(vs), r(abs(y - vs(q)) < 1e-9) = q - 1; end
 tk = 0:numel(vs) - 1; tl = arrayfun(@(v) modeNm(D, v), vs, 'UniformOutput', false);
 end
 
-function s = modeNm(D, v)
-s = sprintf('방식 %g', v); T = fstr(D.cfg, 'modeTable'); if isempty(T), return; end
-for ln = regexp(T, '\n', 'split')
-  m = regexp(strtrim(ln{1}), '^(0[xX][0-9a-fA-F]+|-?\d+(\.\d+)?)\s+(.+)$', 'tokens', 'once'); if isempty(m), continue; end
-  if strncmpi(m{1}, '0x', 2), n = hex2dec(m{1}(3:end)); else, n = str2double(m{1}); end
-  if n == v, s = strtrim(m{end}); return; end
-end
+function s = modeNm(D, v), s = enumname(D, 'mode', v); end
+
+function x0 = ftleft(parent, D, S)
+% 왼쪽 여백 (정규화): 기본 0.07, 조종방식 칸이 있으면 가장 긴 방식 이름 + 축 제목 자리
+x0 = 0.07; j = find(strcmp({S.key}, 'mode'), 1); if isempty(j), return; end
+[~, ~, tl] = modeRank(D, S(j).y); old = get(parent, 'Units'); set(parent, 'Units', 'pixels'); p = get(parent, 'Position'); set(parent, 'Units', old);
+x0 = min(0.3, max(x0, (fttxtw(tl) + 40) / max(p(3), 1)));
 end
 
 function u = unitOf(G, k), u = ''; if isfield(G, 'unit') && isfield(G.unit, k), u = G.unit.(k); end, end

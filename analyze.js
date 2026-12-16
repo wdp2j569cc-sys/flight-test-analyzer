@@ -138,9 +138,11 @@ function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 �
     const v = Float64Array.from(N.t, (t, i) => Math.hypot(N.v[i], sigAt('gs_e', t)));
     S.sig.gs = Object.assign({}, N, { v, label: 'Ground Speed (북·동 성분 합성)', col: `√(${N.col}² + ${E.col}²)`, missT: 0, back: 0, dup: 0 });
   }
-  { // 0.90.4: 총 연료량 = 좌 + 우 + 동체(중앙) 탱크 합 (GS 합성처럼). 전체 열이 따로 있으면 그것을 씀 · 중량 · 연료 계산은 탱크별 열을 먼저 쓰므로 두 번 더하지 않음
+  { // 0.90.4 · 0.90.6: 총 연료량 = 좌 + 우 + 동체(중앙) 탱크 합 (GS 합성처럼). 좌 · 우 탱크가 있는데 '연료량' 열로 지정된 것은 동체 탱크로 봄
+    if (S.sig.fuel && !S.sig.fuel_c && (S.sig.fuel_l || S.sig.fuel_r)) { S.sig.fuel_c = Object.assign({}, S.sig.fuel, { key: 'fuel_c', label: '연료량 동체(중앙)' }); delete S.sig.fuel; }
     const K = ['fuel_l', 'fuel_r', 'fuel_c'].filter(k => S.sig[k]);
-    if (!S.sig.fuel && K.length >= 2) { const A = S.sig[K[0]], nm = { fuel_l: '좌', fuel_r: '우', fuel_c: '동체' };
+    if (K.length >= 2) {      // 탱크가 둘 이상이면 총 연료량은 늘 그 합 (따로 지정한 전체 열보다 먼저)
+      const A = S.sig[K[0]], nm = { fuel_l: '좌', fuel_r: '우', fuel_c: '동체' };
       const v = Float64Array.from(A.t, (t, i) => K.reduce((a, k, j) => a + (j ? sigAt(k, t) : A.v[i]), 0));
       S.sig.fuel = Object.assign({}, A, { v, key: 'fuel', label: `총 연료량 (${K.map(k => nm[k]).join(' + ')} 합성)`, col: K.map(k => S.sig[k].col).join(' + '), missT: 0, back: 0, dup: 0 }); }
   }

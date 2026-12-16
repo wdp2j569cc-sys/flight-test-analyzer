@@ -413,12 +413,15 @@ function identifyColumns(files, exclude, refOf, skip = new Set()) {
       }
     });
   });
-  cands.sort((a, b) => b.sc - a.sc);
-  const out = {}, usedRef = new Set();
+  // 0.90.6: 이중 계통 열(EECU1/EECU2, PFMU1/PFMU2, EGI1/EGI2, FLCC1/FLCC2 …)은 #1 을 먼저 고르고, 고른 열의 다른 계통 짝은 다른 항목에 쓰지 않음 (redund.js 가 짝으로 묶음)
+  const chOf = c => (c._ch === undefined ? (c._ch = typeof chanOf === 'function' ? chanOf(c.col) : null) : c._ch);
+  cands.sort((a, b) => b.sc - a.sc || ((chOf(a) || { no: 1 }).no - (chOf(b) || { no: 1 }).no));
+  const out = {}, usedRef = new Set(), usedBase = new Set();
   for (const c of cands) {
-    if (out[c.key] || usedRef.has(c.ref)) continue;
+    const ch = chOf(c);
+    if (out[c.key] || usedRef.has(c.ref) || (ch && usedBase.has(ch.base))) continue;
     out[c.key] = Object.assign(c, { conf: c.sc >= 14 ? '높음' : '보통' });
-    usedRef.add(c.ref);
+    usedRef.add(c.ref); if (ch) usedBase.add(ch.base);
   }
   const la = out.lat, lo = out.lon;
   if (la && lo && (la.llAuto || lo.llAuto)) {

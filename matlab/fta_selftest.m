@@ -551,6 +551,27 @@ m5 = contract_missing(D5.record, fta_readtext(fullfile(here, 'fta_contract.json'
 same('긴 샘플: 기록 약속 필드 빠짐 없음', strjoin(m5, ','), '');
 f5 = fta_plot_fuel(C5.fuel, 'Visible', vis, 'Quiet', true); close(f5);
 
+% --- 0.90.6: 연료량 열 → 동체 탱크 · 총 연료량 = 좌 + 우 + 동체 (HTML 0.90.6 과 같음)
+Gq = struct('t', (0:9)', 'N', 10, 'keys', {{'fuel_l', 'fuel_r', 'fuel'}}, 'v', struct('fuel_l', 10 * ones(10, 1), 'fuel_r', 11 * ones(10, 1), 'fuel', 5 * ones(10, 1)), ...
+  'unit', struct('fuel_l', 'kg', 'fuel_r', 'kg', 'fuel', 'kg'), 'head', struct('fuel_l', '연료량 좌측[kg]', 'fuel_r', '연료량 우측[kg]', 'fuel', '연료량[kg]'));
+ws = warning('off', 'fta:fuelc'); Gq = gridfuel(Gq, struct()); warning(ws);
+check('0.90.6 좌 · 우 탱크 + 연료량 열 → 연료량 동체 (5), 총 연료량 = 10 + 11 + 5', [Gq.fuelMoved, isfield(Gq.v, 'fuel_c') && Gq.v.fuel_c(1) == 5, Gq.v.fuel(1), sum(strcmp(Gq.keys, 'fuel'))], [1 1 26 1], 0);
+same('0.90.6 총 연료량 이름', Gq.head.fuel, '총 연료량 (좌 + 우 + 동체 합성)[kg]');
+Gs = struct('t', (0:9)', 'N', 10, 'keys', {{'fuel_l', 'fuel_r', 'fuel'}}, 'v', struct('fuel_l', 10 * ones(10, 1), 'fuel_r', 11 * ones(10, 1), 'fuel', 21 * ones(10, 1)), ...
+  'unit', struct('fuel_l', 'kg', 'fuel_r', 'kg', 'fuel', 'kg'), 'head', struct('fuel_l', '연료량 좌측[kg]', 'fuel_r', '연료량 우측[kg]', 'fuel', '총 연료량 (좌 + 우 합성)[kg]'));
+Gs = gridfuel(Gs, struct());
+check('0.90.6 HTML 이 합성한 총 연료량은 동체 탱크로 옮기지 않음 (좌 + 우 = 21)', [Gs.fuelMoved, isfield(Gs.v, 'fuel_c'), Gs.v.fuel(1)], [0 0 21], 0);
+% --- 0.90.6: 구간 고르기 (HTML 시간 그래프 '구간 고르기' 카드) · 구간 시간 그래프 · 세로축 제목 = 신호 이름
+Rs = fta_segments(D5, 'Sys', '임무', 'Quiet', true); Rm = fta_segments(D5, 'Sys', '임무', 'Mode', '자동임무', 'Quiet', true);
+check('0.90.6 구간: 임무 체계모드 8 구간 (연속) · 임무 + 자동임무 1 구간 720 s', [numel(Rs), all([Rs(2:end).i0] == [Rs(1:end-1).i1] + 1), numel(Rm), Rm(1).dur], [8 1 1 720], 1e-9);
+same('0.90.6 구간 이름 = 체계모드 · 조종방식', Rm(1).name, '임무 · 자동임무');
+[fs, is6] = fta_plot(D5, 'seg', Rs, 1, 'Visible', vis, 'Png', fullfile(tmp, 'seg.png'));
+A6 = findobj(fs, 'type', 'axes', '-not', 'tag', 'legend'); yl6 = arrayfun(@(a) get(get(a, 'YLabel'), 'String'), A6, 'UniformOutput', false);
+check('0.90.6 구간 시간 그래프: 8칸 · 모든 칸 세로축 제목(신호 이름) · 그림 파일', [numel(is6.panels), numel(A6), sum(cellfun(@isempty, yl6)), exist(fullfile(tmp, 'seg.png'), 'file') > 0], [8 8 0 1], 0); close(fs);
+fe = fta_plot(D5, 'evtts', 'ld', 1, 'Visible', vis);
+A7 = findobj(fe, 'type', 'axes', '-not', 'tag', 'legend'); yl7 = arrayfun(@(a) get(get(a, 'YLabel'), 'String'), A7, 'UniformOutput', false);
+check('0.90.6 이착륙 시간 그래프: 왼쪽 · 오른쪽 모든 축 제목에 신호 이름 · 조종방식 축 = 비행조종방식', [sum(cellfun(@isempty, yl7)), any(strcmp(yl7, '비행조종방식'))], [0 1], 0); close(fe);
+
 keep = getenv('FTA_KEEP');
 if ~isempty(keep), copyfile(fullfile(tmp, '*.png'), keep); copyfile(fullfile(tmp, '*.csv'), keep); end
 close all;

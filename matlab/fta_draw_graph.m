@@ -21,6 +21,7 @@ function info = fta_draw_graph(parent, D, kind, type, k)
 %                  · 바퀴 WOW/브레이크 · 조종방식 · 시단 거리/중심선 편차 (없는 신호의 칸은 뺌)
 %     'evtmap'     구간 위치도 (HTML 이착륙 탭): 그림 구간의 위도·경도 경로(비행 구간 색) · 활주로 · 지점 · 바퀴 떨어짐/접지 점
 %   v0.77: 이착륙의 모든 시간 그래프는 같은 가로축 (fta_evtaxis: 그림 구간 · 이륙시작/접지 기준 · 같은 눈금 간격)
+%     'seg'        구간 시간 그래프 (0.90.6, HTML 시간 그래프 '구간 고르기'): type = fta_segments 결과, k = 0 이면 구간 안 자료 모두
 %     'dispersion' 접지점 분산 (HTML 분석 도구): 시단 거리 × 중심선 편차, 목표 상자, 평균·2σ 타원
 %                  D 대신 D 의 셀 배열(여러 비행)도 됨
 %
@@ -54,10 +55,11 @@ switch kind
   case 'evtts', info = fg_evtts(parent, D, lower(type), k, info);
   case 'evtmap', info = fg_evtmap(parent, D, lower(type), k, info);
   case 'dispersion', info = fg_disp(parent, Ds, info);
+  case 'seg', info = fg_segts(parent, D, type, ~isequal(k, 0), info);      % 0.90.6: type = fta_segments 구간, k = 0 이면 구간 안 자료 모두
   otherwise, error('fta:kind', '모르는 그래프 종류: %s', kind);
 end
 % v0.76: 맨 위 한 줄 = 시험 번호 · 일자 · 기체 │ 무슨 그림 (PNG 를 따로 돌려도 알아보게), MATLAB 데이터 팁 = 신호 이름 · 축 이름
-KN = struct('overview', '개요', 'side', '측면 프로필', 'wind', '바람 성분', 'perf', '이착륙 성능 해석', 'time', '대지속도·높이', 'dispersion', '접지점 분산', 'evtts', '시간 그래프', 'evtmap', '구간 위치도');
+KN = struct('overview', '개요', 'side', '측면 프로필', 'wind', '바람 성분', 'perf', '이착륙 성능 해석', 'time', '대지속도·높이', 'dispersion', '접지점 분산', 'evtts', '시간 그래프', 'evtmap', '구간 위치도', 'seg', '구간 시간 그래프');
 what = KN.(kind); if any(strcmp(kind, {'side', 'wind', 'perf', 'time', 'evtts', 'evtmap'})), what = sprintf('%s #%d · %s', iff(strcmpi(type, 'to'), '이륙', '착륙'), k, what); end
 ftstamp(parent, D, what);
 fttips(ancestor(parent, 'figure'));

@@ -50,6 +50,7 @@ for q = 1:numel(cols)
   end
 end
 D = fta_read(H.record);
+G = gridfuel(G, D.record);     % 0.90.6: 동체 연료 열 · 총 연료량 합성
 D.grid = G;
 tOff = 0;
 if isfield(D.cfg, 'tOffset') && isnumeric(D.cfg.tOffset) && ~isempty(D.cfg.tOffset), tOff = D.cfg.tOffset; end
