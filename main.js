@@ -201,14 +201,7 @@ function bindFileUI() {
     const k = e.target.dataset.map; if (k === undefined) return;
     readMapping();
     setAutoTmap(k);
-    const u = unref(S.map[k]), fd = FIELD[k];
-    if (u) {
-      const H = headerInfo(u.h);
-      S.guess[k] = { conf: '직접', why: ['직접 지정'].concat(H.unit ? [`이름의 단위 ${H.unit[1]}`] : []) };
-      if (fd.qty) { S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : defUnitOf(fd); S.uDef = S.uDef || {}; if (H.unit) delete S.uDef[k]; else S.uDef[k] = S.umap[k]; }
-      // 다른 항목에 쓰이던 열이면 그쪽은 비움
-      for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
-    } else delete S.guess[k];
+    mapUserPick(k);      // 직접 지정: 이름의 단위 · 같은 열을 쓰던 다른 항목 비움 (mapstate.js)
     renderMapping();
   });
   $('#mapTable').addEventListener('click', e => {

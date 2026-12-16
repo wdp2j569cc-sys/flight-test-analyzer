@@ -37,3 +37,83 @@ function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S
 // 더 볼 열 켜기 · 끄기 (열 지정 표 · ICD 목록)
 function extrasToggle(r, on) { if (on) { if (!S.extras.includes(r)) S.extras.push(r); } else S.extras = S.extras.filter(x => x !== r); }
 function saveMapping() { saveLS('fta.mapping', mappingOf()); }
+
+/* ==================== 열 지정 바꾸기 (0.90.9, 기술 부채 §37 항목 5) ====================
+ * S.map · S.tmap · S.umap · S.guess · S.uDef 를 바꾸는 곳은 이 파일뿐 (정적 시험 8 이 다른 파일의 쓰기를 막음).
+ * 다른 파일은 아래 함수를 부름: guessMapping (자동 판단) · mapFromUi (화면 표 읽기) · mapUserPick (직접 지정) ·
+ * mapForgetAuto (ICD 로 다시 판단하기 전) · mapUnitAuto (속도 단위 자동 바꿈) · setAutoTmap (항목별 시간 열) */
+function mapFromUi(map, tmap, units) {      // [[키, 값], ...] (mapping.js readMapping 이 화면에서 읽어 넘김)
+  for (const [k, v] of map) S.map[k] = v;
+  for (const [k, v] of tmap) S.tmap[k] = v;
+  for (const [k, v] of units) S.umap[k] = v;
+}
+function mapUserPick(k) {      // 사람이 열 지정 표에서 고름: 근거 '직접', 이름의 단위, 같은 열을 쓰던 다른 항목은 비움
+  const u = unref(S.map[k]), fd = FIELD[k];
+  if (!u) { delete S.guess[k]; return; }
+  const H = headerInfo(u.h);
+  S.guess[k] = { conf: '직접', why: ['직접 지정'].concat(H.unit ? [`이름의 단위 ${H.unit[1]}`] : []) };
+  if (fd.qty) { S.umap[k] = H.unit && H.unit[0] === fd.qty ? H.unit[1] : defUnitOf(fd); S.uDef = S.uDef || {}; if (H.unit) delete S.uDef[k]; else S.uDef[k] = S.umap[k]; }
+  for (const fd2 of FIELDS) if (fd2.key !== k && S.map[fd2.key] === S.map[k]) { S.map[fd2.key] = ''; delete S.guess[fd2.key]; }
+}
+function mapForgetAuto() {      // 사람이 고르지 않은 항목(자동 판단 · 못 찾음)만 비움
+  for (const fd of FIELDS) {
+    const g = S.guess && S.guess[fd.key];
+    if (!S.map[fd.key] || (g && (g.conf === '높음' || g.conf === '보통'))) { S.map[fd.key] = ''; S.tmap[fd.key] = ''; if (S.guess) delete S.guess[fd.key]; }
+  }
+}
+function mapUnitAuto(keys, unit) { S.uDef = S.uDef || {}; for (const k of keys) { S.umap[k] = unit; S.uDef[k] = unit; } }
+function setAutoTmap(key) {      // 기본 시간 열과 다른 열이 더 맞으면 그 열을 미리 골라 둠
+  const u = unref(S.map[key]); if (!u) return;
+  const tc = autoTime(u.F, u.ci);
+  S.tmap[key] = tc >= 0 && u.F.headers[tc] !== u.F.tcol ? ref(u.fi, u.F.headers[tc]) : '';
+}
+function guessMapping(fresh = false) {
+  const saved = fresh ? {} : loadLS('fta.mapping', {});
+  // 파일별 기본 시간 열
+  for (const F of S.files) {
+    if (F.tcol && F.headers.includes(F.tcol)) continue;
+    F.tcol = (saved.ftime || []).find(h => F.headers.includes(h))
+      || guessTimeCol(F.headers) || '';
+  }
+  const used = new Set();
+  for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
+  const valid = r => !!unref(r);
+  S.guess = S.guess || {}; S.umap = S.umap || {};
+  for (const fd of FIELDS) {
+    if (!valid(S.map[fd.key])) { S.map[fd.key] = ''; delete S.guess[fd.key]; }
+    if (!valid(S.tmap[fd.key])) S.tmap[fd.key] = '';
+    if (!S.map[fd.key] && saved.map?.[fd.key]) {
+      S.map[fd.key] = findRef(saved.map[fd.key]);
+      if (S.map[fd.key]) { S.guess[fd.key] = { conf: '저장', why: ['지난번에 지정한 열 이름'] }; if (saved.units?.[fd.key]) S.umap[fd.key] = saved.units[fd.key]; }
+    }
+    if (!S.tmap[fd.key] && saved.tmap?.[fd.key] && S.map[fd.key]) {
+      const u = unref(S.map[fd.key]); if (u.F.headers.includes(saved.tmap[fd.key])) S.tmap[fd.key] = ref(u.fi, saved.tmap[fd.key]);
+    }
+    if (S.map[fd.key]) used.add(S.map[fd.key]);
+  }
+  fuelToFus('지난번 연료량 전체 열');      // 0.90.5 · 0.90.6: 동체 탱크 열이 '연료량 전체'로 잡혀 저장된 것 → 동체(중앙) 탱크
+  // 나머지는 열 이름·단위·값으로 판단 (params.js)
+  const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
+  const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);
+  S.stanag = ids._stanag;
+  for (const fd of FIELDS) {
+    const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
+    S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
+    S.umap[fd.key] = g.unit || defUnitOf(fd);
+    S.uDef = S.uDef || {}; if (g.unit) delete S.uDef[fd.key]; else if (fd.qty) S.uDef[fd.key] = S.umap[fd.key];
+  }
+  fuelToFus('연료량 열');
+  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) { S.umap[fd.key] = defUnitOf(fd); (S.uDef = S.uDef || {})[fd.key] = S.umap[fd.key]; }
+  for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
+  S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
+  S.red2 = {}; for (const [k, h] of Object.entries(saved.map2 || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.red2[k] = r; }
+  S.val2 = {}; for (const [k, h] of Object.entries(saved.mapv || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.val2[k] = r; }
+  for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
+}
+/* 0.90.6 (0.90.9 에 mapping.js 에서 옮김): 좌 · 우 탱크 열이 있으면 '연료량' 열은 동체(중앙) 탱크 (총 연료량 = 좌 + 우 + 동체 는 analyze.js 가 합성).
+   이름에 동체 · fus · body 가 있어도 동체 탱크. 동체 탱크 열이 이미 따로 있으면 그대로 둠 */
+function fuelToFus(why) {
+  const u = S.map.fuel && unref(S.map.fuel); if (!u || !fuelTanksOn(k => !!S.map[k], { fuelName: u.h }).fusFromFuel) return;      // 규칙: params.js fuelTanksOn
+  S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: (S.guess.fuel && S.guess.fuel.conf) || '저장', why: [`${why} → 연료량 동체 (좌 · 우 탱크와 함께 총 연료량)`] }; delete S.guess.fuel;
+  if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; if (S.tmap.fuel) { S.tmap.fuel_c = S.tmap.fuel; S.tmap.fuel = ''; }
+}

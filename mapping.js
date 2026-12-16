@@ -17,56 +17,7 @@ function guessTimeCol(hs) {       // UTC > TIME(그대로) > 그 밖의 시간 �
   for (const h of hs) if (GUESS.time.some(re => re.test(h)) && !/week/i.test(h) && sc(h) > bs) { bs = sc(h); best = h; }
   return best;
 }
-function guessMapping(fresh = false) {
-  const saved = fresh ? {} : loadLS('fta.mapping', {});
-  // 파일별 기본 시간 열
-  for (const F of S.files) {
-    if (F.tcol && F.headers.includes(F.tcol)) continue;
-    F.tcol = (saved.ftime || []).find(h => F.headers.includes(h))
-      || guessTimeCol(F.headers) || '';
-  }
-  const used = new Set();
-  for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
-  const valid = r => !!unref(r);
-  S.guess = S.guess || {}; S.umap = S.umap || {};
-  for (const fd of FIELDS) {
-    if (!valid(S.map[fd.key])) { S.map[fd.key] = ''; delete S.guess[fd.key]; }
-    if (!valid(S.tmap[fd.key])) S.tmap[fd.key] = '';
-    if (!S.map[fd.key] && saved.map?.[fd.key]) {
-      S.map[fd.key] = findRef(saved.map[fd.key]);
-      if (S.map[fd.key]) { S.guess[fd.key] = { conf: '저장', why: ['지난번에 지정한 열 이름'] }; if (saved.units?.[fd.key]) S.umap[fd.key] = saved.units[fd.key]; }
-    }
-    if (!S.tmap[fd.key] && saved.tmap?.[fd.key] && S.map[fd.key]) {
-      const u = unref(S.map[fd.key]); if (u.F.headers.includes(saved.tmap[fd.key])) S.tmap[fd.key] = ref(u.fi, saved.tmap[fd.key]);
-    }
-    if (S.map[fd.key]) used.add(S.map[fd.key]);
-  }
-  fuelToFus('지난번 연료량 전체 열');      // 0.90.5 · 0.90.6: 동체 탱크 열이 '연료량 전체'로 잡혀 저장된 것 → 동체(중앙) 탱크
-  // 나머지는 열 이름·단위·값으로 판단 (params.js)
-  const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
-  const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);
-  S.stanag = ids._stanag;
-  for (const fd of FIELDS) {
-    const g = ids[fd.key]; if (S.map[fd.key] || !g) continue;
-    S.map[fd.key] = g.ref; S.guess[fd.key] = g; used.add(g.ref);
-    S.umap[fd.key] = g.unit || defUnitOf(fd);
-    S.uDef = S.uDef || {}; if (g.unit) delete S.uDef[fd.key]; else if (fd.qty) S.uDef[fd.key] = S.umap[fd.key];
-  }
-  fuelToFus('연료량 열');
-  for (const fd of FIELDS) if (fd.qty && !S.umap[fd.key]) { S.umap[fd.key] = defUnitOf(fd); (S.uDef = S.uDef || {})[fd.key] = S.umap[fd.key]; }
-  for (const fd of FIELDS) if (S.map[fd.key] && !S.tmap[fd.key]) setAutoTmap(fd.key);
-  S.extras = S.extras.filter(r => valid(r) && isRep(unref(r).F) && !Object.values(S.map).includes(r));
-  S.red2 = {}; for (const [k, h] of Object.entries(saved.map2 || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.red2[k] = r; }
-  S.val2 = {}; for (const [k, h] of Object.entries(saved.mapv || {})) { const r = h === 'none' ? 'none' : findRef(h); if (r) S.val2[k] = r; }
-  for (const h of saved.extras || []) { const r = findRef(h); if (r && !S.extras.includes(r) && !Object.values(S.map).includes(r)) S.extras.push(r); }
-}
-/* 0.90.6: 좌 · 우 탱크 열이 있으면 '연료량' 열은 동체(중앙) 탱크 (총 연료량 = 좌 + 우 + 동체 는 analyze.js 가 합성).
-   이름에 동체 · fus · body 가 있어도 동체 탱크. 동체 탱크 열이 이미 따로 있으면 그대로 둠 */
-function fuelToFus(why) {
-  const u = S.map.fuel && unref(S.map.fuel); if (!u || !fuelTanksOn(k => !!S.map[k], { fuelName: u.h }).fusFromFuel) return;      // 규칙: params.js fuelTanksOn
-  S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: (S.guess.fuel && S.guess.fuel.conf) || '저장', why: [`${why} → 연료량 동체 (좌 · 우 탱크와 함께 총 연료량)`] }; delete S.guess.fuel;
-  if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; if (S.tmap.fuel) { S.tmap.fuel_c = S.tmap.fuel; S.tmap.fuel = ''; }
-}
+// guessMapping · fuelToFus 는 mapstate.js (0.90.9, 열 지정 상태를 바꾸는 곳 한 파일. 기술 부채 §37 항목 5)
 function renderFiles() {
   renderFlow();
   document.body.classList.toggle('noFiles', !S.files.length);      // 0.80: 파일 없으면 끌어 놓기 칸만 (설정은 '분석 설정 먼저 보기')
@@ -176,9 +127,7 @@ function renderExtraList() {
   $('#extraList').innerHTML = items.join('') || '<span class="muted">없음</span>';
 }
 function readMapping() {
-  for (const s of $$('[data-map]')) S.map[s.dataset.map] = s.value;
-  for (const s of $$('[data-tmap]')) S.tmap[s.dataset.tmap] = s.value;
-  for (const s of $$('[data-unit]')) S.umap[s.dataset.unit] = s.value;
+  mapFromUi([...$$('[data-map]')].map(s => [s.dataset.map, s.value]), [...$$('[data-tmap]')].map(s => [s.dataset.tmap, s.value]), [...$$('[data-unit]')].map(s => [s.dataset.unit, s.value]));
   for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
   for (const s of $$('[data-foff]')) { const F = S.files[+s.dataset.foff], v = parseFloat(s.value) || 0; if (v !== F.toff) F.toffMem = false; F.toff = v; }
   saveMapping();

@@ -587,6 +587,10 @@ for q = 1:numel(Cf)
   if ~ok, bd8{end + 1} = sprintf('%s/%s', c2s([hv {'-'}]), cq.name); end %#ok<AGROW>
 end
 same(sprintf('0.90.8 연료 탱크 규칙 HTML ↔ MATLAB 직접 대조 %d 경우 (탱크 조합 32 × 열 이름 · 합성)', numel(Cf)), strjoin(bd8, ' ; '), '');
+% --- 0.90.9: 이름표 글 풀이 한 곳 (private/enumtable.m, HTML core.js enumTable 과 같은 결과)
+Et = enumtable('0x58 자동이륙; 01 = 수동; 3: <b>시험</b>; 3 중복'); es = arrayfun(@(e) sprintf('%s=%s', strjoin(arrayfun(@num2str, e.keys, 'UniformOutput', false), '/'), e.name), Et, 'UniformOutput', false);
+same('0.90.9 이름표 풀이 enumtable (16진 · 2진 · 태그 문자 · 중복 키)', strjoin(es, ' ; '), '88/58=자동이륙 ; 1/1=수동 ; 3=b시험/b ; 3=중복');
+same('0.90.9 enumname 이 enumtable 을 씀 (같은 키는 앞의 것)', enumname(struct('cfg', struct('modeTable', '3: 시험; 3 중복')), 'mode', 3), '시험');
 Gt = struct('t', (0:9)', 'N', 10, 'keys', {{'fuel_l', 'fuel_r', 'fuel'}}, 'v', struct('fuel_l', 10 * ones(10, 1), 'fuel_r', 11 * ones(10, 1), 'fuel', 21 * ones(10, 1)), ...
   'unit', struct('fuel_l', 'kg', 'fuel_r', 'kg', 'fuel', 'kg'), 'head', struct('fuel_l', '연료량 좌측[kg]', 'fuel_r', '연료량 우측[kg]', 'fuel', 'TOTAL FUEL QTY[kg]'));
 Gt = gridfuel(Gt, struct('results', struct('signals', struct('fuel', struct('column', 'TOTAL FUEL QTY [kg]')))));

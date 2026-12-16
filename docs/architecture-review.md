@@ -228,3 +228,17 @@
   - 덤으로 바뀐 것: 분석 단계도 이제 열 이름을 봄. 좌 · 우 탱크 없이 이름에 동체가 든 '연료량' 열을 손으로 지정하면 분석에서도 동체 탱크로 봄 (중량 값은 같고 항목 이름만 '연료 전체' → '연료 동체').
 - **3**: 커버리지 구문 98.71 · 분기 99.60 · 함수 95.79 % (README 의 직전 값은 0.84.2, 보고서 표는 0.82.5 값이었음. §37 표의 '0.82.5 뒤로 안 잼'은 보고서 표 기준). 성능 38/38, 실제형 12시간 5.3 s (v0.74.1 5.7 s).
 - 남은 것: 4 (MATLAB 이름표) · 5 · 6 · 7 · 9 · 10 · 11.
+
+### 37.3 진행 (0.90.9, 2026-12-16)
+
+남은 4 ~ 12 를 정리했다. 회귀 · E2E 기대값은 하나도 바꾸지 않았다.
+
+- **4**: `matlab/private/enumtable.m` 한 곳 (HTML `enumTable` 과 같은 규칙). `enumname` · `fta_usar2 modeSet` · `fta_fuel sysName` 이 이것을 씀. 자체 시험 +2.
+- **5**: 열 지정 상태를 바꾸는 코드를 `mapstate.js` 로 (`guessMapping` · `fuelToFus` · `setAutoTmap` 을 옮기고 `mapFromUi` · `mapUserPick` · `mapForgetAuto` · `mapUnitAuto` 새로). 정적 점검 8-2 가 다른 파일의 `S.map` · `tmap` · `umap` · `guess` · `uDef` 고치기(통째 · 칸 · 지우기)를 잡음.
+- **6**: `derivedSigsOn` 에 지난 분석의 `S.grid` 를 넘기지 않음. 회귀 결과 같음 (지금 사례에서는 공백 판정 기준이 같았음).
+- **7**: `stackPlot` 을 `splitByMode` · `finiteMinMax` · `spSideLegend` · `spCritBands` · `spModeBands` 로 나눔. `usar2.js` 복행 높이 도움 함수 3개, `xls.js` 문자열 읽기. 깊이 · 길이 경고 0 (남은 경고 3 은 변수 이름 가림).
+- **8**: `geo.js` 272줄(좌표 · 공역 판정 · KML/GeoJSON) + `geo-ui.js` 248줄(지도 받기 · 파일 · 저장 · 공역 화면), `modea.js` 54줄(접지점 분산 · 통신 끊김 계산) + `modea-ui.js` 47줄(화면).
+- **9**: 할 수 없음 (여기에는 MATLAB 본체가 없음). 회사 PC MATLAB 에서 `fta_selftest` 결과를 받으면 닫음.
+- **10**: `reliability-report.md` 의 v0.19 ~ 0.89 버전별 기록을 `reliability-history.md` 로 옮김 (532 → 약 200줄). 내용은 지우지 않음.
+- **11**: 그대로 둠 (사용자 지시로 지우지 않음. 필요할 때 `npm run dist -- --prune`).
+- **12**: 그대로 둠 (오프라인 한 파일이라 고정이 맞음).

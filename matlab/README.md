@@ -70,7 +70,7 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 230 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 232 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
 fta_demo              % 예제 자료로 한 바퀴
 ```
 

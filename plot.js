@@ -208,20 +208,25 @@ function spTraces(series, range, byMode) {
       // 선 색 = 그 시각의 조종방식 (같은 축의 신호는 선 모양으로 구분)
       const md = modeAtTimes(R);
       for (const v of S.modes.values) {
-        const xs = [], ys = [];
-        let prev = false, any = false;
-        for (let k = 0; k < X.length; k++) {
-          const inn = md[k] === v;
-          if (inn) { if (!prev && k > 0) { xs.push(X[k - 1]); ys.push(Y[k - 1]); } xs.push(X[k]); ys.push(Y[k]); any = true; }
-          else if (prev) { xs.push(null); ys.push(null); }
-          prev = inn;
-        }
+        const { xs, ys, any } = splitByMode(X, Y, md, v);
         if (any) data.push(Object.assign({}, base, { name: `${s.name} · ${modeName(v)}`, x: xs, y: ys, line: { width: s.thin ? LINE_W.ref : LINE_W.data, color: modeColor(v), dash: s.dash, shape: s.disc ? 'hv' : 'linear' } }));
       }
     } else data.push(Object.assign(base, { name: s.name, x: X, y: Y, line: { width: s.thin ? LINE_W.ref : LINE_W.data, shape: s.disc ? 'hv' : 'linear', color: s.color, dash: s.dash } }));     // 0.77.4: 선 모양도 (전에는 축 제목 ┅ 만 있고 선은 실선)
   }
   return { data, reduced };
 }
+/* 선 하나를 조종방식 v 인 칸만 남겨 나눔 (앞 칸 하나를 붙여 끊기지 않게, 다른 방식 칸은 null) — 0.90.9 spTraces 에서 떼어 냄 */
+function splitByMode(X, Y, md, v) {
+  const xs = [], ys = []; let prev = false, any = false;
+  for (let k = 0; k < X.length; k++) {
+    const inn = md[k] === v;
+    if (inn) { if (!prev && k > 0) { xs.push(X[k - 1]); ys.push(Y[k - 1]); } xs.push(X[k]); ys.push(Y[k]); any = true; } else if (prev) { xs.push(null); ys.push(null); }
+    prev = inn;
+  }
+  return { xs, ys, any };
+}
+/* 자료의 최솟값 · 최댓값 (빈 칸 빼고, 없으면 [Infinity, -Infinity]) */
+function finiteMinMax(Y) { let mn = Infinity, mx = -Infinity; for (const y of Y) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; } return [mn, mx]; }
 /* ---------- 그래프 공통: 그림 저장(PNG·SVG) · 데이터 레이블(점을 누르면 값 표시, 엑셀처럼) ---------- */
 const PLOT_NAMES = { tsPlot: 'timeseries', trkPlot: 'track', trk3d: 'track3d', trkProf: 'altitude_profile', xyPlot: 'xy', evtTrk: 'event_map', evtProf: 'event_path_height', evtWind: 'event_wind',
   evtTs: 'event_timeseries', modeGantt: 'mode_timeline' };
@@ -649,7 +654,7 @@ function endLabels(series, layout, r, nR, again) {
       if (i < 0 || x.T[i] < r[0]) continue;
       const v = x.rank ? x.rank.indexOf(x.Y[i]) : x.Y[i];
       let rg = ax.range;
-      if (!rg) { let mn = Infinity, mx = -Infinity; for (const y of x.Y) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; } const pd = (mx - mn) * 0.05 || 1; rg = [mn - pd, mx + pd]; }
+      if (!rg) { const [mn, mx] = finiteMinMax(x.Y), pd = (mx - mn) * 0.05 || 1; rg = [mn - pd, mx + pd]; }
       const f = Math.min(1, Math.max(0, (v - rg[0]) / ((rg[1] - rg[0]) || 1)));
       it.push({ x, py: (1 - (ax.domain[0] + f * (ax.domain[1] - ax.domain[0]))) * H, top: (1 - ax.domain[1]) * H, bot: (1 - ax.domain[0]) * H });
     }
@@ -665,6 +670,47 @@ function endLabels(series, layout, r, nR, again) {
     }
   }
   return out;
+}
+/* 신호 5개 이상인 칸: 칸 오른쪽 바깥 작은 범례 (0.79.2 · 0.90.0). 오른쪽 여백에 더할 폭을 돌려줌 — 0.90.9 stackPlot 에서 떼어 냄 */
+function spSideLegend(legP, ann, o) {
+  const wid = labWid, cut = labCut;
+  const LW = Math.min(160, 30 + Math.max(...legP.flatMap(p => p.ps.map(x => wid(cut(x.name))))));
+  for (const p of legP) {
+    const room = Math.max(1, Math.floor((p.hi - p.lo) * o.plotH / 15)), list = p.ps.slice(0, room);
+    const txt = list.map(x => `<span style="color:${o.modeColor ? (isDark() ? '#c7c7cc' : '#48484a') : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]}</span> ${esc(cut(x.name))}`)
+      .concat(p.ps.length > list.length ? [`… 외 ${p.ps.length - list.length}`] : []).join('<br>');
+    ann.push({ name: 'sigLeg', text: txt, showarrow: false, xref: 'paper', yref: 'paper', x: 1, xshift: o.nR ? 64 : 6, y: p.hi, xanchor: 'left', yanchor: 'top', align: 'left', font: { size: 11 } });
+  }
+  return Math.max(LW, o.endW);
+}
+/* 판정 기준 띠 (0.80.2): 신호마다 crit = [{ lo, hi, color, label }] (자료 단위). 그 신호 축에 옅은 띠 + 오른쪽 끝 이름 — 0.90.9 stackPlot 에서 떼어 냄 */
+function spCritBands(series, tr0, shapes, ann) {
+  for (const x of series) for (const b of x.crit || []) {
+    const [mn, mx] = finiteMinMax(x.Y);
+    if (!isFinite(mn)) continue;
+    const lo = isFinite(b.lo) ? b.lo : Math.min(mn, b.hi), hi = isFinite(b.hi) ? b.hi : Math.max(mx, b.lo);      // 끝없는 쪽은 자료 끝까지 (세로 범위를 넓히지 않게)
+    if (!(hi > lo)) continue;
+    shapes.push({ type: 'rect', xref: 'x', yref: x.ax, x0: tx(tr0[0]), x1: tx(tr0[1]), y0: lo, y1: hi, layer: 'below', fillcolor: b.color, line: { width: 0 }, name: 'crit' });
+    if (b.label) ann.push({ name: 'crit', text: b.label, showarrow: false, font: { size: 9.5, color: MUT() }, xref: 'x', yref: x.ax, x: tx(tr0[1]), y: isFinite(b.hi) ? b.hi : b.lo, xanchor: 'right', yanchor: b.ya || (isFinite(b.hi) ? 'top' : 'bottom') });
+  }
+}
+/* 조종방식 배경 (opt.bands) · 체계모드 배경 + 아래 이름 (opt.sysBands) — 0.90.9 stackPlot 에서 떼어 냄 */
+function spModeBands(opt, r0, shapes, ann) {
+  const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
+  if (opt.bands && S.modes) {
+    const segs = S.modes.segs.filter(sg => !opt.range || (S.grid.t[sg.e] >= opt.range[0] && S.grid.t[sg.s] <= opt.range[1]));
+    for (const sg of segs.slice(0, 3000)) shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: modeColor(sg.val), opacity: 0.11 }, vband(S.grid.t[sg.s], S.grid.t[sg.e] + S.grid.dt)));
+  }
+  if (opt.sysBands && sysModeStats()) {          // 체계모드 배경 + 아래쪽에 이름
+    const M = sysModeStats(), span = Math.max(1e-9, r0[1] - r0[0]); let nl = 0;
+    for (const sg of M.segs) {
+      if (sg.t1 < r0[0] || sg.t0 > r0[1]) continue;
+      shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: sysColor(sg.v), opacity: 0.15 }, vband(sg.t0, sg.t1)));
+      const w = Math.min(sg.t1, r0[1]) - Math.max(sg.t0, r0[0]);
+      if (w > span * 0.035 && nl++ < 80) ann.push({ text: sysModeName(sg.v), showarrow: false, xref: 'x', yref: 'paper', x: tx(Math.max(sg.t0, r0[0]) + w / 2), y: 0.005, xanchor: 'center', yanchor: 'bottom',
+        font: { size: 10.5, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
+    }
+  }
 }
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
@@ -735,17 +781,7 @@ function stackPlot(div, series, opt = {}) {
   for (const x of series) x._cut = cutW;
   const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name, cutW))))) : 0;
   if (!legP.length && endW) layout.margin.r += endW;
-  if (legP.length) {
-    const wid = labWid, cut = labCut;
-    const LW = Math.min(160, 30 + Math.max(...legP.flatMap(p => p.ps.map(x => wid(cut(x.name))))));
-    layout.margin.r += Math.max(LW, endW);
-    for (const p of legP) {
-      const room = Math.max(1, Math.floor((p.hi - p.lo) * (height - mt - mb) / 15)), list = p.ps.slice(0, room);
-      const txt = list.map(x => `<span style="color:${opt.modeColor ? (isDark() ? '#c7c7cc' : '#48484a') : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]}</span> ${esc(cut(x.name))}`)
-        .concat(p.ps.length > list.length ? [`… 외 ${p.ps.length - list.length}`] : []).join('<br>');
-      ann.push({ name: 'sigLeg', text: txt, showarrow: false, xref: 'paper', yref: 'paper', x: 1, xshift: nR ? 64 : 6, y: p.hi, xanchor: 'left', yanchor: 'top', align: 'left', font: { size: 11 } });
-    }
-  }
+  if (legP.length) layout.margin.r += spSideLegend(legP, ann, { endW, nR, plotH: height - mt - mb, modeColor: opt.modeColor });
   // 아래 가로축 = 시간
   const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
   const ta = opt.rel ? evtXAxis(opt.rel, opt.range || tAll) : timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;      // v0.77: 이착륙 = 공통 시간축
@@ -753,31 +789,9 @@ function stackPlot(div, series, opt = {}) {
   const tr0 = opt.range || tAll;
   if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
     title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
-  // 0.80.2 판정 기준 띠: 신호마다 crit = [{ lo, hi, color, label }] (자료 단위). 그 신호 축에 옅은 색 띠 + 오른쪽 끝 작은 이름 — 판정 근거가 그림에서 바로
-  for (const x of series) for (const b of x.crit || []) {
-    let mn = Infinity, mx = -Infinity; for (const y of x.Y) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; }
-    if (!isFinite(mn)) continue;
-    const lo = isFinite(b.lo) ? b.lo : Math.min(mn, b.hi), hi = isFinite(b.hi) ? b.hi : Math.max(mx, b.lo);      // 끝없는 쪽은 자료 끝까지 (세로 범위를 넓히지 않게)
-    if (!(hi > lo)) continue;
-    shapes.push({ type: 'rect', xref: 'x', yref: x.ax, x0: tx(tr0[0]), x1: tx(tr0[1]), y0: lo, y1: hi, layer: 'below', fillcolor: b.color, line: { width: 0 }, name: 'crit' });
-    if (b.label) ann.push({ name: 'crit', text: b.label, showarrow: false, font: { size: 9.5, color: MUT() }, xref: 'x', yref: x.ax, x: tx(tr0[1]), y: isFinite(b.hi) ? b.hi : b.lo, xanchor: 'right', yanchor: b.ya || (isFinite(b.hi) ? 'top' : 'bottom') });
-  }
-  // 조종방식 배경 · 이벤트 선
+  spCritBands(series, tr0, shapes, ann);      // 판정 기준 띠 (0.80.2)
+  spModeBands(opt, opt.range || tAll, shapes, ann);      // 조종방식 · 체계모드 배경
   const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
-  if (opt.bands && S.modes) {
-    const segs = S.modes.segs.filter(sg => !opt.range || (S.grid.t[sg.e] >= opt.range[0] && S.grid.t[sg.s] <= opt.range[1]));
-    for (const sg of segs.slice(0, 3000)) shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: modeColor(sg.val), opacity: 0.11 }, vband(S.grid.t[sg.s], S.grid.t[sg.e] + S.grid.dt)));
-  }
-  if (opt.sysBands && sysModeStats()) {          // 체계모드 배경 + 아래쪽에 이름
-    const M = sysModeStats(), r0 = opt.range || tAll, span = Math.max(1e-9, r0[1] - r0[0]); let nl = 0;
-    for (const sg of M.segs) {
-      if (sg.t1 < r0[0] || sg.t0 > r0[1]) continue;
-      shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: sysColor(sg.v), opacity: 0.15 }, vband(sg.t0, sg.t1)));
-      const w = Math.min(sg.t1, r0[1]) - Math.max(sg.t0, r0[0]);
-      if (w > span * 0.035 && nl++ < 80) ann.push({ text: sysModeName(sg.v), showarrow: false, xref: 'x', yref: 'paper', x: tx(Math.max(sg.t0, r0[0]) + w / 2), y: 0.005, xanchor: 'center', yanchor: 'bottom',
-        font: { size: 10.5, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
-    }
-  }
   let evL = null;
   {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
     const EV = evtMerge(opt.events || []);

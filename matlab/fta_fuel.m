@@ -201,13 +201,6 @@ end
 function x = firstOr(v), if isempty(v), x = NaN; else, x = v(1); end, end
 
 function s = sysName(D, v)
-% HTML 기록의 같은 값 줄 이름 (이름표), 없으면 '모드 v'
-s = sprintf('모드 %g', v);
-R = D.record;
-if ~(isfield(R, 'results') && isfield(R.results, 'fuel') && isstruct(R.results.fuel) && isfield(R.results.fuel, 'rows')), return; end
-rows = R.results.fuel.rows; if isstruct(rows), rows = num2cell(rows); end
-for q = 1:numel(rows)
-  r = rows{q};
-  if isfield(r, 'kind') && strcmp(r.kind, 'mode') && isfield(r, 'value') && isnumeric(r.value) && isequal(double(r.value), v), s = r.name; return; end
-end
+% 기록의 같은 값 줄 이름 → 설정 sysTable → '모드 v' (0.90.9: private/enumname 한 곳)
+s = enumname(D, 'sys', v);
 end

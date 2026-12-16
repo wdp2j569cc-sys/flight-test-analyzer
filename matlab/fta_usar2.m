@@ -82,19 +82,8 @@ if ~isempty(s)
   return;
 end
 if isempty(pat), return; end
-lines = regexp(fstr(struct('v', table), 'v'), '\r?\n|;', 'split');
-for i = 1:numel(lines)
-  t = regexp(strtrim(lines{i}), '^([^\s=:,]+)\s*[=:,]?\s*(.+)$', 'tokens', 'once');
-  if isempty(t) || isempty(regexpi(t{2}, pat, 'once')), continue; end
-  tok = t{1};
-  if ~isempty(regexpi(tok, '^0x[0-9a-f]+$', 'once'))
-    S(end + 1) = hex2dec(tok(3:end));
-    if ~isempty(regexpi(tok, '^0x[0-9]+$', 'once')), S(end + 1) = str2double(tok(3:end)); end
-  elseif ~isempty(regexp(tok, '^[01]{2,}$', 'once'))
-    S(end + 1) = bin2dec(tok); S(end + 1) = str2double(tok);
-  elseif isfinite(str2double(tok))
-    S(end + 1) = str2double(tok);
-  end
+for e = enumtable(fstr(struct('v', table), 'v'))      % 이름표 읽기 한 곳 (private/enumtable.m)
+  if ~isempty(regexpi(e.name, pat, 'once')), S = [S e.keys]; end %#ok<AGROW>
 end
 end
 

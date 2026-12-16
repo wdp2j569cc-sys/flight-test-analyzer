@@ -75,6 +75,11 @@ function detectRTO(D) {
 }
 
 /* ② 복행 */
+/* 높이 H.f(k) 칸 a ~ b 에서 (0.90.9 detectGA 에서 떼어 냄, 기술 부채 §37 항목 7, 계산 그대로)
+ * hLowest: 가장 낮은 칸 (같으면 앞, 빈 칸은 건너뜀, 시작 칸이 비면 처음 숫자 칸) · hNoneBelow: hm 보다 낮은 칸이 없음 · hHighest: 가장 높은 값 (없으면 -Infinity) */
+function hLowest(H, a, b) { let m = a; for (let k = a; k <= b; k++) { const x = H.f(k); if (isFinite(x) && !(x >= H.f(m))) m = k; } return m; }
+function hNoneBelow(H, hm, a, b) { for (let k = a; k <= b; k++) { const x = H.f(k); if (isFinite(x) && x < hm) return false; } return true; }
+function hHighest(H, a, b) { let v = -Infinity; for (let k = a; k <= b; k++) { const x = H.f(k); if (x > v) v = x; } return v; }
 function detectGA(D) {
   const g = D.grid, V = g.v, N = g.N, c = D.cfg, st = D.st, dt = g.dt, H = st && u2Height(D); if (!H) return [];
   const gam = u2ModeSet(c.gaMode, /복행|go\s*-?\s*around|balk/i, c), hMax = +c.gaMaxH || 60, climb = +c.gaClimb || 30, desc = 15;
@@ -95,16 +100,14 @@ function detectGA(D) {
     const used = [];
     // (가) 복행 방식 진입
     if (V.mode && gam.size) for (let i = p + 1; i <= q; i++) if (gam.has(V.mode[i]) && !gam.has(V.mode[i - 1])) {
-      let m = i; for (let k = i; k <= Math.min(q, i + w60); k++) { const x = H.f(k); if (isFinite(x) && !(x >= H.f(m))) m = k; }
+      const m = hLowest(H, i, Math.min(q, i + w60));
       add(i, m, '복행 방식 진입'); used.push(m);
     }
     // (나) 높이로: 낮은 최저점 + 앞에서 내려옴 + 뒤에서 다시 올라감 (땅에 닿지 않음)
     for (let m = p + w5; m <= q - 1; m++) {
       const hm = H.f(m); if (!(isFinite(hm) && hm <= hMax)) continue;
-      let isMin = true; for (let k = Math.max(p, m - w5); k <= Math.min(q, m + w5); k++) { const x = H.f(k); if (isFinite(x) && x < hm) { isMin = false; break; } }
-      if (!isMin) continue;
-      let pre = -Infinity; for (let k = Math.max(p, m - w60); k < m; k++) { const x = H.f(k); if (x > pre) pre = x; }
-      let post = -Infinity; for (let k = m + 1; k <= Math.min(q, m + 2 * w60); k++) { const x = H.f(k); if (x > post) post = x; }
+      if (!hNoneBelow(H, hm, Math.max(p, m - w5), Math.min(q, m + w5))) continue;
+      const pre = hHighest(H, Math.max(p, m - w60), m - 1), post = hHighest(H, m + 1, Math.min(q, m + 2 * w60));
       if (!(pre >= hm + desc && post >= hm + climb)) continue;
       if (!used.some(u => Math.abs(u - m) <= w60)) { add(-1, m, '높이로 찾음 (방식 신호 없음: 최저점 기준)'); used.push(m); }
       m += w60;

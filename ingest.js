@@ -594,8 +594,3 @@ function autoTime(F, ci) {
   }
   return best;
 }
-function setAutoTmap(key) {      // 기본 시간 열과 다른 열이 더 맞으면 그 열을 미리 골라 둠
-  const u = unref(S.map[key]); if (!u) return;
-  const tc = autoTime(u.F, u.ci);
-  S.tmap[key] = tc >= 0 && u.F.headers[tc] !== u.F.tcol ? ref(u.fi, u.F.headers[tc]) : '';
-}

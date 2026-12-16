@@ -445,7 +445,7 @@ async function icdImportJson(file) {
 function icdApplyToApp(quiet) {
   if (S.files && S.files.length) {
     // 사람이 고르지 않은 항목(자동 판단·못 찾음)만 ICD 로 다시 판단
-    for (const fd of FIELDS) { const g = S.guess && S.guess[fd.key]; if (!S.map[fd.key] || (g && (g.conf === '높음' || g.conf === '보통'))) { S.map[fd.key] = ''; S.tmap[fd.key] = ''; if (S.guess) delete S.guess[fd.key]; } }
+    mapForgetAuto();      // 자동 판단 · 못 찾음 항목만 비움 (mapstate.js)
     guessMapping(); renderMapping();
     if (!quiet && ICD.dict) { const m = icdMatchStats(); msg(`ICD 사전으로 열을 다시 판단했습니다: CSV 열 ${m.tot}개 중 ${m.hit}개를 ICD에서 찾음.`, 'ok'); }
   }

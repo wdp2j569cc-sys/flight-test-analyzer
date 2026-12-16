@@ -207,8 +207,7 @@ function xlsSheets(buf) {
       const need = () => { if (p >= end && sg + 1 < segs.length) { sg++; p = segs[sg][0]; end = p + segs[sg][1]; } };
       const rd8 = () => { need(); return wbS[p++]; }, rd16 = () => { const a = rd8(); return a | (rd8() << 8); }, rd32 = () => (rd16() | (rd16() << 16)) >>> 0;
       const skip = n => { while (n > 0) { need(); const k = Math.min(n, end - p); if (k <= 0) break; p += k; n -= k; } };
-      for (let k = 0; k < total && (p < end || sg + 1 < segs.length); k++) {
-        const cch = rd16(); let fl = rd8(), rich = 0, ext = 0; if (fl & 8) rich = rd16(); if (fl & 4) ext = rd32();
+      const rdStr = (cch, fl) => {      // 글자 cch 개 (CONTINUE 경계에서 1바이트 · 2바이트 꼴이 바뀔 수 있음) — 0.90.9 에서 떼어 냄 (깊이)
         let s = '', left = cch;
         while (left > 0) {
           if (p >= end) { if (sg + 1 >= segs.length) break; sg++; p = segs[sg][0]; end = p + segs[sg][1]; fl = (fl & ~1) | (wbS[p++] & 1); }
@@ -216,6 +215,12 @@ function xlsSheets(buf) {
           s += wide ? u16s(p, can) : latin1(p, can); p += can * (wide ? 2 : 1); left -= can;
           if (can === 0 && p < end) break;
         }
+        return s;
+      };
+      const more = () => p < end || sg + 1 < segs.length;      // p · end · sg 는 rd · skip · rdStr 가 옮김
+      for (let k = 0; k < total && more(); k++) {
+        const cch = rd16(), fl = rd8(); let rich = 0, ext = 0; if (fl & 8) rich = rd16(); if (fl & 4) ext = rd32();
+        const s = rdStr(cch, fl);
         skip(rich * 4 + ext); sst.push(s);
       }
       i = j - 1;

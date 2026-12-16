@@ -16,7 +16,7 @@ const espree = require('espree');
 const globals = require('globals');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'sample.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
+const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'geo.js', 'geo-ui.js', 'cfg.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'modea-ui.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'sample.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
 const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
 const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -143,7 +143,7 @@ const pct = q => cx[Math.min(cx.length - 1, Math.floor(q * cx.length))];
 const over = fnStats.filter(x => x.complexity > LIMITS.complexity).sort((a, b) => b.complexity - a.complexity);
 // 6) 숨은 선택 의존: 남겨 둘 이유가 있는 것만 (Node 계산 문맥 = tests/unit · matlab/tests/make_*.js 가 일부 파일만 읽음)
 const OPTIONAL = {
-  'geo.js:idbPut': 'icd.js 는 Node 계산 문맥(단위 · MATLAB 예제)에 없음', 'geo.js:idbGet': 'icd.js 는 Node 계산 문맥에 없음',
+  'geo-ui.js:idbPut': 'icd.js 는 Node 계산 문맥(단위 · MATLAB 예제)에 없음', 'geo-ui.js:idbGet': 'icd.js 는 Node 계산 문맥에 없음',
   'params.js:icdFindEx': 'icd.js 는 Node 계산 문맥에 없음', 'redund.js:colStats': 'redund.js 만 읽는 문맥 대비 (params.js)',
   'redund.js:fieldConv': 'report.js 는 Node 계산 문맥에 없음', 'validity.js:colStats': 'validity.js 만 읽는 문맥 대비 (params.js)',
   'valid.js:gnssWinOn': 'make_fuel · make_perf 는 gnss.js 없이 valid.js 를 읽음', 'ingest.js:Worker': '브라우저 기능 확인 (Worker 없는 환경)' };
@@ -162,6 +162,10 @@ const longOver = longLines.length > LONG.max;
 const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', tsModeSel: 'tab-ts.js', tsSysSel: 'tab-ts.js', res: 'icd.js', view: 'shell.js', curT: 'shell.js', xyAxes: 'tab-trk.js', extras: 'mapstate.js mapping.js' }, ownerBad = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { for (const [k, o] of Object.entries(OWNER)) {
   if (!o.split(' ').includes(f) && new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=|\\.(push|splice|pop|shift)\\()`).test(l)) ownerBad.push(`${f}:${i + 1} S.${k} (주인 ${o})`); } });
+// 8-2) 0.90.9: 열 지정 상태는 항목 단위 쓰기(S.map[k] = · S.map.x = · delete S.guess[k])도 mapstate.js 만 (기술 부채 §37 항목 5)
+const OWNER_DEEP = { map: 'mapstate.js', tmap: 'mapstate.js', umap: 'mapstate.js', guess: 'mapstate.js', uDef: 'mapstate.js' };
+for (const f of FILES) src[f].split('\n').forEach((l, i) => { const c = l.replace(/\/\/.*$/, ''); for (const [k, o] of Object.entries(OWNER_DEEP)) {
+  if (f !== o && (new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=)|\\bS\\.${k}(\\[[^\\]]*\\]|\\.\\w+)\\s*(=(?!=)|\\+=)|\\bdelete\\s+S\\.${k}\\b|\\(S\\.${k}\\s*=`).test(c))) ownerBad.push(`${f}:${i + 1} S.${k} 쓰기 (주인 ${o})`); } });
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
@@ -186,5 +190,5 @@ console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? 
 console.log(`  숨은 선택 의존(typeof X === 'function'): 이유 있는 것 ${optSeen.size}곳, 목록 밖 ${hidden.length}곳`); for (const h of hidden) console.log(`    ✖ ${h}`);
 console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.max}줄 이하${longLines.length < LONG.max ? ' · 줄었으면 LONG.max 를 낮추세요' : ''})`);
 if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`);
-console.log(`  전역 상태 주인 밖 쓰기(S.${Object.keys(OWNER).join(' · S.')}): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
+console.log(`  전역 상태 주인 밖 쓰기(S.${Object.keys(OWNER).join(' · S.')} · 열 지정 S.${Object.keys(OWNER_DEEP).join(' · S.')}): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
 process.exit(errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);
