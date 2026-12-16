@@ -561,6 +561,19 @@ Gs = struct('t', (0:9)', 'N', 10, 'keys', {{'fuel_l', 'fuel_r', 'fuel'}}, 'v', s
   'unit', struct('fuel_l', 'kg', 'fuel_r', 'kg', 'fuel', 'kg'), 'head', struct('fuel_l', '연료량 좌측[kg]', 'fuel_r', '연료량 우측[kg]', 'fuel', '총 연료량 (좌 + 우 합성)[kg]'));
 Gs = gridfuel(Gs, struct());
 check('0.90.6 HTML 이 합성한 총 연료량은 동체 탱크로 옮기지 않음 (좌 + 우 = 21)', [Gs.fuelMoved, isfield(Gs.v, 'fuel_c'), Gs.v.fuel(1)], [0 0 21], 0);
+% --- 0.90.7: 연료 탱크 규칙 한 곳 (private/fueltanks.m = HTML params.js fuelTanksOn) — 32가지 조합
+KS = {'fuel_l', 'fuel_c', 'fuel_r', 'fuel', 'deice'}; bd7 = {};
+for m = 0:31
+  on = KS(bitand(m, 2 .^ (0:4)) > 0); hz = @(k) any(strcmp(on, k)); F = fueltanks(on);
+  tk = {'fuel_l', 'fuel_c', 'fuel_r'}; tk = tk(cellfun(hz, tk)); ga = tk; if isempty(ga) && hz('fuel'), ga = {'fuel'}; end
+  wt = ga; if hz('deice'), wt{end + 1} = 'deice'; end
+  ok = F.fusFromFuel == (hz('fuel') && ~hz('fuel_c') && (hz('fuel_l') || hz('fuel_r'))) && isequal(F.tanks, tk) && isequal(F.gauge, ga) && F.synth == (numel(tk) >= 2) && isequal(F.weight, wt);
+  if ~ok, bd7{end + 1} = strjoin(on, '+'); end %#ok<AGROW>
+end
+same('0.90.7 연료 탱크 규칙: 32가지 조합 (동체로 옮김 · 게이지 · 합성 · 중량 항목)', strjoin(bd7, ','), '');
+F7 = fueltanks({'deice', 'fuel_r', 'fuel_c', 'fuel_l'}); F8 = fueltanks({'fuel', 'deice'}, 'FUS TANK QTY'); F9 = fueltanks({'fuel', 'fuel_l'}, '', true);
+same('0.90.7 중량 항목 이름 · 합 차례', [strjoin(F7.names, ' + ') ' / ' strjoin(F7.sum, ',')], '연료 좌 + 연료 동체 + 연료 우 + 제빙액 / fuel_l,fuel_r,fuel_c');
+check('0.90.7 이름에 FUS 인 전체 열 → 동체, 합성한 총 연료량은 그대로', [F8.fusFromFuel, F9.fusFromFuel], [1 0], 0);
 % --- 0.90.6: 구간 고르기 (HTML 시간 그래프 '구간 고르기' 카드) · 구간 시간 그래프 · 세로축 제목 = 신호 이름
 Rs = fta_segments(D5, 'Sys', '임무', 'Quiet', true); Rm = fta_segments(D5, 'Sys', '임무', 'Mode', '자동임무', 'Quiet', true);
 check('0.90.6 구간: 임무 체계모드 8 구간 (연속) · 임무 + 자동임무 1 구간 720 s', [numel(Rs), all([Rs(2:end).i0] == [Rs(1:end-1).i1] + 1), numel(Rm), Rm(1).dur], [8 1 1 720], 1e-9);

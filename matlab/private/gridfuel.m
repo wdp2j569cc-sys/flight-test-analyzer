@@ -10,13 +10,14 @@ col = '';
 try, col = R.results.signals.fuel.column; catch, end %#ok<NOCOM>
 hd = ''; if isfield(G, 'head') && isfield(G.head, 'fuel'), hd = G.head.fuel; end
 syn = ~isempty(strfind(hd, '합성')) || ~isempty(strfind(col, ' + '));      % HTML 0.90.4 부터 합성한 총 연료량 (옮기지 않음)
-if isfield(G.v, 'fuel') && ~isfield(G.v, 'fuel_c') && ~syn && (isfield(G.v, 'fuel_l') || isfield(G.v, 'fuel_r') || (ischar(col) && ~isempty(regexpi(col, '동체|fus|body', 'once'))))
+if ~ischar(col), col = ''; end
+if getfield(fueltanks(G.v, col, syn), 'fusFromFuel')      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
   G = rnm(G, 'fuel', 'fuel_c'); G.head.fuel_c = regexprep(G.head.fuel_c, '^[^\[]*', '연료량 동체(중앙)'); G.fuelMoved = true;
   warning('fta:fuelc', ['예전 HTML 기록: 동체 탱크 열(%s)이 연료량으로 지정돼 있어 동체 탱크(fuel_c)로 옮겼습니다. ' ...
     '기록의 이륙 · 착륙 중량 판정에는 동체 연료가 빠져 있을 수 있으니 새 HTML 에서 다시 분석해 내보내세요.'], col);
 end
-K = {'fuel_l', 'fuel_r', 'fuel_c'}; K = K(isfield(G.v, K)); nm = struct('fuel_l', '좌', 'fuel_r', '우', 'fuel_c', '동체');
-if numel(K) >= 2
+F = fueltanks(G.v); K = F.sum; nm = struct('fuel_l', '좌', 'fuel_r', '우', 'fuel_c', '동체');
+if F.synth
   if ~any(strcmp(G.keys, 'fuel')), G.keys{end + 1} = 'fuel'; end
   v = zeros(size(G.v.(K{1}))); for q = 1:numel(K), v = v + double(G.v.(K{q})); end
   u = ''; if isfield(G, 'unit') && isfield(G.unit, K{1}), u = G.unit.(K{1}); end

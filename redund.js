@@ -9,19 +9,8 @@
  *  3) 계산·판정에 쓰는 신호 = 구간마다 고른 계통의 원본 샘플을 이어 붙인 것. 두 계통 원본은 '… #1' '… #2' 신호로 따로 남겨 그래프에서 비교
  *  4) 품질 점검: 두 계통 차이(겹치는 시간), 전환 시각·전환 순간 값 차이, 이착륙 중 전환
  * 설정: S.cfg.redRule (JSON 글: {묶음: {mode, sel: 선택 신호 열 이름, sw: 전환 글}}) · 짝 바꾸기: S.red2 {항목: 열 ref 또는 'none'} (열 지정과 함께 저장) */
-const RED_FAM = ['eecu', 'fadec', 'ecu', 'emu', 'pfmu', 'fmu', 'flcc', 'flcs', 'dfcc', 'ads', 'adc', 'adiru', 'adu', 'adahrs', 'egi', 'ins', 'irs', 'ahrs', 'gps', 'gnss', 'lrra', 'radalt', 'ra', 'fcc', 'fcs', 'vms', 'mc', 'dl', 'ch', 'chan', 'channel', 'sys', '계통', '채널'];
-const RED_FAM_RE = new RegExp(`(^|[^a-z가-힣])(${RED_FAM.join('|')})\\s*[#_\\-. ]?\\s*([1-4])(?![0-9])`, 'i');
+// RED_FAM · RED_FAM_RE · chanOf (열 이름의 계통 번호) 는 params.js (0.90.7, 열 인식도 씀 — 구조 검토 §36 안 B)
 const RED_SEL_RE = /(^|[^a-z])(sel|select|selected|selection|active|act|src|source|use|inuse|used)([^a-z]|$)|선택|사용|활성/i;
-/* 열 이름의 계통 번호: {no, fam, base} (base = 번호를 # 로 바꾼 이름, 짝 비교용) */
-function chanOf(h) {
-  h = String(h || '');
-  let m = h.match(RED_FAM_RE);
-  if (m) { const at = m.index + m[1].length, s = h.slice(at, at + m[0].length - m[1].length);
-    return { no: +m[3], fam: m[2].toUpperCase(), base: (h.slice(0, at) + s.replace(/[1-4]$/, '#') + h.slice(at + s.length)).toLowerCase() }; }
-  m = h.match(/#\s*([1-4])(?![0-9])/);
-  if (m) return { no: +m[1], fam: '#', base: (h.slice(0, m.index) + '#?' + h.slice(m.index + m[0].length)).toLowerCase() };
-  return null;
-}
 /* 짝: {key: {r1, r2, fam, auto}} — r1 = #1 열 ref, r2 = #2 열 ref (지정한 열이 #2 이면 짝이 #1) */
 function redPairs() {
   const out = {}, over = S.red2 || {};

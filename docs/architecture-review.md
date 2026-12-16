@@ -180,3 +180,12 @@
 1. 첫 단계 (하루 안, 결과 숫자 그대로): 안 B → A → C. 이름 · 기록 필드를 바꾸지 않고, 회귀 기대값을 고치지 않고 통과해야 함. 안 A 의 MATLAB 쪽까지 하면 `npm run matlab`.
 2. 다음: 안 D (MATLAB 고칠 때 같이).
 3. 기능을 고칠 때: 안 E (열 지정) · F (그래프).
+
+### 36.5 진행 (0.90.7, 2026-12-16)
+
+첫 단계 안 B · A · C 를 했다. 회귀 기대값을 고치지 않고 통과 (회귀 1489 · E2E 114 · MATLAB 연동 그대로).
+
+- **B**: `RED_FAM` · `RED_FAM_RE` · `chanOf` 를 `redund.js` → `params.js` (이름 그대로). `params.js` 의 `typeof chanOf` 와 static OPTIONAL 한 줄을 지움 → 숨은 선택 의존 9 → 8, 계산 파일끼리 순환 0. `RED_SEL_RE` 는 `redund.js` 에 둠.
+- **A**: 계획은 `fuel.js` 였으나 `params.js` 에 `fuelTanksOn(has, opt)` 를 둠 (예제 생성기 · 단위 시험 등 `fuel.js` 를 읽지 않는 곳도 `verdict.js` 중량을 쓰므로, 모든 곳이 읽는 파일). 돌려주는 값: `fusFromFuel` · `tanks` · `gauge` · `sum` (합 차례 좌 · 우 · 동체, 이름표 그대로) · `synth` · `weight`. `verdict wtPartsIn` · `fuel fuelTankKeys` · `mapping fuelToFus` · 파생 신호가 이것만 부름 (`WT_PARTS` · `FUEL_TANKS` 지움). MATLAB `private/fueltanks.m` 을 `gridfuel` · `tanksum` · `fta_perf weightOf` 가 씀. 조합 32가지 단위 시험 (HTML · MATLAB 각각).
+- **C**: `derivedSigsOn(sig, cfg, grid)` → `{ put, del }` 를 `params.js` 에 (GS 합성 · 동체 옮김 · 총 연료량). 보간은 `sigAt` 대신 순수 `sampleAt` 에 지난 시간축을 넘겨 숫자 그대로. `anaSignals` 는 결과를 `S.sig` 에 넣기만 함. 단위 시험 5개.
+- 남은 것: 안 D (MATLAB 이름표 3곳) · E · F.

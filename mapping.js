@@ -63,8 +63,7 @@ function guessMapping(fresh = false) {
 /* 0.90.6: 좌 · 우 탱크 열이 있으면 '연료량' 열은 동체(중앙) 탱크 (총 연료량 = 좌 + 우 + 동체 는 analyze.js 가 합성).
    이름에 동체 · fus · body 가 있어도 동체 탱크. 동체 탱크 열이 이미 따로 있으면 그대로 둠 */
 function fuelToFus(why) {
-  const u = S.map.fuel && unref(S.map.fuel); if (!u || S.map.fuel_c) return;
-  if (!(S.map.fuel_l || S.map.fuel_r || /동체|fus|body/i.test(u.h))) return;
+  const u = S.map.fuel && unref(S.map.fuel); if (!u || !fuelTanksOn(k => !!S.map[k], { fuelName: u.h }).fusFromFuel) return;      // 규칙: params.js fuelTanksOn
   S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: (S.guess.fuel && S.guess.fuel.conf) || '저장', why: [`${why} → 연료량 동체 (좌 · 우 탱크와 함께 총 연료량)`] }; delete S.guess.fuel;
   if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; if (S.tmap.fuel) { S.tmap.fuel_c = S.tmap.fuel; S.tmap.fuel = ''; }
 }

@@ -199,8 +199,7 @@ k = tg(b) - tg(a) >= minDur; rr = [a(k) b(k)];
 end
 function W = weightOf(G, c, tg)
 % HTML acWeightAtOn: 기준중량 + 연료 좌 · 중앙 · 우 · 제빙액 (없으면 연료량 전체) — 여기는 공통 시간축 보간
-base = cfgv(c, 'acBaseW', 0); K = {'fuel_l', 'fuel_c', 'fuel_r', 'deice'}; K = K(isfield(G.v, K));
-if ~any(~strcmp(K, 'deice')) && isfield(G.v, 'fuel'), K = [{'fuel'} K]; end
+base = cfgv(c, 'acBaseW', 0); K = getfield(fueltanks(G.v), 'weight');      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
 if ~(base > 0) || isempty(K), W = @(t) NaN; return; end
 X = zeros(G.N, 1); for q = 1:numel(K), X = X + double(G.v.(K{q})(:)); end
 W = @(t) base + interp1(tg, X, t, 'linear', NaN);

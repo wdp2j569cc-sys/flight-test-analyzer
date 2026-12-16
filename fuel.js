@@ -9,7 +9,6 @@
  * ρ15 기본 800 kg/m³ (JP-8 규격 MIL-DTL-83133 범위 775 ~ 840). 급유한 연료의 성적서 값이 있으면 설정에 넣는다. */
 const FUEL_K0 = 594.5418;
 const FUEL_RHO_SPEC = [775, 840];
-const FUEL_TANKS = ['fuel_l', 'fuel_c', 'fuel_r'];
 
 function fuelVcfOn(rho15, T) {
   if (!isFinite(T) || !(rho15 > 0)) return 1;
@@ -68,7 +67,7 @@ function fuelWindowOn(D) {
 }
 
 /* 동체 연료량 합 (탱크별 열이 있으면 그 합, 없으면 연료량 전체 열) */
-function fuelTankKeys(grid) { const k = FUEL_TANKS.filter(x => grid.v[x]); return k.length ? k : grid.v.fuel ? ['fuel'] : []; }
+function fuelTankKeys(grid) { return fuelTanksOn(k => !!grid.v[k]).gauge; }      // 연료 탱크 규칙 한 곳 (params.js fuelTanksOn)
 function fuelGaugeAtOn(grid, cfg, t) {
   const ks = fuelTankKeys(grid); if (!ks.length || !isFinite(t)) return NaN;
   // 자료 끝에 걸리면 창을 양쪽 같게 줄임 (한쪽만 잘리면 줄어드는 연료량의 중앙값이 안쪽으로 치우침)

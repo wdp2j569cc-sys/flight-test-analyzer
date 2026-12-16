@@ -144,7 +144,7 @@ const over = fnStats.filter(x => x.complexity > LIMITS.complexity).sort((a, b) =
 // 6) 숨은 선택 의존: 남겨 둘 이유가 있는 것만 (Node 계산 문맥 = tests/unit · matlab/tests/make_*.js 가 일부 파일만 읽음)
 const OPTIONAL = {
   'geo.js:idbPut': 'icd.js 는 Node 계산 문맥(단위 · MATLAB 예제)에 없음', 'geo.js:idbGet': 'icd.js 는 Node 계산 문맥에 없음',
-  'params.js:icdFindEx': 'icd.js 는 Node 계산 문맥에 없음', 'params.js:chanOf': 'redund.js 는 Node 계산 문맥(단위 시험)에 없을 수 있음', 'redund.js:colStats': 'redund.js 만 읽는 문맥 대비 (params.js)',
+  'params.js:icdFindEx': 'icd.js 는 Node 계산 문맥에 없음', 'redund.js:colStats': 'redund.js 만 읽는 문맥 대비 (params.js)',
   'redund.js:fieldConv': 'report.js 는 Node 계산 문맥에 없음', 'validity.js:colStats': 'validity.js 만 읽는 문맥 대비 (params.js)',
   'valid.js:gnssWinOn': 'make_fuel · make_perf 는 gnss.js 없이 valid.js 를 읽음', 'ingest.js:Worker': '브라우저 기능 확인 (Worker 없는 환경)' };
 const BROWSER_OPT = new Set(['Worker']), optSeen = new Set(), hidden = [];
