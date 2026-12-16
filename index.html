@@ -414,10 +414,19 @@
         <label class="chk" style="display:flex;justify-content:space-between">시작 <input type="text" id="tsT0" style="width:150px"></label>
         <label class="chk" style="display:flex;justify-content:space-between">끝 <input type="text" id="tsT1" style="width:150px"></label>
         <div style="display:flex;gap:4px;margin:4px 0 8px"><button class="btn sub" id="tsRangeGo">이 구간 그리기</button><button class="btn sub" id="tsRangeAll">전체</button></div>
-        <h2>비행조종방식 구간</h2>
-        <select id="tsSeg" style="width:100%"></select>
-        <label class="chk"><input type="checkbox" id="tsSegOnly" checked> 그 방식의 데이터만 표시</label>
         <div class="hint" id="tsRangeMsg"></div>
+      </div>
+      <div class="card" id="tsSegCard">
+        <h2>구간 고르기 (체계모드 → 조종방식 → 구간)</h2>
+        <div class="hint">체계모드를 고르면 그 안에서 쓴 조종방식만 체크됩니다. 아래 구간 목록에는 고른 조합에 맞는 시간만 나옵니다. 구간을 고르면 그 시간으로 확대합니다.</div>
+        <h3 style="margin:6px 0 2px;font-size:12px">체계모드</h3>
+        <div id="tsSys"></div>
+        <h3 style="margin:6px 0 2px;font-size:12px">비행조종방식 <span class="hint">(고른 체계모드 안에서 쓴 시간)</span></h3>
+        <div id="tsModes"></div>
+        <h3 style="margin:6px 0 2px;font-size:12px">구간</h3>
+        <select id="tsSeg" style="width:100%"></select>
+        <label class="chk"><input type="checkbox" id="tsSegOnly" checked> 고른 구간의 방식 자료만 표시</label>
+        <div style="display:flex;gap:4px;margin-top:4px"><button class="btn sub" id="tsAll">전체 선택</button><button class="btn sub" id="tsZoomSel">고른 조합 전체로 확대</button></div>
       </div>
       <div class="card">
         <h2>보기 템플릿</h2>
@@ -434,15 +443,6 @@
         <label class="chk"><input type="radio" name="tsSrc" value="grid"> 공통 시간축(보간)</label>
         <label class="chk"><input type="checkbox" id="tsModeColor"> 선 색 = 조종방식 <span class="hint">(같은 칸은 선 모양으로 구분)</span></label>
         <label class="chk"><input type="checkbox" id="tsEvents" checked> 이착륙 이벤트 선</label>
-      </div>
-      <div class="card">
-        <h2>구간 필터 (체계모드 → 조종방식)</h2>
-        <div class="hint">체계모드를 고르면 그 안에서 쓰인 조종방식만 체크됩니다. 둘 다 맞는 시간의 자료만 그립니다 (예: 임무 → 노브 · 점항법).</div>
-        <h3 style="margin:6px 0 2px;font-size:12px">체계모드</h3>
-        <div id="tsSys"></div>
-        <h3 style="margin:6px 0 2px;font-size:12px">비행조종방식 <span class="hint">(고른 체계모드 안에서 쓴 시간)</span></h3>
-        <div id="tsModes"></div>
-        <div style="display:flex;gap:4px;margin-top:4px"><button class="btn sub" id="tsAll">전체 선택</button><button class="btn sub" id="tsZoomSel">고른 구간으로 확대</button></div>
       </div>
       <button class="btn" id="tsDraw" style="width:100%">다시 그리기</button>
     </div>

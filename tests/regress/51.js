@@ -29,8 +29,9 @@ module.exports = {
         // ③ 조종방식 구간: 방식 4 (300~400 s) 전체 · 구간 하나 · 필터
         $('#tsSeg').value = 'm:4'; $('#tsSeg').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
         o.m4 = [S.view.map(t => Math.round(t - S.t0)), S.tsModeSel.slice(), $$('[data-tsm]').filter(x => x.checked).map(x => +x.dataset.tsm)];
-        const k3 = S.modes.segs.findIndex(sg => sg.val === 3);
-        $('#tsSeg').value = 's:' + k3; $('#tsSeg').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+        // 0.90.5: 구간 목록은 고른 조합만 → 전체 선택 뒤 방식 3 구간 하나 (값 r:번호, data-m = 방식)
+        $('#tsAll').click(); await sleep(500); const k3 = [...$('#tsSeg').options].find(x => /^r:/.test(x.value) && x.dataset.m === '3').value;
+        $('#tsSeg').value = k3; $('#tsSeg').dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
         o.s3 = [Math.round(S.view[0] - S.t0) <= 80, Math.round(S.view[1] - S.t0) >= 300, S.tsModeSel.join()];
         $('#tsRangeAll').click(); await sleep(500);
         o.all = [S.view, S.tsModeSel.length === S.modes.values.length, $('#tsT0').value === fmtT(g.t[0])];

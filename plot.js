@@ -694,6 +694,7 @@ function stackPlot(div, series, opt = {}) {
   // 0.79.2 (§29 안 5, MATLAB 'evtts' 와 같은 배치): 신호가 둘 이상인 칸은 오른쪽 바깥에 작은 범례 (선 모양 · 색 + 이름). 개요(opt.legend)는 위 한 줄 그대로
   // 0.90.0 (설계 2026-12-15): 신호 2~4개인 칸은 선 오른쪽 끝에 이름 (endLabels), 5개 이상만 오른쪽 범례
   const legOn = !opt.legend && panels.some(ps => ps.length > 1);
+  let rankTW = 0;
   for (const ps of panels) for (const x of ps) x._endLab = !opt.legend && ps.length >= 2 && ps.length <= END_LAB_MAX;
   panels.forEach((ps, pi) => {
     const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
@@ -710,15 +711,15 @@ function stackPlot(div, series, opt = {}) {
       // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
       const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
       // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
-      const ttl = sers.length > 1 && sers.every(x => x._endLab) ? (unit ? unit.trim() : '')      // 0.90.0: 이름은 선 끝에
-        : sers.length > 1 && legOn ? (unit ? unit.trim() : (tf.pre ? esc(tf.pre) : '') + tf.names.map(esc).join(' · '))
-        : (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
+      // 0.90.5 (사용자): 축 제목에는 언제나 신호 이름 (선 끝 이름 · 오른쪽 범례가 있어도). 여럿이면 선 색 · 모양 표시
+      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
       const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
       if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
       // 상태 신호(조종방식·체계모드)는 값 대신 순번(0, 1, 2 …)으로 그려 이름 눈금이 고르게 (값이 0·1·10·100 처럼 벌어져도 겹치지 않게, v0.27)
-      const rankAx = (key, vs, nm) => { sers.filter(x => x.key === key).forEach(x => { x.rank = vs; }); ax.tickmode = 'array'; ax.tickvals = vs.map((_, i) => i); ax.ticktext = vs.map(nm); ax.range = [-0.4, Math.max(1, vs.length - 1) + 0.4]; };
+      const rankAx = (key, vs, nm) => { sers.filter(x => x.key === key).forEach(x => { x.rank = vs; }); ax.tickmode = 'array'; ax.tickvals = vs.map((_, i) => i); ax.ticktext = vs.map(nm); ax.range = [-0.4, Math.max(1, vs.length - 1) + 0.4];
+        if (left && k === 0) { rankTW = Math.max(rankTW, ...ax.ticktext.map(t => textW(String(t), 10))); ax.automargin = true; ax.title.standoff = 6; } };      // 0.90.5: 상태 이름 눈금 폭 → 왼쪽 여백 (축 제목이 눈금에 가리지 않게)
       if (sers.some(x => x.key === 'mode') && S.modes) rankAx('mode', S.modes.values, modeName);
       else if (sers.some(x => x.key === 'sysmode') && S.sig.sysmode) rankAx('sysmode', sysModeValues(), sysModeName);
       else if (sers.every(x => ['wow_n', 'wow_l', 'wow_r', 'brake'].includes(x.key))) { ax.range = [-0.2, 1.2]; ax.dtick = 1; }
@@ -729,6 +730,7 @@ function stackPlot(div, series, opt = {}) {
     alignNice(pNice.splice(0));
     if (legOn && ps.length > END_LAB_MAX) legP.push({ hi, lo, ps });
   });
+  if (rankTW) layout.margin.l = Math.max(layout.margin.l, Math.ceil(rankTW) + 34);      // 0.90.5: 눈금 이름 + 축 제목 자리
   const cutW = Math.max(40, Math.min(132, 0.22 * (div.clientWidth || 900) - 30));      // 0.90.2: 좁은 화면은 이름을 더 짧게 (그림 폭을 지킴)
   for (const x of series) x._cut = cutW;
   const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name, cutW))))) : 0;

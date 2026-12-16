@@ -18,7 +18,7 @@ module.exports = {
         const L = dv.layout, leg = L.annotations.filter(a => /^endLab:/.test(a.name || ''));
         o.leg = [L.annotations.filter(a => a.name === 'sigLeg').length, leg.every(a => a.xref === 'paper' && a.x === 1 && a.xanchor === 'left'), leg.length,
           ser.slice(0, 3).every(x => leg.some(a => a.text.includes(`color:${x.color}`))), L.margin.r > 18];
-        o.ttl = [L.yaxis.title.text, /<span/.test(L.yaxis.title.text), /<span/.test(L.yaxis2.title.text)];
+        o.ttl = [L.yaxis.title.text.replace(/<[^>]+>/g, '').endsWith('[km/h]'), (L.yaxis.title.text.match(/<span/g) || []).length, /<span/.test(L.yaxis2.title.text)];
         // 범례 글자는 그림 밖 (플롯 오른쪽 끝보다 오른쪽)
         const fl = dv._fullLayout; o.out = fl.margin.l + fl._size.w <= dv.querySelector('.annotation').getBoundingClientRect().left - dv.getBoundingClientRect().left + 1;
         // 개요처럼 legend: true 면 위 한 줄 범례 그대로 (바깥 범례 없음)
@@ -44,7 +44,7 @@ module.exports = {
       return o;
     }, csv);
     is('시간 그래프: 셋 있는 칸은 선 끝 이름 3개 (0.90.0, 바깥 범례 없음) · 선 색 · 오른쪽 여백 늘림', r.leg, [0, true, 3, true, true]);
-    is('축 제목: 셋(같은 단위) = 단위만 · 색 글자 없음 / 하나 = 이름', [r.ttl[0], r.ttl[1], r.ttl[2]], ['[km/h]', false, false]);
+    is('축 제목 (0.90.5 사용자: 언제나 신호 이름): 셋(같은 단위) = 이름 3개(선 색 · 모양) + [km/h] / 하나 = 이름', [r.ttl[0], r.ttl[1], r.ttl[2]], [true, 3, false]);
     is('범례 글자는 그림 밖 (오른쪽)', r.out, true);
     is('개요처럼 위 한 줄 범례면 바깥 범례 없음', r.ovl, [0, true]);
     is('칸마다 하나면 바깥 범례 없음 · 여백 18', r.one, [0, 18]);

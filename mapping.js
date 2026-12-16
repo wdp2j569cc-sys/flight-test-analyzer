@@ -41,6 +41,8 @@ function guessMapping(fresh = false) {
     }
     if (S.map[fd.key]) used.add(S.map[fd.key]);
   }
+  // 0.90.5: 0.90.4 전에는 동체 탱크 열이 '연료량 전체'로 잡혀 저장됨 → 동체(중앙) 탱크로 옮김 (중량 · 총 연료량에 들어가게)
+  { const u = S.map.fuel && unref(S.map.fuel); if (u && !S.map.fuel_c && /동체|fus|body/i.test(u.h)) { S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: '저장', why: ['지난번 연료량 전체 열 → 동체 탱크'] }; delete S.guess.fuel; if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; } }
   // 나머지는 열 이름·단위·값으로 판단 (params.js)
   const done = new Set(FIELDS.filter(fd => S.map[fd.key]).map(fd => fd.key));
   const ids = identifyColumns(S.files.map(F => ({ headers: F.headers, sample: F.sample, rep: isRep(F) })), used, ref, done);

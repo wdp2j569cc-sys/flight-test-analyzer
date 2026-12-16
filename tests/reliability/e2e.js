@@ -131,8 +131,9 @@ async function scenario(browser, theme) {
     await tab('ts'); await wait(400);
     await page.fill('#tsT0', '60'); await page.fill('#tsT1', '+00:03:00'); await page.click('#tsRangeGo'); await wait(400);
     await page.fill('#tsT1', 'zz'); await page.press('#tsT1', 'Enter'); await wait(200);
-    for (const v of (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean).slice(0, 6)) { await page.selectOption('#tsSeg', v); await wait(300); }
-    await page.uncheck('#tsSegOnly'); const v1 = (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean)[0]; if (v1) { await page.selectOption('#tsSeg', v1); await wait(300); }
+    // 0.90.5: 구간 목록은 고른 조합을 따라 바뀜 → 고를 때마다 전체 선택으로 되돌리고 목록을 다시 읽음
+    for (let i = 0; i < 6; i++) { await page.click('#tsAll'); await wait(300); const vs = (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean); if (i >= vs.length) break; await page.selectOption('#tsSeg', vs[i]); await wait(300); }
+    await page.click('#tsAll'); await wait(300); await page.uncheck('#tsSegOnly'); const v1 = (await page.$$eval('#tsSeg option', o => o.map(x => x.value))).filter(Boolean)[0]; if (v1) { await page.selectOption('#tsSeg', v1); await wait(300); }
     await page.check('#tsSegOnly'); await page.click('#tsRangeAll'); await wait(400);
   });
   await S('교차 그래프: 깊이(Z) 3D · 색 구분 · 2D 로', async () => {

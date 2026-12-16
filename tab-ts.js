@@ -17,23 +17,45 @@ function tsRangeIn() {
   const r = S.view || [g.t[0], g.t[g.N - 1]];
   $('#tsT0').value = fmtT(r[0]); $('#tsT1').value = fmtT(r[1]);
 }
+/* 0.90.5 (사용자): 구간 고르기 = 체계모드 · 조종방식 체크 + 그 조합에 맞는 구간 목록 (한 카드).
+ * 목록: 고른 조합 전체 · 조종방식별(고른 체계모드 안) · 구간 하나씩(체계모드 · 조종방식이 그대로인 시간). 값 'all' · 'm:방식' · 'r:번호' */
+function tsSegRuns() {
+  const g = S.grid, G = tsModeGrid(); if (!g || !G || (!G.m && !G.s)) return [];
+  const fm = S.modes && G.m && S.tsModeSel ? new Set(S.tsModeSel) : null, fs = sysModeStats() && G.s && S.tsSysSel ? new Set(S.tsSysSel) : null;
+  const out = []; let cur = null;
+  for (let i = 0; i < g.N; i++) {
+    const m = G.m ? G.m[i] : null, y = G.s ? G.s[i] : null, ok = (!fm || fm.has(m)) && (!fs || fs.has(y));
+    if (ok && cur && cur.m === m && cur.y === y && cur.e === i - 1) { cur.e = i; continue; }
+    if (cur) out.push(cur); cur = ok ? { s: i, e: i, m, y } : null;
+  }
+  if (cur) out.push(cur);
+  return out.filter(r => r.e > r.s);
+}
+const tsRunName = (r, sys = true) => [sys && r.y != null && S.sig.sysmode ? sysModeName(r.y) : '', r.m != null && S.modes ? modeName(r.m) : ''].filter(Boolean).join(' · ');
 function tsSegOptions() {
   const el = $('#tsSeg'); if (!el) return;
-  if (!S.modes || !S.grid) { el.innerHTML = '<option value="">조종방식 열 없음</option>'; el.disabled = true; return; }
+  if ((!S.modes && !S.sig.sysmode) || !S.grid) { el.innerHTML = '<option value="">조종방식 · 체계모드 열 없음</option>'; el.disabled = true; return; }
   el.disabled = false;
-  const g = S.grid, segs = S.modes.segs;
-  const byMode = S.modes.values.map(v => { const ss = segs.filter(sg => sg.val === v); return `<option value="m:${v}">■ ${esc(modeName(v))}: 모든 구간 (${ss.length}개, ${hms(ss.reduce((a, sg) => a + sg.dur, 0), 0)})</option>`; }).join('');
-  const one = segs.slice(0, 500).map((sg, i) => `<option value="s:${i}">${esc(modeName(sg.val))} · ${fmtT(g.t[sg.s])}~${fmtT(g.t[sg.e])} (${hms(sg.dur, 0)})</option>`).join('');
-  el.innerHTML = '<option value="">방식이나 구간을 고르면 그 시간으로</option><optgroup label="방식별 (처음~끝)">' + byMode + '</optgroup><optgroup label="구간 하나씩' + (segs.length > 500 ? ' (처음 500개)' : '') + '">' + one + '</optgroup>';
+  const g = S.grid, R = tsSegRuns(), prev = el.value, old = S._tsRuns || []; S._tsRuns = R;
+  if (!R.length) { el.innerHTML = '<option value="">고른 조합에 맞는 구간 없음</option>'; return; }
+  const dur = r => (r.e - r.s + 1) * g.dt, tot = R.reduce((a, r) => a + dur(r), 0);
+  const byMode = S.modes ? S.modes.values.map(v => { const ss = R.filter(r => r.m === v); return ss.length ? `<option value="m:${v}">■ ${esc(modeName(v))}: 모든 구간 (${ss.length}개, ${hms(ss.reduce((a, r) => a + dur(r), 0), 0)})</option>` : ''; }).join('') : '';
+  const one = R.slice(0, 500).map((r, i) => `<option value="r:${i}" data-m="${r.m ?? ''}" data-y="${r.y ?? ''}">${esc(tsRunName(r))} · ${fmtT(g.t[r.s])}~${fmtT(g.t[r.e])} (${hms(dur(r), 0)})</option>`).join('');
+  el.innerHTML = '<option value="">구간을 고르면 그 시간으로</option>' + `<option value="all">고른 조합 전체: 처음~끝 (${R.length}개 구간, ${hms(tot, 0)})</option>`
+    + (byMode ? '<optgroup label="조종방식별 (처음~끝)">' + byMode + '</optgroup>' : '') + '<optgroup label="구간 하나씩' + (R.length > 500 ? ' (처음 500개)' : '') + '">' + one + '</optgroup>';
+  if (/^r:/.test(prev)) { const p = old[+prev.slice(2)], j = p ? R.findIndex(r => r.s === p.s && r.e === p.e) : -1; el.value = j >= 0 && j < 500 ? 'r:' + j : ''; }      // 다시 만들면 번호가 바뀌므로 같은 시간 구간으로
+  else if ([...el.options].some(o => o.value === prev)) el.value = prev;
 }
 function tsPickSeg(val) {
-  const g = S.grid; if (!g || !S.modes || !val) return;
-  const [kind, x] = val.split(':'); let ss, v;
-  if (kind === 'm') { v = +x; ss = S.modes.segs.filter(sg => sg.val === v); } else { const sg = S.modes.segs[+x]; if (!sg) return; v = sg.val; ss = [sg]; }
+  const g = S.grid, R = S._tsRuns || []; if (!g || !val) return;
+  if (val === 'all') { tsZoomSel(); return; }
+  const [kind, x] = val.split(':'); const ss = kind === 'm' ? R.filter(r => r.m === +x) : R[+x] ? [R[+x]] : [];
   if (!ss.length) return;
+  const only = $('#tsSegOnly').checked, r0 = ss[0];
+  if (only && S.modes && r0.m != null) { S.tsModeSel = [r0.m]; for (const c of $$('[data-tsm]')) c.checked = +c.dataset.tsm === r0.m; }
+  if (only && kind === 'r' && r0.y != null && sysModeStats()) { S.tsSysSel = [r0.y]; for (const c of $$('[data-tss]')) c.checked = +c.dataset.tss === r0.y; }
   const t0 = g.t[ss[0].s], t1 = g.t[ss[ss.length - 1].e] + g.dt, pad = Math.max(2, (t1 - t0) * 0.02);
-  if ($('#tsSegOnly').checked) { S.tsModeSel = [v]; for (const c of $$('[data-tsm]')) c.checked = +c.dataset.tsm === v; }
-  $('#tsRangeMsg').textContent = `${modeName(v)} ${ss.length}개 구간 · ${fmtT(t0)}~${fmtT(t1)}` + ($('#tsSegOnly').checked ? ' · 조종방식 필터 = 이 방식만' : '');
+  $('#tsRangeMsg').textContent = `${tsRunName(r0, kind === 'r')} ${ss.length}개 구간 · ${fmtT(t0)}~${fmtT(t1)}` + (only ? ' · 고른 방식 자료만 표시' : '');
   setView([Math.max(g.t[0], t0 - pad), Math.min(g.t[g.N - 1], t1 + pad)]);
 }
 function tsApplyRange() {
@@ -134,6 +156,7 @@ function renderTs() {
   S.tsSel = $$('[data-ts]').filter(x => x.checked).map(x => x.dataset.ts).concat(S.tsSel.filter(k => S.sig[k] && !$(`[data-ts="${CSS.escape(k)}"]`)));
   if (S.modes) S.tsModeSel = $$('[data-tsm]').filter(x => x.checked).map(x => +x.dataset.tsm);
   if (sysModeStats() && $$('[data-tss]').length) S.tsSysSel = $$('[data-tss]').filter(x => x.checked).map(x => +x.dataset.tss);
+  tsSegOptions();      // 0.90.5: 구간 목록은 고른 체계모드 · 조종방식을 따라감
   const src = $('input[name=tsSrc]:checked').value;
   const keep = tsKeepMask(), g = S.grid;
   const series = S.tsSel.filter(k => S.sig[k]).map(k => {
