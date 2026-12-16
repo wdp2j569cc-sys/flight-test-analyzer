@@ -1,7 +1,7 @@
 # 코드 구조 검토 (지금 상태)
 
 > 지난 검토 · 진행 기록(§1~§32, v0.52~v0.82.13)은 [`architecture-history.md`](architecture-history.md) 로 옮김 (절 번호 그대로).
-> 이 파일에는 지금 모양과 남은 일만 둠. 새 검토는 §34 부터 이어 씀.
+> 이 파일에는 지금 모양과 남은 일만 둠. 새 검토는 §34 부터 이어 씀. 가장 최근: §36 (v0.90.6).
 
 ## 지금 모양 (v0.82.13, §34 · §35 는 v0.84.1)
 
@@ -142,3 +142,41 @@
 - 0.84.2: 안 B (`runway.js`), 안 C (설정 저장 → mapping.js), 안 E (판정 기준 비교 → limits.js, 계산 파일끼리 순환 0). 회귀 기대값 그대로.
 - 0.84.3: 안 A (`geo.js` `geoRangeOn`, 전체 궤적 · 이착륙 위치도가 같이 씀, 단위 시험 4개).
 - 0.85.0: 안 D (`evtgeom.js` `sideSpecOn` → 화면 · 분석 기록 `side` · MATLAB `fg_side` 대조). 남은 것: plot.js · tools.js 나누기, `xlsSheets` (그 기능을 고칠 때).
+
+## 36. 구조 검토 (v0.90.6, 2026-12-16)
+
+검토만 했고 코드는 바꾸지 않았다. 잰 방법은 §35 와 같음 (index.html 스크립트 44개의 최상위 정의 · 다른 파일에서 `이름(` 부름 · `S.필드 =` 쓰기, 주석 뺌).
+
+### 36.1 잰 값
+
+- HTML 44개 파일 11,457줄 (+600, §35 뒤). 큰 파일: `plot.js` 942 (+105) · `tools.js` 602 · `ingest.js` 601 · `icd.js` 557 · `geo.js` 508. `stackPlot` 161줄 (정적 시험 경고, 기준 150). 300자 넘는 줄 43줄 = 기준 한도.
+- MATLAB `.m` 110개 6,385줄 (+10개, 0.90.6 `fta_segments` · `gridfuel` · `ftylabel` · `enumname` 등).
+- 허브: `core.js` 를 37개 파일이 부름 (그대로). 계산 파일끼리 순환: **`params.js` ↔ `redund.js` 1쌍 (0.90.6 에서 새로 생김)**. 열 인식(params)이 이중 계통 번호 읽기 `chanOf` 를 typeof 로 부르고, redund 는 params 의 `colStats` 를 부름.
+- 계산 → 화면 부름: `redund.js` → `fieldConv` (report.js) 1곳. `geo.js` · `modea.js` 는 계산과 화면(지도 받기 단추 · 그래프)이 한 파일에 섞여 있음.
+- 전역 상태: `S` 필드 68개에 쓰기. 3개 파일 이상이 쓰는 것 8개: `map` · `tmap` · `umap` · `guess` · `uDef` (열 지정, `mapstate.js` 가 주인이지만 `mapping.js` · `main.js` · `icd.js` · `analyze.js` 도 씀), `panels` · `axes` (그래프 배치), **`sig` (`analyze.js` 7곳 · `tools.js` 2 · `tool-perf.js` 2)**.
+- **연료 탱크 규칙이 7곳에 흩어짐**: HTML `params.js` (열 인식) · `mapping.js fuelToFus` (열 지정 옮김) · `analyze.js` (동체 탱크로 봄 · 총 연료량 합성) · `verdict.js WT_PARTS · wtPartsIn` (중량) · `fuel.js FUEL_TANKS · fuelTankKeys` (연료 소모), MATLAB `gridfuel.m` · `tanksum.m` · `fta_perf weightOf`. 0.90.4 · 0.90.5 · 0.90.6 세 번 연속 '동체 연료가 중량에 안 들어감'을 고친 원인: 한 곳을 고치면 다른 곳 규칙과 어긋남 (0.90.6 MATLAB 연동 시험도 이 어긋남으로 한 번 깨짐).
+- 파생 신호(GS 합성 · 총 연료량 합성 · 동체 탱크 옮김)는 `analyze.js anaSignals` 안에서 전역 `S.sig` 를 바로 고침 → Node 단위 시험이 없고 회귀(브라우저)로만 확인.
+- MATLAB 두 벌: 조종방식 · 체계모드 이름표 읽기가 `enumname.m` (0.90.6) · `fta_usar2.m modeSet` · `fta_fuel.m sysName` 세 곳.
+- 시험 한 바퀴 약 4.3분 (static 3 s · 단위 1 s · 회귀 90사례 122 s · 퍼징 21 s · E2E 108 s) + MATLAB 약 1분. §33 의 7분에서 줄어듦.
+
+### 36.2 판단
+
+전체 모양은 괜찮다. 계산 핵심은 `xxxOn(D)` 순수 함수 + Node 단위 시험, 다시 계산 순서는 `pipeline.js` 한 곳, HTML ↔ MATLAB 은 기록 계약 · 예제 `--check` · 연동 e2e 로 묶여 있고, 정적 시험이 순환 · 숨은 의존 · 긴 줄이 늘지 않게 막는다. 약한 곳은 **같은 업무 규칙이 여러 파일에 흩어진 곳** (연료 탱크 · 이름표)과 **전역 `S.sig` 를 여러 파일이 고치는 곳**이다. 최근 버그는 모두 앞쪽에서 나왔다.
+
+### 36.3 개선안 (가치 ÷ 위험 순)
+
+| 안 | 문제 (근거) | 바꾸는 범위 | 얻는 것 | 위험 · 시험 | 크기 |
+|---|---|---|---|---|---|
+| A | 연료 탱크 규칙 7곳 (위) | `fuel.js` 에 순수 함수 하나 `fuelTanksOn(keys)` → { 탱크 키 · 동체로 볼 키 · 총 연료량을 합성할지 · 중량 항목 }. `verdict.js wtPartsIn` · `fuel.js fuelTankKeys` · `analyze.js` · `mapping.js fuelToFus` 가 이것만 부름. MATLAB 은 `private/fueltanks.m` 하나로 `gridfuel` · `tanksum` · `weightOf` 가 씀 | 탱크 규칙을 바꿀 때 HTML 1곳 + MATLAB 1곳. 단위 시험으로 조합(좌 · 우 · 동체 · 전체 · 제빙액 있고 없고 32가지)을 모두 확인 | 낮음. 회귀 57 · 92 · 93 · 연동 e2e 기대값 그대로 | 작음 |
+| B | `params.js` ↔ `redund.js` 순환 (0.90.6) | `chanOf` · `RED_FAM` (열 이름의 계통 번호 읽기, 순수) 를 `params.js` 로 옮김 (이름 그대로). static OPTIONAL 의 `params.js:chanOf` 줄 지움 | 계산 파일끼리 순환 0 · 숨은 선택 의존 9 → 8 | 낮음. 단위 · 회귀 그대로 | 작음 |
+| C | 파생 신호가 전역 `S.sig` 를 바로 고침, 단위 시험 없음 | `analyze.js` 의 GS 합성 · 총 연료량 · 동체 옮김을 순수 함수 `derivedSigsOn(sig)` → 더할 · 바꿀 신호 목록으로. `anaSignals` 는 결과를 `S.sig` 에 넣기만 | `S.sig` 를 고치는 곳 하나 줄고, 파생 신호를 Node 에서 시험. 안 A 와 같이 하면 좋음 | 낮음 | 작음 |
+| D | MATLAB 이름표 읽기 3곳 | `fta_usar2 modeSet` 의 표 읽기 · `fta_fuel sysName` 을 `enumname.m` 으로 | 이름 규칙 한 곳 (HTML `enumTable` 과 대조 시험 1개) | 낮음. 자체 시험 · 연동 그대로 | 작음 |
+| E | 열 지정 상태(`S.map` 등 5필드)를 4~5개 파일이 씀 | 쓰기를 `mapstate.js` 함수(`mapSet(key, ref)` 등)로만. `fuelToFus` 도 여기로 | 열 지정 순서 버그(저장 지정 · 자동 인식 · 옮김 차례)가 한 파일 안 | 중간. `guessMapping` (복잡도 55) 을 건드림 → 회귀 전체 | 중간 |
+| F | `plot.js` 942줄 · `stackPlot` 161줄 | 축 제목 · 이름 눈금(rankAx) · 사건 이름표 줄 배치를 `plot.js` 안 작은 함수로 (파일 나누기는 보류) | 정적 시험 경고 0 · 축 제목 규칙을 단위 시험 | 중간. 그래프 회귀 · E2E | 중간 |
+| G | `geo.js` · `modea.js` 계산 · 화면 섞임 | 보류. 그 기능을 고칠 때 화면 부분을 `tab-trk.js` 등으로 | | | |
+
+### 36.4 단계
+
+1. 첫 단계 (하루 안, 결과 숫자 그대로): 안 B → A → C. 이름 · 기록 필드를 바꾸지 않고, 회귀 기대값을 고치지 않고 통과해야 함. 안 A 의 MATLAB 쪽까지 하면 `npm run matlab`.
+2. 다음: 안 D (MATLAB 고칠 때 같이).
+3. 기능을 고칠 때: 안 E (열 지정) · F (그래프).
