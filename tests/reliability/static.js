@@ -7,7 +7,7 @@
  *  5) 코드 실행 함수(eval · new Function · setTimeout 문자열) 사용
  *  6) 숨은 선택 의존 (v0.82.9): `typeof X === 'function'` 은 아래 OPTIONAL 에 이유가 있는 것만. 브라우저에서는 모든 파일이 있으므로
  *     화면 파일은 바로 부름 (파일이 빠지면 no-undef · 이 검사에서 잡힘). OPTIONAL 이름도 앱 파일 어딘가에 정의돼 있어야 함
- *  7) 긴 줄 (v0.82.10): 300자 넘는 줄 수가 LONG.max 를 넘으면 실패 (늘지 않게 · 줄면 max 를 낮춤). 남은 것은 대부분 HTML · XML 템플릿 글자
+ *  7) 긴 줄 (v0.82.10): 300자 넘는 줄 수가 LONG.max 를 넘으면 실패 (늘지 않게 · 줄면 max 를 낮춤, 0.92.5 부터 여유 LONG.slack 줄). 남은 것은 대부분 HTML · XML 템플릿 글자
  *  8) 전역 상태 주인 (v0.82.13): OWNER 의 S 필드는 주인 파일만 바꿈. 다른 파일은 주인 파일의 함수(tsSelSet · tsRangeSet · resReset 등)를 부름
  * 결과: tests/reliability/out/static.json, 화면 요약. 기준을 넘는 결함이 있으면 종료 코드 1. */
 const fs = require('fs'), path = require('path');
@@ -155,7 +155,8 @@ for (const k of Object.keys(OPTIONAL)) { const n = k.split(':')[1];
   if (!optSeen.has(k)) hidden.push(`${k} — OPTIONAL 목록에만 있고 코드에는 없음 (목록에서 빼세요)`);
   else if (!BROWSER_OPT.has(n) && !defined(n)) hidden.push(`${k} — 앱 파일 어디에도 정의가 없음`); }
 // 7) 긴 줄: 늘지 않게 (손댈 때 나누고 max 를 낮춤)
-const LONG = { len: 300, max: 43 }, longLines = [];
+// 0.92.5: 43 → 11줄로 나눔 (템플릿 ${ 뒤에서만 줄 바꿈, 글 그대로). 여유 5줄
+const LONG = { len: 300, max: 16, slack: 5 }, longLines = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LONG.len) longLines.push(`${f}:${i + 1} (${l.length}자)`); });
 const longOver = longLines.length > LONG.max;
 // 8) 전역 상태 주인: S.필드 = 값 · S.필드.push 같은 쓰기가 주인 파일 밖에 있으면 실패
@@ -188,7 +189,7 @@ console.log(`  HTML 주입 지점 ${sinks.length}곳 · 자동으로 escape 확�
 for (const u of newHtml) console.log(`    ✖ ${u.file}:${u.line} ${u.expr}  (${u.sink})`);
 console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? execUse.join(', ') : '없음'}`);
 console.log(`  숨은 선택 의존(typeof X === 'function'): 이유 있는 것 ${optSeen.size}곳, 목록 밖 ${hidden.length}곳`); for (const h of hidden) console.log(`    ✖ ${h}`);
-console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.max}줄 이하${longLines.length < LONG.max ? ' · 줄었으면 LONG.max 를 낮추세요' : ''})`);
+console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.max}줄 이하${longLines.length < LONG.max - LONG.slack ? ' · 줄었으면 LONG.max 를 낮추세요' : ''})`);
 if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`);
 console.log(`  전역 상태 주인 밖 쓰기(S.${Object.keys(OWNER).join(' · S.')} · 열 지정 S.${Object.keys(OWNER_DEEP).join(' · S.')}): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
 process.exit(errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

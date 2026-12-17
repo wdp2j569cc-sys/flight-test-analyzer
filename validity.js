@@ -197,7 +197,8 @@ function vbQuality(add) {
   for (const [key, R] of Object.entries(S.frz || {})) {
     const lab = vbLab(key);
     add('값 고정', lab, `${R.runs.length}곳 · ${fmtDur(R.sec)}`, '주의',
-        `움직이는 동안 ${S.cfg.frzSec} s 넘게 같은 값: ${R.runs.slice(0, 4).map(g => `${fmtT(g.t0)}~${fmtT(g.t1)} (${+(+g.v).toPrecision(6)})`).join(', ')}${R.runs.length > 4 ? ` 외 ${R.runs.length - 4}곳` : ''}. ${R.act === 'drop' ? `첫 샘플 뒤 ${R.dropped.toLocaleString()}개를 계산에서 뺌` : '표시만 함 (센서 멈춤·자료 갱신 끊김 의심, 설정에서 빼기로 바꿀 수 있음)'}`);
+        `움직이는 동안 ${S.cfg.frzSec} s 넘게 같은 값: ${R.runs.slice(0, 4).map(g => `${fmtT(g.t0)}~${fmtT(g.t1)} (${+(+g.v).toPrecision(6)})`).join(', ')}${R.runs.length > 4 ? ` 외 ${R.runs.length - 4}곳` : ''}. ${R.act === 'drop' ? `첫 샘플 뒤 ${
+            R.dropped.toLocaleString()}개를 계산에서 뺌` : '표시만 함 (센서 멈춤·자료 갱신 끊김 의심, 설정에서 빼기로 바꿀 수 있음)'}`);
     for (const x of inEv(R.runs)) add('이착륙 중 값 고정', lab, x.w.nm, '경고', `${vbSegTxt(x.s)} 동안 값이 멈춤. 이 구간 결과를 확인하세요.`);
   }
 }

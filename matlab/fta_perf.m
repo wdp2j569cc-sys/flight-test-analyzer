@@ -202,13 +202,10 @@ function W = weightOf(G, c, tg)
 base = cfgv(c, 'acBaseW', 0); K = getfield(fueltanks(G.v), 'weight');      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
 K = K(~cellfun(@(k) strncmp(k, 'pay', 3) && ~any(isfinite(G.v.(k))), K));      % 0.92.1 값이 하나도 없는 임무장비 자료 열은 빼고 입력 값
 if ~(base > 0) || isempty(K), W = @(t) NaN; return; end
-X = zeros(G.N, 1); pay = 0;
+X = zeros(G.N, 1);
 for q = 1:numel(K), X = X + holdfill(double(G.v.(K{q})(:)), tg); end      % 0.92.1 공백 · 드문 기록은 앞 마지막 값 (HTML wtValAt)
-for q = 1:4      % 0.91.0 임무장비 1~4 입력, 0.92.0 자료 열 있는 칸은 자료 값 (0.92.1 자료 값이 하나도 없으면 입력 값)
-  p = cfgv(c, sprintf('acPay%d', q), 0); kq = sprintf('pay%d', q);
-  if isfield(G.v, kq) && any(isfinite(G.v.(kq))), continue; end
-  if isfinite(p) && p > 0, pay = pay + p; end
-end
+% 0.91.0 임무장비 1~4 입력, 0.92.0 자료 열 있는 칸은 자료 값 (0.92.1 자료 값이 하나도 없으면 입력 값), 규칙 한 곳 private/payuse.m
+pay = sum(payuse(arrayfun(@(q) cfgv(c, sprintf('acPay%d', q), 0), 1:4), ismember(arrayfun(@(q) sprintf('pay%d', q), 1:4, 'UniformOutput', false), K)));
 W = @(t) base + pay + interp1(tg, X, t, 'linear', NaN);
 end
 function x = holdfill(x, tg)

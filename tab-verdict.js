@@ -15,14 +15,16 @@ function verdictHtml(R = verdictRows(), { report = false } = {}) {
   const J = R.length - n.na;      // v0.76: 판정 있는 줄 (기준 없음 뺌) — 기준 없음이 섞여 있으면 처음에는 이것만 보임
   const pre = report ? ''
       : `<button type="button" class="vdchip all${F === 'all' ? ' on' : ''}" data-vdf="all" title="모든 항목 (기준 없음 포함)">전체 <b>${R.length}</b>`
-          + `</button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
+          + `</button>${n.na && J ? `<button type="button" class="vdchip all${F === 'judged' ? ' on' : ''}" data-vdf="judged" title="판정이 난 항목만 (기준 없음 빼고)">판정 있음 <b>${J}</b></button>` : ''}${iss ? `<button type="button" class="vdchip iss${
+              F === 'issue' ? ' on' : ''}" data-vdf="issue" title="부적합 · 판정 보류 · 주의만">확인 필요 <b>${iss}</b></button>` : ''}<span class="vdsep"></span>`;
   const head = `<div class="vdhead"><span class="vdall" style="background:${oc}">${o === 'ok' ? '✔ ' : o === 'na' ? '' : '⚠ '}종합: ${ot}</span>${pre}${['bad', 'hold', 'warn', 'ok', 'na'].filter(k => n[k]).map(chip).join('')}
     <span class="hint">기준 세트: ${usarOn() ? '군용항공기 표준감항인증기준 Part 2 (USAR = STANAG 4671)' : 'FAA 14 CFR Part 25 · AC 25-7D'} · 판정 규칙: ${S.cfg.accRule === 'simple' ? '측정값만 비교' : '불확도(95 %) 고려 (기준과 겹치면 판정 보류)'}</span></div>`;
   let last = '';
   const rows = R.map(r => { const [t, col] = VD_ST[r.st], first = r.ev !== last; last = r.ev;
     const stc = report ? `<td style="color:${col};font-weight:700;white-space:nowrap">${r.st === 'ok' ? '✔ ' : r.st === 'na' ? '' : '● '}${t}</td>`
       : `<td class="vdst"><span class="vdp">${r.st === 'ok' ? '✔' : r.st === 'na' ? '–' : r.st === 'bad' ? '✕' : '!'} ${t}</span></td>`;
-    return `<tr class="vdr ${first ? 'vdfirst' : ''}" data-st="${r.st}" style="--c:${col}"${!report && r.idx >= 0 ? ` data-vdgo="${r.type}:${r.idx}" title="눌러서 이착륙 상세 보기"` : ''}><td>${first || !report ? `<b class="vdev">${esc(r.ev)}</b>` : ''}</td><td>${esc(r.item)}</td><td class="num">${vdValTxt(r)}</td><td>${esc(r.lim)}</td>
+    return `<tr class="vdr ${first ? 'vdfirst' : ''}" data-st="${r.st}" style="--c:${col}"${!report && r.idx >= 0 ? ` data-vdgo="${r.type}:${r.idx}" title="눌러서 이착륙 상세 보기"` : ''}><td>${first || !report ? `<b class="vdev">${esc(r.ev)}</b>` : ''}</td><td>${
+        esc(r.item)}</td><td class="num">${vdValTxt(r)}</td><td>${esc(r.lim)}</td>
       ${stc}<td class="hint">${esc(r.basis)}</td></tr>`; }).join('');
   return head + `<table class="vdtab" id="${report ? 'vdTableRep' : 'vdTable'}"${report ? '' : ` data-f="${F}" data-def="${vdFilt(n, true)}"`}><tr><th>구분</th><th>항목</th><th class="num">측정값 (± 95 %)</th><th>기준</th><th>판정</th><th>근거</th></tr>${rows}</table>`;
 }

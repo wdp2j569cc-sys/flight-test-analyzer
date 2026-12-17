@@ -337,8 +337,10 @@ function renderSideProfile(e, i0, i1) {
     yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '지면 위 높이 (m)' } },
     annotations: [
       ...(F.noPlan ? []
-          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
-      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
+          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${
+              AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
+      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${
+          EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
 const MUTED = () => isDark() ? '#98989d' : '#6e6e73';      // 0.80: 그림 제목 옆 설명 글 색 (대비 4.5:1 이상)
@@ -451,7 +453,8 @@ function windTableHtml(e, AW, WD, j0) {
     P.filter(([k]) => pt(k)).map(([k, nm]) => { const t = pt(k).t; return `<tr><td>${nm}</td><td>${fmtT(t)}</td><td class="num">${kt(AT(t, which, 0))}</td><td class="num">${kt(AT(t, which, 1))}</td><td class="num">${kt(AT(t, 'tg'))}</td></tr>`; }).join('') +
     `<tr><td><b>AC 25-7D 구간 평균</b><br><small class="muted">${esc(AW.W.aName)} → ${esc(AW.W.bName)}</small></td><td>${fmtT(AW.ta)}~${fmtT(AW.tb)}</td>` +
     `<td class="num">${kt(AW.head && AW.head.mean)}</td><td class="num">${kt(AW.cross && AW.cross.mean)}</td><td class="num">${kt(acStatOf(AW, WD, j0))}</td></tr>` +
-    `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>`
+    `<tr><td><b>측풍 돌풍</b> <small class="muted">(${f(S.cfg.gustSec, 1)} s 가운데 이동평균의 최대, 같은 구간)</small></td><td></td><td class="num">${kt(AW.head && AW.head.min < 0 ? AW.head.min : NaN)}${
+        AW.head && AW.head.min < 0 ? ' <small class="muted">뒷바람 최대</small>' : ''}</td><td class="num">${kt(gx)}</td><td></td></tr>`
         +
     `<tr><td><b>AFM 표기</b> (돌풍 포함)</td><td></td><td></td><td class="num">${isFinite(gx) ? `<b>${f(Math.abs(gx) * WU.k, 1)} ${esc(WU.u)} (Gust included)</b>` : '-'}</td><td></td></tr></table>` +
     `<div class="hint" style="margin-top:4px">모든 값은 <b>10 m 높이로 보정</b> (V × (10/H)<sup>1/7</sup>, AC 25-7D 3.1.5: 풍속계 ${f(S.cfg.windH, 1)} m · 기체 값은 높이 + ${f(S.cfg.windAdsH, 1)} m, 5 ft 미만은 5 ft). ` +

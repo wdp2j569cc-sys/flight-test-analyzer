@@ -99,10 +99,12 @@ function renderFiles() {
   renderFlow();
   document.body.classList.toggle('noFiles', !S.files.length);      // 0.80: 파일 없으면 끌어 놓기 칸만 (설정은 '분석 설정 먼저 보기')
   $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
-    S.files.map((F, fi) => `<tr><td class="fname" title="${esc(F.name)}">${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
+    S.files.map((F, fi) => `<tr><td class="fname" title="${esc(F.name)}">${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${
+        isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
       <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}>${ftimeOptions(F, fi)}</select></td>
-      <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
+      <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${
+          F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
       <td class="muted">${F.range ? `${fmtT(F.range[0])}~${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
@@ -385,7 +387,8 @@ function renderRed() {
   const name = r => { const u = unref(r); return u ? (S.files.filter(isRep).length > 1 ? `${groupName(u.F)}: ` : '') + u.h : ''; };
   const fams = [...new Set(Object.values(P).map(x => x.fam))];
   const rows = keys.map(fd => { const x = P[fd.key], cur = S.red2 && S.red2[fd.key];
-    return `<tr><td>${esc(fd.label)}</td><td>${x ? esc(name(x.r1)) : esc(name(S.map[fd.key]))}</td><td><select data-red2="${fd.key}"><option value="">${x && x.auto ? '(자동) ' + esc(name(x.r2)) : '(자동: 짝 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(이중 계통 아님)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td><td>${x ? esc(x.fam) : '-'}</td>
+    return `<tr><td>${esc(fd.label)}</td><td>${x ? esc(name(x.r1)) : esc(name(S.map[fd.key]))}</td><td><select data-red2="${fd.key}"><option value="">${x && x.auto ? '(자동) ' + esc(name(x.r2)) : '(자동: 짝 없음)'}</option><option value="none"${
+        cur === 'none' ? ' selected' : ''}>(이중 계통 아님)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td><td>${x ? esc(x.fam) : '-'}</td>
       <td class="muted">${S.red && S.red[fd.key] ? esc(S.red[fd.key].segs.every(g => g.ch === 1) ? '#1 만' : S.red[fd.key].segs.every(g => g.ch === 2) ? '#2 만' : `전환 ${S.red[fd.key].sw.length}회`) : ''}</td></tr>`; }).join('');
   const famRows = fams.map(fam => { const R = redRule(fam), sel = redSelRef(fam);
     return `<tr><td><b>${esc(fam)}</b></td><td><select data-redmode="${esc(fam)}">${[['auto', '자동 (선택 신호 → 없으면 #1 우선, 끊기면 #2)'], ['1', '#1 만'], ['2', '#2 만'], ['sw', '시각으로 바꿈']].map(([v, n]) => `<option value="${v}"${R.mode === v ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
@@ -418,7 +421,8 @@ function renderVb() {
     const cur = (S.val2 || {})[key], auto = vbFind(r), vr = cur && cur !== 'none' ? cur : cur === 'none' ? '' : auto;
     if (!vr && cur !== 'none') { rest.push([key, r]); continue; }
     const vu = vr && unref(vr), last = S.vb && S.vb[key];
-    rows.push(`<tr><td>${esc(vbLab(key))}</td><td>${esc(name(r))}</td><td><select data-vb2="${esc(key)}"><option value="">${auto ? '(자동) ' + esc(name(auto)) : '(자동: 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(유효 비트 안 씀)</option>${headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td>
+    rows.push(`<tr><td>${esc(vbLab(key))}</td><td>${esc(name(r))}</td><td><select data-vb2="${esc(key)}"><option value="">${auto ? '(자동) ' + esc(name(auto)) : '(자동: 없음)'}</option><option value="none"${cur === 'none' ? ' selected' : ''}>(유효 비트 안 씀)</option>${
+        headerOptions(cur && cur !== 'none' ? cur : '').replace(/<option value="">[^<]*<\/option>/, '')}</select></td>
       <td>${vu ? `<input type="text" data-vbok="${esc(vu.h)}" value="${esc(vbOkTxt(vu.h))}" style="width:60px">` : '-'}</td>
       <td class="muted">${last ? esc(last.flip ? '적용 안 함 (거의 모두 무효)' : last.segs.length ? `무효 ${fmtDur(last.sec)}` : '모두 유효') : ''}</td></tr>`);
   }

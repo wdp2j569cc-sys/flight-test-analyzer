@@ -153,7 +153,8 @@ function renderGeoUI() {
     <h2>바탕 지도</h2>
     <label class="chk"><input type="checkbox" id="geoBgOn"${c.mapBg !== 'off' ? ' checked' : ''}> 지도 그림 깔기</label>
     <label class="chk">진하기 <input type="range" id="geoOpa" min="0.2" max="1" step="0.05" value="${+c.mapOpacity || 1}" style="width:110px;vertical-align:middle"></label>
-    <div class="geoimgs">${GEO.imgs.length ? GEO.imgs.map((m, i) => `<div class="gi"><label><input type="checkbox" data-gimg="${i}"${m.on !== false ? ' checked' : ''}> ${esc(m.name || '지도')}</label> <span class="hint">${m.px ? esc(m.px.join('×')) : ''}</span> <button class="lnk" data-gdel="${i}" title="지우기">✕</button></div>`).join('') : '<div class="hint">지도 그림 없음</div>'}</div>
+    <div class="geoimgs">${GEO.imgs.length ? GEO.imgs.map((m, i) => `<div class="gi"><label><input type="checkbox" data-gimg="${i}"${m.on !== false ? ' checked' : ''}> ${esc(m.name || '지도')}</label> <span class="hint">${
+        m.px ? esc(m.px.join('×')) : ''}</span> <button class="lnk" data-gdel="${i}" title="지우기">✕</button></div>`).join('') : '<div class="hint">지도 그림 없음</div>'}</div>
     <label class="chk" style="margin-top:4px">지도 주소 <select id="geoUrlSel" style="width:100%">${urlOpts}</select></label>
     <input type="text" id="geoUrl" value="${esc(c.tileUrl || '')}" placeholder="https://서버/{z}/{x}/{y}.png" style="width:100%;${TILE_PRESETS.some(p => p[1] === c.tileUrl) ? 'display:none' : ''}">
     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">
@@ -169,7 +170,8 @@ function renderGeoUI() {
     <h2 style="margin-top:8px">비행 공역 <button class="lnk" id="asAdd" style="float:right">＋ 추가</button></h2>
     ${A.length ? A.map(a => cleanAirspace(a) || cleanAirspace({})).map((a, i) => `<div class="asrow" style="border-left:4px solid ${esc(asColor(a, i))}">
       <label><input type="checkbox" data-ason="${i}"${a.on !== false ? ' checked' : ''}> <b>${esc(a.name || `공역 ${i + 1}`)}</b></label>
-      <span class="hint">${esc(a.kind === 'circle' ? `원 ${a.r} ${a.ru}` : a.kind === 'line' ? `선 ${a.pts.length}점 (표시만)` : `${a.pts.length}점`)}${a.floor !== '' || a.ceil !== '' ? esc(` · ${a.floor === '' ? '-' : a.floor}~${a.ceil === '' ? '-' : a.ceil} ${a.unit}`) : ''}${a.check ? ' · 이탈 점검' : ''}</span>
+      <span class="hint">${esc(a.kind === 'circle' ? `원 ${a.r} ${a.ru}` : a.kind === 'line' ? `선 ${a.pts.length}점 (표시만)` : `${a.pts.length}점`)}${a.floor !== '' || a.ceil !== '' ? esc(` · ${a.floor === '' ? '-' : a.floor}~${a.ceil === '' ? '-' : a.ceil} ${
+          a.unit}`) : ''}${a.check ? ' · 이탈 점검' : ''}</span>
       <span style="float:right"><button class="lnk" data-asedit="${i}">편집</button> <button class="lnk" data-asdel="${i}">✕</button></span></div>`).join('') : '<div class="hint">공역 없음. ＋ 추가를 누르거나 KML·GeoJSON 을 가져오세요</div>'}
     <div id="asEd"></div>
     <div id="asCheck"></div>`;
@@ -196,7 +198,8 @@ function renderAsCheck() {
   const el = $('#asCheck'); if (!el) return;
   const R = S.grid ? airspaceCheck() : [];
   el.innerHTML = R.length
-      ? `<h2 style="margin-top:8px">공역 이탈 점검 <span class="hint">(비행 중)</span></h2><table class="cur">${R.map(r => `<tr><td><b>${esc(r.a.name || '공역')}</b></td><td>${r.tOut ? `<span style="color:var(--bad)">벗어남 ${f(r.tOut, 1)} s (${r.segs}번)</span><br>처음 ${fmtT(r.firstOut)}${r.maxLat ? `<br>수평 최대 ${f(r.maxLat, 0)} m` : ''}${r.maxUp ? `<br>상한 초과 최대 ${f(r.maxUp, 0)} m` : ''}${r.maxDn ? `<br>하한 아래 최대 ${f(r.maxDn, 0)} m` : ''}` : '<span style="color:var(--ok)">벗어나지 않음</span>'}</td></tr>`).join('')}</table>`
+      ? `<h2 style="margin-top:8px">공역 이탈 점검 <span class="hint">(비행 중)</span></h2><table class="cur">${R.map(r => `<tr><td><b>${esc(r.a.name || '공역')}</b></td><td>${r.tOut ? `<span style="color:var(--bad)">벗어남 ${f(r.tOut, 1)} s (${r.segs}번)</span><br>처음 ${
+          fmtT(r.firstOut)}${r.maxLat ? `<br>수평 최대 ${f(r.maxLat, 0)} m` : ''}${r.maxUp ? `<br>상한 초과 최대 ${f(r.maxUp, 0)} m` : ''}${r.maxDn ? `<br>하한 아래 최대 ${f(r.maxDn, 0)} m` : ''}` : '<span style="color:var(--ok)">벗어나지 않음</span>'}</td></tr>`).join('')}</table>`
       : '';
 }
 function bindGeo() {

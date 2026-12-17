@@ -238,7 +238,8 @@ function renderOverview() {
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
     ? `<div class="evcard" data-ev="to:${S.ev.TO.indexOf(e)}"><span class="t" style="color:${EVC().L}">▲ 이륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.L.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
-       <div class="v">지상활주 <b>${f(e.rollGS, 1)} m</b> (${esc((rollRefTxt(e).ok ? '' : '⚠ ') + rollRefTxt(e).txt)}) · ${f(e.rollT, 1)} s${isFinite(e.totGS) ? ` · 이륙완료까지 ${f(e.totGS, 0)} m` : ''} · 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.pts.L.along) ? ` · 시단 ${f(e.pts.L.along, 0)} m` : ''}</div></div>`
+       <div class="v">지상활주 <b>${f(e.rollGS, 1)} m</b> (${esc((rollRefTxt(e).ok ? '' : '⚠ ') + rollRefTxt(e).txt)}) · ${f(e.rollT, 1)} s${isFinite(e.totGS) ? ` · 이륙완료까지 ${f(e.totGS, 0)} m` : ''} · 이륙 GS ${f(e.pts.L.gs, 0)} km/h${isFinite(e.pts.L.along) ? ` · 시단 ${
+           f(e.pts.L.along, 0)} m` : ''}</div></div>`
     : `<div class="evcard" data-ev="ld:${S.ev.LD.indexOf(e)}"><span class="t" style="color:${EVC().D}">▼ 착륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.D.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
        <div class="v">강하율 <b>${f(e.sink, 2)} m/s</b> · 접지 GS ${f(e.pts.D.gs, 0)} km/h · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}${isFinite(e.pts.D.along) ? ` · 시단 ${f(e.pts.D.along, 0)} m, 편차 ${f(e.pts.D.cross, 1)} m` : ''} · 활주 ${f(e.rollGS, 0)} m</div></div>`).join('')
     || '<div class="hint">이착륙이 없습니다 (WOW 확인).</div>';

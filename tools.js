@@ -354,7 +354,8 @@ function renderCalc() {
       <span class="hint" style="align-self:center">예:</span>${FX_EXAMPLES.map(([n, u, x], i) => `<button class="btn sub" data-fex="${i}" title="${esc(x)}">${n}</button>`).join('')}</div>
     <table class="cur">${FX_HELP.map(([a, b]) => `<tr><th>${a}</th><td class="hint">${esc(b)}</td></tr>`).join('')}</table>
     <h3 style="margin:10px 0 4px;font-size:12px">쓸 수 있는 신호 (누르면 마지막 수식 칸에 넣음)</h3>
-    <div class="chips">${Object.keys(S.sig).map(k => { const nm = /^[A-Za-z_가-힣][\w가-힣]*$/.test(k) ? k : k.startsWith('f:') ? k.slice(2) : `[${(unref(k.slice(2)) || {}).h || S.sig[k].label}]`; return `<button class="chip" data-fvar="${esc(nm)}" title="${esc(S.sig[k].label)}">${esc(nm)}</button>`; }).join(' ')}</div>
+    <div class="chips">${Object.keys(S.sig).map(k => { const nm = /^[A-Za-z_가-힣][\w가-힣]*$/.test(k) ? k : k.startsWith('f:') ? k.slice(2) : `[${(unref(k.slice(2)) || {}).h || S.sig[k].label}]`; return `<button class="chip" data-fvar="${esc(nm)}" title="${
+        esc(S.sig[k].label)}">${esc(nm)}</button>`; }).join(' ')}</div>
     ${Object.keys(vars).length ? '' : ''}</div>`;
 }
 /* ---- ② ---- */
@@ -384,7 +385,8 @@ function renderSteady() {
 function steadyTable(R) {
   if (!R.segs.length) return '<span class="muted">조건을 만족하는 구간이 없습니다. 허용 범위를 넓히거나 최소 시간을 줄여 보세요.</span>';
   return `<table id="scTable"><tr><th>#</th><th>시작</th><th>끝</th><th class="num">길이 (s)</th><th>조종방식</th>${R.out.map(k => `<th class="num">${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}<br><span class="hint">평균 ± 표준편차</span></th>`).join('')}</tr>
-    ${R.rows.map((r, i) => `<tr class="click" data-sct="${i}"><td>${i + 1}</td><td>${fmtT(r.t0)}</td><td>${fmtT(r.t1)}</td><td class="num">${f(r.dur, 1)}</td><td>${esc(r.mode)}</td>${r.st.map(s => `<td class="num">${f(s.mean, 2)} <span class="hint">± ${f(s.sd, 2)}</span></td>`).join('')}</tr>`).join('')}</table>`;
+    ${R.rows.map((r, i) => `<tr class="click" data-sct="${i}"><td>${i + 1}</td><td>${fmtT(r.t0)}</td><td>${fmtT(r.t1)}</td><td class="num">${f(r.dur, 1)}</td><td>${esc(r.mode)}</td>${r.st.map(s => `<td class="num">${f(s.mean, 2)} <span class="hint">± ${
+        f(s.sd, 2)}</span></td>`).join('')}</tr>`).join('')}</table>`;
 }
 function runSteady() {
   const c = steadyCfg(), g = S.grid;
@@ -443,7 +445,8 @@ function trackResultHtml(R) {
     <div class="row"><div class="fill"><h3 style="font-size:12px">오차 = 실제 − 명령 [${esc(u)}]</h3><table id="tpStat"><tr><th>구간</th><th class="num">시간 (s)</th><th class="num">평균</th><th class="num">RMS</th><th class="num">최대</th><th class="num">±${R.band} 안 (%)</th></tr>
       ${row('전체', R.all)}${R.byMode.map(s => row(modeName(s.v), s)).join('')}</table></div>
     <div class="fill"><h3 style="font-size:12px">명령 계단 응답 ${R.steps.length}개</h3>${R.steps.length ? `<table id="tpSteps"><tr><th>시각</th><th>명령 변화</th><th class="num">상승시간 (s)</th><th class="num">오버슈트 (%)</th><th class="num">정착시간 (s)</th><th class="num">정상상태 오차</th><th>조종방식</th></tr>
-      ${R.steps.map(s => `<tr class="click" data-tpst="${s.t}"><td>${fmtT(s.t)}</td><td>${f(s.from, 1)} → ${f(s.to, 1)}</td><td class="num">${f(s.rise, 2)}</td><td class="num">${f(s.over, 1)}</td><td class="num">${isFinite(s.settle) ? f(s.settle, 1) : '정착 안 함'}</td><td class="num">${f(s.sse, 3)}</td><td>${S.modes ? esc(modeName(s.mode)) : '-'}</td></tr>`).join('')}</table>` : '<span class="hint">계단이 없습니다 (계단 최소값을 줄여 보세요).</span>'}
+      ${R.steps.map(s => `<tr class="click" data-tpst="${s.t}"><td>${fmtT(s.t)}</td><td>${f(s.from, 1)} → ${f(s.to, 1)}</td><td class="num">${f(s.rise, 2)}</td><td class="num">${f(s.over, 1)}</td><td class="num">${
+          isFinite(s.settle) ? f(s.settle, 1) : '정착 안 함'}</td><td class="num">${f(s.sse, 3)}</td><td>${S.modes ? esc(modeName(s.mode)) : '-'}</td></tr>`).join('')}</table>` : '<span class="hint">계단이 없습니다 (계단 최소값을 줄여 보세요).</span>'}
     <p class="hint">상승시간: 계단 크기의 10%→90% 도달. 오버슈트: 목표를 넘은 최대량 / 계단 크기. 정착시간: 마지막으로 ±max(허용, 계단의 5%) 를 벗어난 때까지. 정상상태 오차: 다음 계단 전 마지막 20% 평균.</p></div></div>
     <div id="tpPlot" class="plot" style="height:420px"></div></div>`;
 }
@@ -476,7 +479,8 @@ function renderCorr() {
         <th class="num">×바람</th><th class="num">×경사</th><th class="num">밀도비 σ시험/σ표준</th><th class="num">×밀도</th><th class="num" title="직접 입력이 없으면 기준중량 + 임무장비 + 연료 + 제빙액 (이륙 시작 · 접지 시각)">시험 중량 (kg)</th><th class="num">×중량</th><th class="num"><b>보정 (m)</b></th><th class="num">변화</th></tr>
       ${TOOL.corr.map(r => `<tr><td>${r.e.type === 'to' ? '이륙' : '착륙'} #${r.e.k}</td><td class="num">${f(r.S0, 1)}</td><td class="num">${f(r.Vg, 1)}</td><td class="num">${f(r.Vw, 1)}</td><td class="hint">${esc(r.windSrc)}</td>
         <td class="num">${r.wind && isFinite(r.wind.cross) ? f(r.wind.cross, 1) + (r.wind.cross > 0 ? ' (오른쪽에서)' : ' (왼쪽에서)') : '-'}</td><td class="num">${f(r.kWind, 4)}</td><td class="num">${f(r.kSlope, 4)}</td>
-        <td class="num">${f(r.sigT, 4)} / ${f(r.sigS, 4)}</td><td class="num">${f(r.kRho, 4)}</td><td class="num" title="${esc(r.wTsrc)}">${f(r.wT, 1)}</td><td class="num">${f(r.kWt, 4)}</td><td class="num"><b>${f(r.Sc, 1)}</b></td><td class="num">${f((r.Sc / r.S0 - 1) * 100, 1)} %</td></tr>`).join('')}</table></div>
+        <td class="num">${f(r.sigT, 4)} / ${f(r.sigS, 4)}</td><td class="num">${f(r.kRho, 4)}</td><td class="num" title="${esc(r.wTsrc)}">${f(r.wT, 1)}</td><td class="num">${f(r.kWt, 4)}</td><td class="num"><b>${f(r.Sc, 1)}</b></td><td class="num">${
+            f((r.Sc / r.S0 - 1) * 100, 1)} %</td></tr>`).join('')}</table></div>
       <p class="hint">${V['w:ws'] ? '풍속·풍향(추정) 채널이 시간 그래프 신호 목록에 있습니다.' : '기수방위 열이 있으면 풍속·풍향 채널도 만듭니다.'} 보정 모델은 단순 모델입니다(판정 기준서 10d 참고).</p></div>
       <div class="card"><div id="corrPlot" class="plot" style="height:360px"></div></div></div></div>`;
   drawCorrPlot();
@@ -505,7 +509,8 @@ function renderCmp() {
       <label class="btn sub">분석 기록(.json) 가져오기<input type="file" id="cmpFile" accept=".json" multiple hidden></label>
       <button class="btn sub" id="cmpExport"${H.length ? '' : ' disabled'}>이력 파일로 저장</button><button class="btn sub" id="cmpCopy"${H.length ? '' : ' disabled'}>표 복사</button></div>
     <div style="overflow:auto;margin-top:8px">${H.length ? `<table id="cmpTable"><tr><th>#</th><th>이름</th><th>첫 이륙</th>${CMP_METRICS.map(m => `<th class="num">${m[1]}</th>`).join('')}<th>품질</th><th></th></tr>
-      ${H.map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}<br><span class="hint">${esc((h.files || []).join(', ').slice(0, 60))}</span></td><td>${esc(h.clockStart || '')}</td>${CMP_METRICS.map(m => `<td class="num">${val(h, m[0]).map(v => f(v, m[0] === 'sink' ? 2 : 1)).join(' / ') || '-'}</td>`).join('')}
+      ${H.map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}<br><span class="hint">${esc((h.files || []).join(', ').slice(0, 60))}</span></td><td>${esc(h.clockStart || '')}</td>${CMP_METRICS.map(m => `<td class="num">${
+          val(h, m[0]).map(v => f(v, m[0] === 'sink' ? 2 : 1)).join(' / ') || '-'}</td>`).join('')}
         <td>${h.quality ? esc(`경고 ${h.quality.warn} · 주의 ${h.quality.caution}`) : '-'}</td><td><button class="lnk" data-hup="${i}" title="위로">▲</button><button class="lnk" data-hdel="${i}">✕</button></td></tr>`).join('')}
       <tr><th colspan="3">평균 ± 표준편차 (n)</th>${CMP_METRICS.map(m => { const s = stat(m[0]); return `<th class="num">${s ? `${f(s.m, 1)} ± ${f(s.sd, 1)} (${s.n})` : '-'}</th>`; }).join('')}<th colspan="2"></th></tr></table>`
       : '<span class="muted">이력이 없습니다. 분석 후 "지금 분석을 이력에 추가" 하거나, 저장해 둔 분석 기록(.json)을 여러 개 가져오세요.</span>'}</div></div>

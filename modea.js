@@ -12,11 +12,13 @@ function tdDispersion() {
 }
 function tdHtml(D) {
   return `<table class="mt" id="tdTable"><tr><th>착륙</th><th>활주로</th><th class="num">시단 거리 m</th><th class="num">조준점 대비 m</th><th class="num">중심선 편차 m<br><small>(오른쪽 +)</small></th><th class="num">접지 GS km/h</th><th class="num">강하율 m/s</th><th>목표 상자</th></tr>` +
-    D.pts.map(p => `<tr><td>#${p.k}</td><td>${esc(p.rwy)}</td><td class="num">${f(p.along, 1)}</td><td class="num">${f(p.along - D.aim, 1)}</td><td class="num">${f(p.cross, 2)}</td><td class="num">${f(p.gs, 1)}</td><td class="num">${f(p.sink, 2)}</td><td>${p.inside === null ? '-' : p.inside ? '<span class="ok">안</span>' : '<span class="bad">밖</span>'}</td></tr>`).join('')
+    D.pts.map(p => `<tr><td>#${p.k}</td><td>${esc(p.rwy)}</td><td class="num">${f(p.along, 1)}</td><td class="num">${f(p.along - D.aim, 1)}</td><td class="num">${f(p.cross, 2)}</td><td class="num">${f(p.gs, 1)}</td><td class="num">${f(p.sink, 2)}</td><td>${
+        p.inside === null ? '-' : p.inside ? '<span class="ok">안</span>' : '<span class="bad">밖</span>'}</td></tr>`).join('')
         +
     `<tr><th colspan="2">평균${D.pts.length > 1 ? ' (σ)' : ''}</th><th class="num">${f(D.A.m, 1)}${D.pts.length > 1 ? ` (${f(D.A.sd, 1)})` : ''}</th><th class="num">${f(D.A.m - D.aim, 1)}</th>` +
       `<th class="num">${f(D.X.m, 2)}${D.pts.length > 1 ? ` (${f(D.X.sd, 2)})` : ''}</th><th></th><th></th><th>${D.on ? f(D.inPct, 0) + '% 안' : '-'}</th></tr>` +
-    (D.pts.length > 1 ? `<tr><th colspan="2">2σ 범위 (약 95 %)</th><th class="num">± ${f(2 * D.A.sd, 1)}</th><th></th><th class="num">± ${f(2 * D.X.sd, 2)}</th>` : `<tr><th colspan="5" class="hint">착륙 1회라 분산(σ)은 없습니다</th>`) + `<th colspan="3" class="hint">${D.on ? `목표 상자: 조준점 ${D.aim} m ± ${D.bl} m, 중심선 ± ${D.bc} m` : '목표 상자 없음 (상자 크기 0)'}</th></tr></table>`;
+    (D.pts.length > 1 ? `<tr><th colspan="2">2σ 범위 (약 95 %)</th><th class="num">± ${f(2 * D.A.sd, 1)}</th><th></th><th class="num">± ${f(2 * D.X.sd, 2)}</th>` : `<tr><th colspan="5" class="hint">착륙 1회라 분산(σ)은 없습니다</th>`) + `<th colspan="3" class="hint">${
+        D.on ? `목표 상자: 조준점 ${D.aim} m ± ${D.bl} m, 중심선 ± ${D.bc} m` : '목표 상자 없음 (상자 크기 0)'}</th></tr></table>`;
 }
 function tdReportHtml() { const D = tdDispersion(); return D.pts.length ? `<h3>접지점 분산</h3>${tdHtml(D)}` : ''; }
 /* ==================== 자료 끊김 · 데이터링크 (품질 탭) ====================

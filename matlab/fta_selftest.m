@@ -114,6 +114,7 @@ check('0.92.0 임무장비 자료 열 1번 30 kg: 설정 1번 20 대신 → 1268
   [W3.w W3(1).payloadSum Tq3{strcmp(Tq3(:, 2), 'USAR 25 이륙 중량'), 3}], [1311 1302.5 12.5 1311], 1e-6);
 Fp = fueltanks({'fuel_l', 'fuel_r', 'pay3', 'pay1'});
 same('0.92.0 fueltanks: 중량 항목에 임무장비 자료 열 (번호 차례)', strjoin(Fp.names, ','), '연료 좌,연료 우,임무장비 1 (자료),임무장비 3 (자료)');
+check('0.92.5 payuse: 임무장비 규칙 한 곳 (자료 열 칸 0 · 음수 · NaN 0 · 옛 기록 빈 값 · 논리값)', [payuse([45 -1 NaN 8], struct('pay1', 50)), sum(payuse([], struct('pay2', 1))), payuse([10 20 30 40], [false true false true]), payuse([10 20 30 40], [])], [0 0 0 8, 0, 10 0 30 0, 10 20 30 40], 0);
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);
