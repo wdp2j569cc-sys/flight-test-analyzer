@@ -60,6 +60,7 @@
   "mapping.js|r.status",
   "mapping.js|resCell(fd.key)",
   "mapping.js|rows",
+  "mapping.js|tzTxt(S.tzHint[fi])",
   "mapping.js|units",
   "mapping.js|why",
   "modea-ui.js|Object.entries(bySig)",

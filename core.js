@@ -61,6 +61,29 @@ function parseTimeU(s, u) {
   return NaN;
 }
 function parseTime(s) { return parseTimeU(s, S.cfg.tUnit); }
+/* 시간대가 달라 보이는 파일 (0.94.7). R = 파일(묶음)마다 { r: [시작, 끝] 초, day: 자정 맞춤으로 옮긴 초 }.
+ * 다른 어느 파일과도 겹치지 않으면 lone. 그 파일을 30분 단위로 ±14시간 옮겨(자정 맞춤을 켜면 ±1일도 함께) 나머지 파일 범위와
+ * 짧은 쪽 길이의 절반 이상 겹치면 그 시간 h 를 제안 (가장 많이 겹치는 것, 같으면 덜 옮기는 것). 없으면 h = null */
+function tzShiftOn(R, dayAlign = true) {
+  const hit = (x, y) => x[1] >= y[0] && y[1] >= x[0], ov = (x, y) => Math.max(0, Math.min(x[1], y[1]) - Math.max(x[0], y[0]));
+  const lone = R.map((a, i) => R.length > 1 && !R.some((b, j) => j !== i && hit(a.r, b.r)));
+  return R.map((a, i) => {
+    if (!lone[i]) return { lone: false, h: null };
+    const T = R.filter((_, j) => j !== i && !lone[j]), U = T.length ? T : R.filter((_, j) => j !== i);
+    const u = [Math.min(...U.map(b => b.r[0])), Math.max(...U.map(b => b.r[1]))], d = a.day || 0, raw = [a.r[0] - d, a.r[1] - d];
+    const need = 0.5 * Math.max(1, Math.min(raw[1] - raw[0], u[1] - u[0]));
+    let best = null;
+    for (let q = -28; q <= 28; q++) {
+      if (!q) continue;
+      for (const k of dayAlign ? [-1, 0, 1] : [0]) {
+        const s = q * 1800 + k * 86400, o = ov([raw[0] + s, raw[1] + s], u);
+        if (o >= need && (!best || o > best.o + 1e-6 || (Math.abs(o - best.o) <= 1e-6 && Math.abs(q) < Math.abs(best.q)))) best = { o, q };
+      }
+    }
+    return { lone: true, h: best ? best.q / 2 : null };
+  });
+}
+function tzTxt(h) { const a = Math.abs(h), m = Math.round((a % 1) * 60); return `${h < 0 ? '−' : '+'}${Math.floor(a)}시간${m ? ` ${m}분` : ''}`; }
 function numU(s, commaDec) {
   if (s === undefined) return NaN;
   const x = fastNum(s); if (!Number.isNaN(x)) return x;

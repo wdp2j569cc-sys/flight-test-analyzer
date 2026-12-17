@@ -146,11 +146,16 @@ function anaUnitFix() {              // 속도 단위 확인: 위경도 이동 �
   if (fx) S.unitNote = `⚠ ${nm} 속도가 위경도 이동 속도와 ${f(fx.r, 2)}배 다릅니다. 열 지정 표에서 단위를 확인하세요`;
   return false;
 }
-function anaNoOverlap() {            // 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음)
-  const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))] } : null; }).filter(Boolean);
-  const noOv = used.filter(a => used.some(b => b !== a && (a.r[1] < b.r[0] || b.r[1] < a.r[0]))).map(a => ({ name: groupName(a.F) }));
-  return noOv;
+/* 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음). 0.94.7: 다른 어느 파일과도 겹치지 않는 묶음만 알리고,
+ * 시간대(UTC · 현지 시각) 차이로 보이면 옮길 시간을 S.tzHint[묶음 첫 파일 번호] 에 둠 (파일 표 '적용' 단추) */
+function anaNoOverlap() {
+  const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))], day: F.dayShift || 0 } : null; }).filter(Boolean);
+  const z = tzShiftOn(used, !!S.cfg.dayAlign);
+  S.tzHint = {};
+  used.forEach((a, i) => { if (z[i].h) S.tzHint[S.files.indexOf(a.F)] = z[i].h; });
+  return used.map((a, i) => ({ name: groupName(a.F), lone: z[i].lone, h: z[i].h })).filter(x => x.lone);
 }
+function tzHintDrop() { S.tzHint = {}; }
 function anaAfter() {                // 시간 그래프 선택 · 단추 켜기
   S.anaMap = JSON.parse(JSON.stringify(loadLS('fta.mapping', {})));     // v0.70: 이 분석에 쓴 열 지정 → 기록 profile.mapping · 다시 분석 알림
   tsSelSet(S.tsSel || TS_TEMPLATES['기본'].sel);
@@ -171,7 +176,9 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
   if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
   const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
   if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')}. 그 항목의 시간 열을 확인하세요.`, 'err');
-  if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
+  if (noOv.length) { const hs = noOv.filter(x => x.h);
+    msg($('#msg').textContent + ` ⚠ 다른 파일과 시간이 겹치지 않는 파일: ${noOv.map(x => x.name).join(', ')}. 파일별 시간 열 · 시각 보정을 확인하세요.`
+      + (hs.length ? ` 시간대(UTC · 현지 시각)가 다른 것으로 보입니다. 옮기면 겹치는 시간: ${hs.map(x => `${x.name} ${tzTxt(x.h)}`).join(', ')}. 자료 탭 파일 표에서 '적용'을 누르세요.` : ''), 'err'); }
   if (S.pendingRecord) {
     S.repro = compareRecord(pendingRecordTake());
     msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개. 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
@@ -184,4 +191,4 @@ function anaShow() {                 // 결과 보기 단추 · 타임라인 · 
 }
 /* 0.94.5 전역 상태 주인: S.busy · S.sig 는 이 파일 (계산 신호는 tools.js derivedAdd · derivedDrop) */
 function busySet(on) { S.busy = !!on; }
-function dataClear() { S.sig = {}; gridClear(); }
+function dataClear() { S.sig = {}; S.tzHint = {}; gridClear(); }

@@ -579,7 +579,7 @@ function computeModes() {
 
 /* ---------- 파일 안 시간 열이 여러 개일 때: 항목별 시간 열 자동 선택 ----------
  * 값이 있는 행에 함께 채워져 있는 시간 열을 고름(같은 주기 묶음). 같으면 이름 앞부분이 같은 열(ADC_TIME ↔ ADC_EAS), 그다음 파일 기본 시간 열 */
-const TIME_HDR = /time|시간|시각|utc|tow|irig|stamp/i;
+const TIME_HDR = /time|시간|시각|utc|tow|irig|stamp|^\W*sod\W*$|sec_?of_?day/i;
 function timeCols(F) {
   if (F._tc) return F._tc;
   const out = [];

@@ -52,6 +52,11 @@ section('core.js 기초 계산 (자료를 인자로)');
   is('parseTimeU · hms: 12:34:56.5 ↔ 45296.5 s', [X.parseTimeU('12:34:56.5', 1), X.hms(45296.5, 1)], [45296.5, '12:34:56.5']);
   is('hms · fmtDur: 반올림 올림수 (59.98 s → 00:01:00, 예전엔 00:00:60)', [X.hms(3839.98, 0), X.hms(59.98, 1), X.hms(-0.4, 0), X.fmtDur(59.96), X.fmtDur(3599.96), X.fmtDur(3839.6)], ['01:04:00', '00:01:00.0', X.hms(0, 0), '1분 0.0초', '1시간 0분 0초', '1시간 4분 0초']);
   is('enumTable: 0x58 → 88 · "58" 둘 다 이름', [X.enumTable('0x58 이륙중지')[88], X.enumTable('0x58 이륙중지')[58]], ['이륙중지', '이륙중지']);
+  const tz = X.tzShiftOn([{ r: [36000, 36600] }, { r: [36003, 36590] }, { r: [3600, 4200] }]);
+  is('tzShiftOn: 9시간 어긋난 파일만 따로 · +9시간 제안 · 나머지는 겹침', JSON.stringify(tz.map(z => [z.lone, z.h])), "[[false,null],[false,null],[true,9]]");
+  is('tzShiftOn: 하루 넘김(dayShift) 빼고 셈 · 30분 단위 · 맞는 시간대 없으면 null', [X.tzShiftOn([{ r: [0, 600] }, { r: [86400 + 19800 - 3600 * 9, 86400 + 19800 - 3600 * 9 + 600], day: 86400 }])[1].h, X.tzShiftOn([{ r: [0, 600] }, { r: [200000, 200600] }], false)[1].h], [3.5, null]);
+  is('tzShiftOn: 파일 1개 · 모두 겹침이면 경고 없음', [X.tzShiftOn([{ r: [0, 1] }])[0].lone, X.tzShiftOn([{ r: [0, 10] }, { r: [5, 20] }]).some(z => z.lone)], [false, false]);
+  is('tzTxt: +9시간 · −5시간 30분', [X.tzTxt(9), X.tzTxt(-5.5)], ['+9시간', '−5시간 30분']);
 }
 
 section('core.js 활주로 목록 파일 (v0.61) — runwaysFromText · mergeRunways · runwaysToCsv');

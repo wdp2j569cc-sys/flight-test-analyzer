@@ -180,6 +180,13 @@ function bindFileUI() {
   document.body.addEventListener('drop', e => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
   $('#btnClear').addEventListener('click', () => { const ls = leaveSample(); S.files = []; resetMapping(); filesChanged(ls ? '파일을 모두 뺐습니다. 샘플 설정도 원래대로 되돌렸습니다.' : '파일을 모두 뺐습니다.'); });
   $('#fileTable').addEventListener('click', e => {
+    const z = e.target.closest('[data-ftz]');
+    if (z) {         // 시간대 차이 제안 적용 (0.94.7): 묶음 파일 모두의 시각 보정에 더하고 다시 분석
+      const i = +z.dataset.ftz, h = (S.tzHint || {})[i]; if (!h) return;
+      readMapping();
+      for (const M of members(S.files[i])) { const j = S.files.indexOf(M); fileTimeOff(j, +((M.toff || 0) + h * 3600).toFixed(3)); }
+      tzHintDrop(); renderMapping(); $('#btnApply').click(); return;
+    }
     const b = e.target.closest('[data-fdel]'); if (!b) return;
     readMapping();
     S.files = S.files.filter((_, i) => i !== +b.dataset.fdel);
