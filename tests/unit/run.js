@@ -290,6 +290,15 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
     is('임무장비 자료 열: 1000 + 설정 3번 7.5 + 연료 250 + 자료 1번 55 + 4번 12 = 1324.5 kg (설정 1번 20 은 자료가 대신)',
       [W4.w, W4.payload, JSON.stringify(W4.pays.map(x => x.k)), JSON.stringify(W4.parts.map(x => [x.k, x.n, x.v]))],
       [1324.5, 7.5, JSON.stringify(['acPay3']), JSON.stringify([['fuel_l', '연료 좌', 100], ['fuel_r', '연료 우', 150], ['pay1', '임무장비 1 (자료)', 55], ['pay4', '임무장비 4 (자료)', 12]])]); }
+  // 0.92.1 (사용자: 연료 · 제빙액이 다 있는데 '그 시각 값 없음'): 바뀔 때만 · 드물게 기록되는 중량 항목은 그 앞 마지막 값
+  { const sg = (t, v) => ({ col: 'X', label: 'X', t: Float64Array.from(t), v: Float64Array.from(v), n: t.length, mdt: 1 });
+    const sig = Object.assign({}, D.sig, { fuel_l: sg([0, 1, 2, 40, 41, 42], [100, 100, 100, 99, 99, 99]), deice: sg([0, 1, 2, 3, 120, 121], [20, 20, NaN, 20, 19, 19]),
+      pay2: sg([10, 11], [33, 33]), pay3: sg([0, 1], [NaN, NaN]) });
+    const W5 = X.acWeightAtOn(Object.assign({}, D, { sig, cfg: Object.assign({}, D.cfg, { acPay2: 5, acPay3: 7 }) }), 50);
+    is('드문 기록: 연료 좌 99 (41 s 기록) · 제빙액 20 (3 s 기록) · 임무장비 2 자료 33 (입력 5 대신) · 3 자료 값 없음 → 입력 7 = 1000 + 99 + 150 + 20 + 33 + 7 = 1309',
+      [W5.w, W5.why, JSON.stringify(W5.pays.map(x => x.k)), JSON.stringify(W5.held.map(x => [x.k, x.held]))], [1309, '', JSON.stringify(['acPay3']), JSON.stringify([['fuel_l', 42], ['deice', 3], ['pay2', 11]])]);
+    const W6 = X.acWeightAtOn(Object.assign({}, D, { sig: Object.assign({}, D.sig, { deice: sg([300, 301], [20, 20]) }) }), 50);
+    is('앞뒤로 값이 없으면 계산하지 않고 빠진 항목 이름을 알림 (뒤 첫 값은 120 s 안만)', [W6.w, W6.why], [NaN, '그 시각 앞뒤로 값 없음: 제빙액']); }
   // v0.74.1 (§27 안 3): 판정 줄 전체가 자료 D 만으로 — S · 화면 없이
   const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
   const VR = X.verdictRowsOn(Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 1, caution: 0 } } })), st = it => (VR.find(r => r.item.startsWith(it)) || {}).st;

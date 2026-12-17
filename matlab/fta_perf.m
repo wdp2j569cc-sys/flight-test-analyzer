@@ -200,8 +200,19 @@ end
 function W = weightOf(G, c, tg)
 % HTML acWeightAtOn: 기준중량 + 임무장비 1~4 + 연료 좌 · 중앙 · 우 · 제빙액 (없으면 연료량 전체) — 여기는 공통 시간축 보간
 base = cfgv(c, 'acBaseW', 0); K = getfield(fueltanks(G.v), 'weight');      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
+K = K(~cellfun(@(k) strncmp(k, 'pay', 3) && ~any(isfinite(G.v.(k))), K));      % 0.92.1 값이 하나도 없는 임무장비 자료 열은 빼고 입력 값
 if ~(base > 0) || isempty(K), W = @(t) NaN; return; end
-X = zeros(G.N, 1); for q = 1:numel(K), X = X + double(G.v.(K{q})(:)); end
-pay = 0; for q = 1:4, p = cfgv(c, sprintf('acPay%d', q), 0); if isfinite(p) && p > 0 && ~isfield(G.v, sprintf('pay%d', q)), pay = pay + p; end, end      % 0.91.0 임무장비 1~4 (0.92.0 자료 열 있는 칸은 자료 값)
+X = zeros(G.N, 1); pay = 0;
+for q = 1:numel(K), X = X + holdfill(double(G.v.(K{q})(:)), tg); end      % 0.92.1 공백 · 드문 기록은 앞 마지막 값 (HTML wtValAt)
+for q = 1:4      % 0.91.0 임무장비 1~4 입력, 0.92.0 자료 열 있는 칸은 자료 값 (0.92.1 자료 값이 하나도 없으면 입력 값)
+  p = cfgv(c, sprintf('acPay%d', q), 0); kq = sprintf('pay%d', q);
+  if isfield(G.v, kq) && any(isfinite(G.v.(kq))), continue; end
+  if isfinite(p) && p > 0, pay = pay + p; end
+end
 W = @(t) base + pay + interp1(tg, X, t, 'linear', NaN);
+end
+function x = holdfill(x, tg)
+% 0.92.1 빈 값은 앞 마지막 값으로, 맨 앞 빈 값은 120 s 안의 첫 값으로 (HTML verdict.js wtValAt)
+last = NaN; for i = 1:numel(x), if isfinite(x(i)), last = x(i); else, x(i) = last; end, end
+f = find(isfinite(x), 1); if ~isempty(f) && f > 1, k = tg(f) - tg(1:f - 1) <= 120; x(k) = x(f); end
 end

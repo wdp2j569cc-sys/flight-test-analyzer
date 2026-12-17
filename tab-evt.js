@@ -40,7 +40,8 @@ function evtWeightSec(e, sec, kv) {     // 중량 (이륙 시작 · 접지 시�
   const c = S.cfg;
 { const Wt = evWeight(e); if (Wt.parts.length || Wt.base > 0) { sec(`중량 (${e.type === 'to' ? '이륙 시작' : '접지'} 시각, kg)`);
   kv('전체 중량 = 기준중량 + 임무장비 + 연료 + 제빙액', isFinite(Wt.w) ? `<b>${f(Wt.w, 1)}</b>` : Wt.why); kv('기준중량 (기체 제원)', Wt.base > 0 ? f(Wt.base, 1) : '입력 필요');
-  for (const x of [...Wt.pays, ...Wt.parts]) kv(`└ ${x.n}`, f(x.v, 1));
+  for (const x of Wt.pays) kv(`└ ${x.n} (입력)`, f(x.v, 1));
+  for (const x of Wt.parts) kv(`└ ${x.n}`, isFinite(x.held) ? `${f(x.v, 1)} <span class="hint">(그 시각 기록이 없어 ${esc(fmtT(x.held))} 기록 값)</span>` : f(x.v, 1));      // 0.92.1
   const lim = +(e.type === 'to' ? c.acMtow : c.acMlw); if (lim > 0 && isFinite(Wt.w)) kv(e.type === 'to' ? '최대이륙중량 대비' : '설계착륙중량 대비', `${f(Wt.w / lim * 100, 1)} % (여유 ${f(lim - Wt.w, 1)} kg)`); } }
 }
 function evtKpiTo(e, K) {     // 이륙 결과 표

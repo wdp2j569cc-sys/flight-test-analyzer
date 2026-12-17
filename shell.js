@@ -179,6 +179,17 @@ function renderOvFuel() {
   const h = S.fuel ? ovFuelHtml(S.fuel) : ''; card.hidden = !h; $('#ovFuel').innerHTML = h;
   const b = $('#ovFuelCopy'); if (b) b.onclick = () => copyTables(['#ovFuelTbl']);
 }
+function ovWeightKpis(TO, LD, kp) {      // 개요 카드: 첫 이륙 · 마지막 착륙 중량 (여러 번이면 부제에 모두), 기준 넘으면 색
+  const c = S.cfg, one = (L, to) => {
+    if (!L.length) return '';
+    const W = L.map(e => evWeight(e)), lim = +(to ? c.acMtow : c.acMlw), w0 = W[to ? 0 : W.length - 1];
+    const all = W.length > 1 ? W.map((x, i) => `#${L[i].k} ${isFinite(x.w) ? f(x.w, 1) : '-'}`).join(' · ') : '';
+    const sub = [all, isFinite(w0.w) ? (lim > 0 ? `${to ? '최대이륙중량' : '설계착륙중량'} ${f(lim, 0)} kg 대비 ${f(w0.w / lim * 100, 1)} %` : '') : w0.why].filter(Boolean).join(' · ');
+    const over = lim > 0 && W.some(x => x.w > lim);
+    return kp(to ? '이륙 중량 (이륙 시작)' : '착륙 중량 (접지)', isFinite(w0.w) ? `${f(w0.w, 1)} kg` : '-', sub, over ? (to ? 'bad' : 'warn') : '');
+  };
+  return one(TO, true) + one(LD, false);
+}
 function renderOverview() {
   const g = S.grid, V = g.v, FL = flightList(), Q = S.quality;
   const ft = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
@@ -196,6 +207,7 @@ function renderOverview() {
     kp('착륙 지상활주', LD.length ? `${f(LD[0].rollGS, 0)} m` : '-', LD.length ? `접지 GS ${f(LD[0].pts.D.gs, 0)} km/h` : '') +
     kp('최대 접지 강하율', isFinite(maxSink) ? `${f(maxSink, 2)} m/s` : '-', `바운스 ${nb}회`, isFinite(maxSink) && maxSink > 2 ? 'warn' : '') +
     (() => { const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight'); return fl ? kp('연료 소모 (비행 전체)', `${f(fl.kg, 1)} kg`, `평균 ${f(fl.kgh, 0)} kg/h${isFinite(fl.gauge) ? ` · 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}`) : ''; })() +      // 0.87.0
+    ovWeightKpis(TO, LD, kp) +      // 0.92.1 (사용자): 이륙 · 착륙 중량
     kp('데이터 품질', Q ? (Q.summary.warn ? `경고 ${Q.summary.warn}` : '양호') : '-', Q ? `주의 ${Q.summary.caution} · 점검 ${Q.summary.items}항목` : '', Q ? (Q.summary.warn ? 'bad' : Q.summary.caution ? 'warn' : 'good') : '');
   const { a, b } = viewIdx();
   // 비행경로 + 커서 점

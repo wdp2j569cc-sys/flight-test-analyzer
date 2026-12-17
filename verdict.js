@@ -112,12 +112,26 @@ function spRecOn(D, e) {          // 기록 speeds (v0.73.1: 자료 D 만 읽음
  * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
 const PAY_KEYS = ['acPay1', 'acPay2', 'acPay3', 'acPay4'];      // 임무장비 1~4 설정 키 (0.92.0: 자료 열 pay{i} 가 있으면 그 칸은 자료 값 = 중량 항목, 설정은 빼서 두 번 더하지 않음)
 function wtPartsIn(sig) { return fuelTanksOn(k => !!sig[k]).weight; }      // 중량 항목: 연료 탱크 규칙 한 곳 (params.js fuelTanksOn)
+/* 0.92.1: 중량 항목 값. 연료 · 제빙액 · 임무장비는 천천히 바뀌거나(연료량) 조종사가 넣을 때만 기록되는(임무장비) 값이라
+ *  그 시각에 보간할 이웃 샘플이 없으면(드문 기록 · 공백 · 빈 칸) 그 앞 마지막 값을 그대로 씀. 앞에 값이 없으면 뒤 첫 값 (WT_LEAD 초 안).
+ *  돌려주는 held = 값을 가져온 샘플 시각 (그 시각 값이면 NaN) */
+const WT_LEAD = 120;
+function wtValAt(D, k, t) {
+  const v = atOn(D, k, t); if (isFinite(v) || !isFinite(t)) return { v, held: NaN };
+  const s = D.sig[k]; if (!s || !s.n) return { v: NaN, held: NaN };
+  let j = Math.min(lowerBound(s.t, t), s.n) - 1; if (j + 1 < s.n && s.t[j + 1] === t) j++;
+  for (; j >= 0; j--) if (isFinite(s.v[j])) return { v: s.v[j], held: s.t[j] };
+  for (let q = lowerBound(s.t, t); q < s.n && s.t[q] - t <= WT_LEAD; q++) if (isFinite(s.v[q])) return { v: s.v[q], held: s.t[q] };
+  return { v: NaN, held: NaN };
+}
 function acWeightAtOn(D, t) {
-  const base = +D.cfg.acBaseW, P = wtPartsIn(D.sig), parts = P.map(([k, n]) => ({ k, n, v: atOn(D, k, t) }));
-  const pays = PAY_KEYS.map((k, i) => ({ k, n: `임무장비 ${i + 1}`, v: +D.cfg[k] })).filter((x, i) => x.v > 0 && !D.sig[`pay${i + 1}`]), payload = pays.reduce((a, x) => a + x.v, 0);
-  const fl = parts.reduce((a, x) => a + x.v, 0);
-  return { base, pays, payload, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + payload + fl : NaN,
-    why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? '그 시각 연료·제빙액 값 없음' : '' };
+  const base = +D.cfg.acBaseW, data = {};
+  const parts = wtPartsIn(D.sig).map(([k, n]) => Object.assign({ k, n }, wtValAt(D, k, t)))
+    .filter(x => !/^pay\d$/.test(x.k) || (isFinite(x.v) && (data[x.k] = 1)));       // 임무장비 자료: 값이 있으면 자료 우선, 없으면 그 칸은 입력 값
+  const pays = PAY_KEYS.map((k, i) => ({ k, n: `임무장비 ${i + 1}`, v: +D.cfg[k] })).filter((x, i) => x.v > 0 && !data[`pay${i + 1}`]), payload = pays.reduce((a, x) => a + x.v, 0);
+  const fl = parts.reduce((a, x) => a + x.v, 0), miss = parts.filter(x => !isFinite(x.v)).map(x => x.n);
+  return { base, pays, payload, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + payload + fl : NaN, held: parts.filter(x => isFinite(x.held)),
+    why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? `그 시각 앞뒤로 값 없음: ${miss.join(' · ')}` : '' };
 }
 function acWeightAt(t) { return acWeightAtOn(dataOf(), t); }
 function evWeightOn(D, e) { const P = e.type === 'to' ? e.pts.R : e.pts.D; return acWeightAtOn(D, P ? P.t : NaN); }   // 이륙 = 이륙 시작(브레이크 해제), 착륙 = 접지
