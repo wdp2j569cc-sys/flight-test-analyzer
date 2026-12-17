@@ -39,6 +39,10 @@ const IMPLIED_UNIT = { kcas: ['speed', 'kt'], kias: ['speed', 'kt'], ktas: ['spe
  * strong: 확실한 이름 (낱말이 같으면 +12, 한글은 포함되면 +12, 배열은 모든 낱말이 있어야 함)
  * weak: 일반 이름 (+5)   neg: 있으면 다른 것 (−10)   range: 그럴듯한 값 범위(기준 단위로)
  */
+/* 0.93.0 명령(지상 → 비행체) 열: 이름 낱말 + 명령 낱말이 함께 있으면 강한 이름 (예: ALT_CMD · CMD_HDG · Commanded_Altitude · TGT_SPD · 고도명령) */
+const CMD_TOK = ['cmd', 'cmnd', 'command', 'commanded', 'tgt', 'target', 'dmd', 'demand', 'ref', 'sel', 'selected', 'set', 'setpoint', 'sp', 'req', 'request', 'bug'];
+const cmdSyn = (names, ko) => [...names.flatMap(n => CMD_TOK.flatMap(c => [[n, c], n + c, c + n])), ...ko.flatMap(k => [k + '명령', k + '지령', '목표' + k, k + '목표'])];
+const CMD_NEG = ['err', 'error', 'diff', 'delta', 'type', 'valid', 'vld', 'flag', 'status', 'limit', 'lim', 'max', 'min', '오차', '형식'];
 const PARAMS = [
   // ── 핵심(이착륙·조종방식 판정에 씀)
   { key: 'alt_msl', label: '해발/기압 고도', qty: 'len', kind: 'cont', group: 'core', range: [-500, 20000],
@@ -79,10 +83,10 @@ const PARAMS = [
     strong: ['brake', 'brk', 'brakes', 'brakerel', 'brkrel', 'parkbrake', '브레이크'], weak: [], neg: ['pressure', 'press', 'psi', 'temp', '압력', '온도'] },
   { key: 'mode', label: '비행조종방식', kind: 'disc', group: 'core', modeLike: true,
     strong: ['mode', 'fcsmode', 'afcsmode', 'apmode', 'flcmode', 'ctrlmode', 'fltmode', ['fcs', 'mode'], ['flt', 'mode'], ['ctrl', 'mode'], ['control', 'mode'], ['flight', 'mode'], '비행조종방식', '조종방식', '비행모드', '조종모드', '모드'],
-    weak: ['fcs', 'afcs', 'autopilot', 'ap', 'state', 'phase'], neg: ['time', 'gps', 'nav', 'fix', 'sat', 'eng', 'engine', 'radar', '시간', 'egi', 'ins', 'sys', 'system', 'sysmode', '체계', '시스템'] },
+    weak: ['fcs', 'afcs', 'autopilot', 'ap', 'state', 'phase'], neg: ['time', 'gps', 'nav', 'fix', 'sat', 'eng', 'engine', 'radar', '시간', 'egi', 'ins', 'sys', 'system', 'sysmode', '체계', '시스템', 'cmd', 'command', 'commanded', 'req', 'request', '명령'] },
   { key: 'sysmode', label: '체계모드', kind: 'disc', group: 'core', modeLike: true,
     strong: ['sysmode', 'systemmode', 'sysmd', 'vehmode', ['sys', 'mode'], ['system', 'mode'], ['veh', 'mode'], ['vehicle', 'mode'], '체계모드', '시스템모드', '체계상태'], weak: ['sys', 'system', '체계'],
-    neg: ['time', 'gps', 'nav', 'egi', 'ins', 'eng', 'engine', 'radar', 'fcs', 'flight', 'ctrl', 'control', '조종', '시간'] },
+    neg: ['time', 'gps', 'nav', 'egi', 'ins', 'eng', 'engine', 'radar', 'fcs', 'flight', 'ctrl', 'control', '조종', '시간', 'cmd', 'command', 'commanded', '명령'] },
   { key: 'time2', label: '보조 시간 (참고용)', kind: 'cont', group: 'core',
     strong: ['tow', 'gpstow', 'gpstime', 'gpssec', 'gpsweek', ['gps', 'time'], ['gps', 'tow'], ['gps', 'sec'], 'gps시간', 'gps시각'], weak: [], neg: [] },
   // ── 추가 비행 파라미터 (있으면 찾아서 그래프·X-Y·보고서에 씀)
@@ -182,6 +186,30 @@ const PARAMS = [
   { key: 'wdir', label: '풍향 (불어오는 쪽)', qty: 'angle', kind: 'cont', group: 'extra', range: [-180, 360],
     strong: ['winddir', 'winddirection', 'wdir', 'wnddir', 'wd', ['wind', 'dir'], ['wind', 'direction'], ['wind', 'from'], '풍향'], weak: [],
     neg: ['speed', 'spd', 'vel', 'cmd', '풍속'] },
+  // ── 명령 (지상 → 비행체, 0.93.0): 같은 양의 응답 신호와 같은 칸에 그려 명령 · 응답을 함께 봄 (그래프 기본 배치 plot.js · 보기 '명령 · 응답')
+  { key: 'cmd_alt', label: '고도 명령', qty: 'len', kind: 'cont', group: 'cmd', range: [-500, 20000],
+    strong: cmdSyn(['alt', 'altitude', 'height', 'hgt'], ['고도']), weak: [], neg: [...CMD_NEG, 'rate', 'dot', 'vs', 'mode'] },
+  { key: 'cmd_spd', label: '속도 명령', qty: 'speed', kind: 'cont', group: 'cmd', range: [-5, 2500],
+    strong: cmdSyn(['spd', 'speed', 'airspeed', 'aspd', 'ias', 'cas', 'eas', 'tas', 'gs', 'vel'], ['속도', '대기속도']), weak: [], neg: [...CMD_NEG, 'vertical', 'vs', 'rpm', 'eng', 'engine', 'mode', 'wind', 'turn', '수직'] },
+  { key: 'cmd_vs', label: '수직 속도 명령', qty: 'vspeed', kind: 'cont', group: 'cmd', range: [-200, 200],
+    strong: [...cmdSyn(['vs', 'vspd', 'hdot', 'roc', 'vz'], ['수직속도', '상승률', '강하율']), ['vertical', 'speed', 'cmd'], ['vertical', 'speed', 'command'], ['vertical', 'speed', 'commanded'], ['climb', 'rate', 'cmd']],
+    weak: [], neg: [...CMD_NEG, 'mode'] },
+  { key: 'cmd_hdg', label: '방위 명령 (Heading · Course)', qty: 'angle', kind: 'cont', group: 'cmd', range: [-180, 360],
+    strong: cmdSyn(['hdg', 'heading', 'crs', 'course', 'trk', 'track', 'psi'], ['방위', '기수방위', '침로']), weak: [], neg: [...CMD_NEG, 'rate', 'turn', 'mode'] },
+  { key: 'cmd_pitch', label: '피치 명령', qty: 'angle', kind: 'cont', group: 'cmd', range: [-90, 90],
+    strong: cmdSyn(['pitch', 'theta', 'ptch'], ['피치', '피치각']), weak: [], neg: [...CMD_NEG, 'rate', 'q', 'trim', 'stick'] },
+  { key: 'cmd_roll', label: '롤 명령', qty: 'angle', kind: 'cont', group: 'cmd', range: [-180, 180],
+    strong: cmdSyn(['roll', 'phi', 'bank'], ['롤', '롤각', '경사각']), weak: [], neg: [...CMD_NEG, 'rate', 'p', 'trim', 'stick'] },
+  { key: 'cmd_thr', label: '추력 · 스로틀 명령', kind: 'cont', group: 'cmd',
+    strong: cmdSyn(['thr', 'throttle', 'thrtl', 'tla', 'pla', 'power', 'pwr', 'thrust', 'rpm'], ['스로틀', '추력', '출력']), weak: [], neg: [...CMD_NEG, 'mode'] },
+  { key: 'cmd_elev', label: '승강타 명령', qty: 'angle', kind: 'cont', group: 'cmd', range: [-60, 60],
+    strong: cmdSyn(['elev', 'elevator', 'de'], ['승강타']), weak: [], neg: [...CMD_NEG, 'trim', 'tab', 'elevation'] },
+  { key: 'cmd_ail', label: '도움날개 명령', qty: 'angle', kind: 'cont', group: 'cmd', range: [-60, 60],
+    strong: cmdSyn(['ail', 'aileron', 'da'], ['도움날개', '보조익']), weak: [], neg: [...CMD_NEG, 'trim', 'tab'] },
+  { key: 'cmd_rud', label: '방향타 명령', qty: 'angle', kind: 'cont', group: 'cmd', range: [-60, 60],
+    strong: cmdSyn(['rud', 'rudder', 'dr'], ['방향타']), weak: [], neg: [...CMD_NEG, 'trim', 'tab'] },
+  { key: 'cmd_mode', label: '조종방식 명령 (코드)', kind: 'disc', group: 'cmd', modeLike: true,
+    strong: cmdSyn(['mode', 'fltmode', 'apmode'], ['모드', '조종방식']), weak: [], neg: ['err', 'error', 'valid', 'vld', 'status', 'type', 'sys', 'system', 'eng', 'engine', '체계'] },
 ];
 
 /* 열 이름 → 낱말·붙여쓴 이름·단위 */
@@ -260,6 +288,7 @@ function scoreColumn(P, H, st) {
   else return { sc: -99 };
   const neg = P.neg.find(s => synHit(s, H));
   if (neg) { sc -= 10; why.push(`'${[].concat(neg).join('+')}' 포함(감점)`); }
+  else if (P.group !== 'cmd') { const cw = CMD_TOK.find(w => H.toks.has(w)) || ['명령', '지령', '목표'].find(w => H.compact.includes(w)); if (cw) { sc -= 10; why.push(`명령 낱말 '${cw}' 포함(감점)`); } }     // 0.93.0: 명령 열은 응답 항목으로 고르지 않음
   const no = sensorNo(H);
   if (no === 1) { sc += 1; why.push('1번 계통(기본)'); } else if (no > 1) { sc -= 1; why.push(`${no}번 계통(예비)`); }
   if (H.unit) {

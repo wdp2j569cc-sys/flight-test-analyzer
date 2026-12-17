@@ -156,7 +156,9 @@ function renderMapping() {
   $('#mapTable').innerHTML = `<tr><th>항목</th><th>열${S.files.length > 1 ? ' (파일: 열)' : ''}</th><th>단위</th><th title="값 × 분해능 (원시 카운트일 때, 비우면 그대로)">분해능</th><th>판단</th><th class="tcol">시간 열</th><th>샘플 · 주기</th></tr>` +
     FIELDS.filter(fd => fd.group === 'core').map(row).join('') +
     `<tr><th colspan="7">추가 비행 파라미터 <span class="hint">(받음각·자세·하중계수·엔진 등 ${nExtra}개 찾음, 그래프·X-Y·보고서에 씀)</span></th></tr>` +
-    FIELDS.filter(fd => fd.group === 'extra').map(row).join('');
+    FIELDS.filter(fd => fd.group === 'extra').map(row).join('') +
+    `<tr><th colspan="7">명령 (지상 → 비행체) <span class="hint">(고도 · 속도 · 방위 · 자세 · 추력 · 조종면 명령 ${FIELDS.filter(fd => fd.group === 'cmd' && S.map[fd.key]).length}개 찾음. 시간 그래프에서 응답 신호와 같은 칸에 그려짐, 보기 '명령 · 응답')</span></th></tr>` +
+    FIELDS.filter(fd => fd.group === 'cmd').map(row).join('');
   mapView();
   renderReady();
   renderExtraList();

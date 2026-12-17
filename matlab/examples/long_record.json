@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.92.6",
+  "appVersion": "0.93.0",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.92.6",
+    "appVersion": "0.93.0",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -259,7 +259,18 @@
         "nsat": "GPS_NUM_SATS",
         "hdop": "GPS_HDOP",
         "wspd": "WIND_SPD_kmh",
-        "wdir": "WIND_DIR_deg"
+        "wdir": "WIND_DIR_deg",
+        "cmd_alt": "",
+        "cmd_spd": "",
+        "cmd_vs": "",
+        "cmd_hdg": "",
+        "cmd_pitch": "",
+        "cmd_roll": "",
+        "cmd_thr": "",
+        "cmd_elev": "",
+        "cmd_ail": "",
+        "cmd_rud": "",
+        "cmd_mode": ""
       },
       "tmap": {
         "alt_msl": "ADC_TIME",
@@ -311,7 +322,18 @@
         "nsat": "",
         "hdop": "",
         "wspd": "",
-        "wdir": ""
+        "wdir": "",
+        "cmd_alt": "",
+        "cmd_spd": "",
+        "cmd_vs": "",
+        "cmd_hdg": "",
+        "cmd_pitch": "",
+        "cmd_roll": "",
+        "cmd_thr": "",
+        "cmd_elev": "",
+        "cmd_ail": "",
+        "cmd_rud": "",
+        "cmd_mode": ""
       },
       "units": {
         "alt_msl": "m",

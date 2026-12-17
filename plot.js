@@ -131,7 +131,8 @@ function sigColor(key) { const k = SIG_COLOR[key]; return k == null ? null : ser
 const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2: '좌2', L3: '좌3', R1: '우1', R2: '우2', R3: '우3' };
 // 0.90.0 (설계 2026-12-15 그래프 읽기): 한 칸에 단위 하나 · 모두 왼쪽 축 (두 축 겹침은 사용자가 고를 때만)
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 1, agl: 1, eas: 2, cas: 2, tas: 2, gs: 2, gs_n: 2, gs_e: 2, vs: 3, aoa: 4, aos: 4, pitch: 4, roll: 4, hdg: 5, nz: 6,
-  wow_n: 7, wow_l: 7, wow_r: 7, brake: 7, mode: 8, sysmode: 9, mach: 10, oat: 11, rpm: 12, trq: 13, thr: 14, elev: 15, ail: 15, rud: 15, lat: 16, lon: 17, time2: 18 };
+  wow_n: 7, wow_l: 7, wow_r: 7, brake: 7, mode: 8, sysmode: 9, mach: 10, oat: 11, rpm: 12, trq: 13, thr: 14, elev: 15, ail: 15, rud: 15, lat: 16, lon: 17, time2: 18,
+  cmd_alt: 1, cmd_spd: 2, cmd_vs: 3, cmd_pitch: 4, cmd_roll: 4, cmd_hdg: 5, cmd_mode: 8, cmd_thr: 14, cmd_elev: 15, cmd_ail: 15, cmd_rud: 15 };     // 0.93.0: 명령은 응답과 같은 칸
 const DEFAULT_AXIS = {};      // 없으면 'L1' (axisOf)
 const PANEL_MAX = 20;         // 칸 고르기 · 편집기 최대 칸 (기본 배치가 18칸까지 씀)
 /* 0.90.2: 0.90 전에 칸 · 축을 바꿔 저장한 사용자는 바꾸지 않은 신호도 그때 기본값으로 둠 (새 기본값과 섞여 한 축에 단위가 섞이지 않게). 한 번만 옮김 */
@@ -158,6 +159,11 @@ const TS_TEMPLATES = {
     panels: { alt_msl: 1, eas: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 5, mode: 6 }, axes: {} },
   '엔진·조종면': { sel: ['rpm', 'trq', 'thr', 'eas', 'elev', 'ail', 'rud', 'mode'],
     panels: { rpm: 1, trq: 2, thr: 3, eas: 4, elev: 5, ail: 5, rud: 5, mode: 6 }, axes: {} },
+  // 0.93.0: 명령 · 응답 한 칸씩 (고도 · 속도 · 수직 속도 · 방위 · 피치 · 롤 · 추력 · 조종면 · 방식)
+  '명령 · 응답': { sel: ['alt_msl', 'cmd_alt', 'eas', 'cas', 'cmd_spd', 'vs', 'cmd_vs', 'hdg', 'cmd_hdg', 'pitch', 'cmd_pitch', 'roll', 'cmd_roll', 'thr', 'cmd_thr',
+      'elev', 'cmd_elev', 'ail', 'cmd_ail', 'rud', 'cmd_rud', 'mode', 'cmd_mode'],
+    panels: { alt_msl: 1, cmd_alt: 1, eas: 2, cas: 2, cmd_spd: 2, vs: 3, cmd_vs: 3, hdg: 4, cmd_hdg: 4, pitch: 5, cmd_pitch: 5, roll: 6, cmd_roll: 6, thr: 7, cmd_thr: 7,
+      elev: 8, cmd_elev: 8, ail: 9, cmd_ail: 9, rud: 10, cmd_rud: 10, mode: 11, cmd_mode: 12 }, axes: {} },
 };
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];

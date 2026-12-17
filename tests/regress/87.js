@@ -16,7 +16,7 @@ module.exports = {
       const o = {}, a = makeSampleLong(), b = makeSampleLong();
       o.same = a.fcc === b.fcc && a.eng === b.eng && a.gps === b.gps;
       o.files = S.files.map(F => [F.name, F.tcol, F.toff]);
-      o.miss = PARAMS.map(P => P.key).filter(k => !S.sig[k]);
+      o.miss = PARAMS.filter(P => P.group !== 'cmd').map(P => P.key).filter(k => !S.sig[k]);      // 0.93.0: 명령 항목은 긴 샘플에 없음 (사례 99)
       o.vs = [S.sig.vs.col, S.sig.vs.unit];
             o.ev = [S.ev.TO.length, (S.ev.GA || []).length, S.ev.LD.length];
       { const v = verdictRows().find(x => /^접지점/.test(x.item || '')); o.td = v ? Math.abs(+String(v.val).split('/')[1]) < 3 : null; }      // 시단 거리 / 중심선 편차

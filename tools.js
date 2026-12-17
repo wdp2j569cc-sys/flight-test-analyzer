@@ -409,17 +409,21 @@ function drawSteadyPlot(R) {
   drawPlot($('#scPlot'), data, lay);
 }
 /* ---- ③ ---- */
+const CMD_ACT = { cmd_alt: ['alt_msl', 'alt_wgs'], cmd_spd: ['cas', 'eas', 'tas', 'gs'], cmd_vs: ['vs'], cmd_hdg: ['hdg'], cmd_pitch: ['pitch'], cmd_roll: ['roll'],
+  cmd_thr: ['thr'], cmd_elev: ['elev'], cmd_ail: ['ail'], cmd_rud: ['rud'] };
 function trackPairs() {
   if (S.cfg.trackPairs && S.cfg.trackPairs.length) return S.cfg.trackPairs;
   // 명령 열 자동 짝: 이름에 cmd/ref/sel/명령 이 있는 추가 신호 ↔ 같은 물리량 신호
-  const out = [];
+  const out = [], bandOf = a => a === 'alt_msl' || a === 'alt_wgs' ? 15 : a === 'hdg' ? 3 : ['eas', 'cas', 'tas', 'gs'].includes(a) ? 5 : 1;
+  // 0.93.0: 열 지정 '명령' 항목 → 같은 양의 응답 (속도 명령은 CAS · EAS · TAS · GS 중 있는 것)
+  for (const [c, acts] of Object.entries(CMD_ACT)) { const a = acts.find(x => S.sig[x]); if (S.sig[c] && a) out.push({ cmd: c, act: a, band: bandOf(a), wrap: a === 'hdg', air: true, mode: '' }); }
   for (const k of Object.keys(S.sig)) {
     if (!k.startsWith('x:')) continue;
     const h = (unref(k.slice(2)) || {}).h || ''; if (!CMD_WORDS.test(h)) continue;
     const H = headerInfo(h.replace(CMD_WORDS, ' '));
     let best = null, bs = 4;
     for (const P of PARAMS) { if (!S.sig[P.key]) continue; const r = scoreColumn(P, H, null); if (r.sc > bs) { bs = r.sc; best = P.key; } }
-    if (best) out.push({ cmd: k, act: best, band: best === 'alt_msl' ? 15 : best === 'hdg' ? 3 : best === 'eas' || best === 'cas' ? 5 : 1, wrap: best === 'hdg', air: true, mode: '' });
+    if (best) out.push({ cmd: k, act: best, band: bandOf(best), wrap: best === 'hdg', air: true, mode: '' });
   }
   return out;
 }
