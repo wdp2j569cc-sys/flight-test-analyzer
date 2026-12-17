@@ -365,6 +365,7 @@ function bindChrome() {
   $('#themeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; saveLS('fta.theme', b.dataset.theme); applyTheme(); if (S.grid) showTab(curTab); drawTimeline(); });
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (loadLS('fta.theme', 'auto') === 'auto') { applyTheme(); if (S.grid) showTab(curTab); } });
   $('#btnRun').addEventListener('click', () => $('#btnApply').click());
+  $('#btnCfg').addEventListener('click', toggleCfgTab);
   $('#tlAll').addEventListener('click', () => setView(null));
   $('#tlFold').addEventListener('click', toggleTlFold);
   $('#tlMark').addEventListener('click', () => addMark(S.curT));
@@ -387,8 +388,9 @@ function bindChrome() {
     if (mod) return;
     if (e.key === 'Escape') { for (const m of $$('.menu.open')) m.classList.remove('open'); if (S.view) setView(null); return; }
     if ((e.key === 'm' || e.key === 'M') && S.grid) { addMark(S.curT); return; }
-    if (/^[1-9]$/.test(e.key)) { const b = $$('#tabs button:not([data-tab=icd])')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
+    if (/^[1-9]$/.test(e.key)) { const b = $$('#tabs button:not([data-tab=icd]):not([data-tab=cfg])')[+e.key - 1]; if (b && !b.disabled) showTab(b.dataset.tab); }
     if (e.key === 'i' || e.key === 'I') showTab('icd');
+    if (e.key === 's' || e.key === 'S') toggleCfgTab();
   });
 }
 
@@ -405,10 +407,13 @@ function toggleTlFold() {
   const F = tlFoldSet(); if (F.has(curTab)) F.delete(curTab); else F.add(curTab);
   saveLS('fta.tlFold', [...F]); applyTlFold();
 }
+/* 0.92.7: 분석 설정은 따로 한 화면. 위 오른쪽 [분석 설정] 단추 · S 키로 열고, 다시 누르면 보던 탭으로 */
+function openCfgAt(sel) { S._cfgBack = curTab; showTab('cfg'); const d = $(sel); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 50); } }     // 판정 요약 · 이착륙 탭 '합격 기준' 바로 가기
+function toggleCfgTab() { if (curTab === 'cfg') showTab(S._cfgBack || 'map'); else { S._cfgBack = curTab; showTab('cfg'); } }
 function showTab(t, again) {
-  const tlWas = document.body.dataset.tab; curTab = t; document.body.dataset.tab = t;
+  const tlWas = document.body.dataset.tab; curTab = t; { const b = $('#btnCfg'); if (b) b.classList.toggle('on', t === 'cfg'); } document.body.dataset.tab = t;
   applyTlFold(t);      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
-  if (tlWas && /^(map|icd|info)$/.test(tlWas) && !/^(map|icd|info)$/.test(t)) requestAnimationFrame(() => drawTimeline());
+  if (tlWas && /^(map|icd|info|cfg)$/.test(tlWas) && !/^(map|icd|info|cfg)$/.test(t)) requestAnimationFrame(() => drawTimeline());
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.tab === t);
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;
   renderSideFoot();

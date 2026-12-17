@@ -227,7 +227,7 @@ function bindGeo() {
     if (b.id === 'geoRwyReg') {
       cfgSet({ runways: estRunways().map(r => ({ name: '추정', lat1: r.lat1.toFixed(7), lon1: r.lon1.toFixed(7), lat2: r.lat2.toFixed(7), lon2: r.lon2.toFixed(7), n1: '', n2: '' })) }, { rerun: true });
       renderRunwayUI();
-      msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 자료 탭 분석 설정에서 고치세요).', 'ok');
+      msg('추정 활주로를 등록했습니다. 시단 거리·중심선 편차를 계산하려면 다시 분석하세요(실측 좌표가 있으면 분석 설정에서 고치세요).', 'ok');
       renderGeoUI();
       return;
     }

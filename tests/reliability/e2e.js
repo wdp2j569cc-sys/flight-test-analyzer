@@ -39,10 +39,10 @@ async function scenario(browser, theme) {
   await page.evaluate(t => localStorage.setItem('fta.theme', JSON.stringify(t)), theme); await page.reload();
   await S('빈 화면 · 단축키', async () => { for (const k of ['1', 'i', '2', '9', 'Escape']) await page.keyboard.press(k); await tab('map'); });
   await S('샘플 열기 · 분석', async () => { await js('#btnSample'); await page.waitForFunction(() => S.files.length === 2); await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 60000 }); });
-  await S('자료 탭: 다시 판단 · 미리보기 · 추가 신호 · 활주로 추가', async () => {
+  await S('자료 탭: 다시 판단 · 미리보기 · 추가 신호, 분석 설정: 활주로 추가', async () => {
     await tab('map'); await page.click('#btnReguess'); await page.selectOption('#previewSel', { index: 1 }); await page.fill('#extraFilter', 'a'); await wait(200);
     const x = await page.$('#extraList input[type=checkbox]:not([disabled])'); if (x) await x.check();
-    await page.click('#rwyAdd'); await wait(100); const del = await page.$$('[data-rwydel]'); if (del.length) await del[del.length - 1].click();
+    await tab('cfg'); await page.click('#rwyAdd'); await wait(100); const del = await page.$$('[data-rwydel]'); if (del.length) await del[del.length - 1].click();
   });
   await S('프로파일 저장·적용·내보내기·가져오기·삭제', async () => {
     await page.fill('#profName', 'E2E 기체'); await page.click('#profSave'); await page.selectOption('#profSel', 'E2E 기체'); await page.click('#profApply');
@@ -112,7 +112,7 @@ async function scenario(browser, theme) {
   });
   await S('이륙·착륙: 모든 이벤트', async () => { await tab('evt'); for (const v of await page.$$eval('#evtSel option', o => o.map(x => x.value))) { await page.selectOption('#evtSel', v); await wait(400); await page.click('#evtWindCopy'); }
     ok('이착륙 경로·높이 그림', await page.evaluate(() => $('#evtProf').data.length > 3)); ok('이착륙 바람 그림·표', await page.evaluate(() => $('#evtWind').data.length > 0 && !!$('#evtWindTable'))); });
-  await S('세로축 0 부터 끄기·켜기', async () => { await tab('map'); await page.evaluate(() => { for (const d of $$('details.fs')) d.open = true; }); for (let k = 0; k < 2; k++) { await page.click('[data-cfg=yZero]'); await wait(300); } await tab('ts'); await wait(300); });
+  await S('세로축 0 부터 끄기·켜기', async () => { await tab('cfg'); await page.evaluate(() => { for (const d of $$('details.fs')) d.open = true; }); for (let k = 0; k < 2; k++) { await page.click('[data-cfg=yZero]'); await wait(300); } await tab('ts'); await wait(300); });
   await S('왼쪽·오른쪽 세로축 편집기 (시간 그래프·이착륙·고도 프로필·개요): 넣기 · 빼기 · 새 칸', async () => {
     const add = async (sel) => { const v = await page.$$eval(`${sel} option`, o => o.map(x => x.value).filter(Boolean)); if (v.length) { await page.selectOption(sel, v[v.length - 1]); await wait(400); } return v.length; };
     await tab('ts'); await wait(300);

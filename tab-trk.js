@@ -317,7 +317,7 @@ function renderSideProfile(e, i0, i1) {
         marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: 1 } } });
     }
   }
-  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '1번 탭에서 활주로를 넣으세요'}</span>`;
+  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '분석 설정에서 활주로를 넣으세요'}</span>`;
   const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
     : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {

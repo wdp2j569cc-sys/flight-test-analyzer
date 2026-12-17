@@ -90,7 +90,7 @@ document.addEventListener('click', e => {
   const go = t.closest('[data-vdgo]');
   if (go) { const [ty, i] = go.dataset.vdgo.split(':'); showTab('evt'); $('#evtSel').value = `${ty === 'to' ? 'to' : 'ld'}:${i}`; renderEvt(); return; }
   if (t.id === 'vdCopy') { navigator.clipboard.writeText(verdictTsv()).then(() => msg('판정 요약 표를 복사했습니다. Excel·한글에 붙여넣기 하세요.', 'ok'), () => msg('복사하지 못했습니다.', 'err')); return; }
-  if (t.id === 'vdCrit') { showTab('map'); const d = $('#accBox'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 50); } }
+  if (t.id === 'vdCrit') openCfgAt('#accBox');
 });
 /* 0.77.3: 이착륙 상세 판정 카드 → 개요 판정 표의 그 줄 (n = verdictRows 순서 = 표 줄 순서). 거르기로 숨어 있으면 '전체' 로 */
 function vdGoRow(key) {

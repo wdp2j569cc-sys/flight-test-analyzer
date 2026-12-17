@@ -84,9 +84,9 @@ function filesChanged(note) {
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
   $('#timeline').classList.remove('on'); viewReset();
   S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
-  for (const b of $$('#tabs button')) b.disabled = !['map', 'icd', 'tool'].includes(b.dataset.tab);
+  for (const b of $$('#tabs button')) b.disabled = !['map', 'cfg', 'icd', 'tool'].includes(b.dataset.tab);
   for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = true;
-  showTab('map');
+  showTab(curTab === 'cfg' ? 'cfg' : 'map');      // 0.92.7: 분석 설정 화면에서 프로필을 적용해도 그 화면 그대로
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
 async function addFile(name, blob, opts = {}) {
@@ -385,7 +385,7 @@ function bindRecordUI() {
     e.target.value = '';
   });
   for (const el of $$('#tab-evt [data-cfg], #tab-info [data-cfg]')) el.addEventListener('change', () => { cfgFromUI('#tab-evt, #tab-info'); if (S.grid) showTab(curTab); });   // v0.70: 자기 칸만 (데이터 탭 칸은 [분석] 때)
-  for (const ev of ['change', 'input']) $('#tab-map').addEventListener(ev, () => { clearTimeout(S._pendT); S._pendT = setTimeout(pendingNote, 150); });   // v0.70: 다시 분석 알림   // 화면 설정: 바로 다시 계산
+  for (const ev of ['change', 'input']) for (const sec of ['#tab-map', '#tab-cfg']) $(sec).addEventListener(ev, () => { clearTimeout(S._pendT); S._pendT = setTimeout(pendingNote, 150); });   // v0.70: 다시 분석 알림   // 화면 설정: 바로 다시 계산
   $('#lkBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-lkt]'); if (!tr) return; const t = +tr.dataset.lkt; tsRangeSet([t - 30, t + 30]); showTab('ts'); });
   $('#evtWindCopy').onclick = () => copyTables(['#evtWindTable']);
   $('[data-cfg=yZero]').addEventListener('change', e => { cfgSet({ yZero: e.target.checked }); if (S.grid) showTab(curTab); });

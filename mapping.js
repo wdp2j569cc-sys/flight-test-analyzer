@@ -110,7 +110,7 @@ function renderFiles() {
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
       <div>또는 위 <b>열기</b>(Ctrl+O)로 고르세요. 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>
       <div style="margin-top:12px"><button class="btn" onclick="$('#file').click()">CSV · Excel 파일 열기</button> <button class="btn sub" onclick="$('#btnSample').click()">샘플 자료로 먼저 써 보기</button></div>
-      <div style="margin-top:8px"><button class="btn sub" id="btnCfgFirst" onclick="document.body.classList.toggle('cfgFirst')">분석 설정 먼저 보기 (프로파일 · 활주로 · 판정 기준)</button></div>
+      <div style="margin-top:8px"><button class="btn sub" id="btnCfgFirst" onclick="showTab('cfg')">분석 설정 먼저 보기 (프로파일 · 활주로 · 판정 기준)</button></div>
       <div class="hint" style="margin-top:10px">자료는 이 PC 안에서만 처리되고 밖으로 나가지 않습니다.</div></div></td></tr>`;
   $('#previewSel').innerHTML = S.files.map((F, fi) => `<option value="${fi}">${esc(F.name)}</option>`).join('');
   const tot = S.files.reduce((a, F) => a + F.blob.size, 0);
@@ -276,7 +276,7 @@ function cfgFindApply(q) {
     const hit = norm(textOf(d)).includes(w);
     d.hidden = !hit; if (hit) { d.open = true; n++; for (const l of d.querySelectorAll('label, .row2')) if (norm(textOf(l)).includes(w)) l.classList.add('cfgHit'); }
   }
-  $('#cfgAdvHead').hidden = !!w;
+  for (const g of box.querySelectorAll('.cfgGrp')) g.hidden = !!w && !g.querySelector('details.fs:not([hidden])');     // 0.92.7: 맞는 묶음이 없는 무리는 숨김
   $('#cfgFindN').textContent = w ? (n ? `${n} 묶음` : '맞는 설정 없음') : '';
 }
 /* 화면 설정을 적용 (S.cfg = 결과에 쓰인 설정). 데이터 탭 칸은 [분석] 때만 — 바로 적용하는 칸은 scope 로 자기 영역만 (v0.70) */

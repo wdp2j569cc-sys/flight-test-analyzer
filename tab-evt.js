@@ -22,7 +22,7 @@ function renderEvt() {
   let keys, names;
   if (e.type === 'to') { evtKpiTo(e, K); keys = ['R', 'L', 'C']; names = ['이륙시작', '이륙', '이륙완료']; }
   else { evtKpiLd(e, K); keys = ['A', 'D', 'E']; names = ['접근 기준높이', '접지', '착륙활주 끝']; }
-  if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '1번 탭에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
+  if (!G) rowsK.push(`<tr><td colspan="2" class="hint">${allRunways().length ? '이 이벤트 위치 근처(중심선 300 m 이내)에 등록된 활주로가 없습니다.' : '분석 설정에서 활주로 양 끝 좌표를 넣으면 시단 거리·중심선 편차가 나옵니다.'}</td></tr>`);
   rowsK.push(...evtUncRows(e));
   $('#evtKpi').innerHTML = rowsK.join('');
   $('#evtVd').innerHTML = evtVdTiles(e);
@@ -204,7 +204,7 @@ function evtVdTiles(e) {
     return card(esc(r.item), `${r.val}${r.U !== null ? ` <small>± ${r.U}</small>` : ''}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}`,
       `${VD_ICON[r.st] || '–'} ${t}${r.lim && r.lim !== '-' ? ` · 기준 ${esc(r.lim)}` : ''}`, r.st === 'na' ? '' : col, `${r.type}:${r.idx}:${r.n}`); }).join('') +      // 기준 없음 = 색 띠 없음
     (nNa ? `<p class="vtna"><span>판정 기준이 없는 항목 <b>${nNa}개</b>. 기체 제원 · 합격 기준을 넣으면 합격 · 부적합으로 판정됩니다.</span>`
-      + `<button class="btn sub" onclick="showTab('ov'); setTimeout(() => $('#vdCrit').click(), 60)">합격 기준 넣기</button></p>` : '');      // 0.80: 카드 위 한 줄 안내 + 바로 가기
+      + `<button class="btn sub" onclick="openCfgAt('#accBox')">합격 기준 넣기</button></p>` : '');      // 0.80: 카드 위 한 줄 안내 + 바로 가기
 }
 function wheelPointTraces(e) {
   const out = [], sym = { wow_n: 'circle-open', wow_l: 'triangle-left-open', wow_r: 'triangle-right-open' };

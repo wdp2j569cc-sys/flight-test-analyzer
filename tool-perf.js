@@ -32,8 +32,8 @@ function renderFuel() {
   const F = S.fuel, el = $('#tool-fuel');
   el.innerHTML = `<div class="card"><h2>연료 소모 <span class="hint">엔진 연료 유량(L/h)을 연료 온도로 밀도 보정한 kg/h · 비행 전체와 체계모드별 평균 · 동체 연료량 감소와 비교</span>` +
     (F ? ' <button class="btn sub" id="fuelCopy">표 복사</button>' : '') + '</h2>' +
-    (F ? fuelHtml(F) + '<div class="hint">kg/h 는 시간 그래프 신호 "연료 유량 (질량)" 으로도 볼 수 있습니다. 15 °C 밀도 · 비행 전체 기준은 1번 탭 분석 설정 "연료 소모 (JP-8)" 에서 바꿉니다.</div>'
-      : '<div class="hint">연료 유량 열이 없습니다. 1번 탭 열 지정에서 "연료 유량" 항목(L/h)을 고르고 다시 분석하세요. 연료 온도 · 연료량 좌/우 열이 있으면 밀도 보정과 감소분 비교도 합니다.</div>') + '</div>';
+    (F ? fuelHtml(F) + '<div class="hint">kg/h 는 시간 그래프 신호 "연료 유량 (질량)" 으로도 볼 수 있습니다. 15 °C 밀도 · 비행 전체 기준은 분석 설정 "연료 소모 (JP-8)" 에서 바꿉니다.</div>'
+      : '<div class="hint">연료 유량 열이 없습니다. 자료 · 열 지정 탭에서 "연료 유량" 항목(L/h)을 고르고 다시 분석하세요. 연료 온도 · 연료량 좌/우 열이 있으면 밀도 보정과 감소분 비교도 합니다.</div>') + '</div>';
   const b = $('#fuelCopy'); if (b) b.onclick = () => copyTables(['#fuelTbl']);
 }
 /* 비행 성능 (v0.75): 계산은 perf.js perfOn — 여기는 S.perf 와 계산 신호 p:isaDev · p:densAlt · p:sigma (외기온도 열이 있을 때) */
@@ -55,7 +55,7 @@ function perfTbl(id, head, rows) {
 function renderPerf() {
   const P = S.perf, el = $('#tool-perf'), c = S.cfg, N = '<span class="muted">없음</span>';
   const inp = ([k, lab, u]) => `<label class="chk">${lab} <input type="number" data-perf="${k}" value="${esc(c[k])}" step="any" style="width:64px"> <span class="hint">${u}</span></label>`;
-  if (!P) { el.innerHTML = '<div class="card"><h2>비행 성능</h2><div class="hint">해발/기압 고도 열이 없습니다. 1번 탭 열 지정에서 고도를 고르고 다시 분석하세요.</div></div>'; return; }
+  if (!P) { el.innerHTML = '<div class="card"><h2>비행 성능</h2><div class="hint">해발/기압 고도 열이 없습니다. 자료 · 열 지정 탭에서 고도를 고르고 다시 분석하세요.</div></div>'; return; }
   const a = P.atm, C = P.cruise, K = P.climb, F = K.fit, hm = t => fmtT(t);
   const atm = a.oat ? `외기온도 열 있음 · 공중 표준대기 온도 차 평균 <b>${f(a.isaDevMean, 1)} °C</b> (${f(a.isaDevMin, 1)}~${f(a.isaDevMax, 1)}) · 최고 밀도고도 <b>${f(a.densAltMax, 0)} m</b>. 시간 그래프 신호 "표준대기 온도 차" · "밀도고도" · "밀도비 σ" 로도 볼 수 있습니다.`
     : '외기온도 열이 없어 표준대기 온도로 봅니다 (온도 차 · 밀도고도 신호 없음, 상승률 표준일 환산 없음).';

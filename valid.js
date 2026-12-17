@@ -64,7 +64,7 @@ const uncTxt = (U, d = 1) => isFinite(U) ? ` ± ${f(U, d)}` : '';
 function evtUncRows(e) {
   const u = eventUnc(e), R = [];
   const row = (k, v) => R.push(`<tr><td>${k}</td><td class="num">${v}</td></tr>`);
-  R.push(`<tr><th colspan="2">불확도 (95 %, k = ${UNC_K}) <span class="hint">센서 정확도는 1번 탭 분석 설정에서</span></th></tr>`);
+  R.push(`<tr><th colspan="2">불확도 (95 %, k = ${UNC_K}) <span class="hint">센서 정확도는 분석 설정에서</span></th></tr>`);
   row('지상활주 거리 (GS 적분)', `${f(e.rollGS, 1)} ± ${f(u.rollU, 1)} m`);
   for (const [n, x] of u.roll) row(`<span class="hint">└ ${esc(n)}</span>`, `<span class="hint">${f(x, 2)} m</span>`);
   row(e.type === 'to' ? '이륙 시각' : '접지 시각', `${fmtT(e.type === 'to' ? e.pts.L.t : e.pts.D.t)} ± ${f(u.tU, 3)} s`);
@@ -84,6 +84,6 @@ function cfgDiff(c = S.cfg) {
 }
 function cfgDiffHtml() {
   const d = cfgDiff();
-  return `<div style="margin-top:8px"><b>기본값과 다른 판정 설정 ${d.length}개</b> <span class="hint">결과가 예상과 다르면 여기부터 보세요 (1번 탭 분석 설정)</span>${d.length
+  return `<div style="margin-top:8px"><b>기본값과 다른 판정 설정 ${d.length}개</b> <span class="hint">결과가 예상과 다르면 여기부터 보세요 (분석 설정)</span>${d.length
     ? `<table>${d.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${esc(x.cur)}</td><td class="hint">기본 ${esc(x.def)}</td></tr>`).join('')}</table>` : '<div class="hint">모두 기본값입니다.</div>'}</div>`;
 }
