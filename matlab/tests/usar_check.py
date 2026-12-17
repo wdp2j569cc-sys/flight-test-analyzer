@@ -90,7 +90,7 @@ def main(path):
         to = 'liftoff' in e; ev = ('이륙' if to else '착륙') + f' #{e["k"]}'; W = e['speeds'].get('weight') or {}
         parts = [v for v in (W.get('parts') or {}).values()]
         base = ac.get('baseWeight') or 0
-        pay = sum(v for v in (ac.get('payload') or []) if v and v > 0)      # 0.91.0 임무장비 1~4 (옛 기록 = 0)
+        pay = sum(v for i, v in enumerate(ac.get('payload') or []) if v and v > 0 and f'pay{i + 1}' not in (W.get('parts') or {}))      # 0.91.0 임무장비 1~4 (옛 기록 = 0), 0.92.0 자료 열 칸은 빼기
         w = base + pay + sum(parts) if base > 0 and parts and all(v is not None for v in parts) else None
         lim = ac.get('mtow' if to else 'mlw') or 0
         exp = '기준 없음' if w is None or not lim > 0 else '적합' if w <= lim else ('부적합' if to else '주의')

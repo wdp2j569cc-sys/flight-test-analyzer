@@ -50,11 +50,12 @@ for i = 1:numel(LD)
   xw_(ev, e);
 end
 ac = C.aircraft; bw = num(getf(ac, 'baseWeight'));
-py = getf(ac, 'payload'); if isnumeric(py) && ~isempty(py), py = sum(py(isfinite(py) & py > 0)); else, py = 0; end      % 0.91.0 임무장비 1~4 (옛 기록 = 0)
+pyv = getf(ac, 'payload'); if ~isnumeric(pyv) || isempty(pyv), pyv = []; end; pyv = double(pyv(:)'); pyv(~isfinite(pyv) | pyv < 0) = 0;      % 0.91.0 임무장비 1~4 (옛 기록 = 0)
 AL = [TO LD];
 for i = 1:numel(AL)
   e = AL{i}; to = isfield(e, 'liftoff'); ev = sprintf('%s #%d', iff(to, '이륙', '착륙'), e.k);
   W = getf(e.speeds, 'weight'); p = getf(W, 'parts'); w = NaN;
+  py = sum(pyv(~ismember(1:numel(pyv), payData(p))));      % 0.92.0 자료 열 pay{i} 가 있는 칸은 설정 값 빼기 (자료 값은 parts 에 있음)
   if isstruct(p), pv = cellfun(@num, struct2cell(p)); if bw > 0 && ~isempty(pv) && all(isfinite(pv)), w = bw + py + sum(pv); end, end
   lim = num(getf(ac, iff(to, 'mtow', 'mlw')));
   if ~isfinite(w) || ~(lim > 0), x = '기준 없음'; elseif w <= lim, x = '적합'; else, x = iff(to, '부적합', '주의'); end
@@ -97,4 +98,9 @@ if isstruct(s) && isfield(s, f), v = s.(f); else, v = []; end
 end
 function v = num(x)
 if isempty(x) || ~isnumeric(x), v = NaN; else, v = double(x); end
+end
+function q = payData(p)
+% 0.92.0 중량 항목(parts)에 있는 임무장비 자료 열 번호 (pay1~4)
+q = []; if ~isstruct(p), return; end
+for i = 1:4, if isfield(p, sprintf('pay%d', i)), q(end + 1) = i; end, end %#ok<AGROW>
 end

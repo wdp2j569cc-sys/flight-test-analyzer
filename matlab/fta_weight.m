@@ -44,12 +44,13 @@ for ty = {'to', 'ld'}
     e = L{i}; sp = getf(e, 'speeds'); X = getf(sp, 'weight'); parts = getf(X, 'parts');
     if isstruct(parts), pv = cellfun(@num, struct2cell(parts)); else, parts = struct(); pv = []; end
     fl = NaN; if ~isempty(pv) && all(isfinite(pv)), fl = sum(pv); end
-    w = NaN; if base > 0 && isfinite(fl), w = base + sum(pay) + fl; end
+    pe = pay; for q = 1:4, if isfield(parts, sprintf('pay%d', q)), pe(q) = 0; end, end      % 0.92.0 자료 열이 있는 칸은 자료 값 (parts) 만, 설정 값은 빼기
+    w = NaN; if base > 0 && isfinite(fl), w = base + sum(pe) + fl; end
     lim = iff(to, mtow, mlw);
     if ~isfinite(w) || ~(lim > 0), v = '기준 없음'; elseif w <= lim, v = '적합'; else, v = iff(to, '부적합', '주의'); end
     k = num(getf(e, 'k')); if ~isfinite(k), k = i; end
     W(end + 1) = struct('ev', sprintf('%s #%d', iff(to, '이륙', '착륙'), k), 'type', ty{1}, 't', num(getf(X, 't')), 'baseWeight', base, ...
-      'payload', pay, 'payloadSum', sum(pay), 'parts', parts, 'fluids', fl, 'w', w, 'lim', lim, 'verdict', v); %#ok<AGROW>
+      'payload', pe, 'payloadSum', sum(pe), 'parts', parts, 'fluids', fl, 'w', w, 'lim', lim, 'verdict', v); %#ok<AGROW>
   end
 end
 if ~p.Quiet

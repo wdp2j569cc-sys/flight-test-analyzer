@@ -110,11 +110,11 @@ function spRecOn(D, e) {          // 기록 speeds (v0.73.1: 자료 D 만 읽음
 }
 /* 중량 (v0.39): 기준중량(연료·제빙액을 뺀 기체 고유 중량, 입력) + 임무장비 1~4 (0.91.0, 입력, 0 = 없음) + 연료 좌·중앙·우 + 제빙액 (kg, 자료).
  * 탱크별 열이 하나도 없고 '연료량' 전체 열만 있으면 그것을 씀. 자료에 있는 열 중 하나라도 그 시각 값이 없으면 NaN (빠뜨리고 더하지 않음) */
-const PAY_KEYS = ['acPay1', 'acPay2', 'acPay3', 'acPay4'];      // 임무장비 1~4 설정 키
+const PAY_KEYS = ['acPay1', 'acPay2', 'acPay3', 'acPay4'];      // 임무장비 1~4 설정 키 (0.92.0: 자료 열 pay{i} 가 있으면 그 칸은 자료 값 = 중량 항목, 설정은 빼서 두 번 더하지 않음)
 function wtPartsIn(sig) { return fuelTanksOn(k => !!sig[k]).weight; }      // 중량 항목: 연료 탱크 규칙 한 곳 (params.js fuelTanksOn)
 function acWeightAtOn(D, t) {
   const base = +D.cfg.acBaseW, P = wtPartsIn(D.sig), parts = P.map(([k, n]) => ({ k, n, v: atOn(D, k, t) }));
-  const pays = PAY_KEYS.map((k, i) => ({ k, n: `임무장비 ${i + 1}`, v: +D.cfg[k] })).filter(x => x.v > 0), payload = pays.reduce((a, x) => a + x.v, 0);
+  const pays = PAY_KEYS.map((k, i) => ({ k, n: `임무장비 ${i + 1}`, v: +D.cfg[k] })).filter((x, i) => x.v > 0 && !D.sig[`pay${i + 1}`]), payload = pays.reduce((a, x) => a + x.v, 0);
   const fl = parts.reduce((a, x) => a + x.v, 0);
   return { base, pays, payload, parts, fluids: parts.length ? fl : NaN, w: base > 0 && parts.length && isFinite(fl) ? base + payload + fl : NaN,
     why: !(base > 0) ? '기준중량 입력 필요' : !parts.length ? '연료·제빙액 열 없음' : !isFinite(fl) ? '그 시각 연료·제빙액 값 없음' : '' };

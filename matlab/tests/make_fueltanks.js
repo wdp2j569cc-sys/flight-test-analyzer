@@ -20,6 +20,11 @@ for (let m = 0; m < 32; m++) {
     cases.push({ has, name, synth, fusFromFuel: R.fusFromFuel, fuelTotal: R.fuelTotal, tanks: R.tanks, gauge: R.gauge, sum: R.sum, isSynth: R.synth, weight: R.weight.map(w => w[0]), names: R.weight.map(w => w[1]) });
   }
 }
+// 0.92.0: 임무장비 자료 열 pay1~4 (중량 항목 끝, 번호 차례)
+for (const has of [['pay1'], ['fuel_l', 'fuel_r', 'pay3', 'pay1'], ['fuel_l', 'fuel_c', 'fuel_r', 'deice', 'pay1', 'pay2', 'pay3', 'pay4'], ['fuel', 'deice', 'pay4']]) {
+  const h = k => has.includes(k), R = fuelTanksOn(h, {});
+  cases.push({ has, name: '', synth: false, fusFromFuel: R.fusFromFuel, fuelTotal: R.fuelTotal, tanks: R.tanks, gauge: R.gauge, sum: R.sum, isSynth: R.synth, weight: R.weight.map(w => w[0]), names: R.weight.map(w => w[1]) });
+}
 const json = JSON.stringify({ note: 'HTML params.js fuelTanksOn 결과 (make_fueltanks.js 가 만듦)', cases }, null, 1) + '\n', fj = path.join(EX, 'fueltanks_rule.json');
 if (process.argv.includes('--check')) {
   const same = fs.existsSync(fj) && fs.readFileSync(fj, 'utf8') === json;

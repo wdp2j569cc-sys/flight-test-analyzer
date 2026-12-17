@@ -10483,6 +10483,141 @@
     "연료 우",
     "제빙액"
    ]
+  },
+  {
+   "has": [
+    "pay1"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "pay1"
+   ],
+   "names": [
+    "임무장비 1 (자료)"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_r",
+    "pay3",
+    "pay1"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_r",
+    "pay1",
+    "pay3"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 우",
+    "임무장비 1 (자료)",
+    "임무장비 3 (자료)"
+   ]
+  },
+  {
+   "has": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice",
+    "pay1",
+    "pay2",
+    "pay3",
+    "pay4"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "gauge": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r"
+   ],
+   "sum": [
+    "fuel_l",
+    "fuel_r",
+    "fuel_c"
+   ],
+   "isSynth": true,
+   "weight": [
+    "fuel_l",
+    "fuel_c",
+    "fuel_r",
+    "deice",
+    "pay1",
+    "pay2",
+    "pay3",
+    "pay4"
+   ],
+   "names": [
+    "연료 좌",
+    "연료 동체",
+    "연료 우",
+    "제빙액",
+    "임무장비 1 (자료)",
+    "임무장비 2 (자료)",
+    "임무장비 3 (자료)",
+    "임무장비 4 (자료)"
+   ]
+  },
+  {
+   "has": [
+    "fuel",
+    "deice",
+    "pay4"
+   ],
+   "name": "",
+   "synth": false,
+   "fusFromFuel": false,
+   "fuelTotal": false,
+   "tanks": [],
+   "gauge": [
+    "fuel"
+   ],
+   "sum": [],
+   "isSynth": false,
+   "weight": [
+    "fuel",
+    "deice",
+    "pay4"
+   ],
+   "names": [
+    "연료 전체",
+    "제빙액",
+    "임무장비 4 (자료)"
+   ]
   }
  ]
 }

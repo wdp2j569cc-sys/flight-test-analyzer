@@ -18,13 +18,14 @@ function makeSampleLong() {
   const fccH = ['TIME_UTC', 'ADC_TIME', 'ADC_ALT_MSL_m', 'ADC_EAS_kmh', 'ADC_CAS_kmh', 'ADC_TAS_kmh', 'ADC_MACH', 'ADC_AOA_deg', 'ADC_AOS_deg', 'ADC_VS_m/s', 'ADC_OAT_C',
     'RAD_ALT_m', 'WOW_NLG', 'WOW_LMG', 'WOW_RMG', 'BRAKE_REL', 'FLT_CTRL_MODE', 'SYS_MODE', 'AHRS_PITCH_deg', 'AHRS_ROLL_deg', 'AHRS_HDG_deg', 'AHRS_NZ_g',
     'SURF_ELEV_deg', 'SURF_AIL_deg', 'SURF_RUD_deg', 'WIND_SPD_kmh', 'WIND_DIR_deg'];
-  const engH = ['TIME_UTC', 'ENG_RPM', 'ENG_TRQ_pct', 'THR_LEVER_pct', 'FUEL_FLOW_LPH', 'FUEL_TEMP_C', 'FUEL_QTY_L_kg', 'FUEL_QTY_C_kg', 'FUEL_QTY_R_kg', 'FUEL_QTY_TOT_kg', 'DEICE_QTY_L', 'BATT_SOC_pct', 'LINK_RSSI_dBm'];
+  const engH = ['TIME_UTC', 'ENG_RPM', 'ENG_TRQ_pct', 'THR_LEVER_pct', 'FUEL_FLOW_LPH', 'FUEL_TEMP_C', 'FUEL_QTY_L_kg', 'FUEL_QTY_C_kg', 'FUEL_QTY_R_kg', 'FUEL_QTY_TOT_kg', 'DEICE_QTY_L', 'PAYLOAD_1_WT_kg', 'PAYLOAD_2_WT_kg', 'PAYLOAD_3_WT_kg', 'PAYLOAD_4_WT_kg', 'BATT_SOC_pct', 'LINK_RSSI_dBm'];
   const gpsH = ['GPS_TIME', 'GPS_TOW_s', 'GPS_LAT_deg', 'GPS_LON_deg', 'GPS_ALT_WGS84_m', 'GPS_GND_SPD_kmh', 'GPS_VEL_N_kmh', 'GPS_VEL_E_kmh', 'GPS_NUM_SATS', 'GPS_HDOP'];
   const fcc = [fccH.join(',')], eng = [engH.join(',')], gps = [gpsH.join(',')];
   const clk = s => { const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss.toFixed(2).padStart(5, '0')}`; };
   // 상태
   let t = 0, ts = 0, st = 'idle', x = 0, y = 0, h = 0, v = 0, hdg = 300, vs = 0, pitch = 0, roll = 0, rate = 0, brake = 0, mode = M.idle, sys = 0;
   let rs = null, bounce = -1, tdT = -1, gaDone = false, wps = [], wpi = 0, hT = 0, vT = 0, eng0 = false, p = 0, trq = 0, rpm = 0;
+  const PAYLOAD_SAMPLE = ['45.0', '0.0', '22.5', '8.0'];      // 0.92.0 조종사가 넣은 임무장비 1~4 무게 (kg, 비행 중 그대로)
   let fl = 150, fr = 150, fc = 60, ftmp = 12, deice = 15, batt = 100, k = 0, knobCmd = 0;
   const go = s => { st = s; ts = t; };
   const P = (a, b) => [rs[0] + a * ux + b * rx, rs[1] + a * uy + b * ry];     // 활주 시작점 기준 (앞 a m · 오른쪽 b m)
@@ -128,7 +129,7 @@ function makeSampleLong() {
     if (k % 10 === 0) {     // 엔진 · 연료 2 Hz (연료량은 자세에 따라 출렁임)
       const sl = clamp(roll * 0.04, -1.5, 1.5), dist = Math.hypot(x, y) / 1000;
       eng.push([r[0], rpm.toFixed(0), (rpm > 300 ? trq : 0).toFixed(1), (p * 100).toFixed(1), (ffL + (ffL ? rnd(2) : 0)).toFixed(1), ftmp.toFixed(2),
-        (fl - sl + rnd(0.3)).toFixed(2), (fc + rnd(0.2)).toFixed(2), (fr + sl + rnd(0.3)).toFixed(2), (fl + fc + fr + rnd(0.4)).toFixed(2), deice.toFixed(3), batt.toFixed(2),
+        (fl - sl + rnd(0.3)).toFixed(2), (fc + rnd(0.2)).toFixed(2), (fr + sl + rnd(0.3)).toFixed(2), (fl + fc + fr + rnd(0.4)).toFixed(2), deice.toFixed(3), ...PAYLOAD_SAMPLE, batt.toFixed(2),
         (-42 - 20 * Math.log10(1 + dist) + rnd(2)).toFixed(1)].join(','));
     }
     if (k % 4 === 0) {      // GNSS 5 Hz, GPS 시각(UTC + 18 s). 임무 노브2 중 90 s 위성 수 · HDOP 나쁨

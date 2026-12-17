@@ -202,6 +202,6 @@ function W = weightOf(G, c, tg)
 base = cfgv(c, 'acBaseW', 0); K = getfield(fueltanks(G.v), 'weight');      % 연료 탱크 규칙 한 곳 (private/fueltanks.m)
 if ~(base > 0) || isempty(K), W = @(t) NaN; return; end
 X = zeros(G.N, 1); for q = 1:numel(K), X = X + double(G.v.(K{q})(:)); end
-pay = 0; for q = 1:4, p = cfgv(c, sprintf('acPay%d', q), 0); if isfinite(p) && p > 0, pay = pay + p; end, end      % 0.91.0 임무장비 1~4
+pay = 0; for q = 1:4, p = cfgv(c, sprintf('acPay%d', q), 0); if isfinite(p) && p > 0 && ~isfield(G.v, sprintf('pay%d', q)), pay = pay + p; end, end      % 0.91.0 임무장비 1~4 (0.92.0 자료 열 있는 칸은 자료 값)
 W = @(t) base + pay + interp1(tg, X, t, 'linear', NaN);
 end

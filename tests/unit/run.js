@@ -284,6 +284,12 @@ section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');
   const W3 = X.acWeightAtOn(Object.assign({}, D, { cfg: Object.assign({}, D.cfg, { acPay1: 20, acPay2: 0, acPay3: 7.5, acPay4: 'x' }) }), 50);
   is('임무장비: 1000 + (20 + 7.5) + 연료 250 = 1277.5 kg · 넣은 칸만 항목 · 합', [W3.w, W3.payload, JSON.stringify(W3.pays.map(x => [x.k, x.n, x.v]))], [1277.5, 27.5, JSON.stringify([['acPay1', '임무장비 1', 20], ['acPay3', '임무장비 3', 7.5]])]);
   is('임무장비를 넣지 않으면 0 · 항목 없음 (전과 같은 값)', [W.payload, W.pays.length, W.w], [0, 0, 1250]);
+  // 0.92.0 (사용자): 조종사가 넣은 임무장비 1~4 무게가 자료 열로 있으면 그 칸은 자료 값 (설정 값은 빼서 두 번 더하지 않음)
+  { const g = D.grid, ps = (v) => ({ col: 'P', label: 'P', t: g.t, v: new Float64Array(g.t.length).fill(v), n: g.t.length, mdt: 1 });
+    const W4 = X.acWeightAtOn(Object.assign({}, D, { sig: Object.assign({}, D.sig, { pay1: ps(55), pay4: ps(12) }), cfg: Object.assign({}, D.cfg, { acPay1: 20, acPay3: 7.5 }) }), 50);
+    is('임무장비 자료 열: 1000 + 설정 3번 7.5 + 연료 250 + 자료 1번 55 + 4번 12 = 1324.5 kg (설정 1번 20 은 자료가 대신)',
+      [W4.w, W4.payload, JSON.stringify(W4.pays.map(x => x.k)), JSON.stringify(W4.parts.map(x => [x.k, x.n, x.v]))],
+      [1324.5, 7.5, JSON.stringify(['acPay3']), JSON.stringify([['fuel_l', '연료 좌', 100], ['fuel_r', '연료 우', 150], ['pay1', '임무장비 1 (자료)', 55], ['pay4', '임무장비 4 (자료)', 12]])]); }
   // v0.74.1 (§27 안 3): 판정 줄 전체가 자료 D 만으로 — S · 화면 없이
   const c2 = Object.assign({}, D.cfg, { accRule: 'simple', acVs1: 120, acVs0: 100, acVref: 140, accToRoll: 450, acMtow: 1200, acMlw: 1300, sinkUsar: 2 });
   const VR = X.verdictRowsOn(Object.assign({}, D, { cfg: c2, ev, quality: { summary: { warn: 1, caution: 0 } } })), st = it => (VR.find(r => r.item.startsWith(it)) || {}).st;
@@ -778,6 +784,13 @@ section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 �
     ['TOTAL FUEL QTY [kg]', 'TOT_FUEL', '총 연료량', '연료량 합계', 'FUEL TOTALIZER', 'FUSELAGE TOTAL', 'PFMU1 FUEL QTY'].map(n => J(mv(n))),
     [J([false, true]), J([false, true]), J([false, true]), J([false, true]), J([true, false]), J([true, false]), J([true, false])]);
   is('중량 항목 이름 (verdict wtPartsIn): 좌 · 동체 · 우 · 제빙액 차례', J(X.wtPartsIn({ fuel_r: 1, deice: 1, fuel: 1, fuel_l: 1, fuel_c: 1 })), J([['fuel_l', '연료 좌'], ['fuel_c', '연료 동체'], ['fuel_r', '연료 우'], ['deice', '제빙액']]));
+  is('0.92.0 중량 항목: 임무장비 자료 열 pay1~4 는 연료 · 제빙액 뒤 (번호 차례)', J(X.wtPartsIn({ pay3: 1, fuel_l: 1, pay1: 1, deice: 1 })), J([['fuel_l', '연료 좌'], ['deice', '제빙액'], ['pay1', '임무장비 1 (자료)'], ['pay3', '임무장비 3 (자료)']]));
+  { const PP = k => X.PARAMS.find(x => x.key === k), st = { numeric: true, num: 10, n: 10, mn: 0, mx: 150, int: false, distinct: 5 };
+    const best = h => { const H = X.headerInfo(h); let b = null; for (const P of X.PARAMS) { const r = X.scoreColumn(P, H, st); if (r.sc >= 10 && (!b || r.sc > b.sc)) b = { k: P.key, sc: r.sc }; } return b && b.k; };
+    is('0.92.0 임무장비 무게 열 이름 인식 (조종사 입력): PAYLOAD_1_WT · Payload2 · MSN_EQP_3 · 임무장비4 무게 · 임무장비 1 [kg]',
+      ['PAYLOAD_1_WT [kg]', 'Payload2', 'MSN_EQP_3 [kg]', '임무장비4 무게', '임무장비 1 [kg]', 'PLD3_WT'].map(best), ['pay1', 'pay2', 'pay3', 'pay4', 'pay1', 'pay3']);
+    is('0.92.0 임무장비 전원 · 상태 · 다른 번호 열은 무게로 보지 않음', ['PAYLOAD_1_PWR', 'PAYLOAD 2 STATUS', '임무장비1 전원'].map(best).map(k => /^pay/.test(k || '')), [false, false, false]);
+    is('0.92.0 임무장비 항목 4개 · 이름', [1, 2, 3, 4].map(i => PP(`pay${i}`).label), ['임무장비 1 무게 (조종사 입력)', '임무장비 2 무게 (조종사 입력)', '임무장비 3 무게 (조종사 입력)', '임무장비 4 무게 (조종사 입력)']); }
   is('연료 게이지 키 (fuel.js fuelTankKeys): 탱크 우선, 없으면 전체 열', [J(X.fuelTankKeys({ v: { fuel: [1], fuel_r: [1] } })), J(X.fuelTankKeys({ v: { fuel: [1] } })), J(X.fuelTankKeys({ v: {} }))], [J(['fuel_r']), J(['fuel']), J([])]);
   const ch = h => { const c = X.chanOf(h); return c && [c.no, c.base]; };
   is('열 이름의 계통 번호 (params.js chanOf): PFMU1 · EECU2 · FLCC1 · 번호 없음', [J(ch('PFMU1 FUEL QTY')), J(ch('EECU2 엔진 회전수 [rpm]')), ch('FLCC1 피치각 [deg]')[0], ch('FUEL QTY')], [J([1, 'pfmu# fuel qty']), J([2, 'eecu# 엔진 회전수 [rpm]']), 1, null]);

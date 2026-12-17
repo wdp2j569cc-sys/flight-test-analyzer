@@ -102,6 +102,18 @@ W2 = fta_weight(Dw1, 'Quiet', true); [~, Tq] = fta_usar(Dw1, true);
 check('0.91.1 fta_weight: 다시 부르면 저장한 임무장비 · fta_usar 와 같은 값', [W2.w Tq{strcmp(Tq(:, 2), 'USAR 25 이륙 중량'), 3}], [1301 1292.5 1301], 1e-6);
 try, fta_weight(Dw, 'Payload', [1 2 3], 'Quiet', true); eb = ''; catch err, eb = err.message; end
 same('0.91.1 fta_weight: 임무장비는 4개 (아니면 알림)', iff(isempty(strfind(eb, '4개')), eb, '4개'), '4개');
+% --- 0.92.0: 조종사가 넣은 임무장비 무게가 자료 열(pay1~4)로 기록의 중량 항목에 있으면 그 칸은 설정 값을 빼고 자료 값만 (두 번 더하지 않음)
+Rq = Dw1.record;
+for f = {'takeoffs', 'landings'}
+  L = Rq.results.(f{1});
+  if iscell(L), for j = 1:numel(L), L{j}.speeds.weight.parts.pay1 = 30; end, else, for j = 1:numel(L), L(j).speeds.weight.parts.pay1 = 30; end, end
+  Rq.results.(f{1}) = L;
+end
+Dw3 = Dw1; Dw3.record = Rq; W3 = fta_weight(Dw3, 'Quiet', true); [~, Tq3] = fta_usar(Rq, true);
+check('0.92.0 임무장비 자료 열 1번 30 kg: 설정 1번 20 대신 → 1268.5 + 12.5 + 30 = 1311 · 착륙 1302.5, 설정 합 12.5, fta_usar 같음', ...
+  [W3.w W3(1).payloadSum Tq3{strcmp(Tq3(:, 2), 'USAR 25 이륙 중량'), 3}], [1311 1302.5 12.5 1311], 1e-6);
+Fp = fueltanks({'fuel_l', 'fuel_r', 'pay3', 'pay1'});
+same('0.92.0 fueltanks: 중량 항목에 임무장비 자료 열 (번호 차례)', strjoin(Fp.names, ','), '연료 좌,연료 우,임무장비 1 (자료),임무장비 3 (자료)');
 
 % --- 3) HTML 과 비교 --------------------------------------------------------
 [okc, T] = fta_compare(D, C, 'Quiet', true);
@@ -561,7 +573,7 @@ close(fl);
 
 % --- v0.89.1: 긴 샘플 (HTML '긴 샘플 (모든 열)', 76분 · 모든 열) — tests/make_long.js 가 HTML 로 만든 예제
 D5 = fta_read(fullfile(here, 'examples', 'long_record.json'), 'auto');
-check('긴 샘플: 5 Hz 공통 시간축 자동으로 찾음 · 행 수 = 기록 · 이륙 1 · 착륙 1 · 신호 53', [D5.grid.hz, D5.grid.N == D5.gridInfo.points, numel(D5.takeoffs), numel(D5.landings), numel(D5.grid.keys)], [5 1 1 1 53], 0);
+check('긴 샘플: 5 Hz 공통 시간축 자동으로 찾음 · 행 수 = 기록 · 이륙 1 · 착륙 1 · 신호 57 (0.92.0 임무장비 1~4 열 더함)', [D5.grid.hz, D5.grid.N == D5.gridInfo.points, numel(D5.takeoffs), numel(D5.landings), numel(D5.grid.keys)], [5 1 1 1 57], 0);
 check('긴 샘플: 비행시간 75분 넘음', (D5.grid.t(end) - D5.grid.t(1)) / 60 > 75, 1, 0);
 C5 = fta_recompute(D5);
 [ok5, T5] = fta_compare(D5, C5, 'Quiet', true);

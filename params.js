@@ -148,6 +148,12 @@ const PARAMS = [
   { key: 'deice', label: '제빙액 량', kind: 'cont', group: 'extra', range: [-1, 1e6],
     strong: ['deice', 'deicing', 'antiice', 'deicer', ['de', 'ice'], ['anti', 'ice'], ['ice', 'fluid'], ['deice', 'qty'], ['deice', 'fluid'], 'fpd', 'tks', '제빙', '제빙액', '제빙액량', '방빙액', '방빙액량', '방제빙액'],
     weak: [], neg: ['flow', 'press', 'pressure', 'temp', 'pump', 'valve', 'cmd', 'sw', 'switch', 'fail', 'warn', 'on', 'off', 'heat', 'det', 'detect', 'detector', '유량', '압력', '온도', '스위치', '경고', '감지'] },
+  // 0.92.0 (사용자): 임무장비 1~4 무게 (kg, 조종사가 넣는 값이 자료에 기록됨). 열이 있으면 그 칸은 설정 입력 대신 자료 값으로 총 중량에 더함
+  ...[1, 2, 3, 4].map(i => { const o = [1, 2, 3, 4].filter(j => j !== i).map(String);
+    return { key: `pay${i}`, label: `임무장비 ${i} 무게 (조종사 입력)`, kind: 'cont', group: 'extra', range: [-1, 1e5],
+      strong: [['payload', `${i}`], `payload${i}`, ['pld', `${i}`], `pld${i}`, ['pyld', `${i}`], `pyld${i}`, ['mission', 'equip', `${i}`], ['mission', 'eqp', `${i}`], ['msn', 'eqp', `${i}`], ['msn', 'equip', `${i}`],
+        ['msn', 'eq', `${i}`], `msneqp${i}`, `임무장비${i}`, ['임무장비', `${i}`], `탑재장비${i}`, ['탑재장비', `${i}`]],
+      weak: [], neg: [...o, ...o.map(j => `payload${j}`), 'cmd', 'sw', 'switch', 'status', 'stat', 'fail', 'pwr', 'power', 'volt', 'temp', 'mode', 'on', 'off', 'warn', '전원', '상태', '경고', '온도'] }; }),
   // 연료 소모 (v0.73, fuel.js): 엔진 연료 유량(체적) · 엔진 앞 연료 온도
   { key: 'ff', label: '연료 유량', qty: 'flow', kind: 'cont', group: 'extra', range: [-1, 1e5],
     strong: ['ff', 'fflow', 'fuelflow', 'engff', 'wf', ['fuel', 'flow'], ['fuel', 'rate'], ['fuel', 'consumption'], ['eng', 'ff'], ['engine', 'ff'], '연료유량', '연료소모율', '연료소모량', '연료흐름', '시간당연료소모량'], weak: [],
@@ -459,9 +465,10 @@ function chanOf(h) {
  *     이미 합성한 총 연료량(opt.fuelSynth)은 옮기지 않음. 0.90.8: 합계 열을 옮기면 좌 + 우가 두 번 더해짐 (fuelTotal = 합계로 봄)
  *  ② tanks: 있는 탱크 (좌 · 동체 · 우 차례). gauge: 연료량 합에 쓰는 키 = tanks, 없으면 전체 열 fuel
  *  ③ synth: 탱크가 둘 이상이면 총 연료량 = 그 합 (따로 지정한 전체 열보다 먼저). sum = 합 차례 (좌 · 우 · 동체, 이름표 · 시간축 기준)
- *  ④ weight: 중량 항목 [키, 이름] = gauge + 제빙액   (이륙 · 착륙 중량 = 기준중량 + 이 항목 합) */
+ *  ④ weight: 중량 항목 [키, 이름] = gauge + 제빙액 + 임무장비 자료 열 pay1~4   (이륙 · 착륙 중량 = 기준중량 + 설정 임무장비(자료 열 없는 칸) + 이 항목 합) */
 const FUEL_TANK_KEYS = ['fuel_l', 'fuel_c', 'fuel_r'];
-const FUEL_PART_NAME = { fuel_l: '연료 좌', fuel_c: '연료 동체', fuel_r: '연료 우', fuel: '연료 전체', deice: '제빙액' };
+const FUEL_PART_NAME = { fuel_l: '연료 좌', fuel_c: '연료 동체', fuel_r: '연료 우', fuel: '연료 전체', deice: '제빙액', pay1: '임무장비 1 (자료)', pay2: '임무장비 2 (자료)', pay3: '임무장비 3 (자료)', pay4: '임무장비 4 (자료)' };
+const PAY_SIG_KEYS = ['pay1', 'pay2', 'pay3', 'pay4'];      // 0.92.0 조종사가 넣은 임무장비 무게 열
 const FUEL_SUM_KEYS = ['fuel_l', 'fuel_r', 'fuel_c'];
 const FUEL_TANK_SHORT = { fuel_l: '좌', fuel_c: '동체', fuel_r: '우' };
 const FUEL_FUS_RE = /동체|fus|body/i, FUEL_TOTAL_RE = /(^|[^a-z])tot(al)?([^a-z]|$)|합계|총\s*연료|^\s*총/i;
@@ -469,7 +476,7 @@ function fuelTanksOn(has, opt = {}) {
   const nm = opt.fuelName || '', byName = FUEL_FUS_RE.test(nm), fuelTotal = !!(has('fuel') && !byName && FUEL_TOTAL_RE.test(nm));
   const fusFromFuel = !!(has('fuel') && !has('fuel_c') && !opt.fuelSynth && (byName || ((has('fuel_l') || has('fuel_r')) && !fuelTotal)));
   const tanks = FUEL_TANK_KEYS.filter(k => has(k)), gauge = tanks.length ? tanks : has('fuel') ? ['fuel'] : [];
-  return { fusFromFuel, fuelTotal, tanks, gauge, sum: FUEL_SUM_KEYS.filter(k => has(k)), synth: tanks.length >= 2, weight: [...gauge, ...(has('deice') ? ['deice'] : [])].map(k => [k, FUEL_PART_NAME[k]]) };
+  return { fusFromFuel, fuelTotal, tanks, gauge, sum: FUEL_SUM_KEYS.filter(k => has(k)), synth: tanks.length >= 2, weight: [...gauge, ...(has('deice') ? ['deice'] : []), ...PAY_SIG_KEYS.filter(k => has(k))].map(k => [k, FUEL_PART_NAME[k]]) };
 }
 
 /* 파생 신호 (0.90.7, 구조 검토 §36 안 C) — 계산만, 전역 S 를 읽지 않음: sig → { put: {키: 신호}, del: [키], notes: [{ sig, value, msg }] }
