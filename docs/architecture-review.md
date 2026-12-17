@@ -50,3 +50,11 @@
 - **3**: 구조 검토 스킬 문구를 'PC(데스크톱 브라우저 · MATLAB) 전용' 으로. 이 파일 '지금 모양' 도 같이 (스크립트 51개).
 - **5**: §33 ~ §38 을 `architecture-history.md` 로 옮김 (절 번호 그대로).
 - 남은 것: 1 (실제 MATLAB 확인, 사용자 PC 필요) · 4 · 6 ~ 10.
+
+### 39.5 진행 (2026-12-17, 1번 중 이 환경에서 할 수 있는 것)
+
+- 사용자 PC 가 이 작업 환경에 연결돼 있지 않아 실제 MATLAB 은 못 돌림.
+- 대신 `matlab/` 의 `.m` 138개를 Octave 전용 문법 · 함수로 훑음: `#` 주석 · `!=` · `+=` · `endif` 류 · `printf` · `fflush(stdout)` · `unwind_protect` · 툴박스 함수(`nanmean` · `prctile` · `wrapTo180` 등) · 연쇄 색인 · 큰따옴표 문자열 모두 없음. Octave · MATLAB 이 다른 곳(BOM · `java_matrix_autoconversion` · 그림 저장 · UTF-8 변환)은 이미 `OCTAVE_VERSION` 으로 갈라 둠. JSON 열 이름(`w:trk` · `1`)은 두 쪽 `jsondecode` 가 같은 규칙으로 바꿈.
+- 찾은 것 1건: `private/selftest_compare.m` 이 한글이 든 기록을 `fwrite(fid, 글)` 로 씀. MATLAB 은 글자를 1바이트로 잘라 한글이 깨짐 (Octave 는 UTF-8 바이트라 통과). `fopen(…, 'UTF-8')` + `fprintf` 로 고침 (같은 파일의 다른 줄과 같은 방식). 시험 결과 숫자는 그대로 (261).
+- `matlab/README.md` §1 에 결과 보내는 법(`diary fta_check.txt; ver; ok = fta_selftest(); diary off`)을 적음. 사용자가 PC 에서 돌려 보내 주면 1 을 끝냄.
+

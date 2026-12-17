@@ -58,7 +58,7 @@ same('v0.69 plotRange.runway = null 이면 그 아래는 안 봄 · 다른 칸�
 Rw = jsondecode(fta_readtext(fullfile(ex, 'sample_record.json')));
 same('v0.65 예제 기록 이착륙마다 plotRange 6칸', strjoin([setdiff({'from'; 'to'; 'i0'; 'i1'; 't0'; 't1'}, fieldnames(Rw.results.takeoffs(1).plotRange))', setdiff({'from'; 'to'; 'i0'; 'i1'; 't0'; 't1'}, fieldnames(Rw.results.landings(1).plotRange))'], ' '), '');
 Rm = jsondecode(fta_readtext(fullfile(ex, 'sample_record.json'))); Rm.missing = struct('field', {'results.takeoffs[0].wind'}, 'error', {'x is undefined'});
-fm = [tempname() '_record.json']; fid = fopen(fm, 'w'); fwrite(fid, jsonencode(Rm)); fclose(fid); lastwarn('');
+fm = [tempname() '_record.json']; fid = fopen(fm, 'w', 'n', 'UTF-8'); fprintf(fid, '%s', jsonencode(Rm)); fclose(fid); lastwarn('');
 Dm = fta_read(fm, ''); [wm, wid] = lastwarn(); delete(fm);
 same('v0.69 기록 missing 이 있으면 fta_read 가 경고 fta:missing (칸 이름과 오류)', sprintf('%s %d %d', wid, ~isempty(strfind(wm, 'results.takeoffs[0].wind (x is undefined)')), numel(Dm.takeoffs)), 'fta:missing 1 1');
 [s5, R5] = fta_usar2(fullfile(ex, 'usar2_case.json'), fullfile(ex, 'usar2_grid.csv'), true);
