@@ -93,7 +93,7 @@ async function makeReport() {
     <h2>4. 비행경로</h2>${fig(img.track, '평면 경로 (색 = 조종방식)')}${fig(img.prof, '고도 프로필 (가로 = 이동 거리)')}
     ${img.ev.map((x, i) => `<div class="ev"><h2>${5 + i}. ${esc(x.title)}</h2>${x.kpi}<div class="row2"><div><h3>주요 지점 값</h3>${x.pts}</div>${fig(x.map, '구간 위치 (지도, 색 = 비행구간)', 'half')}</div>` +
       `${fig(x.side, '평면 경로(위, 위에서 내려다봄. 진행 = 왼쪽 → 오른쪽, 아래 = 진행 방향 오른쪽)와 지면 위 높이(아래)')}` +
-      `${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분 (km/h, 10 m 높이 보정. 정풍 + = 앞에서, 측풍 + = 오른쪽에서)')}${fig(x.ts, `시간 그래프 (가로 = 기준 시각부터 초, − 이전 · + 이후). ${x.tsSum}`)}</div>`).join('')}
+      `${x.wind ? `<h3>바람 성분</h3>${x.wind}` : ''}${fig(x.windImg, '정풍 · 측풍 성분 (m/s, 10 m 높이 보정. 정풍 + = 앞에서, 측풍 + = 오른쪽에서. 대기속도는 오른쪽 축 km/h)')}${fig(x.ts, `시간 그래프 (가로 = 기준 시각부터 초, − 이전 · + 이후). ${x.tsSum}`)}</div>`).join('')}
     <div class="ev"><h2>${5 + img.ev.length}. 분석 정보 (재현용)</h2>
       <table><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256</th><th>시간 열 / 보정</th></tr>${rec.files.filter(x => x.used).map(x => `<tr>`
           + `<td>${esc(x.name)}</td><td class="num">${fmtSize(x.size)}</td><td class="num">${(x.rows || 0).toLocaleString()}</td><td style="font-family:monospace;font-size:10px">${x.sha256 || '-'}</td>`

@@ -26,13 +26,13 @@ function timeAxis(range) {
 }
 /* v0.77: 이착륙 그래프 가로축 — 기준(이륙시작 · 접지)부터 초로 눈금 (evtgeom.js evtT0On · relTickVals, MATLAB fta_evtaxis 와 같음)
  * 자료의 x 는 그대로 tx(t) (커서 · 확대 · 표가 그대로 동작), 눈금 자리와 글만 기준 초로 */
-function relTicks(r, rel) {
-  const R = relTickVals(r[0] - rel.t, r[1] - rel.t), ms = R.step / minorSub(R.step), mv = [];      // 0.87.0: 보조 눈금 자리
+function relTicks(r, rel, minorStep) {      // 0.92.2: minorStep (초) 를 주면 보조 눈금 · 격자를 그 간격으로 (바람 그래프 1 s)
+  const R = relTickVals(r[0] - rel.t, r[1] - rel.t), ms = minorStep > 0 ? minorStep : R.step / minorSub(R.step), mv = [];      // 0.87.0: 보조 눈금 자리
   for (let k = Math.ceil((r[0] - rel.t) / ms - 1e-9); k * ms <= r[1] - rel.t + 1e-9; k++) if (Math.abs(k * ms / R.step - Math.round(k * ms / R.step)) > 1e-6) mv.push(tx(rel.t + k * ms));
   return { tickmode: 'array', tickvals: R.vals.map(v => tx(rel.t + v)), ticktext: R.vals.map(v => String(v)), _step: R.step, _minorVals: mv };
 }
-function evtXAxis(rel, range) {
-  return Object.assign(timeAxis(range), relTicks(range, rel), { title: { text: rel.label }, tickfont: { size: 10 } });
+function evtXAxis(rel, range, minorStep) {
+  return Object.assign(timeAxis(range), relTicks(range, rel, minorStep), { title: { text: rel.label }, tickfont: { size: 10 } });
 }
 function modeAtTimes(T, key = 'mode') {        // 각 시각의 조종방식(직전값). key = 'sysmode' 이면 체계모드 (0.88.0)
   const ms = S.sig[key], out = new Float64Array(T.length).fill(NaN);

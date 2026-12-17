@@ -350,7 +350,7 @@ function acWind(e) { return acWindOn(evtDat(), e); }
 /* v0.50 이착륙 바람 그래프 (사용자 요청): 정풍 칸 / 측풍 칸 · 대기속도 ÷ 10 (범례 '대기속도 × 10') · 착륙은 RALT ÷ 10 도
  * 0.86.0 (사용자 요청): 풍속 m/s → km/h (그래프 · 표 · 축). 0.86.1: 제한치 입력도 km/h (예전 m/s 설정은 migrateCfg 가 한 번 × 3.6), 그래프 높이 360 → 600 px
  * 제한치 (설정 km/h, 0 = 없음): 정풍 칸 +정풍 제한 · −배풍 제한, 측풍 칸 ±측풍 제한 → 빨간 선 */
-const EVT_WU = { k: 1, u: 'km/h' };
+const EVT_WU = { k: 1 / 3.6, u: 'm/s' };      // 0.92.2 (사용자): 정풍 · 측풍 = m/s (계산 · 기록 · 제한치 입력은 km/h 그대로, 그림 · 표만 m/s). 대기속도는 오른쪽 축 km/h
 function evtAirKey() { const V = S.grid.v; return ['cas', 'eas', 'tas'].find(k => V[k]) || null; }
 function renderEvtWind(e, i0, i1) {
   const div = $('#evtWind'), tb = $('#evtWindTbl'); if (!div) return;
@@ -361,18 +361,22 @@ function renderEvtWind(e, i0, i1) {
   }
   clearNote(div);
   const X = WD.T.map(tx), data = [];
-  const WU = EVT_WU;              // 0.86.0: 이착륙 바람은 늘 km/h (사용자 요청, v0.50~0.85 는 m/s)
+  const WU = EVT_WU;              // 0.86.0 km/h → 0.92.2 다시 m/s (사용자 요청)
   const add = (Y, name, ax, color, dash,
       w = 2) => { if (Y && Y.some(isFinite)) data.push({ type: 'scatter', mode: 'lines', name, x: X, y: WU.k === 1 ? Y : Array.from(Y, v => v * WU.k), yaxis: ax, connectgaps: false, line: { color, width: w, dash }, hovertemplate: '%{y:.1f} ' + WU.u + '<extra>' + name + '</extra>' }); };
   // 0.77.2: 정풍 · 측풍 = 고정 색 (MATLAB 과 같음), 측정 열과 기체 계산이 둘 다 있으면 기체 계산은 끊은 선
   if (WD.meas) { add(WD.meas[0], '정풍 (풍속·풍향 열)', 'y', sigColor('head')); add(WD.meas[1], '측풍 (풍속·풍향 열)', 'y2', sigColor('cross')); }
   if (WD.est) { const d = WD.meas ? 'dash' : undefined; add(WD.est[0], '정풍 (기체 계산)', 'y', sigColor('head'), d); add(WD.est[1], '측풍 (기체 계산)', 'y2', sigColor('cross'), d); }
   if (WD.tg) add(WD.tg, '정풍 (TAS − GS, 활주)', 'y', seriesPal()[1], 'dot');
-  { const ak = evtAirKey(), V = S.grid.v, rawAdd = (Y, name, color, dash, unit) => { if (!Y.some(isFinite)) return;
-      for (const ax of ['y', 'y2']) data.push({ type: 'scatter', mode: 'lines', name, legendgroup: name, showlegend: ax === 'y', x: X, y: Y, yaxis: ax, connectgaps: false,
-        line: { color, width: 2, dash }, hovertemplate: `%{y:.1f} (× 10 = %{customdata:.0f} ${unit})<extra>${name}</extra>`, customdata: Y.map(v => v * 10), _scaled: 1 }); };
-    if (ak) rawAdd(Array.from(WD.T, (t, j) => V[ak][j0 + j] / 10), `대기속도 × 10 (${ak.toUpperCase()}, km/h)`, FG(), 'solid');
-    if (e.type === 'ld' && V.radalt) rawAdd(Array.from(WD.T, (t, j) => V.radalt[j0 + j] / 10), 'RALT × 10 (m)', seriesPal()[5], 'dash'); }
+  // 0.92.2 (사용자): 대기속도 = 오른쪽 세로축 km/h (값 그대로, 예전 ÷ 10 없앰). 착륙에 레이더 고도가 있으면 아래(측풍) 칸 오른쪽 축은 RALT m (축 하나에 단위 하나)
+  const RIGHT = {}, ak = evtAirKey();
+  { const V = S.grid.v, rawAdd = (Y, name, color, dash, unit, axes) => { if (!Y.some(isFinite)) return;
+      for (const ax of axes) { (RIGHT[ax] = RIGHT[ax] || { unit, name, Y: [] }).Y.push(...Y.filter(isFinite));
+        data.push({ type: 'scatter', mode: 'lines', name, legendgroup: name, showlegend: ax === axes[0], x: X, y: Y, yaxis: ax, connectgaps: false,
+          line: { color, width: 2, dash }, hovertemplate: `%{y:.1f} ${unit}<extra>${name}</extra>`, _scaled: 1 }); } };
+    const ral = e.type === 'ld' && V.radalt;
+    if (ak) rawAdd(Array.from(WD.T, (t, j) => V[ak][j0 + j]), `대기속도 (${ak.toUpperCase()}, km/h, 오른쪽 축)`, FG(), 'solid', 'km/h', ral ? ['y3'] : ['y3', 'y4']);
+    if (ral) rawAdd(Array.from(WD.T, (t, j) => V.radalt[j0 + j]), 'RALT (m, 아래 칸 오른쪽 축)', seriesPal()[5], 'dash', 'm', ['y4']); }
   if (AW.cross) {             // 돌풍: 구간 안 가운데 이동평균
     const G = WD.T.map((t, j) => { const i = j0 + j; return i >= AW.W.a && i <= AW.W.b ? AW.cross.cma[i - AW.i0] : NaN; });
     add(G, `측풍 ${f(S.cfg.gustSec, 1)} s 가운데 이동평균 (돌풍)`, 'y2', seriesPal()[2], 'dash', 2);
@@ -398,7 +402,7 @@ function renderEvtWind(e, i0, i1) {
     const L = evtLabelAnns(EV, [T0, T1], div); ann.push(...L.ann); evRows = L.rows; }      // 0.90.0: 가로 이름표 · 위 띠
   for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']]
-    .filter(([v]) => isFinite(v) && v !== 0);
+    .filter(([v]) => isFinite(v) && v !== 0).map(([v, ax, nm]) => [v * WU.k, ax, nm]);      // 설정 km/h → 그림 단위
   for (const [v, ax, nm] of LIMS) {
     { let m = Math.abs(v) * 1.12; for (const d of data) if ((d.yaxis || 'y') === ax && !d._scaled) for (const y of d.y) if (isFinite(y)) m = Math.max(m, Math.abs(y));      // 0.80.2: 제한 넘는 쪽 = 옅은 빨강 띠 (자료 끝까지, 세로 범위를 넓히지 않게)
       shapes.push({ type: 'rect', xref: 'x', yref: ax, x0: X[0], x1: X[X.length - 1], y0: v, y1: Math.sign(v) * m, layer: 'below', fillcolor: 'rgba(255,59,48,0.08)', line: { width: 0 }, name: 'crit' }); }
@@ -407,16 +411,23 @@ function renderEvtWind(e, i0, i1) {
       bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.75)' });      // 0.88.0: 오른쪽 끝 (왼쪽은 축 이름 · 이벤트 이름과 겹침)
   }
   windCursorSetup(div, e, WD, data.filter(d => !d._scaled), shapes, ann);
-  const all = data.flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(36, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
+  const all = data.filter(d => !d._scaled).flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(36 * WU.k, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
   const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
   const cd = cursorDeco(div._cur);
   // 0.88.0 (사용자: 가로축이 이상함): 위 칸(정풍)에도 같은 가로 눈금을 보이게 → 위 칸 선은 x2 (x 와 같은 범위)
-  for (const d of data) if ((d.yaxis || 'y') === 'y') d.xaxis = 'x2';
-  const xa0 = evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]]);
-  drawPlot(div, data, { margin: { l: 70, r: 20, t: 26 + evRows * EVT_ROW, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
+  for (const d of data) if ((d.yaxis || 'y') === 'y' || d.yaxis === 'y3') d.xaxis = 'x2';
+  const xa0 = evtXAxis(evtT0On(e), [WD.T[0], WD.T[WD.T.length - 1]], 1);      // 0.92.2 (사용자): 보조선 1 s
+  const n = Math.round(R / st), rax = (ov, dom) => {      // 오른쪽 축: 0 과 격자 줄이 왼쪽 축과 맞게 같은 칸 수, 음수 눈금 글은 숨김
+    const A = RIGHT[ov === 'y' ? 'y3' : 'y4']; if (!A) return { overlaying: ov, side: 'right', visible: false };
+    const top = Math.max(1, ...A.Y) * 1.05; let s2 = niceStep(top / n); while (s2 * n < top) s2 = niceStep(s2 * 1.5);
+    const tv = []; for (let q = 0; q <= n; q++) tv.push(q * s2);
+    return { overlaying: ov, side: 'right', anchor: ov === 'y' ? 'x2' : 'x', domain: dom, range: [-s2 * n, s2 * n], tickmode: 'array', tickvals: tv, ticktext: tv.map(v => String(+v.toFixed(6))), showgrid: false, zeroline: false, fixedrange: true,
+      title: { text: A.unit === 'm' ? 'RALT m' : `대기속도 km/h${ak ? ` (${ak.toUpperCase()})` : ''}`, font: { size: 11 } }, tickfont: { size: 10 } };
+  };
+  drawPlot(div, data, { margin: { l: 70, r: 72, t: 26 + evRows * EVT_ROW, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
     xaxis: Object.assign({}, xa0, { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축
     xaxis2: Object.assign(JSON.parse(JSON.stringify(xa0)), { anchor: 'y', matches: 'x', title: { text: '' } }),
-    yaxis: yax([0.54, 1], `정풍 ${WU.u} (+ 앞에서, − 뒤에서)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (+ 오른쪽에서, − 왼쪽에서)`) });      // 0.87.0: 부호 뜻을 풀어 씀 (10 m 보정은 카드 제목)
+    yaxis: yax([0.54, 1], `정풍 ${WU.u} (+ 앞에서, − 뒤에서)`), yaxis2: yax([0, 0.46], `측풍 ${WU.u} (+ 오른쪽에서, − 왼쪽에서)`), yaxis3: rax('y', [0.54, 1]), yaxis4: rax('y2', [0, 0.46]) });      // 0.87.0: 부호 뜻을 풀어 씀 (10 m 보정은 카드 제목)
   div._baseAnn = ann;             // 값 표시를 지워도 커서 글은 cursorDeco 로 다시 붙음
   renderCursor(div);
   { const k0 = Math.min(i0, AW.W.a), k1 = Math.max(i1, AW.W.b);      // 표 값(지점 · AC 구간 평균)은 그림 구간과 상관없이 기준 구간 전체 자료로
