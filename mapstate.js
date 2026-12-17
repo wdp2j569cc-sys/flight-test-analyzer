@@ -4,7 +4,9 @@
  * 화면(DOM)을 읽지 않음 — 계산 쪽(redund · validity · analyze · icd)이 화면 파일 mapping.js 에 기대지 않게. 화면에서 읽는 것은 mapping.js readMapping */
 /* 열 구성이 같은 파일(시간대별로 나뉜 기록 등)은 한 묶음으로 보고 시간 순으로 이어 붙임 */
 /* 0.92.3: 묶음은 파일 목록 · 이어 붙이기 설정이 바뀔 때만 한 번 계산 (전에는 부를 때마다 모든 파일의 열 이름을 이어 비교해 파일 수의 제곱으로 느려짐) */
-const gkey = F => F._gkey || (F._gkey = F.headers.join('\u0001'));
+/* 0.94.6: 열 이름 열쇠는 파일 객체(S.files 주인 main.js)에 쓰지 않고 여기 WeakMap 에 기억 */
+const GKEY = new WeakMap();
+const gkey = F => { let k = GKEY.get(F); if (k === undefined) GKEY.set(F, k = F.headers.join('\u0001')); return k; };
 let GRP = null;
 function grpOf() {
   const fs = S.files, cs = !!S.cfg.concatSame;
@@ -82,11 +84,10 @@ function setAutoTmap(key) {      // 기본 시간 열과 다른 열이 더 맞�
 function guessMapping(fresh = false) {
   const saved = fresh ? {} : loadLS('fta.mapping', {});
   // 파일별 기본 시간 열
-  for (const F of S.files) {
-    if (F.tcol && F.headers.includes(F.tcol)) continue;
-    F.tcol = (saved.ftime || []).find(h => F.headers.includes(h))
-      || guessTimeCol(F.headers) || '';
-  }
+  S.files.forEach((F, i) => {
+    if (F.tcol && F.headers.includes(F.tcol)) return;
+    fileTimeCol(i, (saved.ftime || []).find(h => F.headers.includes(h)) || guessTimeCol(F.headers) || '');
+  });
   const used = new Set();
   for (const [fi, F] of S.files.entries()) if (F.tcol) used.add(ref(fi, F.tcol));
   const valid = r => !!unref(r);

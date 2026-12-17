@@ -24,18 +24,20 @@ function relTickVals(x0, x1) {        // 기준부터 초 [x0, x1] 의 눈금 (0
  * 진행 방향이 왼쪽 → 오른쪽이 되도록 활주로(또는 활주 방향) 기준으로 돌림: along = 진행 거리, cross = 중심선 편차 (+ 오른쪽).
  * 가로 0 = 쓴 활주로의 시단 (활주로가 없으면 이륙은 이륙 시작, 착륙은 접지) */
 /* 그림용 활주로 (v0.63): 판정에 쓴 활주로, 없으면 그림 활주로(등록 · 추정) 중 이륙(접지) ±10 s 위치에서 가까운 것 — 그림 · 표시에만 씀
- * e._dispRwy 에 기억하되 활주로 목록(이름 · 두 끝)이 바뀌면 다시 고름 (v0.68, 검토 F6: 분석을 다시 돌리지 않고 활주로를 더하거나 지워도 맞게) */
+ * 사건별로 기억하되 (0.94.6 부터 사건 객체가 아닌 DISP_RWY WeakMap — S.ev 주인은 ingest.js) 활주로 목록(이름 · 두 끝)이 바뀌면 다시 고름 (v0.68, 검토 F6: 분석을 다시 돌리지 않고 활주로를 더하거나 지워도 맞게) */
 const rwsKey = rws => rws.map(G => `${G.label}@${G.la1},${G.lo1},${G.la2},${G.lo2},${G.width}`).join(';');
+const DISP_RWY = new WeakMap();
+function evtRwyDrop(e) { DISP_RWY.delete(e); }
 function evtRwyOn(dat, e) {
   if (e.rwy) return { G: e.rwy, dir: e.dir, disp: false };
   const rws = dat.rws || runwaysOf(dat.cfg), key = rwsKey(rws);
-  if (e._dispRwy !== undefined && e._dispRwyKey === key) return e._dispRwy;
-  e._dispRwyKey = key;
+  const m = DISP_RWY.get(e); if (m && m.key === key) return m.v;
   const g = dat.grid, V = g.v, P = e.type === 'to' ? e.L : e.D, w = Math.round(10 / g.dt);
   let G = null;
   if (V.lat && V.lon) for (let k = 0; k <= w && !G; k++) for (const j of [P - k, P + k]) if (j >= 0 && j < g.N && isFinite(V.lat[j]) && isFinite(V.lon[j])) { G = pickRunwayIn(rws, V.lat[j], V.lon[j]); break; }
   const [p, q] = e.type === 'to' ? [e.R, e.L] : [e.D, e.E > e.D ? e.E : e.D];
-  return (e._dispRwy = G ? { G, dir: rwyDirOn(g, G, e.type === 'to' ? toDirFrom(g, p, q) : p, q), disp: true } : null);
+  const v = G ? { G, dir: rwyDirOn(g, G, e.type === 'to' ? toDirFrom(g, p, q) : p, q), disp: true } : null;
+  DISP_RWY.set(e, { key, v }); return v;
 }
 /* judge = true (v0.66, 검토 F1): 바람 · 판정용 — 판정에 쓴 활주로(e.rwy)만, 없으면 활주 방향. 그림용 활주로(등록 · 추정)는 그림에만 */
 function evtFrameOn(dat, e, i0, i1, judge) {

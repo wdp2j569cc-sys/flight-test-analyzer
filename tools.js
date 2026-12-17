@@ -101,11 +101,11 @@ function fxEval(node, ctx) {
   };
   return ev(node);
 }
-function derivedAdd(key, v, label, unit, col) {
+function derivedAdd(key, v, label, unit, col, extra) {
   const g = S.grid, arr = Float64Array.from(v);
   let n = 0; for (const x of arr) if (isFinite(x)) n++;
   g.v[key] = arr;
-  S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n };
+  S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n, ...extra };
   return S.sig[key];
 }
 /* 계산 채널 + 바람 채널을 S.sig·공통 시간축에 더함 (분석할 때마다, 수식을 바꿀 때마다).
@@ -497,21 +497,21 @@ function bindTool() {
     const c = S.cfg;
     if (b.dataset.sub) { TOOL.sub = b.dataset.sub; return renderTool(); }
     // ①
-    if (b.id === 'fxAdd') { readCalc(); (c.formulas = c.formulas || []).push({ name: `채널${c.formulas.length + 1}`, unit: '', expr: '', on: true }); return renderCalc(); }
-    if (b.dataset.fex !== undefined) { const [n, u, x] = FX_EXAMPLES[+b.dataset.fex]; readCalc(); (c.formulas = c.formulas || []).push({ name: n.replace(/[^\w가-힣]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''), unit: u, expr: x, on: true }); return applyFx(); }
-    if (b.dataset.fdel !== undefined) { readCalc(); c.formulas.splice(+b.dataset.fdel, 1); return applyFx(); }
+    if (b.id === 'fxAdd') { readCalc(); const L = c.formulas || []; cfgPut('formulas', L.concat({ name: `채널${L.length + 1}`, unit: '', expr: '', on: true })); return renderCalc(); }
+    if (b.dataset.fex !== undefined) { const [n, u, x] = FX_EXAMPLES[+b.dataset.fex]; readCalc(); cfgPut('formulas', (c.formulas || []).concat({ name: n.replace(/[^\w가-힣]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''), unit: u, expr: x, on: true })); return applyFx(); }
+    if (b.dataset.fdel !== undefined) { readCalc(); const i = +b.dataset.fdel; cfgPut('formulas', c.formulas.filter((_, j) => j !== i)); return applyFx(); }
     if (b.id === 'fxApply') { readCalc(); return applyFx(); }
     if (b.dataset.fvar) { const ins = $$('[data-fexpr]'); const el = ins[ins.length - 1]; if (el) { el.value += (el.value && !/[\s(+\-*/,]$/.test(el.value) ? ' ' : '') + b.dataset.fvar; el.focus(); } return; }
     // ②
-    if (b.id === 'scAdd') { readSteady(); const sc = steadyCfg(); sc.crit.push({ k: Object.keys(S.sig)[0], tol: 1, on: true }); c.steady = sc; return renderSteady(); }
-    if (b.dataset.scdel !== undefined) { readSteady(); c.steady.crit.splice(+b.dataset.scdel, 1); return renderSteady(); }
+    if (b.id === 'scAdd') { readSteady(); const sc = steadyCfg(); cfgPut('steady', Object.assign(sc, { crit: sc.crit.concat({ k: Object.keys(S.sig)[0], tol: 1, on: true }) })); return renderSteady(); }
+    if (b.dataset.scdel !== undefined) { readSteady(); const i = +b.dataset.scdel, sc = steadyCfg(); cfgPut('steady', Object.assign(sc, { crit: sc.crit.filter((_, j) => j !== i) })); return renderSteady(); }
     if (b.id === 'scRun') { readSteady(); runSteady(); cfgSet(); return renderSteady(); }
     if (b.id === 'scCopy') return copyTables(['#scTable']);
     if (b.id === 'scMark') { marksAdd(TOOL.steady.rows.map((r, i) => ({ t: (r.t0 + r.t1) / 2, name: `안정 ${i + 1} (${f(r.dur, 0)} s)` }))); renderMarks && renderMarks(); drawTimeline(); msg(`시험점 ${TOOL.steady.rows.length}개를 표시했습니다 (타임라인·시간 그래프·보고서).`, 'ok'); return; }
     if (b.dataset.sct !== undefined) { const r = TOOL.steady.rows[+b.dataset.sct]; setView([r.t0 - (r.t1 - r.t0) * 0.5, r.t1 + (r.t1 - r.t0) * 0.5], 'tool'); showTab('ts'); return; }
     // ③
-    if (b.id === 'tpAdd') { readTrack(); (c.trackPairs = trackPairs().slice()).push({ cmd: Object.keys(S.sig)[0], act: Object.keys(S.sig)[1] || Object.keys(S.sig)[0], band: 1, wrap: false, air: true, mode: '' }); return renderTrackPerf(); }
-    if (b.dataset.tpdel !== undefined) { readTrack(); c.trackPairs.splice(+b.dataset.tpdel, 1); TOOL.track = null; return renderTrackPerf(); }
+    if (b.id === 'tpAdd') { readTrack(); cfgPut('trackPairs', trackPairs().concat({ cmd: Object.keys(S.sig)[0], act: Object.keys(S.sig)[1] || Object.keys(S.sig)[0], band: 1, wrap: false, air: true, mode: '' })); return renderTrackPerf(); }
+    if (b.dataset.tpdel !== undefined) { readTrack(); const i = +b.dataset.tpdel; cfgPut('trackPairs', c.trackPairs.filter((_, j) => j !== i)); TOOL.track = null; return renderTrackPerf(); }
     if (b.dataset.tprun !== undefined) { readTrack(); cfgSet(); TOOL.track = trackingAnalysis(c.trackPairs[+b.dataset.tprun]); if (!TOOL.track) msg('명령·실제 신호를 고르세요.', 'err'); return renderTrackPerf(); }
     if (b.id === 'tpCopy') return copyTables(['#tpStat', '#tpSteps'].filter(x => $(x)));
     if (b.dataset.tpst) { const t = +b.dataset.tpst; drawTrackPlot(TOOL.track, [t - 10, t + 40]); return; }

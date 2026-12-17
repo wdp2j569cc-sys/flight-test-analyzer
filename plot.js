@@ -142,7 +142,7 @@ const LAY_089 = { p: { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs
   a: { eas: 'R1', cas: 'R1', tas: 'R1', gs: 'R1', gs_n: 'R1', gs_e: 'R1', vs: 'R1', pitch: 'R1', roll: 'R1', nz: 'R1', brake: 'R1', sysmode: 'R1', oat: 'R1', trq: 'R1', thr: 'R2', lon: 'R1' } };
 function migrateLay090() {
   if (loadLS('fta.lay090', false)) return;
-  const P = S.panels || {}, A = S.axes || {};
+  const P = Object.assign({}, S.panels), A = Object.assign({}, S.axes);     // 사본을 고쳐 viewSet 으로 넣음 (S.panels · S.axes 주인 app.js)
   if (Object.keys(P).length || Object.keys(A).length) {
     for (const [k, v] of Object.entries(LAY_089.p)) { if (!(k in P)) P[k] = v; if (!(k in A)) A[k] = LAY_089.a[k] || 'L1'; }
     viewSet('panels', P); viewSet('axes', A);
@@ -181,11 +181,12 @@ function cumKmAt(t) {
   const i = Math.max(0, Math.min(g.N - 1, Math.round((t - g.t[0]) / g.dt)));
   return km[i] / 1000;
 }
+const SYS_VALS = new WeakMap();      // 0.94.6: 신호(S.sig 주인 analyze.js · tools.js)에 칸을 더하지 않음
 function sysModeValues() {             // 체계모드 기록값 종류 (그래프 눈금)
   const s = S.sig.sysmode; if (!s) return [];
-  if (s._vals) return s._vals;
+  if (SYS_VALS.has(s)) return SYS_VALS.get(s);
   const set = new Set(); for (let i = 0; i < s.v.length && set.size < 50; i++) if (isFinite(s.v[i])) set.add(s.v[i]);
-  return (s._vals = [...set].sort((a, b) => a - b));
+  const v = [...set].sort((a, b) => a - b); SYS_VALS.set(s, v); return v;
 }
 function secTicks(r, fmt, rel) {
   const span = r[1] - r[0], steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800];
@@ -361,10 +362,11 @@ function noisyRatio(v) {
   const rg = a[Math.floor(0.98 * (a.length - 1))] - a[Math.floor(0.02 * (a.length - 1))];
   return rg > 0 ? d2 / m / rg : 0;
 }
+const NOISY = new WeakMap();
 function sigNoisy(key) {
   const g = S.grid; if (!g || !g.v || !key || !g.v[key]) return false;
   const s = S.sig && S.sig[key]; if (s && (s.disc || s.rank)) return false;
-  const C = g._noisy || (g._noisy = {});
+  let C = NOISY.get(g); if (!C) NOISY.set(g, C = {});     // 0.94.6: 공통 시간축(S.grid 주인 ingest.js)에 칸을 더하지 않고 WeakMap
   if (!(key in C)) C[key] = noisyRatio(g.v[key]) > NOISY_R;
   return C[key];
 }
@@ -687,9 +689,11 @@ function panelAxisEd(el, rows, cb, o = {}) {
     if (s.dataset.addrow) cb.addRow(s.value); else { const [ri, sd] = s.dataset.add.split('|'); cb.add(+ri, sd, s.value); } };
 }
 /* 한 칸 하나의 축 모델 {L, R} (개요·교차 그래프·고도 프로필) */
+/* 0.94.6: 받은 축 모델은 고치지 않고 새 모델을 onChange(새 모델) 로 넘김 — 부른 쪽이 주인 함수(viewSet 등)로 넣음 */
 function axisChips(el, model, onChange, o) {
-  panelAxisEd(el, [model], { add: (ri, sd, k) => { model[sd] = model[sd].filter(x => S.sig[x] && x !== k); model[sd === 'L' ? 'R' : 'L'] = model[sd === 'L' ? 'R' : 'L'].filter(x => x !== k); model[sd].push(k); onChange(); },
-    rm: (ri, sd, k) => { model[sd] = model[sd].filter(x => S.sig[x] && x !== k); onChange(); } }, o);
+  const put = (sd, L) => onChange(Object.assign({}, model, { [sd]: L }));
+  panelAxisEd(el, [model], { add: (ri, sd, k) => { const od = sd === 'L' ? 'R' : 'L'; onChange(Object.assign({}, model, { [sd]: model[sd].filter(x => S.sig[x] && x !== k).concat(k), [od]: model[od].filter(x => x !== k) })); },
+    rm: (ri, sd, k) => put(sd, model[sd].filter(x => S.sig[x] && x !== k)) }, o);
 }
 /* 같은 쪽에서 단위가 같으면 같은 눈금(좌1), 다르면 좌2·좌3 … 로 나눔 */
 function unitAxis(others, sd, k) {

@@ -238,7 +238,7 @@ function renderOverview() {
   for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach(k => { const ax = unitAxis(put, sd, k); put.push([k, ax]); ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: ax })); });   // 단위가 다르면 좌2·우2 눈금
   // v0.27: 배경 = 체계모드만 (조종방식 띠·이벤트 이름 글씨 없음, 이벤트는 점선만)
   stackPlot($('#ovAlt'), ser, { height: 460, bands: false, sysBands: !!S.sig.sysmode, events: [], range: S.view ? range : null, legend: true });     // v0.28: 이벤트 점선도 없음
-  { const colOf = Object.fromEntries(ser.map(x => [x.key, x.color])); axisChips($('#ovAxEd'), S.ovAxes, () => { saveLS('fta.ovAxes', S.ovAxes); renderOverview(); }, { color: k => colOf[k] }); }
+  { const colOf = Object.fromEntries(ser.map(x => [x.key, x.color])); axisChips($('#ovAxEd'), S.ovAxes, m => { viewSet('ovAxes', m); renderOverview(); }, { color: k => colOf[k] }); }
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'

@@ -38,7 +38,7 @@ module.exports = {
         S.files = []; resetMapping(); await loadFiles([new File([csvRa], 'r.csv')]); renderMapping(); await runAnalysis();
         o.ra = [S.ev.TO.length, S.ev.LD.length, /지상 0\.8m/.test(S.ev.wowSrc || '')];
         // 큰 군집: 같은 활주로를 200 번 오감 (점 16만 개 이상)
-        { const g = S.grid; let ok = true; try { const keep = S.ev.TO; S.ev.TO = Array.from({ length: 200 }, () => keep[0]); S.cfg.rwyAuto = true; S._estRwy = null; estRunways(); S.ev.TO = keep; } catch (e) { ok = e.message; } o.big = ok; }
+        { const g = S.grid; let ok = true; try { const keep = S.ev.TO; S.ev.TO = Array.from({ length: 200 }, () => keep[0]); S.cfg.rwyAuto = true; estRunwaysDrop(); estRunways(); S.ev.TO = keep; } catch (e) { ok = e.message; } o.big = ok; }
         return o; }, [csvGap, csvRa, base.head + '\n' + lines.join('\n') + '\n']);
       is('개요 비행별 요약: 1회 · 이륙 400 m · 착륙 382.64 m · 상승/강하율 · 최대 고도 · 표', r.fs, [1, true, true, true, true, true, 2]);
       is('열 지정 준비 표시: 6개 모두 찾음 (✓)', r.ready, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);

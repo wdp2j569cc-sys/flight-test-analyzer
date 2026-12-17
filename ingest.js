@@ -493,14 +493,16 @@ function sysColor(v) { const i = Number.isInteger(v) && v >= 0 && v < SYS_N ? v 
 const PH_DARK = ['#8e8e93', '#e57c20', '#e24d87', '#3f93f7', '#3db355', '#af64e0', '#48484a'];
 function phColor(pi) { return isDark() ? PH_DARK[pi] : PHASES[pi][2]; }
 function EVC() { return isDark() ? { R: '#3f93f7', L: '#e57c20', C: '#25aabe', A: '#af64e0', D: '#ff6159', E: '#98989d' } : { R: '#0a64d6', L: '#b35600', C: '#00788c', A: '#8944ab', D: '#d70015', E: '#6e6e73' }; }
+const SYS_STATS = new WeakMap();      // 0.94.6: 신호(S.sig)에 칸을 더하지 않음
 function sysModeStats() {
   const s = S.sig.sysmode; if (!s || !s.n) return null;
-  if (s._stats) return s._stats;
+  if (SYS_STATS.has(s)) return SYS_STATS.get(s);
   const segs = modeSegsOn(s);
   if (!segs.length) return null;
   const stat = {}, tot = segs[segs.length - 1].t1 - segs[0].t0;
   for (const g of segs) { const x = stat[g.v] || (stat[g.v] = { v: g.v, tot: 0, n: 0, t0: g.t0, t1: g.t1 }); x.tot += g.t1 - g.t0; x.n++; x.t1 = g.t1; }
-  return (s._stats = { segs, stat, values: Object.values(stat).map(x => x.v).sort((a, b) => a - b), tot, t0: segs[0].t0, t1: segs[segs.length - 1].t1 });
+  const v = { segs, stat, values: Object.values(stat).map(x => x.v).sort((a, b) => a - b), tot, t0: segs[0].t0, t1: segs[segs.length - 1].t1 };
+  SYS_STATS.set(s, v); return v;
 }
 /* 체계모드 표 (개요·보고서): 모드별 합계 + 구간별 시작·종료 */
 function sysModeHtml(maxRows = 300, bars = true) {

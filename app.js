@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.94.5';
+const APP_VERSION = '0.94.6';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -16,14 +16,15 @@ const GUESS = { time: [/utc/i, new RegExp(W('time') + '|시간|시각', 'i')] };
 /* 조종방식 구간 색 MODE_COLORS · MODE_EXTRA 는 cfg.js (0.77.5 — 그래프 선 색과 따로) */
 /* 설정 표 · 기본값 · 설정 정리(cleanCfg · migrateCfg) 는 cfg.js (v0.57) */
 
-const S = {
+/* 시험 브라우저에서만 window.FTA_GUARD 가 S 쓰기를 확인함 (tests/s-guard.js). 실제 사용 때는 S 그대로 */
+const S = (window.FTA_GUARD || (x => x))({
   files: [], map: {}, tmap: {}, extras: [],
   sig: {}, grid: null, ev: null, modes: null, t0: 0,
   cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))),
   modeNames: loadLS('fta.modeNames', {}),
   panels: loadLS('fta.panels2', {}), axes: loadLS('fta.axes', {}), xTop: loadLS('fta.xTop', 'none'), ovAxes: loadLS('fta.ovAxes', null), xyAxes: loadLS('fta.xyAxes', null), evtLay: loadLS('fta.evtLay', null), prAxes: loadLS('fta.prAxes', null),
   tsSel: null, tsModeSel: null, tsSysSel: null, tsRange: null,
-};
+});
 
 /* 화면 배치 상태 (0.94.5, 전역 상태 정리): 칸 · 축 · 위 가로축 · 개요 축 · 이착륙 배치 · 높이 그림 축 · 조종방식 이름은 여기서만 바꾸고 저장.
  * viewSet(이름, 값, 저장 = true) · viewPut(이름, 키, 값) — 값이 undefined 면 그 키를 지움. 다른 파일은 S.panels 등을 읽기만 함 (정적 시험 8) */

@@ -77,9 +77,12 @@ function runwaysToCsv(rs) {
 function allRunways() { return runwaysOf(S.cfg); }
 /* 등록한 활주로가 없을 때: 이착륙 지상활주 경로(위경도)로 활주로를 추정 (그림 표시용, 판정에는 안 씀)
  * 활주 구간들을 4 km 안끼리 묶고, 주성분 방향의 직선 + 활주 범위 앞뒤 100 m */
+/* 추정 활주로 기억 (0.94.6): 분석 결과 S.ev 에 칸을 더하지 않고 여기 WeakMap 에 (S.ev 주인은 ingest.js) */
+const EST_RWY = new WeakMap();
+function estRunwaysDrop() { if (S.ev) EST_RWY.delete(S.ev); }
 function estRunways() {
   const ev = S.ev, V = S.grid && S.grid.v; if (!ev || !V || !V.lat || !V.lon) return [];
-  if (ev._estRwy) return ev._estRwy;
+  if (EST_RWY.has(ev)) return EST_RWY.get(ev);
   const rolls = [...ev.TO.map(e => [e.R, e.L]), ...ev.LD.map(e => [e.D, e.E])].filter(([a, b]) => b > a);
   const cl = [];
   for (const [a, b] of rolls) {
@@ -101,7 +104,7 @@ function estRunways() {
     const [p1, p2] = [pt(a0), pt(a1)];
     out.push({ name: '추정', lat1: p1[0], lon1: p1[1], lat2: p2[0], lon2: p2[1], n1: '', n2: '' });
   }
-  return (ev._estRwy = out);
+  EST_RWY.set(ev, out); return out;
 }
 /* 그림에 그릴 활주로: 등록한 것, 없으면(설정이 켜져 있으면) 추정한 것 */
 function shownRunways() {

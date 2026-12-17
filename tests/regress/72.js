@@ -22,10 +22,10 @@ module.exports = {
         o.plan = [plan.map(t => t.name), plan.every(t => t.x.filter(v => v !== null).length > 0)];
         const rect = lay().shapes.find(sh => sh.type === 'rect' && sh.yref === 'y');
         o.rwy = [!!rect, Math.round(rect.x1 - rect.x0), lay().annotations.filter(a => a.yref === 'y').map(a => a.text), dat().some(t => /^활주로 샘플 03\/21 \(2400 × 45 m\)$/.test(t.name))];
-        const keep = [e.rwy, e._dispRwy]; e.rwy = null; delete e._dispRwy; renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300));
+        const keep = e.rwy; e.rwy = null; evtRwyDrop(e); renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300));
         o.disp = [lay().shapes.some(sh => sh.type === 'rect' && sh.yref === 'y'), /그림용/.test(lay().annotations.find(a => /평면 경로/.test(a.text)).text)];
-        S.cfg.runways = []; const ra = S.cfg.rwyAuto; S.cfg.rwyAuto = false; delete e._dispRwy; renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300)); o.none = /활주로 없음/.test(lay().annotations.find(a => /평면 경로/.test(a.text)).text);
-        [e.rwy, e._dispRwy] = keep; S.cfg.rwyAuto = ra; S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21' }];
+        S.cfg.runways = []; const ra = S.cfg.rwyAuto; S.cfg.rwyAuto = false; evtRwyDrop(e); renderSideProfile(e, 0, S.grid.N - 1); await new Promise(res => setTimeout(res, 300)); o.none = /활주로 없음/.test(lay().annotations.find(a => /평면 경로/.test(a.text)).text);
+        e.rwy = keep; evtRwyDrop(e); S.cfg.rwyAuto = ra; S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '03', n2: '21' }];
         $('#evtSel').value = 'ld:0'; renderEvt(); await new Promise(res => setTimeout(res, 300));
         const gl = dat().find(t => /^활공각/.test(t.name)) || null, box = lay().shapes.find(sh => sh.type === 'rect' && sh.yref === 'y' && sh.x0 === 150);
         o.ld = [gl, !!box && [box.x1, box.y0, box.y1], lay().xaxis.range[1] >= 2400];

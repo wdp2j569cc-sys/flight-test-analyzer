@@ -215,7 +215,7 @@ function bindGeo() {
     else if (t.id === 'geoRwyAuto') o = { rwyAuto: t.checked };
     else if (t.id === 'geoFile') { if (t.files.length) await geoImport(t.files); t.value = ''; return; }
     else if (t.dataset.gimg !== undefined) { GEO.imgs[+t.dataset.gimg].on = t.checked; await geoSaveImgs(); }
-    else if (t.dataset.ason !== undefined) c.airspaces[+t.dataset.ason].on = t.checked;
+    else if (t.dataset.ason !== undefined) { const i = +t.dataset.ason; cfgPut('airspaces', c.airspaces.map((a, j) => j === i ? Object.assign({}, a, { on: t.checked }) : a)); }
     else if (t.id === 'asKind') { const isC = t.value === 'circle'; $('#asRadBox').style.display = isC ? '' : 'none'; return; }
     else return;
     cfgSet(o); setTimeout(geoRefresh, 0);
@@ -235,7 +235,7 @@ function bindGeo() {
     if (b.dataset.gdel !== undefined) { if (!confirm('이 지도 그림을 지울까요?')) return; GEO.imgs.splice(+b.dataset.gdel, 1); await geoSaveImgs(); return geoRefresh(); }
     if (b.id === 'asAdd') { GEO.editing = (c.airspaces || []).length; return renderAsEditor(); }
     if (b.dataset.asedit !== undefined) { GEO.editing = +b.dataset.asedit; return renderAsEditor(); }
-    if (b.dataset.asdel !== undefined) { if (!confirm('이 공역을 지울까요?')) return; c.airspaces.splice(+b.dataset.asdel, 1); GEO.editing = null; cfgSet(); return geoRefresh(); }
+    if (b.dataset.asdel !== undefined) { if (!confirm('이 공역을 지울까요?')) return; const i = +b.dataset.asdel; cfgPut('airspaces', c.airspaces.filter((_, j) => j !== i)); GEO.editing = null; cfgSet(); return geoRefresh(); }
     if (b.id === 'asCancel') { GEO.editing = null; return renderAsEditor(); }
     if (b.id === 'asOk') {
       const kind = $('#asKind').value, pts = parseCoords($('#asPts').value);
@@ -244,7 +244,7 @@ function bindGeo() {
       else { a.pts = pts; if (pts.length < 3) { $('#asErr').textContent = `꼭짓점을 3개 이상 넣으세요 (읽은 점 ${pts.length}개).`; return; } }
       const old = (c.airspaces || [])[GEO.editing];
       if (old && old.color) a.color = old.color;
-      c.airspaces = c.airspaces || []; c.airspaces[GEO.editing] = a; GEO.editing = null;
+      const A = (c.airspaces || []).slice(); A[GEO.editing] = a; cfgPut('airspaces', A); GEO.editing = null;
       cfgSet(); geoRefresh();
     }
   });

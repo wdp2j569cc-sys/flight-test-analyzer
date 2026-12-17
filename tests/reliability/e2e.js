@@ -37,6 +37,12 @@ async function scenario(browser, theme) {
 
   await page.goto(URL);
   await page.evaluate(t => localStorage.setItem('fta.theme', JSON.stringify(t)), theme); await page.reload();
+  // 전역 상태 S 실행 중 확인(tests/s-guard.js)이 정말 켜져 있는지: 앱 파일처럼 읽힌 시험용 파일이 S.cfg 를 바꾸면 잡아야 함 (단일 HTML 에서는 꺼짐)
+  if (!process.env.FTA_HTML) await S('전역 상태 실행 중 확인 자체 점검', async () => {
+    await page.evaluate(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tests/s-guard-probe.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
+    await page.evaluate(() => sGuardProbe()); await wait(200);
+    ok('일부러 만든 주인 밖 쓰기를 잡음', (await page.evaluate(() => window.__ftaGuardLog || [])).some(m => m.includes('s-guard-probe.js: S.cfg')));
+  });
   await S('빈 화면 · 단축키', async () => { for (const k of ['1', 'i', '2', '9', 'Escape']) await page.keyboard.press(k); await tab('map'); });
   await S('샘플 열기 · 분석', async () => { await js('#btnSample'); await page.waitForFunction(() => S.files.length === 2); await page.click('#btnRun'); await page.waitForFunction(() => S.grid && !S.busy, null, { timeout: 60000 }); });
   await S('자료 탭: 다시 판단 · 미리보기 · 추가 신호, 분석 설정: 활주로 추가', async () => {
@@ -269,6 +275,7 @@ async function scenario(browser, theme) {
   else for (const th of THEMES) await scenario(browser, th);
   const results = THEMES.flatMap(th => byTheme[th] || []);      // 보고는 늘 라이트 → 다크 순서
   await browser.close();
+  for (const m of require('../testpw').guardLog) if (!m.includes('s-guard-probe.js')) results.push({ ok: false, step: '전역 상태 S 실행 중 확인', name: m });
   console.log('■ 시스템(E2E) 시험');
   let last = '';
   for (const r of results) { if (r.step !== last) last = r.step; if (!QUIET || !r.ok) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  [${r.step.split(':')[0]}] ${r.name}${r.ok || !r.info ? '' : '\n        ' + r.info.slice(0, 400)}`); }

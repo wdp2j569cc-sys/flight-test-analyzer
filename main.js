@@ -105,6 +105,8 @@ async function addFile(name, blob, opts = {}) {
 /* 샘플이 쓴 설정(활주로·자동이륙 방식·GPS_TIME −18 s 같은 시각 보정 기억·열 지정)이 실제 자료에 남지 않게: 샘플 전 상태로 되돌림 */
 /* 파일 목록 S.files 는 이 파일이 주인 (0.94.5): 열 지정 화면은 시간 열을 이 함수로 바꿈 */
 function fileTimeCol(i, col) { S.files[i].tcol = col; }
+/* 파일 시각 보정 (user: 사용자가 고친 값이면 '기억된 값' 표시를 끔) */
+function fileTimeOff(i, v, user = true) { const F = S.files[i]; if (user && v !== F.toff) F.toffMem = false; F.toff = v; }
 /* 분석 기록을 불러와 다음 분석에서 재현 확인 (한 번 쓰고 비움) */
 function pendingRecordTake() { const r = S.pendingRecord; S.pendingRecord = null; return r; }
 const SAMPLE_KEYS = ['fta.cfg', 'fta.mapping', 'fta.modeNames'];
@@ -198,8 +200,8 @@ function bindFileUI() {
   $('#mapTable').addEventListener('change', e => {
     if (e.target.dataset.res !== undefined) {             // 열 분해능 (icd.js)
       const u = unref(S.map[e.target.dataset.res]); if (!u) return;
-      const v = parseFloat(e.target.value), T = resTab();
-      if (isFinite(v) && v !== 0 && v !== 1) T[u.h] = v; else delete T[u.h];
+      const v = parseFloat(e.target.value);
+      resPut(u.h, isFinite(v) && v !== 0 && v !== 1 ? v : undefined);
       saveRes(); renderMapping(); return;
     }
     const k = e.target.dataset.map; if (k === undefined) return;
@@ -211,7 +213,7 @@ function bindFileUI() {
   $('#mapTable').addEventListener('click', e => {
     const b = e.target.closest('[data-resicd]'); if (!b) return;
     const u = unref(S.map[b.dataset.resicd]), k = parseFloat(b.dataset.k); if (!u || !ICD.idx || !isFinite(k) || !(icdResAll(u.h) || []).some(x => x.k === k)) { renderMapping(); return; }
-    resTab()[u.h] = k; saveRes(); renderMapping(); msg(`${u.h}: ICD 분해능 ×${+k.toPrecision(6)} 을 넣었습니다. "열 지정 적용 & 분석" 으로 다시 계산하세요.`, 'ok');
+    resPut(u.h, k); saveRes(); renderMapping(); msg(`${u.h}: ICD 분해능 ×${+k.toPrecision(6)} 을 넣었습니다. "열 지정 적용 & 분석" 으로 다시 계산하세요.`, 'ok');
   });
   $('#btnResImp').addEventListener('click', () => $('#resFile').click());
   $('#resFile').addEventListener('change', async e => {
@@ -249,7 +251,7 @@ function bindFileUI() {
   $('#resList').addEventListener('click', e => {
     if (e.target.id !== 'btnResClr') return;
     const used = new Set([...Object.values(S.map), ...S.extras].map(r => unref(r)).filter(Boolean).map(u => u.h)), T = resTab();
-    for (const h of Object.keys(T)) if (used.has(h)) delete T[h];
+    for (const h of Object.keys(T)) if (used.has(h)) resPut(h);
     saveRes(); renderMapping(); msg('쓰는 열의 분해능을 모두 지웠습니다.', 'ok');
   });
   $('#btnReguess').addEventListener('click', () => {

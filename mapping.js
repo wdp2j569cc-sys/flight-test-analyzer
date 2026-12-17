@@ -214,7 +214,7 @@ function renderExtraList() {
 function readMapping() {
   mapFromUi([...$$('[data-map]')].map(s => [s.dataset.map, s.value]), [...$$('[data-tmap]')].map(s => [s.dataset.tmap, s.value]), [...$$('[data-unit]')].map(s => [s.dataset.unit, s.value]));
   for (const s of $$('[data-ftime]')) fileTimeCol(+s.dataset.ftime, s.value);
-  for (const s of $$('[data-foff]')) { const F = S.files[+s.dataset.foff], v = parseFloat(s.value) || 0; if (v !== F.toff) F.toffMem = false; F.toff = v; }
+  for (const s of $$('[data-foff]')) fileTimeOff(+s.dataset.foff, parseFloat(s.value) || 0);
   saveMapping();
 }
 function cfgToUI() {
@@ -350,8 +350,8 @@ async function applyProfile(p) {
   cfgToUI();
   if (S.files.length) {
     await Promise.all(S.files.map(parseFile));
-    resetMapping(); for (const F of S.files) { F.tcol = ''; F.toff = 0; }
-    for (const F of S.files) { const sv = p.mapping || {}; F.tcol = (sv.ftime || []).find(h => F.headers.includes(h)) || ''; F.toff = F.tcol && sv.foff && isFinite(sv.foff[F.tcol]) ? +sv.foff[F.tcol] : 0; }
+    resetMapping();
+    S.files.forEach((F, i) => { const sv = p.mapping || {}, tc = (sv.ftime || []).find(h => F.headers.includes(h)) || ''; fileTimeCol(i, tc); fileTimeOff(i, tc && sv.foff && isFinite(sv.foff[tc]) ? +sv.foff[tc] : 0, false); });
     filesChanged(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다. 열 지정을 확인하고 분석하세요.`);
   } else msg(`프로파일 "${p.name || '설정 파일'}"을 적용했습니다.`, 'ok');
 }

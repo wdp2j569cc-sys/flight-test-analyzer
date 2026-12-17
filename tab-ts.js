@@ -88,10 +88,11 @@ function tsSelReset() { S.tsSel = null; }
 function tsModeSelAll() { S.tsModeSel = S.modes ? S.modes.values.slice() : null; S.tsSysSel = sysModeStats() ? sysModeStats().values.slice() : null; }      // 조종방식 · 체계모드 고르기: 모두
 /* 0.88.0 (사용자): 체계모드 → 조종방식 순서로 골라 그 구간 자료만 보기. 예) 임무 → 노브 · 점항법 · 자동임무.
  * 공통 시간축 칸마다 [조종방식, 체계모드] 를 한 번 구해 두고(자료가 바뀌면 다시), 고른 조합의 시간 · 처음~끝을 셈 */
+const TS_MG = new WeakMap();      // 0.94.6: 공통 시간축(S.grid)에 칸을 더하지 않음
 function tsModeGrid() {
   const g = S.grid; if (!g) return null;
-  if (g._tsMG) return g._tsMG;
-  return (g._tsMG = { m: S.sig.mode ? modeAtTimes(g.t, 'mode') : null, s: S.sig.sysmode ? modeAtTimes(g.t, 'sysmode') : null });
+  if (TS_MG.has(g)) return TS_MG.get(g);
+  const v = { m: S.sig.mode ? modeAtTimes(g.t, 'mode') : null, s: S.sig.sysmode ? modeAtTimes(g.t, 'sysmode') : null }; TS_MG.set(g, v); return v;
 }
 function tsKeepMask() {      // 고른 체계모드 · 조종방식에 드는 공통 시간축 칸 (모두 고르면 null)
   const g = S.grid, G = tsModeGrid(); if (!g || !G) return null;

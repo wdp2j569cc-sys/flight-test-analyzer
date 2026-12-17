@@ -4,6 +4,8 @@
  * 잠금 화면 자체를 시험할 때는 browser.rawNewContext() 를 쓴다 (tests/run.js 사례 49). */
 const PW = 'Test-Vault-Pw#2026', ITER = 1000;
 const init = `window.__FTA_TEST_PW = ${JSON.stringify(PW)}; window.__FTA_TEST_ITER = ${ITER};`;
+/* 전역 상태 S 실행 중 확인 (tests/s-guard.js): 어긴 곳은 guardLog 에 모이고 run.js · e2e.js 가 실패로 셈. FTA_NO_GUARD=1 이면 끔 */
+const GUARD = !process.env.FTA_NO_GUARD, guardLog = [];
 const unlocked = () => typeof VAULT === 'undefined' || VAULT.isUnlocked();
 function armPage(page) {
   for (const m of ['goto', 'reload']) {
@@ -15,7 +17,9 @@ function armPage(page) {
 function armContext(ctx) {
   const np = ctx.newPage.bind(ctx);
   ctx.newPage = async (...a) => armPage(await np(...a));
-  return ctx.addInitScript(init).then(() => ctx);
+  if (!GUARD) return ctx.addInitScript(init).then(() => ctx);
+  return ctx.exposeBinding('__ftaGuardReport', (src, m) => { guardLog.push(m); })
+    .then(() => ctx.addInitScript(init + require('./s-guard').script)).then(() => ctx);
 }
 function arm(browser) {
   const nc = browser.newContext.bind(browser);
@@ -24,4 +28,4 @@ function arm(browser) {
   browser.newPage = async (...a) => { const ctx = await browser.newContext(...a); const p = await ctx.newPage(); const close = p.close.bind(p); p.close = async (...b) => { await close(...b); await ctx.close().catch(() => {}); }; return p; };
   return browser;
 }
-module.exports = { arm, PW, ITER };
+module.exports = { arm, PW, ITER, guardLog };

@@ -96,14 +96,13 @@ function raMaxOn(W, put, cfg) {         // W = 고치는 중인 신호 표 (사�
 function raGridMask() {
   const g = S.grid; if (!g || !S.raCut) return;
   for (const [key, R] of Object.entries(S.raCut)) {
-    const A = g.v[key]; if (!A) continue; let n = 0;
+    const A = g.v[key]; if (!A) continue;
     for (const sg of R.segs) {        // 뺀 구간 (앞뒤 반 간격 포함) 은 보간하지 않고 비움
       const a = Math.max(0, Math.ceil((sg.t0 - g.t[0]) / g.dt - 0.5)), b = Math.min(g.N - 1, Math.floor((sg.t1 - g.t[0]) / g.dt + 0.5));
-      for (let i = a; i <= b; i++) if (!isNaN(A[i])) { A[i] = NaN; n++; }
+      for (let i = a; i <= b; i++) A[i] = NaN;
     }
-    for (let i = 0; i < g.N; i++) if (A[i] > R.lim) { A[i] = NaN; n++; }
-    R.gridNaN = n;
-  }
+    for (let i = 0; i < g.N; i++) if (A[i] > R.lim) A[i] = NaN;
+  }      // 0.94.6: 아무도 읽지 않던 비운 칸 수(R.gridNaN)는 S.raCut(주인 analyze.js)에 쓰지 않음
 }
 /* 유효 비트 · 값 고정 · 레이더 고도 상한 (v0.74.1: S.sig 를 바꾸지 않음 — 바꾼 신호 put 과 결과표를 돌려줌. 순서는 redund.js sigFixOn 한 곳)
  * D = { sig, cfg, grid, vbOf }. 신호마다 앞에서 자른 신호를 보고 다음을 정하므로 고치는 중인 사본 W 를 씀 */

@@ -183,6 +183,7 @@ async function parallel(ids, jobs) {
     cur = CASES[id].title; curId = id; const t1 = Date.now();
     try { await CASES[id].run(T); } catch (e) { results.push({ id, c: cur, name: '사례 실행 중 오류', got: String(e && e.stack || e).slice(0, 400), exp: '오류 없음', tol: '=', ok: false }); }
     times[id] = Date.now() - t1;
+    for (const m of require('./testpw').guardLog.splice(0)) results.push({ id, c: cur, name: '전역 상태 S 실행 중 확인', got: m, exp: '주인 파일만 씀', tol: '=', ok: false });
   }
 
   await browser.close();

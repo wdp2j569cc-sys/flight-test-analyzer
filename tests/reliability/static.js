@@ -161,12 +161,9 @@ for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LON
 const longOver = longLines.length > LONG.max;
 // 8) 전역 상태 주인 (v0.82.13 → 0.94.5 모든 필드): S 필드를 바꾸는 쓰기(S.필드 = · S.필드[키] = · S.필드.x.y = · delete S.필드… · S.필드….push( · splice( · Object.assign(S.필드)는
 //    (S.grid 는 만들기 · 비우기 ingest.js, 계산 신호 열 더하기 · 빼기 tools.js)
+//    (S.files 는 목록 · 사용자가 정한 시간 열 · 보정 main.js, 파일별 읽기 기억(cache · 시간 열 찾기) ingest.js, 하루 넘김 맞춤 · 범위 analyze.js — 0.94.6 실행 중 확인으로 드러난 원래 설계)
 //    OWNER 에 있으면 그 파일만, 없으면 한 파일만. app.js 는 S 를 만들고 저장값을 다시 읽는 곳이라 셈하지 않음. 다른 파일은 주인 파일의 함수(viewSet · cfgPut · derivedDrop …)를 부름
-const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', tsModeSel: 'tab-ts.js', tsSysSel: 'tab-ts.js', res: 'icd.js', view: 'shell.js', curT: 'shell.js', xyAxes: 'tab-trk.js',
-  extras: 'mapstate.js mapping.js', map: 'mapstate.js', tmap: 'mapstate.js', umap: 'mapstate.js', guess: 'mapstate.js', uDef: 'mapstate.js', red2: 'mapstate.js', val2: 'mapstate.js',
-  sig: 'analyze.js tools.js', busy: 'analyze.js', cfg: 'mapping.js', cfgPend: 'mapping.js', grid: 'ingest.js tools.js', ev: 'ingest.js', posFill: 'ingest.js', _cumKm: 'ingest.js',
-  files: 'main.js', pendingRecord: 'main.js', marks: 'shell.js', _reported: 'shell.js', _seenRes: 'shell.js', curDelta: 'plot-tools.js', vdF: 'tab-verdict.js',
-  panels: 'app.js', axes: 'app.js', xTop: 'app.js', ovAxes: 'app.js', evtLay: 'app.js', prAxes: 'app.js', modeNames: 'app.js' }, ownerBad = [];
+const OWNER = require('./s-owner.json'), ownerBad = [];     // 주인 표 — 실행 중 확인(tests/s-guard.js)도 같은 표를 씀
 const S_WRITE = /\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\s*(?:=(?!=)|\+=|-=|\*=|\|\|=|&&=|\?\?=|\+\+|--)|\bdelete\s+S\.([A-Za-z_$][\w$]*)|\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\.(?:push|splice|pop|shift|unshift)\(|Object\.assign\(S\.([A-Za-z_$][\w$]*)\b/g;
 const sWriters = {};      // 필드 → { 파일: 첫 줄 }
 for (const f of FILES) { if (f === 'app.js') continue; src[f].split('\n').forEach((l, i) => { const c = l.replace(/\/\/.*$/, '');
