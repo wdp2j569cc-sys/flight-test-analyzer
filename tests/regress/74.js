@@ -22,10 +22,10 @@ module.exports = {
       o.rec1 = [rec.profile.cfg.frzSec === fz, rec.missing.length];
       o.prof = [currentProfile('x').cfg.frzSec === fz + 7, S.cfg.frzSec === fz];              // 프로파일 저장은 화면 값 · S 는 그대로
       // 바로 적용하는 이벤트 탭 칸: 자기 칸만 적용 (데이터 탭의 바뀐 값은 안 섞임)
-      const wl = S.cfg.wlCross;
-      set('#tab-evt [data-cfg=wlCross]', String((+wl || 0) + 3)); await wait(100);
+      // 0.92.4: 바람 제한치 칸은 m/s 로 넣고 km/h 로 저장 (7.3 m/s = 26.28 km/h), 다시 그리면 7.3
+      set('#tab-evt [data-cfg=wlCross]', '7.3'); await wait(100);
       rec = analysisRecord();
-      o.live = [S.cfg.wlCross === (+wl || 0) + 3, S.cfg.frzSec === fz, rec.profile.cfg.wlCross === (+wl || 0) + 3, rec.profile.cfg.frzSec === fz];
+      o.live = [S.cfg.wlCross, S.cfg.frzSec === fz, rec.profile.cfg.wlCross, rec.profile.cfg.frzSec === fz, cfgReadUI('#tab-evt').wlCross, /m\/s/.test($('#tab-evt [data-cfg=wlCross]').parentNode.textContent)];
       // 열 지정 바꿈 (분석 안 함): 기록 열 지정은 분석 때, 알림에 '열 지정'
       const sel = $('[data-map=eas]'); set('[data-map=eas]', ''); await wait(300);
       const p2 = pendingChanges(); rec = analysisRecord();
@@ -41,13 +41,14 @@ module.exports = {
       setRedRule('ADS', 'mode', '1'); await wait(100);
       const p4 = pendingChanges(); o.red = p4 && p4.keys.join(',');
       await runAnalysis(); o.after2 = [pendingChanges(), $('#pendNote').hidden];
+      cfgToUI(); o.live.push($('#tab-evt [data-cfg=wlCross]').value);      // 저장 26.28 km/h → 칸 7.3 m/s
       return o;
     });
     is('분석 직후: 다시 분석 알림 없음', r.p0, [null, true]);
     is('데이터 탭 값 고정 시간만 바꿈: 알림 (frzSec · 열 지정 아님) · S.cfg 그대로 · 알림 줄 보임', r.p1, ['frzSec', false, true, false, true, true]);
     is('그때 기록 profile.cfg = 분석 때 값 · 계산 오류 없음', r.rec1, [true, 0]);
     is('프로파일 저장은 화면 값, 읽어도 S.cfg 안 바뀜', r.prof, [true, true]);
-    is('이벤트 탭 바로 적용 칸(측풍 한계선): 바로 적용 · 데이터 탭 바뀐 값은 안 섞임 · 기록에도 같음', r.live, [true, true, true, true]);
+    is('이벤트 탭 바로 적용 칸(측풍 한계선): 바로 적용 · 데이터 탭 바뀐 값은 안 섞임 · 기록에도 같음 · 칸은 m/s, 저장 km/h', r.live, [26.28, true, 26.28, true, 26.28, true, '7.3']);
     is('열 지정 바꿈: 알림 열 지정 · 기록 열 지정은 분석 때 · 지금 열 지정은 빈칸', r.map, [true, true, true, '', true]);
     is('기록 저장 · MATLAB 보내기 뒤 알림에 "기록은 마지막 분석 기준" 덧붙임', r.warn, true);
     is('다시 분석: 알림 없어지고 기록에 새 값 · 새 열 지정', r.after, [null, true, true, '']);

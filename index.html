@@ -528,9 +528,9 @@
       <div class="card"><h2>이착륙 바람: 정풍 · 측풍 성분 (m/s, 10 m 높이 보정. 대기속도는 오른쪽 축 km/h) <button class="btn sub" id="evtWindCopy" style="margin-left:8px">표 복사</button></h2>
         <div class="row" style="gap:12px;flex-wrap:wrap;font-size:12px;margin:0 0 4px">
           <span class="hint">풍속 제한치 (그래프에 빨간 선, 0 = 없음):</span>
-          <label>측풍 ± <input type="number" data-cfg="wlCross" min="0" step="1" style="width:60px"> km/h</label>
-          <label>정풍 <input type="number" data-cfg="wlHead" min="0" step="1" style="width:60px"> km/h</label>
-          <label>배풍 <input type="number" data-cfg="wlTail" min="0" step="1" style="width:60px"> km/h</label>
+          <label>측풍 ± <input type="number" data-cfg="wlCross" data-cfgx="3.6" min="0" step="0.1" style="width:60px"> m/s</label>
+          <label>정풍 <input type="number" data-cfg="wlHead" data-cfgx="3.6" min="0" step="0.1" style="width:60px"> m/s</label>
+          <label>배풍 <input type="number" data-cfg="wlTail" data-cfgx="3.6" min="0" step="0.1" style="width:60px"> m/s</label>
         </div>
         <div id="evtWind" class="plot" style="height:600px"></div><div id="evtWindCursor" style="margin-top:6px;overflow:auto"></div><div id="evtWindTbl" style="overflow:auto;margin-top:6px"></div></div>
       <div class="card"><div id="evtTrk" class="plot" style="height:440px"></div></div>

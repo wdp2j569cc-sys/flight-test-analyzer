@@ -107,7 +107,7 @@ const CFG_SPEC = {
   frzSec: { d: 5 },
   frzAct: { d: 'mark', e: ['mark', 'drop'] },
   raMax: { d: 610, r: [0, 10000] },
-  wlCross: { d: 0, r: [0, 360] },                // 이착륙 바람 제한치 km/h (0.86.1, 예전 m/s 는 migrateCfg 가 × 3.6)
+  wlCross: { d: 0, r: [0, 360] },                // 이착륙 바람 제한치 km/h (0.86.1, 예전 m/s 는 migrateCfg 가 × 3.6). 0.92.4: 입력 칸은 m/s (data-cfgx, 저장은 km/h 그대로)
   wlHead: { d: 0, r: [0, 360] },
   wlTail: { d: 0, r: [0, 360] },
   resIcd: { d: false },

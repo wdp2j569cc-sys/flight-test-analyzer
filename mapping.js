@@ -216,7 +216,7 @@ function readMapping() {
 function cfgToUI() {
   for (const el of $$('[data-cfg]')) {
     const v = S.cfg[el.dataset.cfg];
-    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = el.dataset.cfgx ? +(+v / +el.dataset.cfgx).toFixed(3) : v;      // cfgx: 화면 값 × cfgx = 저장 값 (0.92.4 바람 제한치 m/s 입력, 저장 km/h)
   }
   $('#enc').value = S.cfg.enc;
   renderRunwayUI();
@@ -242,7 +242,7 @@ function cfgReadUI(scope) {
   for (const el of els) {
     const k = el.dataset.cfg;
     if (el.type === 'checkbox') c[k] = el.checked;
-    else if (typeof DEF_CFG[k] === 'number') c[k] = parseFloat(el.value) || 0;
+    else if (typeof DEF_CFG[k] === 'number') c[k] = el.dataset.cfgx ? +((parseFloat(el.value) || 0) * +el.dataset.cfgx).toFixed(4) : parseFloat(el.value) || 0;
     else c[k] = el.value;
   }
   if ('gridHz' in c && !(c.gridHz >= 0)) c.gridHz = 0;
