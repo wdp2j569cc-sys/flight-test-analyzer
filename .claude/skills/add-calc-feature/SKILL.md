@@ -13,7 +13,7 @@ description: 비행시험 분석기에 새 계산 기능(HTML 탭 · 분석 기�
 - [ ] 새 파일 `X.js` 에 `xOn(D)` — 인자는 `dataOf()` 의 `{grid, sig, cfg, st, at}` 만. **전역 `S` · `document` · `$(` 를 읽지 않는다.**
 - [ ] 기록용 `xRecOn(D)` — 숫자는 소수 4자리 정도로 둥글게 (MATLAB 비교 허용차와 맞춤).
 - [ ] 새 파일을 세 곳에 등록: `index.html` 스크립트 순서(쓰는 파일보다 앞) · `tests/reliability/static.js` 의 `FILES` · `tests/unit/run.js` 의 vm 목록.
-- [ ] `tests/unit/run.js` 에 손계산 단위 시험 (값 · 빈 자료 · 열 없음).
+- [ ] `tests/unit/uNN-*.js` 묶음(계산 파일별, 맞는 묶음이 없으면 새 `uNN-이름.js`, 이름 순서대로 돎)에 손계산 단위 시험 (값 · 빈 자료 · 열 없음). `node tests/unit/run.js --only 이름` 으로 그 묶음만.
 
 ## 2. 설정 · 화면 · 기록
 
@@ -29,7 +29,7 @@ description: 비행시험 분석기에 새 계산 기능(HTML 탭 · 분석 기�
 - [ ] `fta_recompute.m` 에 `C.X = fta_X(D, ...)`, `fta_compare.m` 에 비교 줄과 허용차.
 - [ ] 그림이 필요하면 `fta_plot_X.m` (`Png` · `Visible` · `Quiet` 선택지).
 - [ ] **기록 계약**: `matlab/fta_contract.json` `fields` 에 새 경로 `results.X.*` 와 처음 나온 버전.
-- [ ] 예제 생성기 `matlab/tests/make_X.js` (`--check` 지원) → `examples/X_record.json` 등 만들기. `tests/unit/run.js` 의 `EXF` 에 예제 기록 추가.
+- [ ] 예제 생성기 `matlab/tests/make_X.js` (`--check` 지원) → `examples/X_record.json` 등 만들기. `tests/unit/u06-record.js` 의 `EXF` 에 예제 기록 추가.
 - [ ] `.github/workflows/matlab.yml` 에 `node matlab/tests/make_X.js --check` 단계, `scripts/matlab-check.js` 의 STEPS 에도 같은 줄.
 - [ ] 자체 시험 묶음 `matlab/private/selftest_X.m` (본보기 `selftest_cmdresp.m`, 새 묶음이면 `fta_selftest.m` 의 `SEC` · `FN` 표에 넣음) 에 비교 · 손계산 · 빈 자료 · 그림 시험 (`fta_selftest('X')` 로 그 묶음만), `matlab/tests/link_e2e.js` 에 연동 확인.
 
