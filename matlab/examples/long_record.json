@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.92.3",
+  "appVersion": "0.92.6",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.92.3",
+    "appVersion": "0.92.6",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -96,7 +96,7 @@
           "width": ""
         }
       ],
-      "cfgVer": 8,
+      "cfgVer": 9,
       "icdScale": false,
       "maSettle": 10,
       "holdAlt": 15,
@@ -120,7 +120,7 @@
       "accLdRoll": 400,
       "accCross": 20,
       "accBounce": 1,
-      "accXwind": 15,
+      "accXwind": 4.1667,
       "accRule": "guard",
       "critSet": "usar",
       "acEng": "single",
@@ -147,7 +147,7 @@
       "wlHead": 0,
       "wlTail": 0,
       "resIcd": false,
-      "windUnit": "kmh",
+      "windUnit": "ms",
       "acSpdKmh": true,
       "hdgVar": 0,
       "loPitchMax": "",
@@ -2153,18 +2153,18 @@
     {
       "ev": "이륙 #1",
       "item": "최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)",
-      "value": 3.8,
+      "value": 1.1,
       "u95": null,
-      "unit": "km/h",
-      "limit": "≤ 15 km/h",
+      "unit": "m/s",
+      "limit": "≤ 4.1667 m/s",
       "verdict": "적합"
     },
     {
       "ev": "이륙 #1",
       "item": "90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)",
-      "value": 3.2,
+      "value": 0.9,
       "u95": null,
-      "unit": "km/h",
+      "unit": "m/s",
       "limit": "VS0 입력 필요",
       "verdict": "기준 없음"
     },
@@ -2306,18 +2306,18 @@
     {
       "ev": "착륙 #1",
       "item": "최대 측풍 (AC 25-7D 구간, 10 m, 돌풍 포함)",
-      "value": 4.2,
+      "value": 1.2,
       "u95": null,
-      "unit": "km/h",
-      "limit": "≤ 15 km/h",
+      "unit": "m/s",
+      "limit": "≤ 4.1667 m/s",
       "verdict": "적합"
     },
     {
       "ev": "착륙 #1",
       "item": "90° 측풍 실증 (AC 25-7D 구간 평균, 10 m)",
-      "value": 3.5,
+      "value": 1,
       "u95": null,
-      "unit": "km/h",
+      "unit": "m/s",
       "limit": "VS0 입력 필요",
       "verdict": "기준 없음"
     },
@@ -2353,7 +2353,7 @@
       "DH": 0
     },
     "speedUnit": "km/h",
-    "windUnit": "km/h",
+    "windUnit": "m/s",
     "sinkLimit": 2.13,
     "sinkCaution": 1.83,
     "vrPitch": 1,

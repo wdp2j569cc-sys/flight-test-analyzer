@@ -38,7 +38,7 @@ module.exports = {
         // 7. 자편각: 예전에 넣은 값도 0
         o.hdg = [cleanCfg({ hdgVar: 8 }).hdgVar, cleanCfg({}).hdgVar];
         // 8. 풍속 단위 왕복: 15 km/h → m/s → km/h = 15
-        const sel = $('[data-cfg="windUnit"]'), acc = $('[data-cfg="accXwind"]'); acc.value = 15; acc.dispatchEvent(new Event('change', { bubbles: true }));
+        const sel = $('[data-cfg="windUnit"]'), acc = $('[data-cfg="accXwind"]'); sel.value = 'kmh'; sel.dispatchEvent(new Event('change', { bubbles: true })); acc.value = 15; acc.dispatchEvent(new Event('change', { bubbles: true }));
         sel.value = 'ms'; sel.dispatchEvent(new Event('change', { bubbles: true })); const ms = S.cfg.accXwind;
         sel.value = 'kmh'; sel.dispatchEvent(new Event('change', { bubbles: true })); o.wind = [ms, S.cfg.accXwind];
         o.cap = Object.keys(cleanRes(Object.fromEntries(Array.from({ length: 1200 }, (_, i) => ['C' + i, 0.5])))).length;

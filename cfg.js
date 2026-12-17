@@ -62,7 +62,7 @@ const CFG_SPEC = {
   bounceMinAir: { d: 0.1, l: '바운스 최소 공중시간(초)' },
   gsBridge: { d: 10, l: 'GS 공백 보간 최대(초)' },
   runways: { d: [] },
-  cfgVer: { d: 8, view: 1 },
+  cfgVer: { d: 9, view: 1 },
   icdScale: { d: false, l: 'ICD LSB·오프셋 적용' },
   maSettle: { d: 10, view: 1 },
   holdAlt: { d: 15, view: 1 },
@@ -112,7 +112,7 @@ const CFG_SPEC = {
   wlTail: { d: 0, r: [0, 360] },
   resIcd: { d: false },
   // 풍속 표시·입력 단위 (kmh · ms) · 기체 제원 속도가 km/h 인 설정 표시 (v0.43, 없으면 예전 kt 값 → km/h 로 바꿈)
-  windUnit: { d: 'kmh', e: ['kmh', 'ms'], vd: 1 },
+  windUnit: { d: 'ms', e: ['ms', 'kmh'], vd: 1 },      // 0.92.6: 기본 m/s (이착륙 바람 그래프 · 제한치와 같게, 사용자 요청)
   acSpdKmh: { d: true, live: 1, vd: 1 },
   // 기수 방위 보정(자편각 °, 동 +) · 이착륙 자세 기준(°, 빈칸 = 없음) · 한계 초과 목록 (v0.42)
   hdgVar: { d: 0, live: 1, vd: 1 },
@@ -249,6 +249,10 @@ function migrateCfg(c) {
   if (v < 6 && +c.sinkWin === 2) c.sinkWin = 1;                         // 0.31.0: 접지 강하율 구간 2 s → 1 s (접지 직전 1 s 평균)
   if (v < 7 && Array.isArray(c.runways)) c.runways = dropRetiredRunways(c.runways).list;      // 0.84.1: 내장 논산 11R 뺌 (사용자: 11L 만 씀)
   if (v < 8) for (const k of ['wlCross', 'wlHead', 'wlTail']) if (+c[k] > 0) c[k] = +(c[k] * 3.6).toFixed(1);      // 0.86.1: 바람 제한치 m/s → km/h (사용자 요청)
+  if (v < 9 && c.windUnit !== 'ms') {      // 0.92.6: 풍속 단위 기본 km/h → m/s (사용자 요청). 측풍 상한은 같은 세기로 ÷ 3.6 (한 번만)
+    if (+c.accXwind > 0) c.accXwind = +(c.accXwind / 3.6).toFixed(4);
+    c.windUnit = 'ms';
+  }
   c.cfgVer = DEF_CFG.cfgVer;
   return c;
 }

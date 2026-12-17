@@ -12,7 +12,7 @@ const { arm } = require(path.join(ROOT, 'tests', 'testpw'));
 const EX = path.join(ROOT, 'matlab', 'examples');
 const HZ = 5;
 const INFO = { no: 'FT-LONG-01', date: '2026-12-15', ac: '시제 1호기', site: '포천', op: '홍길동', purpose: '긴 샘플 MATLAB 예제 (모든 열)', author: '작성자', reviewer: '검토자', approver: '승인자' };
-const ACC = { accToRoll: 450, accLdRoll: 400, accCross: 20, accBounce: 1, accXwind: 15, accRule: 'guard', gridHz: HZ };
+const ACC = { accToRoll: 450, accLdRoll: 400, accCross: 20, accBounce: 1, accXwind: 4.1667, accRule: 'guard', gridHz: HZ };
 const CHECK = process.argv.includes('--check');
 const norm = s => s.replace(/"appVersion": "[^"]*"/g, '"appVersion": ""');
 

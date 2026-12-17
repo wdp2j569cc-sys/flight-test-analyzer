@@ -38,6 +38,7 @@ module.exports = {
         $('#evtSel').value = 'ld:0'; renderEvt(); await sleep(300); const tl = $('#tab-evt').innerText;
         o.card = [/기수 들기 VR[^\n]*133\.2/.test(tt), /V15m[^\n]*144/.test(tt), /USAR 75 방식/.test(tl), /USAR 233\(b\)/.test(tl)];
         renderVerdict(); o.head = /표준감항인증기준 Part 2/.test($('#ovVerdict').innerText);
+        set('windUnit', 'kmh');      // 0.92.6: 기본은 m/s, 이 사례는 km/h 로 먼저 보고 m/s 로 바꿔 봄
         { const keep = window.acWindOn; window.acWindOn = () => ({ cross: { mean: 30, gust: 35 } }); const x30 = row('착륙 #1', /측풍 실증/);   // 30 km/h ≥ 0.2×100 = 20
           window.acWindOn = () => ({ cross: { mean: -10, gust: 12 } }); const x10 = row('착륙 #1', /측풍 실증/); window.acWindOn = keep;
           o.xw = [x30 && [x30.val, x30.st, x30.lim], x10 && [x10.val, x10.st, /실증 자료로는 못 씀/.test(x10.basis)]];
