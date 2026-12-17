@@ -127,6 +127,7 @@
 - **안 3 (0.94.9)**: `icd.js` 559 → 450줄 + `icd-ui.js` 114줄. 화면 고리 `ICD.ui = { apply, render }` 는 `icd-ui.js` 가 걸고 `icd.js` 는 `icdUi()` 로만 부름. `icd.js` 를 Node 단위 시험 vm 에 넣고 ICD 숫자 · 머리줄 · 분해능 표 시험 4개.
 - **안 4 (0.94.9)**: 정적 시험 9 '층 방향'. 계산 · 상태 파일 26개(계산 23 + `mapstate` · `ingest` · `icd`), 부를 수 있는 곳 = 같은 층 · `app.js` · `pipeline.js`. 이유 있는 예외: `geo.js` → `cfgPut`(S.cfg 주인 `mapping.js`) · `mapstate.js` → `fileTimeCol`(S.files 주인 `main.js`). `analyze.js` 는 분석 실행 · 화면 갱신을 부르는 곳이라 목록 밖.
 - **안 6 (0.94.10)**: `tests/unit/run.js` 925줄 → 실행기 66줄 + 묶음 11개(`tests/unit/u01-core.js` ~ `u11-vault.js`, 20~169줄). 공통 도움(자료 만들기 · 표본 비행 `FL`)은 실행기가 `H` 로 넘김. 시험 295개 그대로, `--only 이름`.
+- **안 5 (0.94.11)**: `F.cache` · `F._tc` → `fileMem(F)`, `F.dayShift` · `F.dayBase` · `F._st` · `F.range` → `fileAlign(F)` (`ingest.js` WeakMap, 파일을 빼면 같이 사라짐). 읽는 곳 7개 파일(`analyze` · `ingest` · `main` · `mapping` · `pptx` · `report` · `tab-evt`)을 바꿈. 주인 표 `files` = `main.js ingest.js` (analyze.js 빠짐). §40 개선안 6개 모두 끝.
 
 ### 40.3 하지 않을 것 (이유)
 

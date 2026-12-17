@@ -41,7 +41,7 @@ async function parseFile(F) {
   }
   F.rowCount = whole ? cnt : null;
   F.rowsEst = whole || !cnt ? cnt : Math.round(F.blob.size / (chars / cnt));
-  F.cache = {}; F._tc = null;
+  fileMemDrop(F);
 }
 class Grow {
   constructor(T) { this.T = T; this.a = new T(1 << 14); this.n = 0; }
@@ -192,7 +192,7 @@ async function extractPairs(F, pairs, prog) {
     });
   }
   const cat = arrs => { if (arrs.length === 1) return arrs[0]; const n = arrs.reduce((a, x) => a + x.length, 0), out = new Float64Array(n); let o2 = 0; for (const x of arrs) { out.set(x, o2); o2 += x.length; } return out; };
-  pairs.forEach((p, k) => { F.cache[p.key] = { t: cat(parts.map(r => r.pairs[k].t)), v: cat(parts.map(r => r.pairs[k].v)), missT: parts.reduce((a, r) => a + r.pairs[k].missT, 0), labels: codes[k].labels }; });
+  pairs.forEach((p, k) => { fileMem(F).cache[p.key] = { t: cat(parts.map(r => r.pairs[k].t)), v: cat(parts.map(r => r.pairs[k].v)), missT: parts.reduce((a, r) => a + r.pairs[k].missT, 0), labels: codes[k].labels }; });
   F.rowCount = parts.reduce((a, r) => a + r.rows, 0);
   if (hashP) F.sha256 = await hashP;
 }
@@ -248,9 +248,9 @@ function tShift(F, tci) { return (F.tshift && F.tshift[tci]) || { k: 1, off: 0 }
 function alignTimeCols(F, rel) {
   F.tshift = {};
   const notes = [], st = {};
-  for (const [key, c] of Object.entries(F.cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) st[tc] = Math.min(st[tc] ?? Infinity, c.t[0]); }
+  for (const [key, c] of Object.entries(fileMem(F).cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) st[tc] = Math.min(st[tc] ?? Infinity, c.t[0]); }
   for (const { ci, tci } of rel) {
-    const c = F.cache[pairKey(ci, tci, 'tt')], n = c ? c.t.length : 0;
+    const c = fileMem(F).cache[pairKey(ci, tci, 'tt')], n = c ? c.t.length : 0;
     let k = 1, off = NaN, how = '같은 행';
     if (n >= 2 && c.t[n - 1] - c.t[0] >= 1) {
       const s = (c.v[n - 1] - c.v[0]) / (c.t[n - 1] - c.t[0]);
@@ -269,19 +269,26 @@ function alignTimeCols(F, rel) {
 }
 function fmtSec(x) { return x >= 86400 ? `${Math.floor(x / 86400)}일 ${hms(x % 86400, 3)}` : x >= 60 ? hms(x, 3) : `${+x.toFixed(3)} s`; }
 
+/* ---------- 파일별 값 (0.94.11, 구조 검토 §40 안 5): 파일 객체(S.files[i]) = 연 파일 + 사용자가 정한 값(시간 열 · 시각 보정)만.
+ * 읽기 기억(열 쌍 값 cache · 시간 열 후보 tc)과 시각 맞춤 결과(dayShift · dayBase · 시작 st · 범위 range)는 여기 WeakMap 에 둠 (파일을 빼면 같이 사라짐) ---------- */
+const FILE_MEM = new WeakMap(), FILE_ALIGN = new WeakMap();
+function fileMem(F) { let m = FILE_MEM.get(F); if (!m) FILE_MEM.set(F, m = { cache: {}, tc: null }); return m; }
+function fileMemDrop(F) { FILE_MEM.delete(F); }
+function fileAlign(F) { let a = FILE_ALIGN.get(F); if (!a) FILE_ALIGN.set(F, a = { dayShift: 0, dayBase: 0, st: Infinity, range: null }); return a; }
+
 /* ---------- 신호 추출 ---------- */
 const pairKey = (ci, tci, kind) => `${ci}|${tci}|${kind === 'disc' ? 1 : kind === 'tt' ? 2 : 0}`;
 const HIGH_PREC = new Set(['lat', 'lon', 'time2']);
 function buildSignal(Ms, { ci, tci, kind, label, unit, key, conv = null }) {      // 열 계획 하나(p)를 통째로 받음 (v0.82.16)
   const pk = pairKey(ci, tci, kind), labels = {};
-  const parts = Ms.map(F => ({ F, c: F.cache[pk] })).filter(x => x.c);
+  const parts = Ms.map(F => ({ F, c: fileMem(F).cache[pk] })).filter(x => x.c);
   let tot = 0, missT = 0;
   for (const x of parts) { tot += x.c.t.length; missT += x.c.missT; Object.assign(labels, x.c.labels); }
   let t = new Float64Array(tot), v = new Float64Array(tot), o = 0;
   for (const { F, c } of parts) {           // 파일별 시각 보정 + 자정 맞춤 후 이어 붙임
-    const sh = tShift(F, tci), off = sh.off + (F.toff || 0) + (F.dayShift || 0) + (F.dayBase || 0), k = sh.k;
+    const sh = tShift(F, tci), off = sh.off + (F.toff || 0) + fileAlign(F).dayShift + fileAlign(F).dayBase, k = sh.k;
     for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] * k + off; v[o++] = c.v[i]; }
-    if (c.t.length) { let a = Infinity, b = -Infinity; for (const x of c.t) { if (x < a) a = x; if (x > b) b = x; } a = a * k + off; b = b * k + off; F.range = F.range ? [Math.min(F.range[0], a), Math.max(F.range[1], b)] : [a, b]; }
+    if (c.t.length) { let a = Infinity, b = -Infinity; for (const x of c.t) { if (x < a) a = x; if (x > b) b = x; } a = a * k + off; b = b * k + off; const A = fileAlign(F); A.range = A.range ? [Math.min(A.range[0], a), Math.max(A.range[1], b)] : [a, b]; }
   }
   if (conv) { const [a, b] = conv.k; for (let i = 0; i < v.length; i++) v[i] = v[i] * a + b; }   // CSV 단위 → 기준 단위
   let mdt0 = NaN;
@@ -528,7 +535,7 @@ function computeModes() {
  * 값이 있는 행에 함께 채워져 있는 시간 열을 고름(같은 주기 묶음). 같으면 이름 앞부분이 같은 열(ADC_TIME ↔ ADC_EAS), 그다음 파일 기본 시간 열 */
 const TIME_HDR = /time|시간|시각|utc|tow|irig|stamp|^\W*sod\W*$|sec_?of_?day/i;
 function timeCols(F) {
-  if (F._tc) return F._tc;
+  const M = fileMem(F); if (M.tc) return M.tc;
   const out = [];
   F.headers.forEach((h, ci) => {
     if (h === F.tcol || TIME_HDR.test(h)) { out.push(ci); return; }
@@ -536,7 +543,7 @@ function timeCols(F) {
     for (let i = 0; i < F.sample.length && n < 50; i++) { const v = F.sample[i][ci]; if (v && v.trim()) { n++; if (/\d:\d{2}:\d{2}/.test(v)) ok++; } }
     if (n && ok === n) out.push(ci);
   });
-  return (F._tc = out);
+  return (M.tc = out);
 }
 function prefixLen(a, b) { a = a.toUpperCase(); b = b.toUpperCase(); let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
 function autoTime(F, ci) {

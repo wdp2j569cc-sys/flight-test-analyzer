@@ -371,7 +371,7 @@ const deckOn = k => { const el = $(`[data-deck="${k}"]`); return el && el.checke
 // 발표 자료: deckIntro
 function deckIntro({ sel, add, title, g, FL, tot, evs }) {
   if (sel.cover) add({ cover: true, title, lines: [`시험 시각: ${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])} (${fmtDur(g.t[g.N - 1] - g.t[0])})`,
-    `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => F.range).map(F => F.name).join(', ')}`,
+    `비행 ${FL.length}회 · 총 비행시간 ${hms(tot, 0)}`, `자료: ${S.files.filter(F => fileAlign(F).range).map(F => F.name).join(', ')}`,
     `기체 프로파일: ${loadLS('fta.profileCur', '') || '-'}`, `작성: ${ofcDate(new Date())} · 비행시험 데이터 분석기 ${APP_VERSION}`] });
   if (sel.verdict) {
     const V = verdictRows(), n = verdictCount(V), o = VD_ST[verdictOverall(n)][0];

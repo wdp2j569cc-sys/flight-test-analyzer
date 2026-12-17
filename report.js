@@ -68,7 +68,7 @@ async function makeReport() {
     </style></head><body>
     <div class="bar"><button onclick="print()">인쇄 / PDF로 저장</button><button onclick="(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+document.documentElement.outerHTML],{type:'text/html'}));a.download='flight_test_report.html';document.body.appendChild(a);a.click();})()">HTML 파일로 저장</button></div>
     <h1>비행시험 분석 보고서</h1>
-    <table><tr><th>자료</th><td>${S.files.filter(F => F.range).map(F => esc(F.name)).join(', ')}</td></tr>
+    <table><tr><th>자료</th><td>${S.files.filter(F => fileAlign(F).range).map(F => esc(F.name)).join(', ')}</td></tr>
       <tr><th>시험 시간</th><td>${fmtClock(S.grid.t[0])}~${fmtClock(S.grid.t[S.grid.N - 1])} (${fmtDur(S.grid.t[S.grid.N - 1] - S.grid.t[0])})</td></tr>
       <tr><th>기체 프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr>
       <tr><th>보고서 작성</th><td>${ofcDate(new Date(), true)} · 비행시험 데이터 분석기 ${APP_VERSION}</td></tr>
@@ -162,7 +162,7 @@ function analysisRecord() { return recordOn(recordParts(), { appVersion: APP_VER
 function recordParts() {
   return {
     files: () => S.files.map(F => ({ name: F.name, size: F.blob.size, lastModified: F.blob.lastModified ? new Date(F.blob.lastModified).toISOString() : null,
-      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: F.dayShift || 0, timeAlign: F.tshift && Object.keys(F.tshift).length ? Object.fromEntries(Object.entries(F.tshift).map(([ci, x]) => [F.headers[ci], x])) : undefined, group: groupName(F), used: !!F.range, source: F.src || undefined })),
+      sha256: F.sha256 || null, rows: F.rowCount, timeColumn: F.tcol, timeOffset: F.toff || 0, dayShift: fileAlign(F).dayShift, timeAlign: F.tshift && Object.keys(F.tshift).length ? Object.fromEntries(Object.entries(F.tshift).map(([ci, x]) => [F.headers[ci], x])) : undefined, group: groupName(F), used: !!fileAlign(F).range, source: F.src || undefined })),
     profile: () => recordProfile(), results: miss => resultsSummary(miss), marks: () => S.marks, testInfo: () => testInfo(), verdict: () => verdictRows().map(r => ({ ev: r.ev, item: r.item, value: r.val, u95: r.U, unit: r.unit, limit: r.lim, verdict: VD_ST[r.st][0] })),
     criteria: () => critRec(), traces: () => eventTraces(), validation: () => valRecord(),
     corr: () => [...S.ev.TO, ...S.ev.LD].map(correctEvent).map(r => ({ type: r.e.type, k: r.e.k, S0: +r.S0.toFixed(2), Sc: +r.Sc.toFixed(2), Vw: +r.Vw.toFixed(2), kWind: r.kWind, kSlope: r.kSlope, kRho: r.kRho, kWt: r.kWt, wT: isFinite(r.wT) ? +(+r.wT).toFixed(1) : null })),

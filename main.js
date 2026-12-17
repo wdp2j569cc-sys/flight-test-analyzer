@@ -91,7 +91,7 @@ function filesChanged(note) {
 }
 async function addFile(name, blob, opts = {}) {
   const saved = loadLS('fta.mapping', {});
-  const F = { name, blob, enc: opts.enc || S.cfg.enc, src: opts.src || null, headers: [], sample: [], cache: {}, tcol: '', toff: 0 };
+  const F = { name, blob, enc: opts.enc || S.cfg.enc, src: opts.src || null, headers: [], sample: [], tcol: '', toff: 0 };
   await parseFile(F);
   const old = S.files.findIndex(x => x.name === name);
   if (old >= 0) S.files[old] = F; else S.files.push(F);
@@ -195,7 +195,7 @@ function bindFileUI() {
   });
   $('#fileTable').addEventListener('change', e => {
     if (e.target.dataset.ftime === undefined) return;
-    readMapping(); const F = S.files[+e.target.dataset.ftime]; F._tc = null;
+    readMapping(); const F = S.files[+e.target.dataset.ftime]; fileMem(F).tc = null;
     for (const fd of FIELDS) { const u = unref(S.map[fd.key]); if (u && u.F === F) setAutoTmap(fd.key); }
     renderMapping();
   });

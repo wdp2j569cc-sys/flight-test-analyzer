@@ -29,13 +29,16 @@ module.exports = {
     const a = await pg.evaluate(() => {
       let e = 0, n = 0; for (let j = 0; j < 40; j++) { const t = 36005 + j * 14.37, v = sigAt('x:3::OAT_C', t); if (isFinite(v)) { e = Math.max(e, Math.abs(v - (15 - 0.01 * (t - 36000)))); n++; } }
       let ea = 0; for (let j = 0; j < 40; j++) { const t = 36005 + j * 14.37, v = sigAt('alt_msl', t); if (isFinite(v)) ea = Math.max(ea, Math.abs(v - (1000 + 5 * (t - 36000)))); }
-      return { toff: S.files.map(F => F.toff || 0), hz: S.grid.hz, N: S.grid.N, oat: [n, e < 1e-3], alt: ea < 0.05, hint: JSON.stringify(S.tzHint), warn: /겹치지 않는/.test($('#msg').textContent) };
+      return { toff: S.files.map(F => F.toff || 0), hz: S.grid.hz, N: S.grid.N, oat: [n, e < 1e-3], alt: ea < 0.05, hint: JSON.stringify(S.tzHint), warn: /겹치지 않는/.test($('#msg').textContent),
+        rec: analysisRecord().files.map(x => [x.used, x.timeOffset, x.dayShift]), rng: S.files.map(F => !!fileAlign(F).range && !['range', 'cache', '_tc', '_st', 'dayShift', 'dayBase'].some(k => k in F)) };
     });
     is('시간 열 자동 인식: TIME · SOD · DATETIME · UTC', r.tc, ['TIME', 'SOD', 'DATETIME', 'UTC']);
     is('겹치지 않는 파일 경고는 d.csv 만 · 시간대 +9시간 제안', r.warn, [true, false, true]);
     is('시간대 힌트 {3: 9} · 자료 탭 단추 "+9시간 적용" · 적용 전 시간축은 50 Hz 아님', [r.hint, r.btn, r.hz0 < 50], ['{"3":9}', '+9시간 적용', true]);
     is('적용 뒤: d.csv 시각 보정 32400 s · 50 Hz × 30001 칸 · 경고 · 힌트 없음', [a.toff, a.hz, a.N, a.warn, a.hint], [[0, 0, 0, 32400], 50, 30001, false, '{}']);
     is('적용 뒤 값: OAT(13 Hz, UTC) 40곳 오차 < 1e-3 · 고도(7 Hz 흔들림) 오차 < 0.05', [a.oat, a.alt], [[40, true], true]);
+    is('분석 기록 files: 4개 모두 쓰임 · d.csv 시각 보정 32400 · 날짜가 든 c.csv 만 하루 단위 맞춤 (0.94.11 파일별 값을 파일 객체 밖으로 옮긴 뒤에도 같음)', a.rec, [[true, 0, 0], [true, 0, 0], [true, 0, -1797465600], [true, 32400, 0]]);
+    is('파일 객체에 범위 · 읽기 기억이 붙지 않음 (fileAlign · fileMem 에 있음)', a.rng, [true, true, true, true]);
     is('페이지 오류 없음', pe, []);
     await pg.close();
   },

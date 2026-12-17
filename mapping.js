@@ -100,7 +100,7 @@ function renderFiles() {
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${
           F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}${
           (S.tzHint || {})[fi] ? `<div class="hint" style="color:var(--warn)">시간대 차이로 보임 <button class="btn sub" data-ftz="${fi}" title="이 파일(묶음)의 시각 보정에 ${tzTxt(S.tzHint[fi])}을 더하고 다시 분석">${tzTxt(S.tzHint[fi])} 적용</button></div>` : ''}</td>
-      <td class="muted">${F.range ? `${fmtT(F.range[0])}~${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
+      <td class="muted">${(R => R ? `${fmtT(R[0])}~${fmtT(R[1])} (${fmtDur(R[1] - R[0])})` : '')(fileAlign(F).range)}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
     : `<tr><td style="border:0"><div class="drop"><div class="big">✈</div><h3>비행시험 CSV · Excel 파일을 여기에 끌어다 놓으세요</h3>
       <div>또는 위 <b>열기</b>(Ctrl+O)로 고르세요. 여러 파일을 한 번에 골라도 되고, 시간대별로 나뉜 파일은 자동으로 이어 붙입니다. CSV 와 Excel(.xls · .xlsx)을 섞어도 되고, Excel 은 시트마다 파일 하나처럼 읽습니다.</div>

@@ -161,7 +161,7 @@ for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LON
 const longOver = longLines.length > LONG.max;
 // 8) 전역 상태 주인 (v0.82.13 → 0.94.5 모든 필드): S 필드를 바꾸는 쓰기(S.필드 = · S.필드[키] = · S.필드.x.y = · delete S.필드… · S.필드….push( · splice( · Object.assign(S.필드)는
 //    (S.grid 는 만들기 · 비우기 ingest.js, 계산 신호 열 더하기 · 빼기 tools.js)
-//    (S.files 는 목록 · 사용자가 정한 시간 열 · 보정 main.js, 파일별 읽기 기억(cache · 시간 열 찾기) ingest.js, 하루 넘김 맞춤 · 범위 analyze.js — 0.94.6 실행 중 확인으로 드러난 원래 설계)
+//    (S.files 는 목록 · 사용자가 정한 시간 열 · 보정 main.js, 연 파일 정보(머리줄 · 행 수 · 시간 열 맞춤 tshift) ingest.js. 읽기 기억 · 시각 맞춤 결과는 0.94.11 부터 ingest.js WeakMap fileMem · fileAlign)
 //    OWNER 에 있으면 그 파일만, 없으면 한 파일만. app.js 는 S 를 만들고 저장값을 다시 읽는 곳이라 셈하지 않음. 다른 파일은 주인 파일의 함수(viewSet · cfgPut · derivedDrop …)를 부름
 const OWNER = require('./s-owner.json'), ownerBad = [];     // 주인 표 — 실행 중 확인(tests/s-guard.js)도 같은 표를 씀
 const S_WRITE = /\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\s*(?:=(?!=)|\+=|-=|\*=|\|\|=|&&=|\?\?=|\+\+|--)|\bdelete\s+S\.([A-Za-z_$][\w$]*)|\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\.(?:push|splice|pop|shift|unshift)\(|Object\.assign\(S\.([A-Za-z_$][\w$]*)\b/g;

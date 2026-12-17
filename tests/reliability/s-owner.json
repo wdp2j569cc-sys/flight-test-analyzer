@@ -23,7 +23,7 @@
 "ev": "ingest.js",
 "posFill": "ingest.js",
 "_cumKm": "ingest.js",
-"files": "main.js ingest.js analyze.js",
+"files": "main.js ingest.js",
 "pendingRecord": "main.js",
 "marks": "shell.js",
 "_reported": "shell.js",

@@ -17,7 +17,7 @@ const chromeRss = () => { try { return execSync('ps -eo rss,args', { encoding: '
 /* 분석이 붙잡고 있는 typed array 총 크기 (MB) */
 const DATA_MB = `(() => { const seen = new Set(); let b = 0; const add = a => { if (a && a.buffer && !seen.has(a.buffer)) { seen.add(a.buffer); b += a.buffer.byteLength; } };
   if (S.grid) { add(S.grid.t); Object.values(S.grid.v).forEach(add); if (S.ev) { add(S.ev.st); add(S.ev.ph); } }
-  Object.values(S.sig).forEach(x => { add(x.t); add(x.v); }); for (const F of S.files) Object.values(F.cache || {}).forEach(c => { add(c.t); add(c.v); });
+  Object.values(S.sig).forEach(x => { add(x.t); add(x.v); }); for (const F of S.files) Object.values(fileMem(F).cache).forEach(c => { add(c.t); add(c.v); });
   return b / 1048576; })()`;
 const clock = s => { s = ((s % 86400) + 86400) % 86400; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}`; };
 /* 430초 비행을 n 번 이어 붙인 CSV (시각 열은 자정을 넘김) */

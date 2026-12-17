@@ -15,7 +15,7 @@ async function runAnalysis() {
     cfgFromUI();
     S.anaCfg = JSON.parse(JSON.stringify(S.cfg)); cfgPendClear();      // v0.74.1: 이 분석에 쓴 설정 ('다시 분석' 알림 비교)
     if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { await Promise.all(S.files.map(parseFile)); guessMapping(); renderMapping(); readMapping(); }
-    if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.cache = {};
+    if (prevUnit !== S.cfg.tUnit) for (const F of S.files) fileMem(F).cache = {};
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
     const plan = anaPlan(), ttPlan = anaTtPlan(plan);
     await anaRead(plan, ttPlan);
@@ -85,8 +85,8 @@ async function anaRead(plan, ttPlan) {   // 파일마다 필요한 열만 한 �
   for (const [fi, F] of S.files.entries()) {
     const mine = [...plan, ...ttPlan].filter(p => members(p.F).includes(F));
     const keep = new Set(mine.map(p => pairKey(p.ci, p.tci, p.kind)));
-    for (const k of Object.keys(F.cache)) if (!keep.has(k)) delete F.cache[k];
-    const need = [...new Map(mine.filter(p => !F.cache[pairKey(p.ci, p.tci, p.kind)])
+    const C = fileMem(F).cache; for (const k of Object.keys(C)) if (!keep.has(k)) delete C[k];
+    const need = [...new Map(mine.filter(p => !C[pairKey(p.ci, p.tci, p.kind)])
       .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc', tt: p.kind === 'tt' }])).values()];
     if (need.length) await extractPairs(F, need, x => msg(`읽는 중 (${fi + 1}/${S.files.length}) ${F.name} · ${fmtSize(F.blob.size)} · ${Math.round(x * 100)}%`));
   }
@@ -97,33 +97,33 @@ function anaDayAlign(ttPlan) {       // 시간 열 맞춤 · 자정 넘김 · �
   for (const F of S.files) {
     const nt = alignTimeCols(F, ttPlan.filter(p => members(p.F).includes(F)));
     if (nt.length) alignNotes.push(`${F.name}: ${nt.join(', ')}`);
-    F.dayShift = 0; F.dayBase = 0; F._st = Infinity;
-    for (const [key, c] of Object.entries(F.cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) { const sh = tShift(F, +tc); F._st = Math.min(F._st, c.t[0] * sh.k + sh.off + (F.toff || 0)); } }
-    if (isFinite(F._st)) starts.push(F._st);
+    const A = fileAlign(F); A.dayShift = 0; A.dayBase = 0; A.st = Infinity;
+    for (const [key, c] of Object.entries(fileMem(F).cache)) { const [, tc, kd] = key.split('|'); if (kd !== '2' && c.t.length) { const sh = tShift(F, +tc); A.st = Math.min(A.st, c.t[0] * sh.k + sh.off + (F.toff || 0)); } }
+    if (isFinite(A.st)) starts.push(A.st);
   }
   let dayNote = alignNotes.length ? ` · 시간 열 맞춤: ${alignNotes.join(' / ')}` : '';
   if (S.cfg.dayAlign && starts.length) {      // 날짜가 든 시간(유닉스 초·GPS 누적 초·GPS 주 초)도 하루 단위로 맞춤
     // 파일 시작 시각을 24시간 원 위에 놓고, 가장 큰 빈 구간 바로 뒤의 파일을 하루의 시작으로 봄
     // (예: 20:00 시작 파일과 다음 날 09:00 시작 파일 → 09:00 파일을 +1일)
-    const moved = [], fs = S.files.filter(F => isFinite(F._st)).map(F => ({ F, tod: ((F._st % 86400) + 86400) % 86400 })).sort((x, y) => x.tod - y.tod);
+    const moved = [], fs = S.files.filter(F => isFinite(fileAlign(F).st)).map(F => ({ F, tod: ((fileAlign(F).st % 86400) + 86400) % 86400 })).sort((x, y) => x.tod - y.tod);
     const gapsC = fs.map((x, i) => ({ g: (i + 1 < fs.length ? fs[i + 1].tod : fs[0].tod + 86400) - x.tod, next: (i + 1) % fs.length })).sort((x, y) => y.g - x.g);
     let anchor = fs[gapsC[0].next], byOrder = false, bigDay = false;
-    if (fs.length > 1 && gapsC[1] && gapsC[0].g < 2 * gapsC[1].g) { anchor = fs.find(x => x.F === S.files.find(F => isFinite(F._st))); byOrder = true; }   // 애매하면 파일 순서
+    if (fs.length > 1 && gapsC[1] && gapsC[0].g < 2 * gapsC[1].g) { anchor = fs.find(x => x.F === S.files.find(F => isFinite(fileAlign(F).st))); byOrder = true; }   // 애매하면 파일 순서
     for (const { F } of fs) {
-      const rel = (((F._st - anchor.F._st) % 86400) + 86400) % 86400, k = Math.round((anchor.F._st + rel - F._st) / 86400);
-      if (k) { F.dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); if (Math.abs(k) > 1) bigDay = true; }
+      const st = fileAlign(F).st, st0 = fileAlign(anchor.F).st, rel = (((st - st0) % 86400) + 86400) % 86400, k = Math.round((st0 + rel - st) / 86400);
+      if (k) { fileAlign(F).dayShift = k * 86400; moved.push(`${F.name} ${k > 0 ? '+' : ''}${k}일`); if (Math.abs(k) > 1) bigDay = true; }
     }
     if (moved.length) dayNote += ` · ${bigDay ? '날짜 맞춤(자정 넘김·GPS 주 초·날짜가 든 시간)' : '자정 넘김 맞춤'}: ${moved.join(', ')}${byOrder ? ' (시각만으로는 순서를 정할 수 없어 파일 순서로 맞춤. 확인하세요)' : ''}`;
   }
   { // 날짜가 든 시간 → 첫 자료 날 0시 기준 시각 (화면·보고서는 시각으로 보이므로 결과는 같음)
-    let s0 = Infinity; for (const F of S.files) if (isFinite(F._st)) s0 = Math.min(s0, F._st + F.dayShift);
+    let s0 = Infinity; for (const F of S.files) { const A = fileAlign(F); if (isFinite(A.st)) s0 = Math.min(s0, A.st + A.dayShift); }
     const base = isFinite(s0) && (s0 >= 86400 || s0 < 0) ? Math.floor(s0 / 86400) * 86400 : 0;
-    if (base) { for (const F of S.files) F.dayBase = -base; if (base >= 30 * 86400) dayNote += ' · 날짜가 든 시간은 그날 0시 기준 시각으로 바꿈'; }
+    if (base) { for (const F of S.files) fileAlign(F).dayBase = -base; if (base >= 30 * 86400) dayNote += ' · 날짜가 든 시간은 그날 0시 기준 시각으로 바꿈'; }
   }
   return dayNote;
 }
 function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 → 신호 고치기(sigFixOn) → GS 합성
-  for (const F of S.files) F.range = null;
+  for (const F of S.files) fileAlign(F).range = null;
   S.sig = {};
   for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p);
   S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
@@ -149,7 +149,7 @@ function anaUnitFix() {              // 속도 단위 확인: 위경도 이동 �
 /* 묶음별 시간 범위 · 겹침 확인 (시각 기준이 다르면 겹치지 않음). 0.94.7: 다른 어느 파일과도 겹치지 않는 묶음만 알리고,
  * 시간대(UTC · 현지 시각) 차이로 보이면 옮길 시간을 S.tzHint[묶음 첫 파일 번호] 에 둠 (파일 표 '적용' 단추) */
 function anaNoOverlap() {
-  const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => m.range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))], day: F.dayShift || 0 } : null; }).filter(Boolean);
+  const used = S.files.filter(isRep).map(F => { const rs = members(F).map(m => fileAlign(m).range).filter(Boolean); return rs.length ? { F, r: [Math.min(...rs.map(x => x[0])), Math.max(...rs.map(x => x[1]))], day: fileAlign(F).dayShift } : null; }).filter(Boolean);
   const z = tzShiftOn(used, !!S.cfg.dayAlign);
   S.tzHint = {};
   used.forEach((a, i) => { if (z[i].h) S.tzHint[S.files.indexOf(a.F)] = z[i].h; });
@@ -172,7 +172,7 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
   msg(`분석 완료: 이륙 ${n}회 · 접지 ${l}회 · 자료 ${fmtDur(dur)} · 신호 ${Object.keys(S.sig).length}개 · 공통 시간축 ${S.grid.hz} Hz × ${S.grid.N.toLocaleString()}점 · 지상/공중 판단: ${S.ev.wowSrc} (${f((performance.now() - t0) / 1000, 1)}초)`      // 0.80: 중요한 것(이륙 · 접지 수) 먼저 — 띠가 좁아 잘려도 보이게
     + (WHEELS.some(([k]) => S.sig[k]) ? '' : '. WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
     + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '') + (S.posFill ? ` · 성긴 위경도 ${S.posFill.dr + S.posFill.hermite}구간을 ${S.posFill.dr ? '속도 적분으로' : '곡선으로'} 채움` : '')
-    + (S.files.some(F => F.range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => F.range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
+    + (S.files.some(F => fileAlign(F).range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => fileAlign(F).range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
   if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
   const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
   if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')}. 그 항목의 시간 열을 확인하세요.`, 'err');

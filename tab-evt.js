@@ -366,7 +366,7 @@ function renderInfo() {
   $('#infoMeta').innerHTML = `<table><tr><th>프로그램</th><td>비행시험 데이터 분석기 ${APP_VERSION}</td></tr><tr><th>프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr></table>
     <table style="margin-top:6px"><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256 (파일 지문)</th><th>시간 열 / 보정</th><th>분석에 사용</th></tr>` +
     S.files.map(F => `<tr><td>${esc(F.name)}</td><td class="num">${fmtSize(F.blob.size)}</td><td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '-'}</td><td style="font-family:monospace;font-size:11px">${F.sha256 || '-'}</td><td>${
-        esc(F.tcol || '-')} / ${F.toff || 0} s${F.dayShift ? ` (${F.dayShift > 0 ? '+' : ''}${F.dayShift / 86400}일)` : ''}</td><td>${F.range ? '예' : '아니오'}</td></tr>`).join('')
+        esc(F.tcol || '-')} / ${F.toff || 0} s${(d => d ? ` (${d > 0 ? '+' : ''}${d / 86400}일)` : '')(fileAlign(F).dayShift)}</td><td>${fileAlign(F).range ? '예' : '아니오'}</td></tr>`).join('')
         + '</table>' +
     (S.repro ? `<h2 style="margin-top:10px">재현 확인 ${S.repro.ok ? '<span style="color:#248a3d">✔ 일치</span>' : '<span style="color:#d70015">✖ 차이 있음</span>'}</h2><p class="hint">분석 기록 ${esc(S.repro.recCreated)}과 비교, 결과 ${S.repro.n}개 항목</p>` +
       (S.repro.rows.length ? `<table><tr><th>구분</th><th>항목</th><th>기록</th><th>지금</th><th></th></tr>${S.repro.rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4] ? '✔' : '✖'}</td></tr>`).join('')}</table>` : '') : '');
