@@ -1,16 +1,16 @@
 # 코드 구조 검토 (지금 상태)
 
 > 지난 검토 · 진행 기록(§1~§38, v0.52~0.94.3)은 [`architecture-history.md`](architecture-history.md) 로 옮김 (절 번호 그대로).
-> 이 파일에는 지금 모양과 남은 일만 둠. 새 검토는 §40 부터 이어 씀. 가장 최근: §39 (0.94.3).
+> 이 파일에는 지금 모양과 남은 일만 둠. 새 검토는 §41 부터 이어 씀. 가장 최근: §40 (0.94.6).
 
-## 지금 모양 (0.94.3)
+## 지금 모양 (0.94.6)
 
-- **HTML**: 빌드 도구 없는 전역 스크립트 52개 (`index.html` 순서), 단일 HTML 은 `scripts/single-html.js`. 잠금(`vault.js`) · 오프라인 · PC(데스크톱 브라우저 · MATLAB) 전용.
+- **HTML**: 빌드 도구 없는 전역 스크립트 51개 (앱 49 + vendor 2) (`index.html` 순서), 단일 HTML 은 `scripts/single-html.js`. 잠금(`vault.js`) · 오프라인 · PC(데스크톱 브라우저 · MATLAB) 전용.
 - **계산 핵심은 순수 함수** `xxxOn(D)` (`D = dataOf()` = 자료 · 설정): 사건 · 판정 · 불확도 · 연료 · 성능 · 품질 · GNSS · 시험 계획. Node 단위 시험(`tests/unit/run.js`)이 브라우저 없이 돌림.
 - **다시 계산 순서**는 `pipeline.js` 표 한 곳 (이착륙 → 연료 → 성능 → 계산 신호 → 모드 → 품질), 계산 기억은 `pipeMemo` 한 규칙.
 - **분석 실행**은 `analyze.js` 단계 함수(`ana*`), 설정 저장은 `cfgSet` 한 곳, 신호 고치기는 `sigFixOn` 한 곳.
 - **MATLAB** (`matlab/`): 같은 계산을 다시 하고 `fta_compare` 로 줄마다 대조, 기록 계약(`fta_contract.json`) · 예제 `--check` · 연동 e2e.
-- **지키는 장치 (정적 시험)**: 코딩 규칙 · 전역 이름 충돌 · HTML 주입 경로 · 코드 실행 함수 · 숨은 선택 의존(이유 목록 8곳) · 300자 넘는 줄 기준 · 전역 상태 주인 (0.94.5 부터 S 필드 모두: 주인을 정한 38개는 그 파일만, 나머지는 한 파일만 바꿈. 화면 배치는 `app.js viewSet` · 설정은 `mapping.js cfgSet · cfgPut`).
+- **지키는 장치 (정적 시험)**: 코딩 규칙 · 전역 이름 충돌 · HTML 주입 경로 · 코드 실행 함수 · 숨은 선택 의존(이유 목록 8곳) · 300자 넘는 줄 기준 · 전역 상태 주인 (0.94.5 부터 S 필드 모두: 주인을 정한 38개는 그 파일만, 나머지는 한 파일만 바꿈. 화면 배치는 `app.js viewSet` · 설정은 `mapping.js cfgSet · cfgPut`). 0.94.6 부터 시험 브라우저에서 같은 주인 표로 실행 중 쓰기도 확인(`tests/s-guard.js`).
 
 ## 39. 기술 부채 점검 (0.94.3, 2026-12-17)
 
@@ -92,4 +92,45 @@
   - 지움: 레이더 고도 상한으로 비운 칸 수 `R.gridNaN` (아무도 읽지 않음).
   - 주인 표 넓힘: `files` = `main.js ingest.js analyze.js`. 파일 객체는 목록 · 사용자 값(main), 읽기 기억(ingest), 하루 넘김 맞춤 · 범위(analyze)를 함께 담는 원래 설계. 나누려면 파일별 상태를 별도 표로 옮겨야 해 범위가 큼 → 하지 않음.
 - **남은 틈**: 시험이 지나가지 않는 길의 쓰기는 실행 중 확인도 못 본다(회귀 97 사례 · E2E 114 단계가 지나는 길만). 타입 배열(`Float64Array`) 안의 값 바꾸기는 감싸지 않으므로 보지 않는다(`raGridMask` 처럼 공통 시간축 값을 비우는 것은 원래 설계).
+
+## 40. 남은 구조 개선 검토 (0.94.6, 2026-12-17, 검토만)
+
+### 40.1 잰 것
+
+| 항목 | 값 | 비고 |
+|---|---|---|
+| 앱 스크립트 | 49개 · 12,023줄 | 큰 파일 `plot.js` 714 · `ingest.js` 609 · `tools.js` 561 · `icd.js` 559 · `params.js` 534 · `pptx.js` 500 · `shell.js` 496 |
+| 최상위 전역 이름 | 1,158개 | 충돌 0 (정적 시험) |
+| 함수 | 3,077개, 복잡도 평균 3.96 · 90 % 9 | 기준(20) 넘는 함수 91개. 큰 것 `makeSampleLong` 129(샘플 자료 만들기) · `xlsSheets` 60 · `renderSideProfile` 57 · `makeSample` 54 · `stackPlot` 53 · `landingEventOn` 52 · `takeoffEventOn` 51 · `guessMapping` 49 |
+| 파일 사이 의존 | 서로 부르는 짝 57 · 한 덩어리 순환(SCC) 47개 파일 | 대부분 화면 ↔ 화면 (허브: `core.js` 44 · `app.js` 42 · `pptx.js` 27 · `shell.js` 26 파일이 씀). 전역 스크립트 구조라 동작 문제는 아님 |
+| `xxxOn(D)` 순수 함수 안의 `S` · DOM 읽기 | 0곳 | 기본 인자 `c = S.cfg` 두 곳(`usarOn` · `vdUpper/Lower`)만 |
+| 계산 · 상태 파일 → 화면 파일 의존 (이름 겹침을 빼고 실제로 확인한 것) | 4묶음 | 아래 40.2 의 1 · 2 · 3 |
+| `S.files` 를 바꾸는 파일 | 3개 (`main` · `ingest` · `analyze`) | 0.94.6 에서 주인 표를 넓힘. `ingest` 9곳 · `analyze` 14곳 |
+| 단위 시험 파일 | `tests/unit/run.js` 한 파일 901줄 · 284개 | 회귀는 0.6x 에서 사례별 파일 97개로 나눔 |
+| MATLAB | `.m` 138개, 큰 것 `fta_app.m` 497 · `fta_usar2.m` 404 · `fta_compare.m` 301 | 같은 계산을 다시 짜 대조하는 것은 설계 |
+
+### 40.2 개선안 (가치 ÷ 위험 순, 모두 결과 숫자 · 기록 필드 이름 그대로)
+
+| # | 무엇이 문제 | 바꾸는 범위 | 얻는 것 | 위험 · 시험 | 크기 |
+|---|---|---|---|---|---|
+| 1 | 자료 읽기 파일 `ingest.js` 에 화면 색 · 표가 섞임: `sysColor` · `phColor` · `EVC` · `modeColor` · `sysModeHtml` · `discLabel` · `sigValTxt` (약 90줄, 491~581줄). 이 때문에 `ingest.js` 가 `plot.js`(`sysModeValues` · `seriesPal`) · `shell.js`(`isDark`) 를 부름 | 새 화면 파일 `modeview.js` 로 옮김 (`index.html` · static `FILES`). 체계모드 통계 `sysModeStats` · `computeModes` 는 `ingest.js` 에 둠 | `ingest.js` 가 화면 파일을 안 부름 (609 → 약 520줄) | 함수 본문 그대로 옮김. 정적 · 회귀 · E2E, 그림 색은 회귀 50번대 색 사례가 봄 | 작음 (반나절) |
+| 2 | 열 지정 상태 `mapstate.js` 가 화면 파일 함수를 부름: `guessTimeCol`(`mapping.js`) · `defUnitOf`(`app.js`) | `guessTimeCol` 을 `params.js`(열 이름 판단) 로, `defUnitOf` 를 `cfg.js` 또는 `params.js` 로 | 열 판단이 Node 단위 시험에서 바로 돎 (지금은 브라우저 회귀로만) | 옮김뿐. 단위 시험에 시간 열 고르기 몇 개 더함 | 작음 |
+| 3 | `icd.js` 559줄이 ICD 읽기 · 분해능 표(계산 · 상태 358줄)와 화면(163줄: `renderIcd` · `renderIcdList` · `renderResList` · `bindIcd` · `icdApplyToApp` · 내보내기)을 함께 가짐. `renderMapping` · `readMapping` · `renderExtraList` · `renderSideFoot` · `download` 를 부르고 `mapping.js` · `shell.js` · `ingest.js` · `mapstate.js` 와 서로 부름 | 화면 9함수를 `icd-ui.js` 로. `icd.js` 는 `icdOpen`(자료) · 사전 · `resTab` · `resPut` · CSV 읽기만 | ICD 해석을 Node 에서 단위 시험 가능, 순환 짝 4개 줄어듦 | 이벤트 연결 순서(`bindIcd`)만 조심. E2E ICD 단계 · 회귀 ICD 사례 | 중간 (하루) |
+| 4 | 위 1~3 을 지키는 장치가 없음: 계산 · 상태 파일이 화면 함수를 다시 부르기 시작해도 시험이 모름 | 정적 시험 9 '층 방향': 계산 · 상태 파일 목록(25개)에서 화면 파일의 전역 이름을 부르면 실패. 이름 겹침(`E` · `W` · `base` · `note` · `msg` 같은 짧은 지역 이름)을 피하려고 ESLint 범위 분석의 '전역 참조' 만 셈. 예외: `pipeline.js`(다시 계산 순서 = 화면 갱신을 부르는 곳, 이유 목록) | 39.7 · 40 의 정리가 되돌아가지 않음 | 1~3 을 먼저 해야 0 에서 시작 | 작음 |
+| 5 | 파일 객체 `S.files[i]` 에 읽기 기억(`cache` · `_tc`)과 시각 맞춤(`dayShift` · `dayBase` · `_st` · `range`)이 함께 붙어 주인이 셋 | 읽기 기억은 `ingest.js` WeakMap, 시각 맞춤은 `analyze.js` 결과 표(파일 → {shift, base, range})로. `S.files` 주인을 다시 `main.js` 하나로 | 파일 객체 = '연 파일 + 사용자가 정한 값' 만. 실행 중 확인 규칙이 더 좁아짐 | 시각 맞춤 값은 분석 메시지 · 기록(`record.js` files) 이 읽음 → 읽는 곳을 모두 바꿔야 함. 회귀 시각 · 자정 사례 · 기록 재현(10번) | 중간 |
+| 6 | 단위 시험 한 파일 901줄 · 284개 | `tests/unit/` 아래 계산 파일별 묶음(사건 · 판정 · 연료 · 성능 · 품질 · 명령 추종 …)으로 나누고 `run.js` 는 모아 돌림. `--only 연료` | 찾기 · 고치기 쉬움, 회귀 사례 나누기와 같은 모양 | 시험 수 284 그대로인지 확인 | 작음 |
+
+### 40.3 하지 않을 것 (이유)
+
+- **큰 순환 47개 파일 풀기 · ES 모듈 · 번들러**: 빌드 도구 없는 단일 HTML · 잠금판(`lock-html.js`) 구조에서 얻는 것보다 바꾸는 범위가 큼. 계산 쪽은 이미 순수 함수 · 순환 없음이라 남은 순환은 화면끼리.
+- **복잡도 91개 한꺼번에 나누기**: 큰 것 중 `makeSampleLong` · `makeSample` 은 샘플 자료 만들기, `xlsSheets` 는 파일 형식 읽기, 나머지는 화면. 계산(`takeoffEventOn` · `landingEventOn`)은 단위 · 회귀 시험이 촘촘함. 그 함수를 고칠 때 나눔(§39 7 그대로).
+- **MATLAB 쪽 줄이기**: 같은 계산을 따로 짜서 대조하는 것이 목적. `fta_app.m`(화면)만 커지면 나눔.
+
+### 40.4 권하는 순서
+
+1. **1 → 2 → 4** (합쳐 하루, 결과 숫자 바뀜 없음): 계산 · 상태 쪽이 화면을 부르지 않게 정리하고 정적 시험으로 묶음.
+2. **3** (하루): ICD 화면 떼기, 4 의 목록에 `icd.js` 를 넣음.
+3. **6** (반나절): 다음에 단위 시험을 더할 때 같이.
+4. **5**: 파일 읽기 · 시각 맞춤을 고칠 일이 생길 때 같이 (단독으로는 위험 대비 이득이 작음).
+5. 그대로 남은 것: §39 1 (실제 MATLAB 확인, 사용자 PC 결과 기다림) · 6 (`dist/`, 지우지 않음) · 7 · 8 (고칠 때).
 
