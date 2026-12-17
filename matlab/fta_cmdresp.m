@@ -6,7 +6,9 @@ function R = fta_cmdresp(D)
 %   HTML cmdresp.js 와 같은 정의 (계산 규칙의 정본은 HTML):
 %     오차 = 응답 − 명령. 명령 → 응답: 고도 cmd_alt → alt_msl · alt_wgs, 속도 cmd_spd → cas · eas · tas · gs (앞에 있는 것),
 %       수직속도 · 방위 · 피치 · 롤 · 스로틀 · 승강타 · 도움날개 · 방향타. 방위는 ±180° 로 감음 (−180 → 180).
-%     통계는 공중 칸만 (구간 phase 가 이륙 상승 · 비행 · 최종 접근, 구간 열이 없으면 모든 칸):
+%     명령 → 응답 짝 · 이름 · 허용 키는 fta_cmdpairs.json (HTML 이 만듦, private/cmdpairs.m).
+%     통계는 공중 칸만 (구간 phase 가 이륙 상승 · 비행 · 최종 접근, 0.94.2: 구간 열이 없거나 지상 · 공중 칸이
+%       하나도 없으면(WOW 없음) 모든 칸 — HTML cmdAirOn 과 같음):
 %       n · rms · max (|오차| 최대) · inPct (허용 오차 안 %, 허용 0 이면 NaN). 허용 오차 = 설정 cmdTol*
 %     조종방식 전환: mode 값이 같은 구간 (빈 값은 끊음) 중 mtMin 초보다 짧은 것은 버림 (마지막 구간은 남김),
 %       값이 바뀐 구간 시작마다 전환. 창 = 전환 칸 ~ mtWin 초 뒤 (다음 전환 앞 칸 · 자료 끝에서 끊음).
@@ -25,19 +27,20 @@ function R = fta_cmdresp(D)
 R = [];
 if ~isstruct(D.grid) || isempty(D.grid), return; end
 G = D.grid; c = D.cfg; N = G.N; dt = G.dt; V = G.v;
-air = true(N, 1);
-if isfield(G, 'phase') && numel(G.phase) == N, air = ismember(G.phase(:), {'to_air', 'air', 'appr'}); end
-pairs = {'cmd_alt', {'alt_msl', 'alt_wgs'}, 'cmdTolAlt'; 'cmd_spd', {'cas', 'eas', 'tas', 'gs'}, 'cmdTolSpd'; 'cmd_vs', {'vs'}, 'cmdTolVs'; 'cmd_hdg', {'hdg'}, 'cmdTolHdg';
-  'cmd_pitch', {'pitch'}, 'cmdTolAtt'; 'cmd_roll', {'roll'}, 'cmdTolAtt'; 'cmd_thr', {'thr'}, 'cmdTolThr'; 'cmd_elev', {'elev'}, 'cmdTolSurf';
-  'cmd_ail', {'ail'}, 'cmdTolSurf'; 'cmd_rud', {'rud'}, 'cmdTolSurf'};
+air = true(N, 1); use = air;
+if isfield(G, 'phase') && numel(G.phase) == N
+  air = ismember(G.phase(:), {'to_air', 'air', 'appr'});
+  if any(air | ismember(G.phase(:), {'taxi', 'to_roll', 'ld_roll'})), use = air; end   % 지상 · 공중을 하나도 모르면 모든 칸
+end
+PP = cmdpairs(); pairs = [{PP.cmd}' {PP.acts}' {PP.tol}'];
 E = struct('key', {}, 'cmd', {}, 'act', {}, 'unit', {}, 'tol', {}, 'n', {}, 'rms', {}, 'max', {}, 'inPct', {}, 'e', {});
 for q = 1:size(pairs, 1)
   cm = pairs{q, 1}; if ~isfield(V, cm), continue; end
   k = find(cellfun(@(a) isfield(V, a), pairs{q, 2}), 1); if isempty(k), continue; end
   act = pairs{q, 2}{k}; e = double(V.(act)(:)) - double(V.(cm)(:));
-  if strcmp(act, 'hdg'), e = wrap180(e); end
+  if strcmp(act, 'hdg'), e = ang180(e); end
   tol = cfgv(c, pairs{q, 3}); if ~(isfinite(tol) && tol > 0), tol = 0; end
-  x = e(air & isfinite(e)); n = numel(x);
+  x = e(use & isfinite(e)); n = numel(x);
   if n, rms = sqrt(mean(x .^ 2)); mx = max(abs(x)); else, rms = NaN; mx = NaN; end
   if n && tol > 0, inp = 100 * sum(abs(x) <= tol) / n; else, inp = NaN; end
   E(end + 1) = struct('key', ['e:' cm(5:end)], 'cmd', cm, 'act', act, 'unit', unitOf(D, act), 'tol', tol, 'n', n, 'rms', rms, 'max', mx, 'inPct', inp, 'e', e); %#ok<AGROW>
@@ -83,10 +86,10 @@ for k = 1:size(tr, 1)
   for q = 1:size(ch, 1)
     a = double(V.(ch{q, 2})(:)); hd = strcmp(ch{q, 1}, 'hdg'); w = (i0:i1)';
     p = a(max(1, i0 - nPre):i0 - 1);
-    if hd, ref0 = a(i0); p = wrap180(p - ref0); else, ref0 = 0; end
+    if hd, ref0 = a(i0); p = ang180(p - ref0); else, ref0 = 0; end
     p = p(isfinite(p));
     if isempty(p), if hd, pre = 0; else, pre = a(i0); end, else, pre = mean(p); end
-    if hd, d = wrap180(a(w) - ref0 - pre); else, d = a(w) - pre; end
+    if hd, d = ang180(a(w) - ref0 - pre); else, d = a(w) - pre; end
     mx = NaN; for j = 1:numel(d), if isfinite(d(j)) && ~(abs(d(j)) <= abs(mx)), mx = d(j); end, end
     r.(['d' nm{strcmp(key, ch{q, 1})}]) = mx;
   end
@@ -111,10 +114,6 @@ end
 
 function k = firstOf(V, ks)
 k = ''; for q = 1:numel(ks), if isfield(V, ks{q}), k = ks{q}; return; end, end
-end
-function d = wrap180(d)
-d = mod(d + 180, 360) - 180;
-d(d == -180) = 180;
 end
 function u = unitOf(D, k)
 % 기록 results.grid.columns 의 '이름[단위]' 에서 단위

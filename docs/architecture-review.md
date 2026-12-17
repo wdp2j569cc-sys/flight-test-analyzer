@@ -300,3 +300,13 @@
    - 4: `ang180` 하나로 (경계 +180 · −180 중 하나를 정하고 MATLAB `wrap180` 도 같게).
 2. **사용자가 정할 것**: 3 (WOW 가 없을 때 오차 통계를 모든 칸으로 할지).
 3. **할 때가 오면**: 5 (`fta_selftest` 를 기능별 `private/selftest_*.m` 로 나누고 개수 기대값 대신 '모두 통과' 로), 6 (그 함수를 고칠 때 나눔), 7 (사용자가 원할 때만 `--prune`).
+
+### 38.5 진행 (0.94.2, 2026-12-17)
+
+사용자가 1 · 2 · 4 를 고름. 3 은 '지상 · 공중을 하나도 모르면 모든 칸' 으로 정해 같이 함 (분석 도구 표와 같은 결과).
+
+- **1**: `cmdresp.js` 에 `cmdAirOn(st)` (공중 칸 규칙) · `errStatOn(arr, use, tol)` (통계 한 곳) · `trackOn(D, P)` · `trackStepsOn` (계단 응답). `tools.js trackingAnalysis` 는 `trackOn(dataOf(), P)` 한 줄. 단위 시험에서 같은 자료의 화면 통계 = 기록 통계 (칸 수 · RMS · |최대| · 허용 안 %) 를 확인. 회귀 24 기대값 그대로.
+- **2**: `scripts/matlab-defaults.js` 가 `matlab/fta_cmdpairs.json` 을 만들고 `private/cmdpairs.m` 이 읽음 (`fta_cmdresp` · `fta_plot_cmdresp errName`). 단위 시험 · `--check` 가 다르면 알림.
+- **3**: HTML `cmdAirOn` · MATLAB `fta_cmdresp` 가 같은 규칙. 전환 표의 '공중' 칸은 그대로 (모르면 빈칸).
+- **4**: `core.js ang180` 하나 ((−180, 180]) 를 `limits.js` · `cmdresp.js` · 사용자 식 `wrap180` 이 씀. MATLAB `private/ang180.m` 을 `fta_cmdresp` · `fta_runways` · `fta_usar2` 가 씀.
+- 남은 것: 5 · 6 · 7.

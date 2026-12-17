@@ -7,7 +7,6 @@
  * ② 한계 초과: 설정 '한계 초과 목록' 한 줄 = "항목, 최소, 최대, 지속 s, 구간(전체/공중/지상), 판정(부적합/주의)"
  *    항목 = 열 지정 항목 이름(대기속도 EAS, 하중계수 …) 또는 키(eas, nz …). 공통 시간축 값이 최소보다 작거나 최대보다 큰 구간이
  *    지속 시간 이상이면 1회. 판정 요약에 줄마다 횟수·최대 넘은 값·처음 시각 */
-const ang180 = d => isFinite(d) ? ((d % 360) + 540) % 360 - 180 : NaN;
 const ang360 = d => isFinite(d) ? ((d % 360) + 360) % 360 : NaN;
 const optNum = v => { const s = String(v ?? '').trim(); if (s === '') return NaN; const x = +s; return isFinite(x) ? x : NaN; };
 /* 지면 궤적 방향 (°, 진북) */

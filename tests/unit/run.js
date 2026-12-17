@@ -160,6 +160,9 @@ section('MATLAB 설정 기본값 표 (v0.60, matlab/fta_defaults.json)');
   is('matlab/fta_runways.json = core.js RWY_PRESET (논산 · 포천, 다르면 node scripts/matlab-defaults.js)', JSON.stringify(MR), JSON.stringify(X.RWY_PRESET));
   const MS = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_style.json'), 'utf8')).sig, SC = X.SIG_COLOR, SP = X.SERIES_COLORS.light;
   is('0.77.2 matlab/fta_style.json = cfg.js 신호 고정 색 (다르면 node scripts/matlab-defaults.js)', JSON.stringify(MS), JSON.stringify(Object.fromEntries(Object.keys(SC).sort().map(k => [k, SP[SC[k]]]))));
+  const MC = JSON.parse(fs.readFileSync(path.join(ROOT, 'matlab', 'fta_cmdpairs.json'), 'utf8')).pairs;
+  is('0.94.2 matlab/fta_cmdpairs.json = cmdresp.js 명령 → 응답 짝 · 오차 이름 · 허용 키 (다르면 node scripts/matlab-defaults.js)', JSON.stringify(MC),
+    JSON.stringify(Object.keys(X.CMD_ACT).map(cmd => ({ cmd, acts: X.CMD_ACT[cmd], name: X.CMD_ERR[cmd][0], tol: X.CMD_ERR[cmd][1] }))));
   const co = ['alt_msl', 'radalt', 'alt_wgs', 'gs', 'tas', 'cas', 'agl', 'eas'].map(k => SC[k]);
   is('0.77.2 같이 그리는 고도 · 속도 8신호는 서로 다른 색 · 정풍 ≠ 측풍', [new Set(co).size, SC.head !== SC.cross], [8, true]);
   // 0.77.4: 같은 칸에 그리는 신호끼리 색 구분 (OKLab ΔE×100, 색약 = Machado 2009 1형 · 2형 모의) — dataviz 색 검사와 같은 셈
@@ -777,7 +780,7 @@ section('cmdresp.js 명령 추종 오차 · 조종방식 전환 과도응답 (0.
   const ea = E.find(e => e.key === 'e:alt'), eh = E.find(e => e.key === 'e:hdg');
   is('오차 신호: 고도 · 방위만 (속도 명령은 응답 속도 열이 없어 뺌) · 이름 · 단위 · 허용 오차 = 설정 기본값', [E.map(e => e.key).join(), ea.label, ea.unit, ea.tol, eh.tol], ['e:alt,e:hdg', '고도 오차 (응답 − 명령)', 'm', 15, 3]);
   is('고도 오차 = 응답 − 명령 (t 초에 t m) · 방위 359° − 2° = −3° (±180° 로 감음)', [ea.arr[0], ea.arr[50], ea.arr[100], eh.arr[0]], [0, 5, 10, -3], 1e-9);
-  is('wrap180: 181 → −179 · −181 → 179 · 180 → 180 · −180 → 180', [X.wrap180(181), X.wrap180(-181), X.wrap180(180), X.wrap180(-180)], [-179, 179, 180, 180]);
+  is('0.94.2 ang180 한 곳 (core.js): 181 → −179 · −181 → 179 · 180 → 180 · −180 → 180 · 540 → 180 · 빈 값 NaN', [X.ang180(181), X.ang180(-181), X.ang180(180), X.ang180(-180), X.ang180(540), X.ang180(NaN)], [-179, 179, 180, 180, 180, NaN]);
   const st = X.cmdErrStatOn(ea, null), st2 = X.cmdErrStatOn(Object.assign({}, ea, { tol: 5 }), null);
   is('오차 통계: 칸 수 · 최대 10 m · 허용 15 m 안 100 % · 허용 5 m 안 51/101', [st.n, st.max, st.inPct, st2.inPct], [101, 10, 100, 100 * 51 / 101], 1e-9);
   is('허용 오차 0 · 빈 값 → 띠 없음 (0)', [X.cmdTolOn(Object.assign({}, C, { cmdTolAlt: 0 }), 'cmd_alt'), X.cmdTolOn(Object.assign({}, C, { cmdTolAlt: 'x' }), 'cmd_alt'), X.cmdTolOn(C, 'cmd_mode')], [0, 0, 0]);
@@ -802,6 +805,18 @@ section('cmdresp.js 명령 추종 오차 · 조종방식 전환 과도응답 (0.
   const RE = X.cmdRespRecOn({ grid: g, sig: { alt_msl: { unit: 'm' } }, cfg: C, st: null });
   is('기록: 조종방식 열 없음 → modeTrans null · 고도 오차 통계 (n 101 · 최대 10 · 허용 안 100 %)', [RE.modeTrans, RE.errors[0].key, RE.errors[0].n, RE.errors[0].max, RE.errors[0].inPct, RE.errors[0].unit], [null, 'e:alt', 101, 10, 100, 'm']);
   is('기록: 명령 짝도 조종방식도 없음 → null (기록에 칸 없음)', X.cmdRespRecOn({ grid: grid(1, () => {}), sig: {}, cfg: C, st: null }), null);
+  // 0.94.2 공중 정의 한 곳 (cmdAirOn) · 분석 도구 '명령 추종 성능' (trackOn) 과 기록 통계가 같은 수
+  const sk = (n, f) => { const q = new Int8Array(n); for (let i = 0; i < n; i++) q[i] = f(i); return q; };
+  const stU = sk(g.N, () => -1), stM = sk(g.N, i => i < 30 ? -1 : i < 60 ? 1 : 0);
+  is('공중 칸: 상태를 하나도 모름(WOW 없음) → 모든 칸 · 미상 · 지상 칸은 뺌 (41 칸)', [X.cmdAirOn(stU), X.cmdAirOn(null), X.cmdErrStatOn(ea, stU).n, X.cmdErrStatOn(ea, stM).n], [null, null, 101, 41]);
+  const P0 = { cmd: 'cmd_alt', act: 'alt_msl', band: 15, wrap: false, air: true, mode: '' }, T1 = X.trackOn({ grid: g, st: stM }, P0), S1 = X.cmdErrStatOn(ea, stM);
+  is('명령 추종 성능 = 기록 통계 (칸 수 · RMS · |최대| · 허용 안 %) · 최대는 부호 있음 · 평균', [T1.all.n, T1.all.rms, Math.abs(T1.all.max), T1.all.inBand, T1.all.max, T1.all.mean], [S1.n, S1.rms, S1.max, S1.inPct, 10, 8], 1e-9);
+  is('명령 추종 성능: 비행 중만 끔 → 모든 칸 · 허용 0 → 허용 안 % 없음 · 응답 열 없음 → null', [X.trackOn({ grid: g, st: stM }, Object.assign({}, P0, { air: false })).all.n, X.trackOn({ grid: g, st: stM }, Object.assign({}, P0, { band: 0 })).all.inBand,
+    X.trackOn({ grid: g, st: stM }, Object.assign({}, P0, { act: 'cas' }))], [101, NaN, null]);
+  const gq = grid(40, (t, v) => { v.mode = t.map(x => x < 20 ? 1 : 2); v.cmd_alt = t.map(x => x < 10 ? 100 : 110); v.alt_msl = t.map(x => x < 10 ? 100 : 110 - 10 * Math.exp(-(x - 10))); });
+  const TQ = X.trackOn({ grid: gq, st: null }, { cmd: 'cmd_alt', act: 'alt_msl', band: 1, wrap: false, air: true, mode: '' }), s0 = TQ.steps[0];
+  is('명령 추종 성능: 조종방식별 2 줄 · 계단 1개 (100 → 110 m, 1차 응답 상승시간 ln 9 = 2.2 s · 오버슈트 0)', [TQ.byMode.map(x => x.v).join(), TQ.steps.length, s0.d, s0.over], ['1,2', 1, 10, 0], 1e-9);
+  is('계단 상승시간 ≈ 2.2 s · 정착시간 (±1 m) ≈ ln 10 = 2.3 s', [s0.rise, s0.settle], [2.2, 2.4], 0.15);
 }
 
 section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');

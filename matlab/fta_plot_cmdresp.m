@@ -49,9 +49,8 @@ if ~isempty(p.Png), print(fig, p.Png, '-dpng', '-r150'); end
 end
 
 % ---------------------------------------------------------------------------
-function s = errName(cmd)      % HTML cmdresp.js CMD_ERR 이름
-K = {'cmd_alt', '고도'; 'cmd_spd', '속도'; 'cmd_vs', '수직속도'; 'cmd_hdg', '방위'; 'cmd_pitch', '피치'; 'cmd_roll', '롤'; 'cmd_thr', '스로틀'; 'cmd_elev', '승강타'; 'cmd_ail', '도움날개'; 'cmd_rud', '방향타'};
-k = find(strcmp(K(:, 1), cmd), 1); if isempty(k), s = cmd; else, s = K{k, 2}; end
+function s = errName(cmd)      % HTML cmdresp.js CMD_ERR 이름 (fta_cmdpairs.json)
+P = cmdpairs(); k = find(strcmp({P.cmd}, cmd), 1); if isempty(k), s = cmd; else, s = P(k).name; end
 end
 function printTable(R, D)
 M = R.modeTrans;

@@ -272,7 +272,7 @@ if isfield(G, 'hdg')
   dev = NaN;
   if ~isempty(Rw)
     rh = Rw.hdg; if dr < 0, rh = mod(rh + 180, 360); end
-    dv = abs(mod(hs + cfgv(c, 'hdgVar') - rh + 180, 360) - 180);
+    dv = abs(ang180(hs + cfgv(c, 'hdgVar') - rh));
     if ~isempty(dv), dev = max(dv); end
   end
   o.groundLoop = struct('maxRate', rate, 'maxDev', dev);

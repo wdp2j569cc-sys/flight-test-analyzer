@@ -580,6 +580,14 @@ Dc2 = Dc; Dc2.grid.v = rmfield(Dc2.grid.v, {'cmd_alt', 'cmd_spd', 'cmd_hdg', 'cm
 check('0.94.1 명령 열 없음 → 오차 없음, 전환은 그대로', [numel(fta_cmdresp(Dc2).errors), numel(fta_cmdresp(Dc2).modeTrans.rows)], [0 4], 0);
 Dc3 = Dc2; Dc3.grid.v = rmfield(Dc3.grid.v, 'mode');
 check('0.94.1 명령 짝도 조종방식도 없음 → []', isempty(fta_cmdresp(Dc3)), 1, 0);
+% --- 0.94.2: 공중 정의 한 곳 (HTML cmdAirOn) · 명령 짝 표 = HTML (fta_cmdpairs.json) · 각도 감기 한 곳
+Dc4 = Dc; Dc4.grid.phase = repmat({'unk'}, Dc.grid.N, 1); R4 = fta_cmdresp(Dc4);
+check('0.94.2 WOW 없음(구간이 모두 미상) → 오차 통계는 모든 칸 (공중 2400 → 값 있는 칸 전부)', [R4.errors(1).n, R4.errors(1).n == sum(isfinite(R4.errors(1).e)), R4.errors(1).n > Rc.errors(1).n], [sum(isfinite(R4.errors(1).e)) 1 1], 0);
+Dc5 = Dc; ph5 = Dc.grid.phase(:); ph5(strcmp(ph5, 'air') & (1:numel(ph5))' <= 2000) = {'unk'}; Dc5.grid.phase = ph5; R5 = fta_cmdresp(Dc5);
+check('0.94.2 비행 중 미상 칸은 뺌 (일부만 미상이면 공중 칸만)', R5.errors(1).n < Rc.errors(1).n, 1, 0);
+PPc = cmdpairs();
+same('0.94.2 명령 짝 표 = HTML cmdresp.js (10 짝 · 속도 응답 차례 · 도움날개 · 허용 키)', sprintf('%d %s %s %s', numel(PPc), strjoin(PPc(2).acts, ','), PPc(9).name, PPc(5).tol), '10 cas,eas,tas,gs 도움날개 cmdTolAtt');
+check('0.94.2 ang180 = HTML: 181 → −179 · −181 → 179 · ±180 → 180 · 540 → 180', ang180([181 -181 180 -180 540]), [-179 179 180 180 180], 1e-12);
 
 % --- v0.79: 시험 계획 대비 실적 (fta_plan) — HTML plan.js 가 만든 예제 (tests/make_plan.js) 와 같은 값
 Dl = fta_read(fullfile(here, 'examples', 'plan_record.json'), fullfile(here, 'examples', 'plan_grid.csv'));

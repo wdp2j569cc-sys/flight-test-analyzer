@@ -1,0 +1,89 @@
+{
+ "about": "HTML 명령 → 응답 짝 (cmdresp.js CMD_ACT · CMD_ERR, 응답은 앞에 있는 것부터) — scripts/matlab-defaults.js 가 만듦, 손으로 고치지 마세요",
+ "pairs": [
+  {
+   "cmd": "cmd_alt",
+   "acts": [
+    "alt_msl",
+    "alt_wgs"
+   ],
+   "name": "고도",
+   "tol": "cmdTolAlt"
+  },
+  {
+   "cmd": "cmd_spd",
+   "acts": [
+    "cas",
+    "eas",
+    "tas",
+    "gs"
+   ],
+   "name": "속도",
+   "tol": "cmdTolSpd"
+  },
+  {
+   "cmd": "cmd_vs",
+   "acts": [
+    "vs"
+   ],
+   "name": "수직속도",
+   "tol": "cmdTolVs"
+  },
+  {
+   "cmd": "cmd_hdg",
+   "acts": [
+    "hdg"
+   ],
+   "name": "방위",
+   "tol": "cmdTolHdg"
+  },
+  {
+   "cmd": "cmd_pitch",
+   "acts": [
+    "pitch"
+   ],
+   "name": "피치",
+   "tol": "cmdTolAtt"
+  },
+  {
+   "cmd": "cmd_roll",
+   "acts": [
+    "roll"
+   ],
+   "name": "롤",
+   "tol": "cmdTolAtt"
+  },
+  {
+   "cmd": "cmd_thr",
+   "acts": [
+    "thr"
+   ],
+   "name": "스로틀",
+   "tol": "cmdTolThr"
+  },
+  {
+   "cmd": "cmd_elev",
+   "acts": [
+    "elev"
+   ],
+   "name": "승강타",
+   "tol": "cmdTolSurf"
+  },
+  {
+   "cmd": "cmd_ail",
+   "acts": [
+    "ail"
+   ],
+   "name": "도움날개",
+   "tol": "cmdTolSurf"
+  },
+  {
+   "cmd": "cmd_rud",
+   "acts": [
+    "rud"
+   ],
+   "name": "방향타",
+   "tol": "cmdTolSurf"
+  }
+ ]
+}

@@ -6,6 +6,8 @@
  * v0.54 (안 B): 자료를 인자로 받는 판(…On · …In · sampleAt)을 두고, 예전 이름은 S 를 넘기는 껍데기.
  *   자료 묶음 D = { grid, sig, cfg, st } (dataOf() 가 지금 S 에서 만듦) — 이것만 받는 함수는 브라우저 없이 Node 에서 시험된다 (tests/unit). */
 /* 지금 분석 자료 묶음 (판정 · 탐지 함수에 넘김) */
+/* 각도 차를 (−180, 180] ° 로 감음 (0.94.2: limits · 명령 오차 · 사용자 식이 같이 씀, MATLAB private/ang180.m 과 같음) */
+const ang180 = d => { if (!isFinite(d)) return NaN; d = ((d % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
 function dataOf() { return { grid: S.grid, sig: S.sig, cfg: S.cfg, st: S.ev ? S.ev.st : null, at: sigAt }; }
 /* D 에서 신호 key 의 t 시각 값. D.at (지금 화면 자료 = sigAt, 위치 보강 포함) 이 있으면 그것, 없으면 원본 보간 */
 function atOn(D, key, t) { return D.at ? D.at(key, t) : sampleAt(D.sig[key], t, D.cfg, D.grid); }

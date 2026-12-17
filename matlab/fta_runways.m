@@ -83,7 +83,7 @@ for k = 1:numel(R)
   if isempty(j), T(end + 1) = struct('label', R(k).label, 'builtin', '', 'd1', NaN, 'd2', NaN, 'dLen', NaN, 'dHdg', NaN); continue; end %#ok<AGROW>
   b = B(j);
   T(end + 1) = struct('label', R(k).label, 'builtin', b.label, 'd1', dist(R(k).lat1, R(k).lon1, b.lat1, b.lon1), ...
-    'd2', dist(R(k).lat2, R(k).lon2, b.lat2, b.lon2), 'dLen', R(k).len - b.len, 'dHdg', mod(R(k).hdg - b.hdg + 180, 360) - 180); %#ok<AGROW>
+    'd2', dist(R(k).lat2, R(k).lon2, b.lat2, b.lon2), 'dLen', R(k).len - b.len, 'dHdg', ang180(R(k).hdg - b.hdg)); %#ok<AGROW>
 end
 end
 

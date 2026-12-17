@@ -40,7 +40,7 @@ function fxParse(src) {
 const FX_EL = { abs: Math.abs, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, ln: Math.log, log10: Math.log10, sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
   sind: x => Math.sin(x * D2R), cosd: x => Math.cos(x * D2R), tand: x => Math.tan(x * D2R), asind: x => Math.asin(x) * R2D, acosd: x => Math.acos(x) * R2D, atand: x => Math.atan(x) * R2D,
   deg: x => x * R2D, rad: x => x * D2R, round: Math.round, floor: Math.floor, ceil: Math.ceil, sign: Math.sign,
-  wrap180: x => ((x + 180) % 360 + 360) % 360 - 180, wrap360: x => (x % 360 + 360) % 360,
+  wrap180: ang180, wrap360: x => (x % 360 + 360) % 360,
   atan2: (y, x) => Math.atan2(y, x), atan2d: (y, x) => Math.atan2(y, x) * R2D, pow: Math.pow, hypot: Math.hypot, min: Math.min, max: Math.max,
   clip: (x, a, b) => Math.min(Math.max(x, a), b), where: (c, a, b) => (c ? a : b), isnan: x => (isNaN(x) ? 1 : 0) };
 const FX_HELP = [['기본', '+ − × ÷ ^(거듭제곱) %, 비교 < > <= >= == !=, && || !, 조건 ? 참 : 거짓'],
@@ -214,60 +214,8 @@ function segStats(key, a, b) {
 
 /* ==================== ③ 명령 추종 ==================== */
 const CMD_WORDS = /(^|[^a-z])(cmd|command|ref|sel|set|tgt|target|dmd|demand|des|desired)([^a-z]|$)|명령|지령|설정|목표/i;
-function trackingAnalysis(P) {
-  const g = S.grid, V = g.v, C = V[P.cmd], Y = V[P.act]; if (!C || !Y) return null;
-  const N = g.N, ground = new Set([PH.taxi, PH.to_roll, PH.ld_roll]), band = Math.abs(+P.band) || 0;
-  const err = new Float64Array(N);
-  for (let i = 0; i < N; i++) { let e = Y[i] - C[i]; if (P.wrap) e = ((e + 180) % 360 + 360) % 360 - 180; err[i] = e; }
-  const use = i => isFinite(err[i]) && !(P.air && S.ev && ground.has(S.ev.ph[i])) && (P.mode === '' || P.mode === undefined || !V.mode || V.mode[i] === +P.mode);
-  const stat = (a, b) => { let n = 0, s = 0, s2 = 0, mx = 0, inb = 0;
-    for (let i = a; i <= b; i++) { if (!use(i)) continue;
-    const e = err[i];
-    n++;
-    s += e;
-    s2 += e * e;
-    if (Math.abs(e) > Math.abs(mx)) mx = e;
-    if (Math.abs(e) <= band) inb++; } return { n, t: n * g.dt, mean: n ? s / n : NaN, rms: n ? Math.sqrt(s2 / n) : NaN, max: mx, inBand: n ? inb / n * 100 : NaN }; };
-  const all = stat(0, N - 1);
-  const byMode = S.modes ? S.modes.values.map(v => { const segs = S.modes.segs.filter(s => s.val === v); let agg = { n: 0, s: 0, s2: 0, mx: 0, inb: 0 };
-    for (const sg of segs) for (let i = sg.s; i <= sg.e; i++) { if (!use(i)) continue; const e = err[i]; agg.n++; agg.s += e; agg.s2 += e * e; if (Math.abs(e) > Math.abs(agg.mx)) agg.mx = e; if (Math.abs(e) <= band) agg.inb++; }
-    return { v, n: agg.n, t: agg.n * g.dt, mean: agg.n ? agg.s / agg.n : NaN, rms: agg.n ? Math.sqrt(agg.s2 / agg.n) : NaN, max: agg.mx, inBand: agg.n ? agg.inb / agg.n * 100 : NaN }; }).filter(x => x.n) : [];
-  // 명령 계단: 명령이 거의 일정한 구간(≥ hold 초)들 사이의 변화가 stepMin 이상
-  const stepMin = +P.stepMin > 0 ? +P.stepMin : Math.max(band * 4, 1e-9), hold = +P.hold > 0 ? +P.hold : 3, eps = stepMin * 0.02;
-  const plats = []; let s0 = -1;
-  for (let i = 0; i < N; i++) {
-    const c = C[i];
-    if (!isFinite(c)) { if (s0 >= 0 && (i - 1 - s0) * g.dt >= hold) plats.push([s0, i - 1]); s0 = -1; continue; }
-    if (s0 < 0) { s0 = i; continue; }
-    let dc = c - C[s0]; if (P.wrap) dc = ((dc + 180) % 360 + 360) % 360 - 180;
-    if (Math.abs(dc) > eps) { if ((i - 1 - s0) * g.dt >= hold) plats.push([s0, i - 1]); s0 = i; }
-  }
-  if (s0 >= 0 && (N - 1 - s0) * g.dt >= hold) plats.push([s0, N - 1]);
-  const steps = [];
-  for (let k = 1; k < plats.length; k++) {
-    const [a0, a1] = plats[k - 1], [b0, b1] = plats[k], from = C[a1], to = C[b0];
-    let d = to - from; if (P.wrap) d = ((d + 180) % 360 + 360) % 360 - 180;
-    if (Math.abs(d) < stepMin || (b0 - a1) * g.dt > 30) continue;
-    let ts = a1; for (let q = 0; q < Math.round(1 / g.dt) && !isFinite(Y[ts]); q++) ts = a1 - q - 1 >= a0 ? a1 - q - 1 : ts;   // 계단 직전 실제값이 비었으면 조금 앞 값
-    if (!isFinite(Y[ts])) continue;
-    if ((P.air && S.ev && [PH.taxi, PH.to_roll, PH.ld_roll].includes(S.ev.ph[a1])) || (P.mode !== '' && P.mode !== undefined && V.mode && V.mode[b0] !== +P.mode)) continue;
-    const y0 = Y[ts], sgn = Math.sign(d), rel = i => { let e = Y[i] - to; if (P.wrap) e = ((e + 180) % 360 + 360) % 360 - 180; return e; };
-    const full = -rel(ts);              // 실제값 기준 목표까지 남은 양
-    if (!isFinite(full) || Math.abs(full) < Math.abs(d) * 1e-3) continue;
-    let t10 = NaN, t90 = NaN, peak = 0, settle = ts;
-    const tolS = Math.max(band, Math.abs(d) * 0.05);
-    for (let i = ts; i <= b1; i++) {
-      const e = rel(i); if (!isFinite(e)) continue;
-      const prog = full ? 1 + e / full : 1;          // (y − y0)/(목표 − y0)
-      if (!isFinite(t10) && prog >= 0.1) t10 = g.t[i]; if (!isFinite(t90) && prog >= 0.9) t90 = g.t[i];
-      if (e * sgn > peak) peak = e * sgn;
-      if (Math.abs(e) > tolS) settle = i;
-    }
-    let ss = 0, sn = 0; for (let i = Math.round(b1 - (b1 - b0) * 0.2); i <= b1; i++) { const e = rel(i); if (isFinite(e)) { ss += e; sn++; } }
-    steps.push({ t: g.t[a1], from, to, d, rise: t90 - t10, over: Math.abs(d) ? peak / Math.abs(d) * 100 : NaN, settle: settle === b1 ? NaN : (g.t[settle] - g.t[ts]), sse: sn ? ss / sn : NaN, mode: V.mode ? V.mode[ts] : NaN, y0 });
-  }
-  return { P, err, all, byMode, steps, band };
-}
+// 0.94.2: 계산은 cmdresp.js trackOn (순수 함수, 기록 · MATLAB 과 같은 오차 통계 · 공중 정의)
+function trackingAnalysis(P) { return trackOn(dataOf(), P); }
 
 /* ==================== ④-2 표준 조건 보정 ==================== */
 const CORR_DEF = { wT: '', wS: '', paS: 0, tS: '', slopeTO: 0, slopeLD: 0, nWindTO: 1.85, nWindLD: 2.0, nWtTO: 2.0, nWtLD: 1.0, nRhoTO: 1.0, nRhoLD: 1.0, windMan: '' };
