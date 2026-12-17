@@ -54,6 +54,7 @@ if isfield(C, 'fuel') && ~isempty(C.fuel), T = fuelRows(T, D, C.fuel, dt); end
 if isfield(C, 'perf') && ~isempty(C.perf), T = perfRows(T, D, C.perf, dt); end
 if isfield(C, 'gnss') && ~isempty(C.gnss), T = gnssRows(T, D, C.gnss); end
 if isfield(C, 'plan') && ~isempty(C.plan), T = planRows(T, D, C.plan); end
+if isfield(C, 'cmdresp') && ~isempty(C.cmdresp), T = cmdRows(T, D, C.cmdresp); end
 ok = all([T.pass]);
 
 if ~p.Quiet
@@ -150,6 +151,50 @@ for q = 1:min(numel(h), numel(M))
     T = num(T, sprintf('성능 %s #%d', nm, q), [k u], jnum(h{q}, k), m, tl);
   end
 end
+end
+function T = cmdRows(T, D, P)
+% 0.94.1: HTML 기록 results.cmdresp ↔ fta_cmdresp (공통 시간축 CSV 는 소수 4자리라 그만큼 허용)
+R = D.record; if ~isfield(R, 'results') || ~isfield(R.results, 'cmdresp') || ~isstruct(R.results.cmdresp), return; end
+H = R.results.cmdresp; ev = '명령 추종'; rt = @(v) 2e-3 + 1e-4 * abs(v); dt = D.grid.dt;
+he = cellOf(H, 'errors');
+T = num(T, ev, '오차 신호 수', numel(he), numel(P.errors), 0);
+for q = 1:min(numel(he), numel(P.errors))
+  h = he{q}; m = P.errors(q); e2 = [ev ' ' m.key];
+  T = txt(T, e2, '명령 · 응답', [fstr(h, 'cmd') '>' fstr(h, 'act')], [m.cmd '>' m.act]);
+  T = num(T, e2, '허용 오차', jnum(h, 'tol'), m.tol, 1e-9);
+  T = num(T, e2, '공중 칸 수', jnum(h, 'n'), m.n, 2);
+  T = num(T, e2, 'RMS', jnum(h, 'rms'), m.rms, rt(m.rms));
+  T = num(T, e2, '최대 |오차|', jnum(h, 'max'), m.max, rt(m.max));
+  T = num(T, e2, '허용 안 [%]', jnum(h, 'inPct'), m.inPct, 0.01 + 300 / max(m.n, 1));
+end
+hm = []; if isfield(H, 'modeTrans'), hm = H.modeTrans; end
+T = num(T, ev, '조종방식 전환 계산 있음', double(isstruct(hm)), double(isstruct(P.modeTrans)), 0);
+if ~isstruct(hm) || ~isstruct(P.modeTrans), return; end
+M = P.modeTrans; hr = cellOf(hm, 'rows');
+T = num(T, '조종방식 전환', '살펴볼 시간 [s]', jnum(hm, 'win'), M.win, 1e-9);
+T = num(T, '조종방식 전환', '전환 수', numel(hr), numel(M.rows), 0);
+for q = 1:min(numel(hr), numel(M.rows))
+  h = hr{q}; m = M.rows(q); e2 = sprintf('전환 #%d', q);
+  T = num(T, e2, '시각 [s]', jnum(h, 't0'), m.t0, 1e-3);
+  T = num(T, e2, '이전 · 다음 방식', jnum(h, 'from') * 1e6 + jnum(h, 'to'), m.from * 1e6 + m.to, 0);
+  T = num(T, e2, '공중', jbool(h, 'air'), double(m.air), 0);
+  T = num(T, e2, '창 길이 [s]', jnum(h, 'dur'), m.dur, 1e-6);
+  for f = {'dNz', 'dPitch', 'dRoll', 'dAlt', 'dSpd', 'dHdg'}
+    T = num(T, e2, f{1}, jnum(h, f{1}), m.(f{1}), rt(m.(f{1})));
+  end
+  T = num(T, e2, '피치 정착 [s]', jnum(h, 'setPitch'), m.setPitch, dt + 1e-6);
+  T = num(T, e2, '롤 정착 [s]', jnum(h, 'setRoll'), m.setRoll, dt + 1e-6);
+  T = txt(T, e2, '판정', fstr(h, 'verdict'), m.verdict);
+end
+end
+function c = cellOf(H, f)
+c = {}; if isfield(H, f), c = H.(f); end
+if isstruct(c), c = num2cell(c); end
+if ~iscell(c), c = {}; end
+end
+function v = jbool(s, f)
+v = NaN;
+if isstruct(s) && isfield(s, f) && (islogical(s.(f)) || isnumeric(s.(f))) && isscalar(s.(f)), v = double(s.(f)); end
 end
 function T = planRows(T, D, P)
 % v0.79: HTML 기록 results.plan ↔ fta_plan

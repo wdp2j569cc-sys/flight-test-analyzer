@@ -7,7 +7,7 @@ const CMD_ACT = { cmd_alt: ['alt_msl', 'alt_wgs'], cmd_spd: ['cas', 'eas', 'tas'
   cmd_thr: ['thr'], cmd_elev: ['elev'], cmd_ail: ['ail'], cmd_rud: ['rud'] };
 // 명령 → [오차 신호 이름, 허용 오차 설정 키]
 const CMD_ERR = { cmd_alt: ['고도', 'cmdTolAlt'], cmd_spd: ['속도', 'cmdTolSpd'], cmd_vs: ['수직속도', 'cmdTolVs'], cmd_hdg: ['방위', 'cmdTolHdg'], cmd_pitch: ['피치', 'cmdTolAtt'],
-  cmd_roll: ['롤', 'cmdTolAtt'], cmd_thr: ['스로틀', 'cmdTolThr'], cmd_elev: ['승강타', 'cmdTolSurf'], cmd_ail: ['보조익', 'cmdTolSurf'], cmd_rud: ['방향타', 'cmdTolSurf'] };
+  cmd_roll: ['롤', 'cmdTolAtt'], cmd_thr: ['스로틀', 'cmdTolThr'], cmd_elev: ['승강타', 'cmdTolSurf'], cmd_ail: ['도움날개', 'cmdTolSurf'], cmd_rud: ['방향타', 'cmdTolSurf'] };
 const cmdErrKey = cmd => 'e:' + cmd.slice(4);
 function cmdTolOn(cfg, cmd) { const e = CMD_ERR[cmd], v = e ? +cfg[e[1]] : NaN; return isFinite(v) && v > 0 ? v : 0; }
 const wrap180 = d => { if (!isFinite(d)) return NaN; d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; };
@@ -78,4 +78,17 @@ function modeTransOn(D) {
   });
   out.spd = spdK || null; out.alt = altK || null;
   return out;
+}
+/* 분석 기록 results.cmdresp (0.94.1, MATLAB fta_cmdresp 와 비교): 오차 신호마다 공중 통계 · 조종방식 전환 표. 숫자는 소수 4자리.
+ * 명령 짝도 조종방식 열도 없으면 null (기록에 칸을 두지 않음) */
+function cmdRespRecOn(D) {
+  const E = cmdErrOn(D), M = modeTransOn(D), hasMode = !!(D.grid && D.grid.v && D.grid.v.mode);
+  if (!E.length && !hasMode) return null;
+  const r = v => v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 1e4;
+  const errors = E.map(e => { const s = cmdErrStatOn(e, D.st); return { key: e.key, cmd: e.cmd, act: e.act, unit: e.unit, tol: r(e.tol), n: s.n, rms: r(s.rms), max: r(s.max), inPct: r(s.inPct) }; });
+  const b = v => v == null ? null : !!v;
+  const modeTrans = hasMode ? { win: r(M.win), min: r(M.min), settlePitch: MT_SETTLE.pitch, settleRoll: MT_SETTLE.roll, spdSignal: M.spd, altSignal: M.alt,
+    rows: M.rows.map(x => ({ t0: r(x.t0), from: x.from, to: x.to, air: x.air, dur: r(x.dur), cut: x.cut, dNz: r(x.d_nz), dPitch: r(x.d_pitch), dRoll: r(x.d_roll), dAlt: r(x.d_alt), dSpd: r(x.d_spd), dHdg: r(x.d_hdg),
+      setPitch: r(x.set_pitch), setRoll: r(x.set_roll), okPitch: b(x.ok_pitch), okRoll: b(x.ok_roll), verdict: x.vd })) } : null;
+  return { errors, modeTrans };
 }

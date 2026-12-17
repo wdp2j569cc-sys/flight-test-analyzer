@@ -557,6 +557,30 @@ check('v0.78 GNSS: 위성 수 · HDOP 열 없음 → []', isempty(fta_gnss(Dg3))
 Dg4 = Dg; Dg4.grid.v = rmfield(Dg4.grid.v, 'nsat'); Dg4.cfg.gnssMaxHdop = 5; Qg4 = fta_gnss(Dg4);
 check('v0.78 GNSS: HDOP 열만 · 기준 HDOP 5 → 나쁜 구간 없음, 착륙 σ 는 그대로 HDOP 배', [numel(Qg4.segs), Qg4.badDur, Qg4.landings(1).uPos, Qg4.has.nsat], [0, 0, 4.8, 0], 1e-9);
 
+% --- 0.94.1: 명령 추종 오차 · 조종방식 전환 과도응답 (fta_cmdresp) — HTML cmdresp.js 가 만든 예제 (tests/make_cmdresp.js) 와 같은 값
+Dc = fta_read(fullfile(here, 'examples', 'cmdresp_record.json'), fullfile(here, 'examples', 'cmdresp_grid.csv'));
+Rc = fta_cmdresp(Dc);
+same('0.94.1 명령 추종: 오차 신호 고도 · 속도 · 방위 · 피치 (CAS 로 짝) · 공중 칸만', strjoin({Rc.errors.key}, ','), 'e:alt,e:spd,e:hdg,e:pitch');
+check('0.94.1 명령 추종: 공중 2400 칸 (속도는 명령 빈 칸 50 뺌) · 허용 15 m · 피치 오차 최대 5°', [Rc.errors(1).n, Rc.errors(2).n, Rc.errors(1).tol, Rc.errors(4).max], [2400, 2350, 15, 5], 1e-9);
+check('0.94.1 명령 추종: 방위 오차는 ±180° 안 (358° → 2° 넘어도)', all(abs(Rc.errors(3).e(isfinite(Rc.errors(3).e))) <= 180), 1, 0);
+Mc = Rc.modeTrans;
+check('0.94.1 조종방식 전환: 1→2 · 2→4 · 4→2 · 2→5 (0.6 s 튄 3 은 무시) · 시각 150 · 300 · 310 · 450 s', [[Mc.rows.from]; [Mc.rows.to]; [Mc.rows.t0] - 50000], [1 2 4 2; 2 4 2 5; 150 300 310 450], 1e-9);
+check('0.94.1 조종방식 전환: 300 s 창은 다음 전환에서 끊김 (10 s) · 150 s 피치 +5° · 300 s 롤 정착 3.4 s', [Mc.rows(2).cut, Mc.rows(2).dur, Mc.rows(1).dPitch, Mc.rows(2).setRoll], [1, 10, 5, 3.4], 1e-6);
+same('0.94.1 조종방식 전환 판정: 피치 상한 4° → 150 s 부적합, 롤 상한 25° → 나머지 적합', strjoin({Mc.rows.verdict}, ','), '부적합,적합,적합,적합');
+[okC, Tc] = fta_compare(Dc, struct('takeoffs', struct([]), 'landings', struct([]), 'cmdresp', Rc), 'Quiet', true);
+if istable_(Tc), nT = height(Tc); else, nT = numel(Tc); end
+check('0.94.1 명령 추종 ↔ HTML 기록 results.cmdresp: 80 항목 모두 허용 범위 안', [okC nT], [1 80], 0);
+mc = contract_missing(Dc.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('0.94.1 명령 추종: 기록 약속 results.cmdresp 빠짐 없음', strjoin(mc(~cellfun('isempty', strfind(mc, 'cmdresp'))), ','), '');
+fcg = fta_plot_cmdresp(Rc, 'D', Dc, 'Visible', vis, 'Quiet', true, 'Png', fullfile(tmp, 'cmdresp.png'));
+check('0.94.1 명령 오차 그림: 칸 4 · 허용 띠 4 · PNG', [numel(findobj(fcg, 'type', 'axes', '-not', 'tag', 'legend')) >= 4, numel(findall(fcg, 'type', 'patch')), exist(fullfile(tmp, 'cmdresp.png'), 'file') == 2], [1 4 1], 0); close(fcg);
+txtC = evalc('close(fta_plot_cmdresp(Rc, ''D'', Dc, ''Visible'', ''off''));');
+check('0.94.1 조종방식 전환 표 출력: 4 줄 · 부적합 · 속도 기준 열', [numel(strfind(txtC, ' → ')), ~isempty(strfind(txtC, '부적합')), ~isempty(strfind(txtC, '속도 변화는 cas 기준'))], [4 1 1], 0);
+Dc2 = Dc; Dc2.grid.v = rmfield(Dc2.grid.v, {'cmd_alt', 'cmd_spd', 'cmd_hdg', 'cmd_pitch'});
+check('0.94.1 명령 열 없음 → 오차 없음, 전환은 그대로', [numel(fta_cmdresp(Dc2).errors), numel(fta_cmdresp(Dc2).modeTrans.rows)], [0 4], 0);
+Dc3 = Dc2; Dc3.grid.v = rmfield(Dc3.grid.v, 'mode');
+check('0.94.1 명령 짝도 조종방식도 없음 → []', isempty(fta_cmdresp(Dc3)), 1, 0);
+
 % --- v0.79: 시험 계획 대비 실적 (fta_plan) — HTML plan.js 가 만든 예제 (tests/make_plan.js) 와 같은 값
 Dl = fta_read(fullfile(here, 'examples', 'plan_record.json'), fullfile(here, 'examples', 'plan_grid.csv'));
 Pl = fta_plan(Dl);
@@ -582,7 +606,7 @@ check('긴 샘플: 비행시간 75분 넘음', (D5.grid.t(end) - D5.grid.t(1)) /
 C5 = fta_recompute(D5);
 [ok5, T5] = fta_compare(D5, C5, 'Quiet', true);
 if istable_(T5), n5 = height(T5); else, n5 = numel(T5); end
-check('긴 샘플 ↔ HTML 기록: 이착륙 · 연료 · 비행 성능 · GNSS 253 항목 모두 허용 범위 안', [ok5 n5], [1 253], 0);
+check('긴 샘플 ↔ HTML 기록: 이착륙 · 연료 · 비행 성능 · GNSS · 명령 추종 478 항목 모두 허용 범위 안', [ok5 n5], [1 478], 0);
 check('긴 샘플: 연료 6 줄 (비행 전체 + 체계모드 5) · GNSS 나쁜 구간 1 · 순항 구간 있음', [numel(C5.fuel.rows), sum(strcmp({C5.fuel.rows.kind}, 'mode')), numel(C5.gnss.segs), numel(C5.perf.cruise) > 0], [6 5 1 1], 0);
 m5 = contract_missing(D5.record, fta_readtext(fullfile(here, 'fta_contract.json')));
 same('긴 샘플: 기록 약속 필드 빠짐 없음', strjoin(m5, ','), '');

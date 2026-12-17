@@ -15,6 +15,7 @@ const STEPS = [
   ['GNSS 예제', ...node(['matlab/tests/make_gnss.js', '--check'])],
   ['연료 탱크 규칙 예제', ...node(['matlab/tests/make_fueltanks.js', '--check'])],
   ['시험 계획 예제', ...node(['matlab/tests/make_plan.js', '--check'])],
+  ['명령 추종 예제', ...node(['matlab/tests/make_cmdresp.js', '--check'])],
   ['긴 샘플 예제', ...node(['matlab/tests/make_long.js', '--check'])],
   ['공문서 표기 (MATLAB 글)', ...node(['matlab/tests/ofc_check.js'])],
   ['Octave 자체 시험', has('xvfb-run') ? 'xvfb-run' : 'octave-cli',

@@ -433,6 +433,21 @@
 | 기록 | `results.plan` (altSignal · spdSignal · done · short · none · errors · points[]: 계획 · 허용 · 결과 · t0 · t1 · best · altMean · spdMean · total · nearT · nearK) |
 | MATLAB | `fta_plan` (같은 식, 공중 = 구간 열이 이륙 상승 · 비행 · 최종 접근), `fta_compare` 결과 글자 같음 · 숫자 0.001, 그림 `fta_plot_plan` |
 
+## 10o. 명령 오차 · 조종방식 전환 과도응답 (0.94.0, 기록 · MATLAB 0.94.1)
+
+| 항목 | 정의 |
+|---|---|
+| 오차 신호 | 명령 항목과 같은 양의 응답이 둘 다 있으면 `e:응답` = 응답 − 명령 (방위는 −180~180° 로 감음). 고도 · 속도 · 수직속도 · 방위 · 피치 · 롤 · 스로틀 · 승강타 · 도움날개 · 방향타 |
+| 허용 오차 | `cmdTolAlt` 15 m · `cmdTolSpd` 5 km/h · `cmdTolVs` 1 m/s · `cmdTolHdg` 3° · `cmdTolAtt` 1° · `cmdTolThr` 1 · `cmdTolSurf` 1°. 0 이면 띠 없음 |
+| 통계 | 공중(지상/공중 상태 = 공중) 칸만: 칸 수 n · RMS · 최대(절댓값이 가장 큰 부호 있는 값) · 허용 안 비율 % |
+| 전환 | 조종방식 값이 이어진 구간 중 `mtMin`(2 s) 보다 짧은 구간은 버리고(마지막 구간은 남김), 값이 바뀐 첫 칸이 전환 시각 t0 |
+| 살펴볼 창 | t0 부터 `mtWin`(30 s), 다음 전환이 안에 있으면 그 앞 칸까지(끊김) |
+| 최대 변화 | 전환 직전 2 s 평균에서 창 안 가장 크게 벗어난 값(부호 있음): 수직 가속도 · 피치 · 롤 · 고도(MSL → WGS) · 속도(CAS → EAS → TAS → GS) · 방위(감음) |
+| 정착 시간 | 창 끝 3 s 평균에서 피치 ±1° · 롤 ±2° 밖이었던 마지막 칸까지의 시간. 창이 6 s 보다 짧으면 없음. 창 끝 3 s 안에서도 밖이면 정착 못 함(표에 *) |
+| 판정 | `mtNz` · `mtPitch` · `mtRoll` 중 0 보다 큰 상한마다 \|최대 변화\| ≤ 상한, 모두 맞으면 적합 · 하나라도 넘으면 부적합 · 상한이 없으면 빈칸 |
+| 기록 | `results.cmdresp` (errors[]: key · cmd · act · unit · tol · n · rms · max · inPct, modeTrans: win · min · settlePitch · settleRoll · spdSignal · altSignal · rows[]: t0 · from · to · air · dur · cut · dNz · dPitch · dRoll · dAlt · dSpd · dHdg · setPitch · setRoll · okPitch · okRoll · verdict). 명령 짝도 조종방식 열도 없으면 칸을 두지 않음 |
+| MATLAB | `fta_cmdresp` (같은 식, 공중 = 구간 열이 이륙 상승 · 비행 · 최종 접근), `fta_compare` 칸 수 ±2 · RMS · 최대 0.002 + 0.01% · 허용 안 % 0.01 + 300/n · 시각 0.001 s · 정착 시간 한 칸 · 판정 글자 같음, 그림 `fta_plot_cmdresp` |
+
 ## 11. 재현 (분석 기록)
 
 분석 기록(.json)에 저장하는 것:

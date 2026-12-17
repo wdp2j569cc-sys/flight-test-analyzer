@@ -39,6 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     `printf('FUEL n=%d pass=%d basis=%s rows=%d\\n', sum(fz), all([T(fz).pass]), C.fuel.window.basis, numel(C.fuel.rows));`,
     `for r = T(~[T.pass]), printf('FAILROW %s | %s | %g | %g\\n', r.event, r.item, r.html, r.matlab); end`,
     `pz = strncmp({T.event}, '성능', 6); printf('PERF n=%d pass=%d cru=%d clb=%d dsc=%d\\n', sum(pz), all([T(pz).pass]), numel(C.perf.cruise), numel(C.perf.climb.segments), numel(C.perf.descent));`,
+    `mz = strncmp({T.event}, '명령 추종', 5) | strncmp({T.event}, '전환', 2) | strcmp({T.event}, '조종방식 전환'); printf('CMDR n=%d pass=%d tr=%d\\n', sum(mz), all([T(mz).pass]), numel(C.cmdresp.modeTrans.rows));`,
     `f2 = figure('Visible', 'off'); I1 = fta_draw_graph(f2, D, 'side', 'to', 1); I2 = fta_draw_graph(f2, D, 'side', 'ld', 1); printf('SIDE to=%d ld=%d warn=%d ref=%.1f\\n', isequal(I1.sideMatch, true), isequal(I2.sideMatch, true), I1.side.warn, I1.side.refX - I1.len);`,
     `R = fta_segments(D, 'Quiet', true); app.graph('seg'); gi = getappdata(app.fig, 'ginfo'); printf('SEG n=%d kind=%s panels=%d err=%d\\n', numel(R), gi.kind, numel(gi.panels), isfield(gi, 'error'));`,
     `close all;`].join('\n'));
@@ -91,6 +92,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('MATLAB fta_fuel: HTML 연료 표와 같음 (밀도 · 구간 · 비행 전체 · 체계모드 줄, 근거 mode)', fu && +fu[1] >= 19 && fu[2] === '1' && fu[3] === 'mode' && +fu[4] === 3, out.slice(-1500));
   const pf = out.match(/PERF n=(\d+) pass=(\d) cru=(\d+) clb=(\d+) dsc=(\d+)/);
   ok('MATLAB fta_perf: HTML 비행 성능과 같음 (대기 · 순항 · 상승 · 하강 · 엔진, 상승 · 하강 구간 있음)', pf && +pf[1] >= 10 && pf[2] === '1' && +pf[4] >= 1 && +pf[5] >= 1, out.slice(-2500));
+  const cm = out.match(/CMDR n=(\d+) pass=(\d) tr=(\d+)/);
+  ok('0.94.1 MATLAB fta_cmdresp: HTML 조종방식 전환 표(기록 results.cmdresp)와 같음 (전환 여러 개, 전송은 float32)', cm && +cm[1] >= 20 && cm[2] === '1' && +cm[3] >= 2, out.slice(-2500));
   const sd = out.match(/SIDE to=(\d) ld=(\d) warn=(\d) ref=([\d.]+)/);
   ok('0.85.0 MATLAB fg_side: 이륙 · 착륙 그림 기준(EOR ± 216 m 선 · 15 m 선 · AGL 추정 경고)이 HTML 기록 side 와 같음', sd && sd[1] === '1' && sd[2] === '1' && sd[3] === '0' && sd[4] === '216.0', out.slice(-1500));
   const sg = out.match(/SEG n=(\d+) kind=(\w+) panels=(\d+) err=(\d)/);

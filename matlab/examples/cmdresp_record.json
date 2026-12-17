@@ -1,0 +1,185 @@
+{
+  "type": "flight-test-analysis-record",
+  "appVersion": "0.94.1",
+  "created": "2026-12-17T00:00:00.000Z",
+  "about": "0.94.1 명령 추종 · 조종방식 전환 MATLAB 대조 예제 — matlab/tests/make_cmdresp.js 가 HTML cmdresp.js 로 만듦 (기록 칸은 명령 추종 · 열 이름만)",
+  "testInfo": {
+    "no": "FT-CMD-01"
+  },
+  "profile": {
+    "cfg": {
+      "cmdTolAlt": 15,
+      "cmdTolSpd": 5,
+      "cmdTolVs": 1,
+      "cmdTolHdg": 3,
+      "cmdTolAtt": 1,
+      "cmdTolThr": 1,
+      "cmdTolSurf": 1,
+      "mtWin": 30,
+      "mtMin": 2,
+      "mtNz": 0,
+      "mtPitch": 4,
+      "mtRoll": 25
+    }
+  },
+  "results": {
+    "grid": {
+      "hz": 5,
+      "dt": 0.2,
+      "points": 3001,
+      "start": 50000,
+      "columns": {
+        "alt_msl": "고도[m]",
+        "cmd_alt": "고도 명령[m]",
+        "cas": "대기속도 CAS[km/h]",
+        "cmd_spd": "속도 명령[km/h]",
+        "hdg": "방위[°]",
+        "cmd_hdg": "방위 명령[°]",
+        "pitch": "피치[°]",
+        "cmd_pitch": "피치 명령[°]",
+        "roll": "롤[°]",
+        "nz": "수직 가속도[g]",
+        "mode": "조종방식"
+      }
+    },
+    "takeoffs": [],
+    "landings": [],
+    "flights": [],
+    "cmdresp": {
+      "errors": [
+        {
+          "key": "e:alt",
+          "cmd": "cmd_alt",
+          "act": "alt_msl",
+          "unit": "m",
+          "tol": 15,
+          "n": 2400,
+          "rms": 20.6171,
+          "max": 200,
+          "inPct": 94.5833
+        },
+        {
+          "key": "e:spd",
+          "cmd": "cmd_spd",
+          "act": "cas",
+          "unit": "km/h",
+          "tol": 5,
+          "n": 2350,
+          "rms": 4.2461,
+          "max": 6,
+          "inPct": 62.3404
+        },
+        {
+          "key": "e:hdg",
+          "cmd": "cmd_hdg",
+          "act": "hdg",
+          "unit": "°",
+          "tol": 3,
+          "n": 2400,
+          "rms": 2.3254,
+          "max": 4,
+          "inPct": 73.7083
+        },
+        {
+          "key": "e:pitch",
+          "cmd": "cmd_pitch",
+          "act": "pitch",
+          "unit": "°",
+          "tol": 1,
+          "n": 2400,
+          "rms": 0.2397,
+          "max": 5,
+          "inPct": 99.2917
+        }
+      ],
+      "modeTrans": {
+        "win": 30,
+        "min": 2,
+        "settlePitch": 1,
+        "settleRoll": 2,
+        "spdSignal": "cas",
+        "altSignal": "alt_msl",
+        "rows": [
+          {
+            "t0": 50150,
+            "from": 1,
+            "to": 2,
+            "air": true,
+            "dur": 30.2,
+            "cut": false,
+            "dNz": 0.3314,
+            "dPitch": 5,
+            "dRoll": 0,
+            "dAlt": 1.4397,
+            "dSpd": 4.1345,
+            "dHdg": 3.11,
+            "setPitch": 3.4,
+            "setRoll": 0,
+            "okPitch": true,
+            "okRoll": true,
+            "verdict": "부적합"
+          },
+          {
+            "t0": 50300,
+            "from": 2,
+            "to": 4,
+            "air": true,
+            "dur": 10,
+            "cut": true,
+            "dNz": 0,
+            "dPitch": 0,
+            "dRoll": 19.9709,
+            "dAlt": 0,
+            "dSpd": -1.6302,
+            "dHdg": 1.09,
+            "setPitch": 0,
+            "setRoll": 3.4,
+            "okPitch": true,
+            "okRoll": true,
+            "verdict": "적합"
+          },
+          {
+            "t0": 50310,
+            "from": 4,
+            "to": 2,
+            "air": true,
+            "dur": 30.2,
+            "cut": false,
+            "dNz": 0,
+            "dPitch": 0,
+            "dRoll": 0.057,
+            "dAlt": 0,
+            "dSpd": -1.4076,
+            "dHdg": 3.11,
+            "setPitch": 0,
+            "setRoll": 0,
+            "okPitch": true,
+            "okRoll": true,
+            "verdict": "적합"
+          },
+          {
+            "t0": 50450,
+            "from": 2,
+            "to": 5,
+            "air": true,
+            "dur": 30.2,
+            "cut": false,
+            "dNz": 0,
+            "dPitch": 0,
+            "dRoll": -20,
+            "dAlt": 0,
+            "dSpd": -5.7929,
+            "dHdg": 3.11,
+            "setPitch": 0,
+            "setRoll": 3.6,
+            "okPitch": true,
+            "okRoll": true,
+            "verdict": "적합"
+          }
+        ]
+      }
+    }
+  },
+  "verdict": [],
+  "missing": []
+}

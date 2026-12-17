@@ -12,6 +12,7 @@ function C = fta_recompute(D)
 %     연료 (v0.74, fta_fuel): 비행 전체 · 체계모드별 kg/h · 소모량 · 연료량 감소 (C.fuel, 유량 열이 없으면 [])
 %     비행 성능 (v0.75, fta_perf): 대기 상태 · 순항 · 상승 · 하강 · 엔진 추세 (C.perf, 고도 열이 없으면 [])
 %     시험 계획 (v0.79, fta_plan): 계획 시험점마다 완료 · 부족 · 미실시 (C.plan, 설정 testPlan 이 없으면 [])
+%     명령 추종 · 조종방식 전환 (0.94.1, fta_cmdresp): 오차(응답 − 명령) 공중 통계 · 전환 뒤 최대 변화 · 정착 (C.cmdresp, 명령 짝도 조종방식도 없으면 [])
 %     GNSS 품질 (v0.78, fta_gnss): 위성 수 · HDOP 나쁜 구간 · 활주 중 위치 σ (C.gnss, 두 열 모두 없으면 [])
 %
 %   결과를 HTML 값과 맞춰 보려면 fta_compare(D, C).
@@ -74,6 +75,7 @@ C.fuel = fta_fuel(D);
 C.perf = fta_perf(D, 'Fuel', C.fuel);     % v0.75: 비행 성능
 C.gnss = fta_gnss(D);                     % v0.78: GNSS 품질
 C.plan = fta_plan(D);                     % v0.79: 시험 계획 대비 실적
+C.cmdresp = fta_cmdresp(D);               % 0.94.1: 명령 추종 오차 · 조종방식 전환 과도응답
 end
 
 function S = addRow(S, r)

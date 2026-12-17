@@ -450,8 +450,8 @@ section('record.js 분석 기록 조립 recordOn · MATLAB 약속 (v0.69, 검토
     J(C.fieldsMissing(X.recordOn(parts, { appVersion: '0.69.0', created: 'T' })).filter(p => !/^results\.(takeoffs|landings)\[\]\.plotRange\./.test(p)).sort()),
     J(['results.landings[].plotRange', 'results.takeoffs[].plotRange', 'results.takeoffs[].takeoffInfo']));
   is('경로 걷기: 부모가 null 이면 그 아래는 안 봄 (plotRange.runway = null)', C.fieldsMissing({ appVersion: '0.69.0', results: { takeoffs: [{ plotRange: { runway: null } }] } }, { fields: { 'results.takeoffs[].plotRange.runway': '0.67.0', 'results.takeoffs[].plotRange.runway.label': '0.67.0' } }), []);
-  const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json', 'plan_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS · v0.79 시험 계획 예제 (기록 칸 일부만 — 이름 검사에만)
-  is('연료 · 비행 성능 · GNSS · 시험 계획 예제 기록: results.fuel · perf · gnss · plan 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss', 'results.plan'][i])))), J([[], [], [], []]));
+  const EXF = ['fuel_record.json', 'perf_record.json', 'gnss_record.json', 'plan_record.json', 'cmdresp_record.json'].map(ex);     // v0.74 연료 · v0.75 비행 성능 · v0.78 GNSS · v0.79 시험 계획 예제 (기록 칸 일부만 — 이름 검사에만)
+  is('연료 · 비행 성능 · GNSS · 시험 계획 · 명령 추종 예제 기록: results.fuel · perf · gnss · plan · cmdresp 약속 경로 모두 있음', J(EXF.map((r, i) => C.fieldsMissing(r).filter(p => p.startsWith(['results.fuel', 'results.perf', 'results.gnss', 'results.plan', 'results.cmdresp'][i])))), J([[], [], [], [], []]));
   is('MATLAB 코드가 읽는 기록 이름 ⊆ 약속 fields ∪ notRecord (자체 시험 빼고 .m 전부, 연료 · 비행 성능 예제 포함)', J(C.matlabUnknownNames([...EX.slice(0, 5), ...EXF])), '{}');
 }
 
@@ -795,6 +795,13 @@ section('cmdresp.js 명령 추종 오차 · 조종방식 전환 과도응답 (0.
   const g2 = grid(60, (t, v) => { v.mode = t.map(x => x < 20 ? 1 : x < 40 ? 2 : 1); }), M2 = X.modeTransOn({ grid: g2, sig: {}, cfg: C, st: null });
   is('다음 전환이 창 안 → 그 앞에서 끊음 (20 s) · 지상/공중 모름 → null', [M2.rows.length, M2.rows[0].dur, M2.rows[0].cut, M2.rows[1].t0, M2.rows[0].air], [2, 20, true, 40, null], 1e-6);
   is('조종방식 열 없음 → 전환 없음', X.modeTransOn({ grid: g, sig: {}, cfg: C }).rows.length, 0);
+  // 0.94.1 기록 results.cmdresp (MATLAB fta_cmdresp 와 비교)
+  const RC = X.cmdRespRecOn(D({ mtPitch: 4 })), rr = RC.modeTrans.rows[0];
+  is('기록: 명령 짝 없음 · 조종방식 있음 → 오차 [] · 전환 1 줄 (숫자 4자리 · 없는 열 null · 정착 · 판정)', [RC.errors.length, rr.from, rr.to, rr.dPitch, rr.dRoll, rr.setRoll, rr.okPitch, rr.verdict, RC.modeTrans.win],
+    [0, 1, 2, 5, null, null, true, '부적합', 30]);
+  const RE = X.cmdRespRecOn({ grid: g, sig: { alt_msl: { unit: 'm' } }, cfg: C, st: null });
+  is('기록: 조종방식 열 없음 → modeTrans null · 고도 오차 통계 (n 101 · 최대 10 · 허용 안 100 %)', [RE.modeTrans, RE.errors[0].key, RE.errors[0].n, RE.errors[0].max, RE.errors[0].inPct, RE.errors[0].unit], [null, 'e:alt', 101, 10, 100, 'm']);
+  is('기록: 명령 짝도 조종방식도 없음 → null (기록에 칸 없음)', X.cmdRespRecOn({ grid: grid(1, () => {}), sig: {}, cfg: C, st: null }), null);
 }
 
 section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');

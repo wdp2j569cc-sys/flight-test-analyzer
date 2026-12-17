@@ -81,6 +81,7 @@ function resultsOn(D, X, miss = []) {
     perf: T('results.perf', () => perfRecOn(D)),
     ...(gn => gn ? { gnss: gn } : {})(T('results.gnss', () => gnssRecOn(D))),
     ...(pl => pl ? { plan: pl } : {})(T('results.plan', () => planRecOn(D))),
+    ...(cr => cr ? { cmdresp: cr } : {})(T('results.cmdresp', () => cmdRespRecOn(D.st || !D.ev ? D : Object.assign({}, D, { st: D.ev.st })))),     // 0.94.1 명령 오차 · 조종방식 전환
     ...(vb => vb ? { dataValidity: vb } : {})(T('results.dataValidity', () => X.dataValidity())),
     ...(ex => ex ? { exceedances: ex } : {})(T('results.exceedances', () => X.exceedances())),
     ...((ev.RTO || []).length || (ev.GA || []).length ? { rejectGoAround: T('results.rejectGoAround', () => X.rejectGoAround()) } : {}),
