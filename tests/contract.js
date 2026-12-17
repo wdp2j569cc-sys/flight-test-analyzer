@@ -54,7 +54,7 @@ function matlabUnknownNames(recs, C = CONTRACT) {
   recs.forEach(r => walk(r, ''));
   const known = new Set([...Object.keys(C.fields).flatMap(p => p.split('.').map(s => s.replace(/\[\]$/, ''))), ...Object.keys(C.notRecord)]);
   const M = path.join(ROOT, 'matlab'), files = [...fs.readdirSync(M).filter(f => f.endsWith('.m')).map(f => path.join(M, f)),
-    ...fs.readdirSync(path.join(M, 'private')).filter(f => f.endsWith('.m')).map(f => path.join(M, 'private', f))].filter(f => !/fta_selftest\.m$/.test(f));
+    ...fs.readdirSync(path.join(M, 'private')).filter(f => f.endsWith('.m')).map(f => path.join(M, 'private', f))].filter(f => !/(fta_selftest|selftest_\w+|stsample|stlong)\.m$/.test(f));
   const out = {};
   for (const f of files) {
     const s = fs.readFileSync(f, 'utf8').replace(/%.*$/mg, '');

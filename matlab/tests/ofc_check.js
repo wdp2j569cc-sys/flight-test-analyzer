@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..');
 const RULES = [['물결표 띄움', /[ \t][~～]|[~～][ \t]/], ['쌍점 앞 띄움', /(^|\S)[ \t]+:(?=\s|$)/], ['줄표', /[—―]/], ['ISO 날짜', /\d{4}-\d{2}-\d{2}|yyyy-mm-dd/],
   ['12시각제', /오전|오후/], ['명령형 ~할 것', /[할볼쓸을] 것(?=\.|$|\\n|\))/], ['맞춤법', /몇 ?일|되요|[할일]께|바래요|생각치|됬/]];
-const ALLOW = [/^fta_selftest\.m:.*(ftdate\('2026-|"saved":"2026-)/];      // 날짜 바꾸기 시험의 입력 · 프로필 JSON 예
+const ALLOW = [/^(fta_selftest|private\/selftest_\w+)\.m:.*(ftdate\('2026-|"saved":"2026-)/];      // 날짜 바꾸기 시험의 입력 · 프로필 JSON 예
 const STR = /(?<![\w)\]}.'])'((?:[^'\n]|'')*)'|"((?:[^"\n]|"")*)"/g;
 const files = [...fs.readdirSync(DIR).filter(f => f.endsWith('.m')), ...fs.readdirSync(path.join(DIR, 'private')).filter(f => f.endsWith('.m')).map(f => 'private/' + f)];
 const bad = []; let nStr = 0;

@@ -71,11 +71,12 @@ fta_app                              % → [HTML 에서 받기] → HTML 'MATLAB
 
 ```matlab
 cd <이 폴더>          % 또는 addpath('<이 폴더>')
-ok = fta_selftest()   % 244 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+ok = fta_selftest()   % 261 항목 → '모두 통과' 가 나오면 정상 (창이 잠깐 열렸다 닫힘)
+fta_selftest('cmdresp')   % 묶음 하나만 (이름은 fta_selftest('list'))
 fta_demo              % 예제 자료로 한 바퀴
 ```
 
-`fta_selftest` 는 다음을 확인합니다.
+`fta_selftest` 는 다음을 확인합니다. 0.94.3 부터 묶음 11개(`private/selftest_*.m`: basic · compare · batch · graph · esicd · calc · cmdresp · plan · long · fuelrule · segments)로 나뉘어 묶음 하나만 돌릴 수 있고, 한 묶음이 오류로 멈춰도 다음 묶음은 돕니다(그 묶음은 '실행 오류' 로 실패에 셈). 끝에 실패한 항목 이름을 모아 보입니다.
 
 1. 손으로 답을 아는 계산: GS 적분, 공백 잇기, 판정 규칙, 단위.
 2. 예제 기록을 읽어 다시 계산한 값이 **Python 독립 구현 값**(`examples/sample_expected.json`)과 같은지.

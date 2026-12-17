@@ -310,3 +310,9 @@
 - **3**: HTML `cmdAirOn` · MATLAB `fta_cmdresp` 가 같은 규칙. 전환 표의 '공중' 칸은 그대로 (모르면 빈칸).
 - **4**: `core.js ang180` 하나 ((−180, 180]) 를 `limits.js` · `cmdresp.js` · 사용자 식 `wrap180` 이 씀. MATLAB `private/ang180.m` 을 `fta_cmdresp` · `fta_runways` · `fta_usar2` 가 씀.
 - 남은 것: 5 · 6 · 7.
+
+### 38.6 진행 (0.94.3, 2026-12-17)
+
+- **5**: `fta_selftest.m` 742줄 → 이끄는 파일 61줄 + 묶음 11개 `private/selftest_*.m` (가장 큰 `graph` 186줄). 묶음 사이에 넘기던 값(예제 D · C · X, 긴 샘플 D5, tmp · vis)은 공용 값 `ST` 로 넘기고, 묶음 하나만 돌릴 때는 `stsample` · `stlong` 이 필요할 때 읽음. 항목 세기는 `private/strec.m` (`check` · `same` 도 private 파일). 묶음마다 혼자 돌려 모두 통과하는 것을 확인 (합 261 = 한 번에 돌린 수). 긴 샘플 대조 항목 수는 '이상' 으로.
+- 남은 것: 6 · 7.
+

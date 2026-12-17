@@ -31,7 +31,7 @@ description: 비행시험 분석기에 새 계산 기능(HTML 탭 · 분석 기�
 - [ ] **기록 계약**: `matlab/fta_contract.json` `fields` 에 새 경로 `results.X.*` 와 처음 나온 버전.
 - [ ] 예제 생성기 `matlab/tests/make_X.js` (`--check` 지원) → `examples/X_record.json` 등 만들기. `tests/unit/run.js` 의 `EXF` 에 예제 기록 추가.
 - [ ] `.github/workflows/matlab.yml` 에 `node matlab/tests/make_X.js --check` 단계, `scripts/matlab-check.js` 의 STEPS 에도 같은 줄.
-- [ ] `fta_selftest.m` 에 비교 · 손계산 · 빈 자료 · 그림 시험, `matlab/tests/link_e2e.js` 에 연동 확인.
+- [ ] 자체 시험 묶음 `matlab/private/selftest_X.m` (본보기 `selftest_cmdresp.m`, 새 묶음이면 `fta_selftest.m` 의 `SEC` · `FN` 표에 넣음) 에 비교 · 손계산 · 빈 자료 · 그림 시험 (`fta_selftest('X')` 로 그 묶음만), `matlab/tests/link_e2e.js` 에 연동 확인.
 
 ## 4. 시험 · 문서 · 커밋
 
