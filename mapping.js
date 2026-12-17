@@ -3,14 +3,91 @@
 /* ---------- 매핑 UI (여러 파일) ----------
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음 */
 /* 열 참조 · 묶음 · 저장(ref · unref · isRep · groupName · saveMapping)은 mapstate.js (v0.68, 검토 K) */
+/* 0.92.3: 열이 많으면(대표 파일 열 합계 > MAP_LITE) 선택 상자에 모든 열을 넣지 않고 (없음) · 지금 열 · '열 찾기…' 만 넣음.
+ * '열 찾기…' 를 고르면 검색 칸이 열리고 맞는 열을 앞에서부터 MAP_PICK_N 개 보여 줌. 고른 값은 같은 선택 상자에 넣고 change 를 보내므로 읽는 쪽은 그대로 */
+const MAP_LITE = 1500, MAP_PICK_N = 60;
+const mapLite = () => S.files.reduce((a, F) => a + (isRep(F) ? F.headers.length : 0), 0) > MAP_LITE;
+const PICK = '__pick';
+function pickOpt(n) { return `<option value="${PICK}">열 찾기 (${n.toLocaleString()}개 중)…</option>`; }
 function headerOptions(sel, noneLabel = '(없음)', onlyFi = -1) {
   const multi = S.files.filter(isRep).length > 1;
+  if (mapLite()) {
+    const u = sel && unref(sel), n = onlyFi >= 0 ? (S.files[onlyFi] ? S.files[onlyFi].headers.length : 0) : S.files.reduce((a, F) => a + (isRep(F) ? F.headers.length : 0), 0);
+    return `<option value="">${noneLabel}</option>` + (u ? `<option value="${esc(sel)}" selected>${multi && onlyFi < 0 ? esc(groupName(u.F)) + ': ' : ''}${esc(u.h)}</option>` : '') + (n ? pickOpt(n).replace(PICK, PICK + ':' + onlyFi) : '');
+  }
   return `<option value="">${noneLabel}</option>` + S.files.map((F, fi) => {
     if ((onlyFi >= 0 && fi !== onlyFi) || (onlyFi < 0 && !isRep(F))) return '';
     const opts = F.headers.map(h => { const r = ref(fi, h); return `<option value="${esc(r)}"${r === sel ? ' selected' : ''}>${esc(h)}</option>`; }).join('');
     return multi ? `<optgroup label="${esc(groupName(F))}">${opts}</optgroup>` : opts;
   }).join('');
 }
+/* 파일 표 '기본 시간 열' (값 = 열 이름) */
+function ftimeOptions(F, fi) {
+  if (!mapLite()) return `<option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}`;
+  return `<option value="">(지정)</option>${F.tcol ? `<option selected>${esc(F.tcol)}</option>` : ''}${pickOpt(F.headers.length).replace(PICK, PICK + ':' + fi + ':h')}`;
+}
+/* 열 찾기 칸: 후보 [값, 보이는 글, 찾을 글] */
+function pickCands(scope) {
+  const [fi0, kind] = scope.split(':').slice(1), only = +fi0, multi = S.files.filter(isRep).length > 1, out = [];
+  for (const [fi, F] of S.files.entries()) {
+    if (only >= 0 ? fi !== only : !isRep(F)) continue;
+    const g = multi && only < 0 ? groupName(F) + ': ' : '';
+    for (const h of F.headers) { const ds = icdDescLabel(h); out.push([kind === 'h' ? h : ref(fi, h), g + h, ds, (g + h + ' ' + ds).toLowerCase()]); }
+  }
+  return out;
+}
+function pickClose() { const P = $('#colPick'); if (P) P.remove(); }
+function pickOpen(sel, scope, prev) {
+  pickClose();
+  const C = pickCands(scope), P = document.createElement('div');
+  P.id = 'colPick'; P.className = 'colpick'; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', '열 찾기');
+  P.innerHTML = `<input type="search" placeholder="열 이름 · ICD 설명으로 찾기 (빈칸으로 나눠 여러 낱말)" aria-label="열 찾기"><div class="hint" data-n></div><div class="colpick-list" role="listbox"></div>`;
+  document.body.appendChild(P);
+  const r = sel.getBoundingClientRect(), inp = P.querySelector('input'), L = P.querySelector('.colpick-list');
+  P.style.left = Math.max(4, Math.min(r.left, innerWidth - 460)) + 'px';
+  P.style.top = (r.bottom + 300 > innerHeight ? Math.max(4, r.top - 304) : r.bottom + 2) + 'px';
+  let hits = [];
+  const draw = () => {
+    const w = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    hits = []; let n = 0;
+    for (const c of C) if (w.every(x => c[3].includes(x))) { n++; if (hits.length < MAP_PICK_N) hits.push(c); }
+    P.querySelector('[data-n]').textContent = n > hits.length ? `${n.toLocaleString()}개 중 앞 ${hits.length}개. 낱말을 더 넣으세요.` : `${n.toLocaleString()}개`;
+    L.innerHTML = hits.map((c, i) => `<button type="button" role="option" data-i="${i}">${esc(c[1])}${c[2] ? ` <span class="hint">${esc(c[2])}</span>` : ''}</button>`).join('') || '<span class="muted">맞는 열이 없습니다</span>';
+  };
+  const choose = c => {
+    pickClose();
+    const keep = [...sel.options].filter(o => !o.value || o.value.startsWith(PICK));
+    sel.innerHTML = '';
+    sel.append(keep[0], new Option(c[1], c[0], true, true), ...keep.slice(1));
+    sel.value = c[0];
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    sel.focus();
+  };
+  sel.value = prev;
+  inp.addEventListener('input', draw);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { pickClose(); sel.focus(); }
+    else if (e.key === 'Enter' && hits[0]) { e.preventDefault(); choose(hits[0]); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); const b = L.querySelector('button'); if (b) b.focus(); }
+  });
+  L.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) choose(hits[+b.dataset.i]); });
+  L.addEventListener('keydown', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (e.key === 'ArrowDown' && b.nextElementSibling) { e.preventDefault(); b.nextElementSibling.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (b.previousElementSibling || inp).focus(); }
+    else if (e.key === 'Escape') { pickClose(); sel.focus(); }
+  });
+  draw(); inp.focus();
+}
+/* '열 찾기…' 를 고르면 다른 change 처리보다 먼저 가로채 검색 칸을 엶 (값은 고르기 전으로 되돌림) */
+window.addEventListener('change', e => {
+  const t = e.target;
+  if (!t || t.tagName !== 'SELECT' || !String(t.value).startsWith(PICK)) return;
+  e.stopImmediatePropagation();
+  const d = [...t.options].find(o => o.defaultSelected && !o.value.startsWith(PICK));
+  pickOpen(t, t.value, d ? d.value : '');
+}, true);
+document.addEventListener('mousedown', e => { const P = $('#colPick'); if (P && !P.contains(e.target)) pickClose(); });
 function guessTimeCol(hs) {       // UTC > TIME(그대로) > 그 밖의 시간 열 > GPS·TOW·WEEK (GPS 주 초는 날짜·윤초가 달라 기본으로는 안 고름)
   const sc = h => /utc/i.test(h) ? 4 : /^\W*time\W*$/i.test(h) ? 3 : /gps|tow|week|egi|ins/i.test(h) ? 1 : 2;
   let best = '', bs = 0;
@@ -24,7 +101,7 @@ function renderFiles() {
   $('#fileTable').innerHTML = S.files.length ? `<tr><th>파일</th><th>묶음</th><th class="num">크기</th><th class="num">행</th><th class="num">열</th><th>기본 시간 열</th><th>시각 보정(초)</th><th>시간 범위</th><th></th></tr>` +
     S.files.map((F, fi) => `<tr><td class="fname" title="${esc(F.name)}">${esc(F.name)}</td><td>${members(F).length > 1 ? `<b>${String.fromCharCode(65 + S.files.filter(G => isRep(G) && members(G).length > 1).indexOf(members(F)[0]))}</b>${isRep(F) ? '' : ' <span class="muted">(이어 붙임)</span>'}` : ''}</td><td class="num">${fmtSize(F.blob.size)}</td>
       <td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '약 ' + F.rowsEst.toLocaleString()}</td><td class="num">${F.headers.length}</td>
-      <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}><option value="">(지정)</option>${F.headers.map(h => `<option${h === F.tcol ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
+      <td><select data-ftime="${fi}"${isRep(F) ? '' : ' disabled title="묶음 첫 파일의 열 지정을 따릅니다"'}>${ftimeOptions(F, fi)}</select></td>
       <td><input type="number" step="0.001" data-foff="${fi}" value="${F.toff || 0}"${F.toff ? ` style="border-color:var(--warn)" title="${F.toffMem ? '이전 자료에서 같은 시간 열 이름으로 기억한 보정값입니다. 이 파일에 맞는지 확인하세요.' : '시각 보정'}"` : ''}>${F.toffMem && F.toff ? '<div class="hint" style="color:var(--warn)">기억된 값</div>' : ''}</td>
       <td class="muted">${F.range ? `${fmtT(F.range[0])}~${fmtT(F.range[1])} (${fmtDur(F.range[1] - F.range[0])})` : ''}</td>
       <td><button class="btn sub" data-fdel="${fi}" title="이 파일을 목록에서 제거">제거</button></td></tr>`).join('')
@@ -110,21 +187,25 @@ function renderReady() {
   el.innerHTML = readyItems().map(([n, v, need]) => `<span class="${v ? 'ok' : need ? 'no' : 'opt'}" title="${v ? esc(v) : need ? '없으면 이 결과를 계산하지 못합니다' : '없어도 분석은 됩니다'}">${v ? '✓' : need ? '✕' : '–'} ${n}${v ? ` <small>${esc(v)}</small>` : ''}</span>`).join('');
   renderFlow();
 }
+const EXTRA_N = 400;
 function renderExtraList() {
   const q = $('#extraFilter').value.trim().toLowerCase(), multi = S.files.filter(isRep).length > 1;
   const items = [];
+  const byRef = new Map(FIELDS.filter(fd => S.map[fd.key]).map(fd => [S.map[fd.key], fd]));
+  let more = 0;      // 0.92.3: 열이 많으면 앞 EXTRA_N 개만 그림 (찾기 칸으로 좁힘)
   for (const [fi, F] of S.files.entries()) {
     if (!isRep(F)) continue;
     for (const h of F.headers) {
       const ds = icdDescLabel(h);
       if (q && !h.toLowerCase().includes(q) && !ds.toLowerCase().includes(q)) continue;
       const r = ref(fi, h);
-      const asg = FIELDS.find(fd => S.map[fd.key] === r);
+      if (items.length >= EXTRA_N && !S.extras.includes(r)) { more++; continue; }      // 켠 열은 늘 보임
+      const asg = byRef.get(r);
       if (asg) { items.push(`<label class="chk muted"><input type="checkbox" disabled> ${multi ? `${esc(groupName(F))}: ` : ''}${esc(h)} → ${esc(asg.label)}</label>`); continue; }
       items.push(`<label class="chk"><input type="checkbox" data-extra="${esc(r)}"${S.extras.includes(r) ? ' checked' : ''}> ${multi ? `<span class="muted">${esc(groupName(F))}:</span> ` : ''}${esc(h)}${ds ? ` <span class="hint">${esc(ds)}</span>` : ''}</label>`);
     }
   }
-  $('#extraList').innerHTML = items.join('') || '<span class="muted">없음</span>';
+  $('#extraList').innerHTML = (items.join('') || '<span class="muted">없음</span>') + (more ? `<div class="hint">앞 ${EXTRA_N}개만 보입니다. 나머지 ${more.toLocaleString()}개는 위 찾기 칸에 열 이름을 넣어 좁히세요.</div>` : '');
 }
 function readMapping() {
   mapFromUi([...$$('[data-map]')].map(s => [s.dataset.map, s.value]), [...$$('[data-tmap]')].map(s => [s.dataset.tmap, s.value]), [...$$('[data-unit]')].map(s => [s.dataset.unit, s.value]));

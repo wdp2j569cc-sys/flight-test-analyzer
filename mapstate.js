@@ -3,8 +3,18 @@
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음.
  * 화면(DOM)을 읽지 않음 — 계산 쪽(redund · validity · analyze · icd)이 화면 파일 mapping.js 에 기대지 않게. 화면에서 읽는 것은 mapping.js readMapping */
 /* 열 구성이 같은 파일(시간대별로 나뉜 기록 등)은 한 묶음으로 보고 시간 순으로 이어 붙임 */
-const gkey = F => F.headers.join('\u0001');
-function members(F) { return S.cfg.concatSame ? S.files.filter(G => gkey(G) === gkey(F)) : [F]; }
+/* 0.92.3: 묶음은 파일 목록 · 이어 붙이기 설정이 바뀔 때만 한 번 계산 (전에는 부를 때마다 모든 파일의 열 이름을 이어 비교해 파일 수의 제곱으로 느려짐) */
+const gkey = F => F._gkey || (F._gkey = F.headers.join('\u0001'));
+let GRP = null;
+function grpOf() {
+  const fs = S.files, cs = !!S.cfg.concatSame;
+  if (GRP && GRP.fs === fs && GRP.cs === cs && GRP.list.length === fs.length && GRP.list.every((F, i) => F === fs[i])) return GRP.m;
+  const by = new Map(), m = new Map();
+  for (const F of fs) { const k = cs ? gkey(F) : F; if (!by.has(k)) by.set(k, []); by.get(k).push(F); m.set(F, by.get(k)); }
+  GRP = { fs, cs, list: fs.slice(), m };
+  return m;
+}
+function members(F) { return grpOf().get(F) || [F]; }
 const isRep = F => members(F)[0] === F;
 function groupName(F) { const m = members(F); return m.length > 1 ? `${m[0].name} 외 ${m.length - 1}개(이어 붙임)` : F.name; }
 const ref = (fi, h) => `${fi}::${h}`;
