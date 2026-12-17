@@ -54,10 +54,10 @@ function trackOn(D, P) {
   const all = pack(errStatOn(err, use, band));
   const byMode = V.mode ? [...new Set(V.mode)].filter(v => isFinite(v)).sort((a, b) => a - b)
     .map(v => Object.assign({ v }, pack(errStatOn(err, i => use(i) && V.mode[i] === v, band)))).filter(x => x.n) : [];
-  return { P, err, all, byMode, steps: trackStepsOn(g, P, C, Y, band, inAir, md, w), band };
+  return { P, err, all, byMode, steps: trackStepsOn(g, P, { C, Y, band, inAir, md, w }), band };
 }
 // 명령 계단: 명령이 거의 일정한 구간(≥ hold 초)들 사이의 변화가 stepMin 이상
-function trackStepsOn(g, P, C, Y, band, inAir, md, w) {
+function trackStepsOn(g, P, { C, Y, band, inAir, md, w }) {      // 0.94.4: 명령 · 응답 · 허용 띠 · 공중 · 조종방식 · 창은 한 묶음
   const N = g.N, V = g.v, stepMin = +P.stepMin > 0 ? +P.stepMin : Math.max(band * 4, 1e-9), hold = +P.hold > 0 ? +P.hold : 3, eps = stepMin * 0.02;
   const plats = []; let s0 = -1;
   for (let i = 0; i < N; i++) {

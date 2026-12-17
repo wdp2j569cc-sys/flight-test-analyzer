@@ -38,6 +38,34 @@ const u2Seen = (V, set, a, b) => { if (!V || !set.size) return false; for (let i
 const u2As = D => D.sig.cas || D.sig.eas || null;            // 대기속도 신호 (modea.js asSrc 와 같은 순서: CAS → EAS)
 
 /* ① 이륙 포기 */
+/* 이륙 포기 한 번 찾기의 단계 (0.94.4, detectRTO 에서 떼어 냄, 기술 부채 §39 항목 7, 계산 그대로)
+ * rtoRun: 가속 시작 i 에서 공중 · 정지(stopGs 이하) · GS 빈 칸(gap 넘음)까지 → { j 끝, pk 최대 GS 칸, air 떠오름 }
+ * rtoStart: 시작 = 브레이크 해제 → 자동이륙 방식 진입 → GS 기준값 (앞 60 s 안, w0 앞으로는 안 감)
+ * rtoStop: d 뒤 30 s 안에서 GS < fullStopGs 가 1 s 이어지는 첫 칸 (없으면 -1) */
+function rtoRun(st, gs, c, i, N, gap) {
+  let j = i, pk = i, air = false, last = i;
+  while (j < N - 1) {
+    if (st[j] === 0) { air = true; break; }
+    if (isFinite(gs[j])) { last = j; if (gs[j] <= c.stopGs) break; if (gs[j] > gs[pk]) pk = j; } else if (j - last > gap) break;
+    j++;
+  }
+  return { j, pk, air };
+}
+function rtoStart(V, c, ato, w0, i) {
+  const br = V.brake, rel = k => isFinite(br[k]) && Math.abs(br[k] - c.brakeRel) < 1e-9;
+  if (br) for (let k = i; k > w0; k--) if (rel(k) && isFinite(br[k - 1]) && !rel(k - 1)) return { a: k, aBy: '브레이크 해제' };
+  if (V.mode && ato.size) { const k = u2Edge(V.mode, ato, w0, i); if (k >= 0) return { a: k, aBy: '자동이륙 방식 진입' }; }
+  return { a: i, aBy: 'GS 기준값' };
+}
+function rtoStop(gs, c, d, lim, hold, N) {
+  const slow = q => gs[q] < c.fullStopGs;
+  for (let k = d; k <= lim; k++) {
+    if (!slow(k)) continue;
+    let ok = true; for (let q = k; q < Math.min(N, k + hold); q++) if (!slow(q)) { ok = false; break; }
+    if (ok) return k;
+  }
+  return -1;
+}
 function detectRTO(D) {
   const g = D.grid, V = g.v, N = g.N, c = D.cfg, st = D.st, gs = V.gs, dt = g.dt; if (!gs || !st) return [];
   const ato = u2ModeSet(c.atoMode, null, c), rto = u2ModeSet(c.rtoMode, /이륙\s*(중지|포기|중단)|reject|abort/i, c), modeOn = !!(V.mode && (ato.size || rto.size));
@@ -45,23 +73,13 @@ function detectRTO(D) {
   let prevEnd = 0; const vMin = Math.max(+c.rollGs || 0, +c.rtoGs || 0), out = [], hold = Math.max(1, Math.round(1 / dt)), gap = Math.max(1, Math.round((+c.gsBridge || 0) / dt));
   for (let i = 1; i < N; i++) {
     if (!(st[i] === 1 && gs[i] > c.rollGs && !(gs[i - 1] > c.rollGs) && st[i - 1] === 1)) continue;      // 지상에서 GS 가 기준값을 넘어 가속 시작
-    let j = i, pk = i, air = false, last = i;
-    while (j < N - 1) {
-      if (st[j] === 0) { air = true; break; }
-      if (isFinite(gs[j])) { last = j; if (gs[j] <= c.stopGs) break; if (gs[j] > gs[pk]) pk = j; } else if (j - last > gap) break;
-      j++;
-    }
+    const { j, pk, air } = rtoRun(st, gs, c, i, N, gap);
     const w0 = Math.max(1, i - Math.round(60 / dt), prevEnd + 1); prevEnd = j;      // 앞 구간(이륙·포기·활주)보다 앞으로는 안 감
     if (air || !(gs[pk] >= vMin) || !(gs[j] <= c.stopGs)) { i = j; continue; }
-    // 시작 (이륙 시작과 같은 순서): 브레이크 해제 → 자동이륙 방식 → GS 기준값. 앞 60 s 안
-    let a = -1, aBy = 'GS 기준값';
-    if (V.brake) for (let k = i; k > w0; k--) if (isFinite(V.brake[k]) && Math.abs(V.brake[k] - c.brakeRel) < 1e-9 && isFinite(V.brake[k - 1]) && Math.abs(V.brake[k - 1] - c.brakeRel) >= 1e-9) { a = k; aBy = '브레이크 해제'; break; }
-    if (a < 0 && V.mode && ato.size) { const k = u2Edge(V.mode, ato, w0, i); if (k >= 0) { a = k; aBy = '자동이륙 방식 진입'; } }
-    if (a < 0) a = i;
+    const { a, aBy } = rtoStart(V, c, ato, w0, i);
     if (modeOn && !u2Seen(V.mode, ato, a, j) && !u2Seen(V.mode, rto, a, j)) { i = j; continue; }    // 자동이륙 · 이륙중지 방식이 아니면 (고속활주 등) 뺌
     const dm = V.mode ? u2Edge(V.mode, rto, a, j) : -1, d = dm >= 0 ? dm : pk;
-    let s = -1; const lim = Math.min(N - 1, j + Math.round(30 / dt));
-    for (let k = d; k <= lim && s < 0; k++) { if (!(gs[k] < c.fullStopGs)) continue; let ok = true; for (let q = k; q < Math.min(N, k + hold); q++) if (!(gs[q] < c.fullStopGs)) { ok = false; break; } if (ok) s = k; }
+    let s = rtoStop(gs, c, d, Math.min(N - 1, j + Math.round(30 / dt)), hold, N);
     const sName = s >= 0 ? '정지' : `GS < ${c.stopGs} km/h`; if (s < 0) s = j;
     const G = V.lat && V.lon ? pickRunwayIn(rws, V.lat[d], V.lon[d]) : null, dir = rwyDirOn(g, G, a, s);
     const ps = G ? rwyPos(G, V.lat[s], V.lon[s], dir) : { along: NaN }, remain = G && isFinite(ps.along) ? G.len - ps.along : NaN;

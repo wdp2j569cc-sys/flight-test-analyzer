@@ -5,7 +5,7 @@
 
 ## 지금 모양 (0.94.3)
 
-- **HTML**: 빌드 도구 없는 전역 스크립트 51개 (`index.html` 순서), 단일 HTML 은 `scripts/single-html.js`. 잠금(`vault.js`) · 오프라인 · PC(데스크톱 브라우저 · MATLAB) 전용.
+- **HTML**: 빌드 도구 없는 전역 스크립트 52개 (`index.html` 순서), 단일 HTML 은 `scripts/single-html.js`. 잠금(`vault.js`) · 오프라인 · PC(데스크톱 브라우저 · MATLAB) 전용.
 - **계산 핵심은 순수 함수** `xxxOn(D)` (`D = dataOf()` = 자료 · 설정): 사건 · 판정 · 불확도 · 연료 · 성능 · 품질 · GNSS · 시험 계획. Node 단위 시험(`tests/unit/run.js`)이 브라우저 없이 돌림.
 - **다시 계산 순서**는 `pipeline.js` 표 한 곳 (이착륙 → 연료 → 성능 → 계산 신호 → 모드 → 품질), 계산 기억은 `pipeMemo` 한 규칙.
 - **분석 실행**은 `analyze.js` 단계 함수(`ana*`), 설정 저장은 `cfgSet` 한 곳, 신호 고치기는 `sigFixOn` 한 곳.
@@ -29,7 +29,7 @@
 | 1 | 실제 MATLAB 확인이 2026-12-07 한 번뿐 | 시험 · 기반 | CI 와 자체 시험은 Octave 만. 그 뒤 0.9x 에서 `fta_cmdresp` · `fta_plot_cmdresp` · `private/selftest_*` · `cmdpairs` 등 MATLAB 파일이 많이 늘어남. `jsondecode` 결과 모양 · 함수 핸들 셀 · 그림 속성은 MATLAB 과 Octave 가 다를 수 있음 | 3 | 3 | 2 | 24 |
 | 2 | README 시험 표의 버전 · 수치가 옛것 | 문서 | 퍼징 'v0.74.1', E2E '0.82.15', 단일 HTML '회귀 1002 (v0.34.0)' (지금 회귀 1546). CI 는 매번 돌지만 표만 보면 오래 안 돈 것으로 읽힘 | 2 | 2 | 1 | 20 |
 | 3 | 구조 검토 스킬에 'iPhone 에서 도는 제약' 문구 | 문서 | `.claude/skills/improve-codebase-architecture/SKILL.md` 28줄. PC 전용 지시(2026-12-15)와 어긋나 다음 검토가 휴대폰 제약을 다시 따질 수 있음 | 1 | 2 | 1 | 15 |
-| 4 | Playwright 1.63.0 고정 (최신 1.66.0) | 의존 | E2E 브라우저 엔진. 고정이라 깨지지는 않지만, 올릴 때 차이가 커짐. 이 개발 환경의 미리 깔린 브라우저와 판을 맞춰야 함 | 1 | 2 | 2 | 12 |
+| 4 | Playwright 1.63.0 고정 (최신 1.66.0, 0.94.4 에서 올림) | 의존 | E2E 브라우저 엔진. 고정이라 깨지지는 않지만, 올릴 때 차이가 커짐. 이 개발 환경의 미리 깔린 브라우저와 판을 맞춰야 함 | 1 | 2 | 2 | 12 |
 | 5 | `docs/architecture-review.md` 에 끝난 절이 쌓임 | 문서 | 318줄, §34 ~ §38 은 모두 끝난 일. 옛 절은 `architecture-history.md` 로 옮기는 규칙이 있으나 이번 회차는 안 옮김 | 1 | 1 | 1 | 10 |
 | 6 | `dist/` 568 MB | 기반 | 디스크만 차지. 사용자 지시로 둠 (지우지 않음) | 1 | 1 | 1 | 10 |
 | 7 | 복잡도 기준 초과 93개 | 코드 | 큰 것: `makeSampleLong` 129 (시험 자료 생성) · `xlsSheets` 60 · `renderSideProfile` 57 · `detectRTO` 56 · `qualitySignalRowOn` 56. 계산 함수는 단위 · 회귀 시험이 있음 | 2 | 2 | 4 | 8 |
@@ -57,4 +57,13 @@
 - 대신 `matlab/` 의 `.m` 138개를 Octave 전용 문법 · 함수로 훑음: `#` 주석 · `!=` · `+=` · `endif` 류 · `printf` · `fflush(stdout)` · `unwind_protect` · 툴박스 함수(`nanmean` · `prctile` · `wrapTo180` 등) · 연쇄 색인 · 큰따옴표 문자열 모두 없음. Octave · MATLAB 이 다른 곳(BOM · `java_matrix_autoconversion` · 그림 저장 · UTF-8 변환)은 이미 `OCTAVE_VERSION` 으로 갈라 둠. JSON 열 이름(`w:trk` · `1`)은 두 쪽 `jsondecode` 가 같은 규칙으로 바꿈.
 - 찾은 것 1건: `private/selftest_compare.m` 이 한글이 든 기록을 `fwrite(fid, 글)` 로 씀. MATLAB 은 글자를 1바이트로 잘라 한글이 깨짐 (Octave 는 UTF-8 바이트라 통과). `fopen(…, 'UTF-8')` + `fprintf` 로 고침 (같은 파일의 다른 줄과 같은 방식). 시험 결과 숫자는 그대로 (261).
 - `matlab/README.md` §1 에 결과 보내는 법(`diary fta_check.txt; ver; ok = fta_selftest(); diary off`)을 적음. 사용자가 PC 에서 돌려 보내 주면 1 을 끝냄.
+
+### 39.6 진행 (0.94.4, 2026-12-17, 3 · 4단계)
+
+- **4 · 9**: Playwright 1.66.0 · ESLint 10.17 (기존 설정 그대로, 결과 같음). GitHub Actions Node 22 (ESLint 10 은 Node 20.19 이상). 개발 환경은 1.66 용 Chromium 을 받을 수 없어(cdn.playwright.dev 막힘) 미리 깔린 Chromium 158 로 시험, CI 는 1.66 기본 Chromium.
+- **7**: `detectRTO` → `rtoRun` · `rtoStart` · `rtoStop` + 본체, `qualitySignalRowOn` → `qsGaps` · `qsRange` · `qsIcd` · `qsSpikes` + 판정. 둘 다 기준(20) 아래로. `trackStepsOn` 묶음 인자, `no-shadow` 3건. 기준 초과 93 → 92 (남은 큰 것: 예제 자료 만들기 `makeSampleLong` · `makeSample`, 파일 읽기 `xlsSheets`, 화면 `renderSideProfile` · `stackPlot`).
+- **8**: `plot.js` 964 → 710줄 + `plot-tools.js` 256줄. `tools.js` 558줄은 분석 도구 탭 묶음이라 그대로.
+- **10**: `test.yml` 을 세 묶음 동시 실행 + 배포 작업(모두 통과 뒤)으로. 차례로 약 12분 → 가장 긴 묶음(정적 · 회귀 · 퍼징 약 4.5분) + 준비.
+- **6**: 사용자 지시('지우지마')대로 하지 않음.
+- 남은 것: 1 (실제 MATLAB 결과 받기), 7 의 남은 함수 (고칠 때 나눔).
 

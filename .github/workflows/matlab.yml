@@ -48,7 +48,7 @@ jobs:
         run: xvfb-run -a octave-cli --eval "ok = fta_selftest(); exit(~ok)"
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: MATLAB 설정 기본값 · 내장 활주로가 HTML(cfg.js · core.js)과 같은지

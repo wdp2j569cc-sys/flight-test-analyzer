@@ -1,4 +1,5 @@
-# 비행시험 데이터 분석기: 코드가 바뀐 push·PR 에서만 정적·회귀·퍼징·E2E 시험을 돌리고, 통과하면 배포용 ZIP 을 만든다. (1회 약 5~6분)
+# 비행시험 데이터 분석기: 코드가 바뀐 push·PR 에서만 정적·회귀·퍼징·E2E 시험을 돌리고, 통과하면 배포용 ZIP 을 만든다.
+# 0.94.4: 시험 묶음 셋(정적·회귀·퍼징 / E2E·단일 HTML·잠근 배포판 / 장시간 조작)을 동시에 돌리고, 모두 통과하면 ZIP 을 만든다 (1회 약 5분, 전에는 차례로 약 12분).
 # .js 파일을 막는 PC 용으로 스크립트를 모두 넣은 단일 HTML 도 만들어 같은 E2E 시험을 한 번 더 돌린다.
 # 문서(README·docs)만 바뀌면 돌지 않는다. 손으로 돌리려면 Actions → test → Run workflow.
 name: test
@@ -28,38 +29,71 @@ on:
 
 jobs:
   test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 정적 · 회귀 · 퍼징
+            suite: core
+          - name: E2E · 단일 HTML · 잠근 배포판
+            suite: e2e
+          - name: 장시간 무작위 조작
+            suite: soak
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: 정적 시험 (코딩 규칙·전역 이름 충돌·HTML 주입 경로·코드 실행 함수)
+        if: matrix.suite == 'core'
         run: npm run static
       - name: 회귀 시험
+        if: matrix.suite == 'core'
         run: npm test
       - name: 퍼징·차분 시험
+        if: matrix.suite == 'core'
         run: npm run fuzz
       - name: 시스템(E2E) 시험
+        if: matrix.suite == 'e2e'
         run: npm run e2e
-      - name: 장시간 무작위 조작 시험 (실제형 12시간 자료 64열, 400회, 선 사라짐·그리기 오류·메모리 증가 확인)
-        run: npm run soak
-        env:
-          FTA_SOAK_N: '400'
       - name: 단일 HTML 만들기 (.js 파일 없는 배포판)
+        if: matrix.suite == 'e2e'
         run: npm run single -- flight-test-analyzer-single.html
       - name: 단일 HTML 시스템(E2E) 시험
+        if: matrix.suite == 'e2e'
         run: npm run e2e
         env:
           FTA_HTML: flight-test-analyzer-single.html
-      - name: 잠근 배포판 시험 (시험용 임시 암호로 잠가 열기·분석 확인 — 실제 공유 암호는 저장소·CI 에 없음)
+      - name: 잠근 배포판 시험 (시험용 임시 암호로 잠가 열기·분석 확인. 실제 공유 암호는 저장소·CI 에 없음)
+        if: matrix.suite == 'e2e'
         run: |
           export FTA_LOCK_PW="ci-$(openssl rand -hex 12)"
           npm run lock -- flight-test-analyzer-single.html "$RUNNER_TEMP/locked.html"
           node tests/reliability/locked.js "$RUNNER_TEMP/locked.html"
+      - name: 장시간 무작위 조작 시험 (실제형 12시간 자료 64열, 400회, 선 사라짐·그리기 오류·메모리 증가 확인)
+        if: matrix.suite == 'soak'
+        run: npm run soak
+        env:
+          FTA_SOAK_N: '400'
+
+  package:
+    name: 배포용 ZIP · 단일 HTML
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: 단일 HTML 만들기
+        run: npm run single -- flight-test-analyzer-single.html
       - name: 배포용 ZIP (시험 통과 시, 폴더 flight-test-analyzer/ 하나로)
         run: |
           mkdir -p "$RUNNER_TEMP/pkg/flight-test-analyzer"

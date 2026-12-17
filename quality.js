@@ -8,57 +8,71 @@ const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [-20, 1500], gs: [-20, 1
   pitch: [-90, 90], roll: [-180, 180], hdg: [-180, 360], vs: [-200, 200], nz: [-10, 15], oat: [-90, 80] };
 const CIRCULAR = new Set(['hdg', 'wdir', 'roll', 'lon', 'trk']);
 const qualityFmt = t => isFinite(t) ? f(t, 1) + ' s' : '-';      // fmt 를 안 주면 (시험) 초
+/* 신호 하나 점검의 단계 (0.94.4, qualitySignalRowOn 에서 떼어 냄, 기술 부채 §39 항목 7, 점검 그대로)
+ * qsGaps: 공백 · 주기 흔들림 (레이더 고도 측정 상한 넘어 뺀 구간은 rcN 으로 따로) · qsRange: 물리 범위(LIMITS) 밖
+ * qsIcd: ICD 최소 · 최대 밖 · qsSpikes: 앞뒤로 크게 튀었다 돌아오는 점 */
+function qsGaps(D, k, s) {
+  const T = s.t, Y = s.v, n = s.n, gapT = Math.max(5 * (s.mdt || 0), 0.5), o = { gaps: 0, gapSum: 0, longest: 0, longAt: NaN, jit: 0, normal: 0, rcN: 0 };
+  // 0.89.0: 레이더 고도 측정 상한(raMax)을 넘어 뺀 구간은 공백으로 치지 않음 (높이 올라가면 늘 생기는 헛경고)
+  const rc = D.raCut && D.raCut[k] ? D.raCut[k].segs : null;
+  for (let i = 1; i < n; i++) {
+    const d = T[i] - T[i - 1];
+    if (d > gapT && rc && rc.some(g => g.t0 >= T[i - 1] - 1e-9 && g.t1 <= T[i] + 1e-9)) { o.rcN++; continue; }
+    if (d > gapT && !(s.deduped && Y[i] === Y[i - 1])) { o.gaps++; o.gapSum += d; if (d > o.longest) { o.longest = d; o.longAt = T[i - 1]; } }
+    else if (d > 0 && !s.deduped) { o.normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) o.jit++; }
+  }
+  return o;
+}
+function qsRange(k, s) {
+  const lim = LIMITS[k]; let oor = 0, firstOor = NaN;
+  if (lim) for (let i = 0; i < s.n; i++) if (s.v[i] < lim[0] || s.v[i] > lim[1]) { oor++; if (!isFinite(firstOor)) firstOor = s.t[i]; }
+  return { lim, oor, firstOor };
+}
+function qsIcd(D, k, s) {      // ICD 최소 · 최대 (ICD 단위 → 분석 단위로 바꿔 비교)
+  const icdLim = D.icdLim ? D.icdLim(k) : null, o = { icdLim, icdOor: 0, icdAt: NaN, icdMax: NaN };      // [lo, hi, 단위] (화면 쪽 qualityIcdLim)
+  if (!icdLim) return o;
+  const [lo, hi] = icdLim, tol = (hi - lo) * 1e-6, mid = (lo + hi) / 2;
+  for (let i = 0; i < s.n; i++) {
+    const y = s.v[i]; if (!(y < lo - tol || y > hi + tol)) continue;
+    o.icdOor++; if (!isFinite(o.icdAt)) o.icdAt = s.t[i];
+    if (!isFinite(o.icdMax) || Math.abs(y - mid) > Math.abs(o.icdMax - mid)) o.icdMax = y;
+  }
+  return o;
+}
+function qsSpikes(k, s) {      // 튐: 차분의 상위 1% 크기의 10배 넘게 튀었다 돌아오는 점
+  const Y = s.v, n = s.n, o = { spikes: 0, spikeAt: NaN };
+  if (!(s.kind === 'cont' && n > 20)) return o;
+  // 방위·풍향·롤각·경도는 한 바퀴 도는 값: 359.9° → 0.1° 는 0.2° 차이 (튐 아님, v0.29)
+  const dif = CIRCULAR.has(k) ? (p, q) => ((p - q + 540) % 360) - 180 : (p, q) => p - q;
+  const st = Math.max(1, Math.floor(n / 20000)), ds = [];
+  for (let i = 1; i < n; i += st) ds.push(Math.abs(dif(Y[i], Y[i - 1])));
+  ds.sort((p, q) => p - q);
+  const thr = 10 * (ds[Math.floor(ds.length * 0.99)] || ds[ds.length - 1] || 0);
+  if (thr > 0) for (let i = 1; i < n - 1; i++) {
+    const a = dif(Y[i], Y[i - 1]), b = dif(Y[i + 1], Y[i]);
+    if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b)) { o.spikes++; if (!isFinite(o.spikeAt)) o.spikeAt = s.t[i]; }
+  }
+  return o;
+}
 /* 신호 하나 점검 → 표 한 줄 (시간 칸 빔 · 범위 · 역순 · 중복 · 공백 · 흔들림 · 튐 · ICD 범위) */
 function qualitySignalRowOn(D, k, s) {
-  const fmt = D.fmt || qualityFmt, mk = (item, sig, value, status, note = '') => ({ item, sig, value, status, note });
-    const T = s.t, Y = s.v, n = s.n, gapT = Math.max(5 * (s.mdt || 0), 0.5);
-    let gaps = 0, gapSum = 0, longest = 0, longAt = NaN, jit = 0, normal = 0;
-    // 0.89.0: 레이더 고도 측정 상한(raMax)을 넘어 뺀 구간은 공백으로 치지 않음 (높이 올라가면 늘 생기는 헛경고)
-    const rc = D.raCut && D.raCut[k] ? D.raCut[k].segs : null; let rcN = 0;
-    for (let i = 1; i < n; i++) {
-      const d = T[i] - T[i - 1];
-      if (d > gapT && rc && rc.some(g => g.t0 >= T[i - 1] - 1e-9 && g.t1 <= T[i] + 1e-9)) { rcN++; continue; }
-      if (d > gapT && !(s.deduped && Y[i] === Y[i - 1])) { gaps++; gapSum += d; if (d > longest) { longest = d; longAt = T[i - 1]; } }
-      else if (d > 0 && !s.deduped) { normal++; if (d < 0.5 * s.mdt || d > 1.5 * s.mdt) jit++; }
-    }
-    const lim = LIMITS[k]; let oor = 0, firstOor = NaN;
-    if (lim) for (let i = 0; i < n; i++) if (Y[i] < lim[0] || Y[i] > lim[1]) { oor++; if (!isFinite(firstOor)) firstOor = T[i]; }
-    // ICD 최소·최대 (ICD 단위 → 분석 단위로 바꿔 비교)
-    let icdOor = 0, icdAt = NaN, icdMax = NaN;
-    const icdLim = D.icdLim ? D.icdLim(k) : null;      // ICD 최소 · 최대를 분석 단위로 바꾼 [lo, hi, 단위] (화면 쪽 qualityIcdLim)
-    if (icdLim) {
-      const [lo, hi] = icdLim, tol = (hi - lo) * 1e-6;
-      for (let i = 0; i < n; i++) { const y = Y[i]; if (y < lo - tol || y > hi + tol) { icdOor++; if (!isFinite(icdAt)) icdAt = T[i]; if (!isFinite(icdMax) || Math.abs(y - (lo + hi) / 2) > Math.abs(icdMax - (lo + hi) / 2)) icdMax = y; } }
-    }
-    // 튐: 앞뒤로 크게 튀었다가 돌아오는 점 (차분의 상위 1% 크기의 10배 넘게)
-    let spikes = 0, spikeAt = NaN;
-    if (s.kind === 'cont' && n > 20) {
-      // 방위·풍향·롤각·경도는 한 바퀴 도는 값: 359.9° → 0.1° 는 0.2° 차이 (튐 아님, v0.29)
-      const dif = CIRCULAR.has(k) ? (p, q) => ((p - q + 540) % 360) - 180 : (p, q) => p - q;
-      const st = Math.max(1, Math.floor(n / 20000)), ds = [];
-      for (let i = 1; i < n; i += st) ds.push(Math.abs(dif(Y[i], Y[i - 1])));
-      ds.sort((a, b) => a - b);
-      const thr = 10 * (ds[Math.floor(ds.length * 0.99)] || ds[ds.length - 1] || 0);
-      if (thr > 0) for (let i = 1; i < n - 1; i++) {
-        const a = dif(Y[i], Y[i - 1]), b = dif(Y[i + 1], Y[i]);
-        if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b)) { spikes++; if (!isFinite(spikeAt)) spikeAt = T[i]; }
-      }
-    }
-    const missP = s.missT / Math.max(1, n + s.missT) * 100, jitP = normal ? jit / normal * 100 : 0;
-    const issues = [];
-    let st = '정상';
-    const bump = lv => { if (lv === '경고' || (lv === '주의' && st === '정상')) st = lv; };
-    if (missP > 5) { issues.push(`시간 칸 빔 ${f(missP, 1)}%`); bump('경고'); } else if (s.missT) { issues.push(`시간 칸 빔 ${s.missT}개`); bump('주의'); }
-    if (oor) { issues.push(`범위 밖 ${oor}개 (${lim[0]}~${lim[1]}, 처음 ${fmt(firstOor)})`); bump('경고'); }
-    if (s.back) { issues.push(`시간 역순 ${s.back}곳 (정렬해서 사용)`); bump('경고'); }
-    if (s.dup) { issues.push(`같은 시각 중복 ${s.dup}개`); bump('주의'); }
-    if (gaps) { issues.push(`공백 ${gaps}곳, 합 ${f(gapSum, 1)} s, 최대 ${f(longest, 1)} s (${fmt(longAt)})`); bump(longest > 5 ? '경고' : '주의'); }
-    if (rcN) issues.push(`측정 상한 넘어 뺀 구간 ${rcN}곳 (공백 아님)`);
-    if (jitP > 10) { issues.push(`주기 흔들림 ${f(jitP, 0)}%`); bump('주의'); }
-    if (spikes) { issues.push(`튐 ${spikes}개 (처음 ${fmt(spikeAt)})`); bump('주의'); }
-    if (icdOor) { issues.push(`ICD 범위 ${+icdLim[0].toPrecision(6)}~${+icdLim[1].toPrecision(6)}${icdLim[2] ? ' ' + icdLim[2] : ''} 밖 ${icdOor.toLocaleString()}개 (처음 ${fmt(icdAt)}, 가장 먼 값 ${+icdMax.toPrecision(6)})`); bump('주의'); }
-    return mk('신호', s.label, `${n.toLocaleString()}개 · ${f(s.hz, 2)} Hz`, st, issues.join(' / ') || '이상 없음');
-  
+  const fmt = D.fmt || qualityFmt, n = s.n;
+  const { gaps, gapSum, longest, longAt, jit, normal, rcN } = qsGaps(D, k, s), { lim, oor, firstOor } = qsRange(k, s);
+  const { icdLim, icdOor, icdAt, icdMax } = qsIcd(D, k, s), { spikes, spikeAt } = qsSpikes(k, s);
+  const missP = s.missT / Math.max(1, n + s.missT) * 100, jitP = normal ? jit / normal * 100 : 0;
+  const issues = [];
+  let st = '정상';
+  const bump = lv => { if (lv === '경고' || (lv === '주의' && st === '정상')) st = lv; };
+  if (missP > 5) { issues.push(`시간 칸 빔 ${f(missP, 1)}%`); bump('경고'); } else if (s.missT) { issues.push(`시간 칸 빔 ${s.missT}개`); bump('주의'); }
+  if (oor) { issues.push(`범위 밖 ${oor}개 (${lim[0]}~${lim[1]}, 처음 ${fmt(firstOor)})`); bump('경고'); }
+  if (s.back) { issues.push(`시간 역순 ${s.back}곳 (정렬해서 사용)`); bump('경고'); }
+  if (s.dup) { issues.push(`같은 시각 중복 ${s.dup}개`); bump('주의'); }
+  if (gaps) { issues.push(`공백 ${gaps}곳, 합 ${f(gapSum, 1)} s, 최대 ${f(longest, 1)} s (${fmt(longAt)})`); bump(longest > 5 ? '경고' : '주의'); }
+  if (rcN) issues.push(`측정 상한 넘어 뺀 구간 ${rcN}곳 (공백 아님)`);
+  if (jitP > 10) { issues.push(`주기 흔들림 ${f(jitP, 0)}%`); bump('주의'); }
+  if (spikes) { issues.push(`튐 ${spikes}개 (처음 ${fmt(spikeAt)})`); bump('주의'); }
+  if (icdOor) { issues.push(`ICD 범위 ${+icdLim[0].toPrecision(6)}~${+icdLim[1].toPrecision(6)}${icdLim[2] ? ' ' + icdLim[2] : ''} 밖 ${icdOor.toLocaleString()}개 (처음 ${fmt(icdAt)}, 가장 먼 값 ${+icdMax.toPrecision(6)})`); bump('주의'); }
+  return { item: '신호', sig: s.label, value: `${n.toLocaleString()}개 · ${f(s.hz, 2)} Hz`, status: st, note: issues.join(' / ') || '이상 없음' };
 }
 function qcRollOn(D, add, fmt) {     // 이착륙 활주 중 GS 공백 · GS 적분 ↔ 위치 직선거리
   const g = D.grid;

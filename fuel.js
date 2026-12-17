@@ -87,7 +87,7 @@ function fuelGaugeAtOn(grid, cfg, t) {
     if (ok) xs.push(s);
   }
   if (!xs.length) return NaN;
-  xs.sort((a, b) => a - b); const m = xs.length >> 1;
+  xs.sort((p, q) => p - q); const m = xs.length >> 1;
   return xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2;
 }
 
