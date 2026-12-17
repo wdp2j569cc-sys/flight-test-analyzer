@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'runway.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: path.join(ROOT, f) });
+for (const f of ['core.js', 'runway.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'cmdresp.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: path.join(ROOT, f) });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -660,9 +660,10 @@ section('perf.js 비행 성능: 대기 상태 · 순항 · 상승 · 하강 · �
 section('pipeline.js 다시 계산 순서 (v0.82)');
 {
   const P = c => X.pipePlan(c);
-  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['events', 'fuel', 'perf', 'derived', 'tools', 'modes', 'quality']);
-  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 계산 신호(식이 ff_kg 를 볼 수 있음) → 모드 → 품질 (도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'perf', 'derived', 'modes', 'quality']);
-  is('v0.82.3: 사용자 식 → 계산 신호만 · 성능 입력(cruVs) → 성능 · 계산 신호(v0.82.7: 식이 p:* 를 볼 수 있음) · 공역 → 품질만', [P({ cfg: ['formulas'] }), P({ cfg: ['cruVs'] }), P({ cfg: ['airspaces'] })].map(x => x.join()), ['derived', 'perf,derived', 'quality']);
+  is('새 자료: 모든 단계를 표 순서대로', P({ data: true }), ['events', 'fuel', 'perf', 'derived', 'tools', 'cmdresp', 'modes', 'quality']);
+  is('자동이륙 방식(atoMode) 바꿈: 이착륙 → 연료 · 성능 → 계산 신호(식이 ff_kg 를 볼 수 있음) → 모드 → 품질 (도구 초기화는 안 함)', P({ cfg: ['atoMode'] }), ['events', 'fuel', 'perf', 'derived', 'cmdresp', 'modes', 'quality']);
+  is('0.94.0: 계산 신호를 다시 만들면 명령 오차 e:* 도 다시 · 조종방식 전환 기준(mtWin) → 전환 표만 · 허용 오차(cmdTolAlt) → 다시 그리기만', [P({ cfg: ['mtWin'] }), P({ cfg: ['cmdTolAlt'] })].map(x => x.join()), ['cmdresp', '']);
+  is('v0.82.3: 사용자 식 → 계산 신호만 · 성능 입력(cruVs) → 성능 · 계산 신호(v0.82.7: 식이 p:* 를 볼 수 있음) · 공역 → 품질만', [P({ cfg: ['formulas'] }), P({ cfg: ['cruVs'] }), P({ cfg: ['airspaces'] })].map(x => x.join()), ['derived,cmdresp', 'perf,derived,cmdresp', 'quality']);
   { const sp = vm.runInContext('CFG_SPEC', ctx), perfK = Object.keys(sp).filter(k => /^성능:/.test(sp[k].l || '')), st = X.PIPE_STAGES, onStage = new Set(st.flatMap(s => s.cfg)), memoK = new Set(Object.values(X.PIPE_MEMOS).flat());
     is('성능 단계 키 = cfg.js 의 \'성능:\' 설정 전부', st.find(s => s.name === 'perf').cfg.slice().sort(), perfK.sort());
     // 설정 키 분류 일관성: 단계를 다시 돌리는 키는 화면에서 바로 반영(live · view)이거나 지정 화면(atoMode · formulas)에서만 바뀜 — 다시 분석 알림 키와 섞이지 않음
@@ -768,6 +769,34 @@ section('geo.js geoRangeOn · mapsInRange (0.84.3)');
 }
 
 /* vault.js: 잠금 화면은 브라우저 시험이 다루고, 여기서는 화면 없이 암호 세기 · 파일 암호화만 (Node webcrypto) */
+section('cmdresp.js 명령 추종 오차 · 조종방식 전환 과도응답 (0.94.0)');
+{
+  const C = Object.assign({}, X.DEF_CFG);
+  const g = grid(10, (t, v, N) => { v.alt_msl = t.map(x => 100 + x); v.cmd_alt = new Float64Array(N).fill(100); v.hdg = new Float64Array(N).fill(359); v.cmd_hdg = new Float64Array(N).fill(2); v.cmd_spd = new Float64Array(N).fill(50); });
+  const E = X.cmdErrOn({ grid: g, sig: { alt_msl: { unit: 'm' }, hdg: { unit: '°' } }, cfg: C, st: null });
+  const ea = E.find(e => e.key === 'e:alt'), eh = E.find(e => e.key === 'e:hdg');
+  is('오차 신호: 고도 · 방위만 (속도 명령은 응답 속도 열이 없어 뺌) · 이름 · 단위 · 허용 오차 = 설정 기본값', [E.map(e => e.key).join(), ea.label, ea.unit, ea.tol, eh.tol], ['e:alt,e:hdg', '고도 오차 (응답 − 명령)', 'm', 15, 3]);
+  is('고도 오차 = 응답 − 명령 (t 초에 t m) · 방위 359° − 2° = −3° (±180° 로 감음)', [ea.arr[0], ea.arr[50], ea.arr[100], eh.arr[0]], [0, 5, 10, -3], 1e-9);
+  is('wrap180: 181 → −179 · −181 → 179 · 180 → 180 · −180 → 180', [X.wrap180(181), X.wrap180(-181), X.wrap180(180), X.wrap180(-180)], [-179, 179, 180, 180]);
+  const st = X.cmdErrStatOn(ea, null), st2 = X.cmdErrStatOn(Object.assign({}, ea, { tol: 5 }), null);
+  is('오차 통계: 칸 수 · 최대 10 m · 허용 15 m 안 100 % · 허용 5 m 안 51/101', [st.n, st.max, st.inPct, st2.inPct], [101, 10, 100, 100 * 51 / 101], 1e-9);
+  is('허용 오차 0 · 빈 값 → 띠 없음 (0)', [X.cmdTolOn(Object.assign({}, C, { cmdTolAlt: 0 }), 'cmd_alt'), X.cmdTolOn(Object.assign({}, C, { cmdTolAlt: 'x' }), 'cmd_alt'), X.cmdTolOn(C, 'cmd_mode')], [0, 0, 0]);
+  is('빈 자료 · 시간축 없음 → 오차 신호 없음', [X.cmdErrOn({ grid: grid(1, () => {}), sig: {}, cfg: C }).length, X.cmdErrOn({ grid: null, cfg: C }).length], [0, 0]);
+  // 조종방식 전환: 1 → 2 (20 s), 30 s 에 0.5 s 동안 3 (짧게 튐, 무시). 피치는 전환 뒤 +5° 에서 시정수 2 s 로 돌아옴, 방위 358° → 3° (5° 변화)
+  const gm = grid(60, (t, v, N) => { v.mode = t.map(x => x < 20 ? 1 : x >= 30 && x < 30.5 ? 3 : 2); v.pitch = t.map(x => x < 20 ? 2 : 2 + 5 * Math.exp(-(x - 20) / 2));
+    v.nz = t.map(x => Math.abs(x - 21) < 0.05 ? 1.3 : 1); v.hdg = t.map(x => x < 20 ? 358 : 3); });
+  const D = c => ({ grid: gm, sig: {}, cfg: Object.assign({}, C, c), st: new Uint8Array(gm.N) });
+  const M = X.modeTransOn(D({})), r = M.rows[0];
+  is('전환 1개 (0.5 s 튄 값 무시) · 1 → 2 · 20 s · 공중 · 창 30 s', [M.rows.length, r.from, r.to, r.t0, r.air, r.dur, r.cut], [1, 1, 2, 20, true, 30.1, false], 1e-6);
+  is('최대 변화: 수직 가속도 +0.3 g · 피치 +5° · 방위 +5° (358 → 3) · 롤 열 없음', [r.d_nz, r.d_pitch, r.d_hdg, r.d_roll, r.set_roll], [0.3, 5, 5, undefined, null], 1e-6);
+  is('피치 정착 = 5·e^(−x/2) 가 1° 로 줄 때 (2 ln 5 = 3.22 s → 칸 3.3 s) · 정착함', [r.set_pitch, r.ok_pitch], [3.3, true], 0.11);
+  is('판정: 기준 없음 → 빈칸 · 피치 상한 4° → 부적합 · 6° → 적합', [r.vd, X.modeTransOn(D({ mtPitch: 4 })).rows[0].vd, X.modeTransOn(D({ mtPitch: 6 })).rows[0].vd], ['', '부적합', '적합']);
+  is('짧은 값 무시 0 s → 튄 값도 전환 (1→2, 2→3, 3→2)', X.modeTransOn(D({ mtMin: 0 })).rows.map(x => x.from + '>' + x.to).join(), '1>2,2>3,3>2');
+  const g2 = grid(60, (t, v) => { v.mode = t.map(x => x < 20 ? 1 : x < 40 ? 2 : 1); }), M2 = X.modeTransOn({ grid: g2, sig: {}, cfg: C, st: null });
+  is('다음 전환이 창 안 → 그 앞에서 끊음 (20 s) · 지상/공중 모름 → null', [M2.rows.length, M2.rows[0].dur, M2.rows[0].cut, M2.rows[1].t0, M2.rows[0].air], [2, 20, true, 40, null], 1e-6);
+  is('조종방식 열 없음 → 전환 없음', X.modeTransOn({ grid: g, sig: {}, cfg: C }).rows.length, 0);
+}
+
 section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §32 안 1)');
 
 // 0.89.0: 열 이름 단위가 이 항목의 양에도 있는 표기면 그 양으로 (수직 속도 'VS_m/s' 를 속도 쪽 m/s 로 읽어 감점하던 것)

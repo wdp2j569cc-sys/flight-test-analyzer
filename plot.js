@@ -132,8 +132,9 @@ const AX_LIST = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], AX_NAME = { L1: '좌1', L2
 // 0.90.0 (설계 2026-12-15 그래프 읽기): 한 칸에 단위 하나 · 모두 왼쪽 축 (두 축 겹침은 사용자가 고를 때만)
 const DEFAULT_PANEL = { alt_msl: 1, alt_wgs: 1, radalt: 1, agl: 1, eas: 2, cas: 2, tas: 2, gs: 2, gs_n: 2, gs_e: 2, vs: 3, aoa: 4, aos: 4, pitch: 4, roll: 4, hdg: 5, nz: 6,
   wow_n: 7, wow_l: 7, wow_r: 7, brake: 7, mode: 8, sysmode: 9, mach: 10, oat: 11, rpm: 12, trq: 13, thr: 14, elev: 15, ail: 15, rud: 15, lat: 16, lon: 17, time2: 18,
-  cmd_alt: 1, cmd_spd: 2, cmd_vs: 3, cmd_pitch: 4, cmd_roll: 4, cmd_hdg: 5, cmd_mode: 8, cmd_thr: 14, cmd_elev: 15, cmd_ail: 15, cmd_rud: 15 };     // 0.93.0: 명령은 응답과 같은 칸
-const DEFAULT_AXIS = {};      // 없으면 'L1' (axisOf)
+  cmd_alt: 1, cmd_spd: 2, cmd_vs: 3, cmd_pitch: 4, cmd_roll: 4, cmd_hdg: 5, cmd_mode: 8, cmd_thr: 14, cmd_elev: 15, cmd_ail: 15, cmd_rud: 15,     // 0.93.0: 명령은 응답과 같은 칸
+  'e:alt': 19, 'e:spd': 19, 'e:vs': 19, 'e:hdg': 19, 'e:pitch': 19, 'e:roll': 19, 'e:thr': 19, 'e:elev': 19, 'e:ail': 19, 'e:rud': 19 };     // 0.94.0: 명령 오차는 오차 칸 (보기 '명령 · 응답' 은 응답 바로 아래 칸마다)
+const DEFAULT_AXIS = { 'e:spd': 'L2', 'e:vs': 'R1', 'e:hdg': 'R2', 'e:pitch': 'R2', 'e:roll': 'R2', 'e:elev': 'R2', 'e:ail': 'R2', 'e:rud': 'R2', 'e:thr': 'R3' };      // 없으면 'L1' (axisOf). 0.94.0 오차 칸은 단위별 축
 const PANEL_MAX = 20;         // 칸 고르기 · 편집기 최대 칸 (기본 배치가 18칸까지 씀)
 /* 0.90.2: 0.90 전에 칸 · 축을 바꿔 저장한 사용자는 바꾸지 않은 신호도 그때 기본값으로 둠 (새 기본값과 섞여 한 축에 단위가 섞이지 않게). 한 번만 옮김 */
 const LAY_089 = { p: { alt_msl: 1, alt_wgs: 1, eas: 1, cas: 1, tas: 1, gs: 1, gs_n: 1, gs_e: 1, radalt: 1, vs: 2, aoa: 3, aos: 3, pitch: 3, roll: 3, hdg: 4, nz: 4, wow_n: 5, wow_l: 5, wow_r: 5,
@@ -160,10 +161,10 @@ const TS_TEMPLATES = {
   '엔진·조종면': { sel: ['rpm', 'trq', 'thr', 'eas', 'elev', 'ail', 'rud', 'mode'],
     panels: { rpm: 1, trq: 2, thr: 3, eas: 4, elev: 5, ail: 5, rud: 5, mode: 6 }, axes: {} },
   // 0.93.0: 명령 · 응답 한 칸씩 (고도 · 속도 · 수직 속도 · 방위 · 피치 · 롤 · 추력 · 조종면 · 방식)
-  '명령 · 응답': { sel: ['alt_msl', 'cmd_alt', 'eas', 'cas', 'cmd_spd', 'vs', 'cmd_vs', 'hdg', 'cmd_hdg', 'pitch', 'cmd_pitch', 'roll', 'cmd_roll', 'thr', 'cmd_thr',
-      'elev', 'cmd_elev', 'ail', 'cmd_ail', 'rud', 'cmd_rud', 'mode', 'cmd_mode'],
-    panels: { alt_msl: 1, cmd_alt: 1, eas: 2, cas: 2, cmd_spd: 2, vs: 3, cmd_vs: 3, hdg: 4, cmd_hdg: 4, pitch: 5, cmd_pitch: 5, roll: 6, cmd_roll: 6, thr: 7, cmd_thr: 7,
-      elev: 8, cmd_elev: 8, ail: 9, cmd_ail: 9, rud: 10, cmd_rud: 10, mode: 11, cmd_mode: 12 }, axes: {} },
+  '명령 · 응답': { sel: ['alt_msl', 'cmd_alt', 'e:alt', 'eas', 'cas', 'cmd_spd', 'e:spd', 'vs', 'cmd_vs', 'e:vs', 'hdg', 'cmd_hdg', 'e:hdg', 'pitch', 'cmd_pitch', 'e:pitch', 'roll', 'cmd_roll', 'e:roll',
+      'thr', 'cmd_thr', 'elev', 'cmd_elev', 'ail', 'cmd_ail', 'rud', 'cmd_rud', 'mode', 'cmd_mode'],      // 0.94.0: 응답 칸 바로 아래 오차 칸 (허용 띠)
+    panels: { alt_msl: 1, cmd_alt: 1, 'e:alt': 2, eas: 3, cas: 3, cmd_spd: 3, 'e:spd': 4, vs: 5, cmd_vs: 5, 'e:vs': 6, hdg: 7, cmd_hdg: 7, 'e:hdg': 8, pitch: 9, cmd_pitch: 9, 'e:pitch': 10,
+      roll: 11, cmd_roll: 11, 'e:roll': 12, thr: 13, cmd_thr: 13, elev: 14, cmd_elev: 14, ail: 15, cmd_ail: 15, rud: 16, cmd_rud: 16, mode: 17, cmd_mode: 18 }, axes: {} },
 };
 function panelOf(k) {
   if (S.panels[k]) return S.panels[k];
@@ -873,6 +874,7 @@ function niceSpan(sers, range) {
   for (const s of sers) {
     const a = range ? Math.max(0, lowerBound(s.T, range[0]) - 1) : 0, b = range ? Math.min(s.Y.length, lowerBound(s.T, range[1]) + 1) : s.Y.length;
     for (let i = a; i < b; i++) { const y = s.Y[i]; if (y < mn) mn = y; if (y > mx) mx = y; if (isFinite(y)) any = true; }
+    for (const y of s.yIncl || []) if (isFinite(y)) { if (y < mn) mn = y; if (y > mx) mx = y; }      // 0.94.0: 오차 칸 허용 띠가 다 보이게
   }
   if (!any) return null;
   if (mn < 0 && -mn < 0.02 * mx) mn = 0;          // 0 근처 잡음(지상 −0.3 m 등)은 0 으로

@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.93.0",
+  "appVersion": "0.94.0",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.93.0",
+    "appVersion": "0.94.0",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -187,6 +187,18 @@
       "clbBin": 150,
       "perfWref": 0,
       "engBin": 5,
+      "cmdTolAlt": 15,
+      "cmdTolSpd": 5,
+      "cmdTolVs": 1,
+      "cmdTolHdg": 3,
+      "cmdTolAtt": 1,
+      "cmdTolThr": 1,
+      "cmdTolSurf": 1,
+      "mtWin": 30,
+      "mtMin": 2,
+      "mtNz": 0,
+      "mtPitch": 0,
+      "mtRoll": 0,
       "aldMode": "83",
       "fuelRhoGauge": false,
       "uGs": 0.36,

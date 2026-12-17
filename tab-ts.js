@@ -162,6 +162,7 @@ function renderTs() {
   const series = S.tsSel.filter(k => S.sig[k]).map(k => {
     const s = sigSeries(k, src, null);
     s.panel = panelOf(k); s.axis = axisOf(k);
+    if (k.startsWith('e:')) cmdErrBand(s);      // 0.94.0 명령 오차 칸: 허용 띠
     if (keep) {      // 0.88.0: 체계모드 · 조종방식 둘 다 맞는 시각만 (공통 시간축 칸으로 찾음)
       const t0 = g.t[0], dt = g.dt;
       s.Y = Float64Array.from(s.Y, (y, i) => { const j = Math.round((s.T[i] - t0) / dt); return j >= 0 && j < g.N && keep[j] ? y : NaN; });

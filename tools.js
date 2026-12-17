@@ -325,14 +325,14 @@ async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(hi
 async function histSave() { await idbPut('history', TOOL.hist); }
 
 /* ==================== 화면 ==================== */
-const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['corr', '바람 · 표준 조건 보정'], ['fuel', '연료 소모'], ['perf', '비행 성능'], ['plan', '시험 계획 · 비행 범위'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
+const SUBS = [['calc', '계산 채널'], ['steady', '안정 구간 · 시험점'], ['track', '명령 추종 성능'], ['mtr', '조종방식 전환'], ['corr', '바람 · 표준 조건 보정'], ['fuel', '연료 소모'], ['perf', '비행 성능'], ['plan', '시험 계획 · 비행 범위'], ['cmp', '비행 비교 · 추세'], ['valid', '검증 · 기존 방법 비교'], ['ux', '사용성 측정']];
 function renderTool() {
   $('#toolSeg').innerHTML = SUBS.map(([k, n]) => `<button data-sub="${k}"${TOOL.sub === k ? ' class="on"' : ''}>${n}</button>`).join('');
   for (const [k] of SUBS) $('#tool-' + k).style.display = TOOL.sub === k ? '' : 'none';
   const need = !S.grid && TOOL.sub !== 'cmp' && TOOL.sub !== 'ux';
   $('#toolNeed').style.display = need ? '' : 'none';
   if (need) return;
-  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, corr: renderCorr, fuel: renderFuel, perf: renderPerf, plan: renderPlan, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
+  ({ calc: renderCalc, steady: renderSteady, track: renderTrackPerf, mtr: renderModeTr, corr: renderCorr, fuel: renderFuel, perf: renderPerf, plan: renderPlan, cmp: renderCmp, valid: renderValid, ux: renderUx })[TOOL.sub]();
 }
 const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value="">${none}</option>` : '')
     + Object.keys(S.sig).filter(filter).map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(S.sig[k].label)}${S.sig[k].unit ? ` [${esc(S.sig[k].unit)}]` : ''}</option>`).join('');
@@ -409,14 +409,13 @@ function drawSteadyPlot(R) {
   drawPlot($('#scPlot'), data, lay);
 }
 /* ---- ③ ---- */
-const CMD_ACT = { cmd_alt: ['alt_msl', 'alt_wgs'], cmd_spd: ['cas', 'eas', 'tas', 'gs'], cmd_vs: ['vs'], cmd_hdg: ['hdg'], cmd_pitch: ['pitch'], cmd_roll: ['roll'],
-  cmd_thr: ['thr'], cmd_elev: ['elev'], cmd_ail: ['ail'], cmd_rud: ['rud'] };
+// 명령 → 응답 표 CMD_ACT · 허용 오차 cmdTolOn 은 cmdresp.js (0.94.0)
 function trackPairs() {
   if (S.cfg.trackPairs && S.cfg.trackPairs.length) return S.cfg.trackPairs;
   // 명령 열 자동 짝: 이름에 cmd/ref/sel/명령 이 있는 추가 신호 ↔ 같은 물리량 신호
   const out = [], bandOf = a => a === 'alt_msl' || a === 'alt_wgs' ? 15 : a === 'hdg' ? 3 : ['eas', 'cas', 'tas', 'gs'].includes(a) ? 5 : 1;
   // 0.93.0: 열 지정 '명령' 항목 → 같은 양의 응답 (속도 명령은 CAS · EAS · TAS · GS 중 있는 것)
-  for (const [c, acts] of Object.entries(CMD_ACT)) { const a = acts.find(x => S.sig[x]); if (S.sig[c] && a) out.push({ cmd: c, act: a, band: bandOf(a), wrap: a === 'hdg', air: true, mode: '' }); }
+  for (const [c, acts] of Object.entries(CMD_ACT)) { const a = acts.find(x => S.sig[x]); if (S.sig[c] && a) out.push({ cmd: c, act: a, band: cmdTolOn(S.cfg, c) || bandOf(a), wrap: a === 'hdg', air: true, mode: '' }); }
   for (const k of Object.keys(S.sig)) {
     if (!k.startsWith('x:')) continue;
     const h = (unref(k.slice(2)) || {}).h || ''; if (!CMD_WORDS.test(h)) continue;

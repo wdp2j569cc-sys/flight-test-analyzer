@@ -10,6 +10,7 @@ const PIPE_STAGES = [
   { name: 'perf', after: ['events', 'fuel'], cfg: ['cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'], run: () => { perfRefresh(); } },   // 성능 탭 입력 (cfg.js '성능:'), 중량에 ff_kg
   { name: 'derived', after: ['fuel', 'perf'], cfg: ['formulas'], run: () => { computeDerived(); } },   // 바람 · 사용자 식 (식이 ff_kg · p:* 를 쓸 수 있음)
   { name: 'tools', after: ['derived'], cfg: [], data: 1, run: () => { TOOL.steady = TOOL.track = null; } },   // 새 자료일 때만
+  { name: 'cmdresp', after: ['derived'], cfg: ['mtWin', 'mtMin', 'mtNz', 'mtPitch', 'mtRoll'], run: () => { cmdRespRefresh(); } },   // 0.94.0 명령 오차 신호 e:* · 조종방식 전환 (cmdresp.js)
   { name: 'modes', after: ['events'], cfg: [], run: () => { computeModes(); } },
   { name: 'quality', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); } },
 ];
