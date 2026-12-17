@@ -43,6 +43,8 @@ function mappingOf() {
     foff: Object.assign({}, prev.foff, Object.fromEntries(S.files.filter(F => F.tcol).map(F => [F.tcol, F.toff || 0]))),
   };
 }
+/* 이중 계통 · 유효 비트 참조 열 (S.red2 · S.val2) 하나 바꾸기 (0.94.5): 값이 비면 지움 */
+function mapRefSet(w, k, v) { S[w] = S[w] || {}; if (v) S[w][k] = v; else delete S[w][k]; }
 function resetMapping() { S.map = {}; S.tmap = {}; S.extras = []; S.umap = {}; S.guess = {}; S.uDef = {}; }
 // 더 볼 열 켜기 · 끄기 (열 지정 표 · ICD 목록)
 function extrasToggle(r, on) { if (on) { if (!S.extras.includes(r)) S.extras.push(r); } else S.extras = S.extras.filter(x => x !== r); }

@@ -263,10 +263,10 @@ function fromGeoJSON(d) {
   return out;
 }
 function addAirspaces(list) {
-  S.cfg.airspaces = (S.cfg.airspaces || []).map(cleanAirspace).filter(Boolean);
-  let k = 0;
-  for (const a0 of list) { const a = cleanAirspace(a0); if (a && ((a.pts.length >= (a.kind === 'line' ? 2 : 3)) || (a.kind === 'circle' && a.c && a.r > 0))) { S.cfg.airspaces.push(a); k++; } }
-  return k;
+  const add = [];
+  for (const a0 of list) { const a = cleanAirspace(a0); if (a && ((a.pts.length >= (a.kind === 'line' ? 2 : 3)) || (a.kind === 'circle' && a.c && a.r > 0))) add.push(a); }
+  cfgPut('airspaces', (S.cfg.airspaces || []).map(cleanAirspace).filter(Boolean).concat(add));
+  return add.length;
 }
 
 /* 바탕 지도 받기 · 지도 그림 · 공역 파일 가져오기 · 비행경로 탭 왼쪽 카드(화면)는 geo-ui.js (0.90.9, 기술 부채 §37 항목 8) */

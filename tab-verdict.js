@@ -111,3 +111,5 @@ function verdictReportHtml() {
 }
 /* 풍속 단위가 들어간 설정 이름표 */
 function windUnitLabels() { for (const el of $$('.wu')) el.textContent = windU().u; }
+/* 판정 표 거르기 (0.94.5 전역 상태 주인: S.vdF 는 이 파일) */
+function vdFSet(v) { S.vdF = v; }

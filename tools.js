@@ -106,10 +106,13 @@ function derivedAdd(key, v, label, unit, col) {
   let n = 0; for (const x of arr) if (isFinite(x)) n++;
   g.v[key] = arr;
   S.sig[key] = { t: g.t, v: arr, kind: 'cont', label, unit: unit || '', labels: {}, n: g.N, mdt: g.dt, hz: g.hz, maxGap: g.dt, missT: 0, back: 0, dup: 0, col, tcol: '공통 시간축', file: '-', derived: true, valid: n };
+  return S.sig[key];
 }
 /* 계산 채널 + 바람 채널을 S.sig·공통 시간축에 더함 (분석할 때마다, 수식을 바꿀 때마다).
  * v0.82.7: 연료(ff_kg) · 성능(p:*) 계산 신호는 각자(fuelRefresh · perfRefresh)가 이착륙을 찾은 뒤 만들고, 여기서는 지우지 않음
  * → 사용자 식이 최종 연료 유량 · 성능 신호를 봄 (전에는 이착륙 전에 한 번 더 만든 1차 값). 순서는 pipeline.js 표 */
+/* 계산 신호 하나 지우기 (0.94.5): S.sig 는 analyze.js(분석) · tools.js(계산 신호)만 바꿈 */
+function derivedDrop(k) { delete S.sig[k]; delete S.grid.v[k]; }
 const DERIVED_KEEP = k => k === 'ff_kg' || k.startsWith('p:');
 function computeDerived() {
   const g = S.grid; if (!g) return;
@@ -289,7 +292,7 @@ const sigOpts = (sel, filter = () => true, none = '') => (none ? `<option value=
 const FX_EXAMPLES = [['지형 높이', 'm', 'alt_msl - radalt'], ['GS − EAS', 'km/h', 'gs - eas'], ['수직속도 (고도 미분)', 'm/s', 'smooth(deriv(alt_msl), 2)'], ['에너지 고도', 'm', 'alt_msl + (eas/3.6)^2 / (2*g0)'],
   ['선회율', '°/s', 'smooth(deriv(unwrap(hdg)), 2)'], ['비행경로각', '°', 'atand(deriv(alt_msl) / (gs/3.6))']];
 function renderCalc() {
-  const F = S.cfg.formulas || (S.cfg.formulas = []);
+  const F = S.cfg.formulas || cfgPut('formulas', []);
   const vars = fxVars();
   $('#tool-calc').innerHTML = `<div class="card"><h2>계산 채널 <span class="hint">수식으로 새 신호를 만들어 시간 그래프·X-Y·개요·통계에서 씁니다. 공통 시간축에서 계산하고, 기체 프로파일에 같이 저장됩니다.</span></h2>
     <table class="mt"><tr><th>사용</th><th>이름</th><th>단위</th><th style="width:45%">수식</th><th>결과</th><th></th></tr>
@@ -504,7 +507,7 @@ function bindTool() {
     if (b.dataset.scdel !== undefined) { readSteady(); c.steady.crit.splice(+b.dataset.scdel, 1); return renderSteady(); }
     if (b.id === 'scRun') { readSteady(); runSteady(); cfgSet(); return renderSteady(); }
     if (b.id === 'scCopy') return copyTables(['#scTable']);
-    if (b.id === 'scMark') { TOOL.steady.rows.forEach((r, i) => S.marks.push({ t: (r.t0 + r.t1) / 2, name: `안정 ${i + 1} (${f(r.dur, 0)} s)` })); renderMarks && renderMarks(); drawTimeline(); msg(`시험점 ${TOOL.steady.rows.length}개를 표시했습니다 (타임라인·시간 그래프·보고서).`, 'ok'); return; }
+    if (b.id === 'scMark') { marksAdd(TOOL.steady.rows.map((r, i) => ({ t: (r.t0 + r.t1) / 2, name: `안정 ${i + 1} (${f(r.dur, 0)} s)` }))); renderMarks && renderMarks(); drawTimeline(); msg(`시험점 ${TOOL.steady.rows.length}개를 표시했습니다 (타임라인·시간 그래프·보고서).`, 'ok'); return; }
     if (b.dataset.sct !== undefined) { const r = TOOL.steady.rows[+b.dataset.sct]; setView([r.t0 - (r.t1 - r.t0) * 0.5, r.t1 + (r.t1 - r.t0) * 0.5], 'tool'); showTab('ts'); return; }
     // ③
     if (b.id === 'tpAdd') { readTrack(); (c.trackPairs = trackPairs().slice()).push({ cmd: Object.keys(S.sig)[0], act: Object.keys(S.sig)[1] || Object.keys(S.sig)[0], band: 1, wrap: false, air: true, mode: '' }); return renderTrackPerf(); }
@@ -538,7 +541,7 @@ function bindTool() {
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.fexpr !== undefined) { readCalc(); applyFx(); } });
 }
 function readCalc() {
-  S.cfg.formulas = $$('[data-fname]').map((el, i) => ({ name: el.value.trim().replace(/[^\w가-힣]/g, '_'), unit: $(`[data-funit="${i}"]`).value.trim(), expr: $(`[data-fexpr="${i}"]`).value.trim(), on: $(`[data-fon="${i}"]`).checked }));
+  cfgPut('formulas', $$('[data-fname]').map((el, i) => ({ name: el.value.trim().replace(/[^\w가-힣]/g, '_'), unit: $(`[data-funit="${i}"]`).value.trim(), expr: $(`[data-fexpr="${i}"]`).value.trim(), on: $(`[data-fon="${i}"]`).checked })));
 }
 function applyFx() {
   cfgSet(); recalc({ cfg: ['formulas'] }); renderCalc();      // v0.82.3: 계산 신호 단계만 (pipeline.js)
@@ -550,9 +553,9 @@ function readSteady() {
   c.crit = $$('[data-sck]').map((el, i) => ({ k: el.value, tol: +$(`[data-sctol="${i}"]`).value || 0, on: $(`[data-scon="${i}"]`).checked }));
   c.minDur = +$('#scMin').value || 10; c.air = $('#scAir').checked; c.sameMode = $('#scMode').checked;
   c.out = $$('[data-sout]').filter(x => x.checked).map(x => x.dataset.sout);
-  S.cfg.steady = c;
+  cfgPut('steady', c);
 }
 function readTrack() {
-  S.cfg.trackPairs = $$('[data-tpc]').map((el, i) => ({ cmd: el.value, act: $(`[data-tpa="${i}"]`).value, band: +$(`[data-tpb="${i}"]`).value || 0, stepMin: $(`[data-tps="${i}"]`).value,
-    wrap: $(`[data-tpw="${i}"]`).checked, air: $(`[data-tpair="${i}"]`).checked, mode: $(`[data-tpm="${i}"]`).value }));
+  cfgPut('trackPairs', $$('[data-tpc]').map((el, i) => ({ cmd: el.value, act: $(`[data-tpa="${i}"]`).value, band: +$(`[data-tpb="${i}"]`).value || 0, stepMin: $(`[data-tps="${i}"]`).value,
+    wrap: $(`[data-tpw="${i}"]`).checked, air: $(`[data-tpair="${i}"]`).checked, mode: $(`[data-tpm="${i}"]`).value })));
 }

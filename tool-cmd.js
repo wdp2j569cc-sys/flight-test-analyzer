@@ -5,9 +5,9 @@ const CMDR = { mt: null };
 function cmdRespRefresh() {
   const g = S.grid; CMDR.mt = null;
   if (!g) return;
-  for (const k of Object.keys(S.sig)) if (k.startsWith('e:') && S.sig[k].derived) { delete S.sig[k]; delete g.v[k]; }
+  for (const k of Object.keys(S.sig)) if (k.startsWith('e:') && S.sig[k].derived) derivedDrop(k);
   const D = dataOf();
-  for (const e of cmdErrOn(D)) { derivedAdd(e.key, e.arr, e.label, e.unit, '응답 − 명령'); S.sig[e.key].cmd = e.cmd; }
+  for (const e of cmdErrOn(D)) derivedAdd(e.key, e.arr, e.label, e.unit, '응답 − 명령').cmd = e.cmd;
   CMDR.mt = modeTransOn(D);
 }
 // 시간 그래프: 오차 신호의 허용 띠 (± 허용 오차, 분석 설정 '명령 추종') — 띠가 다 보이게 세로 범위에 ± 허용 오차를 넣음

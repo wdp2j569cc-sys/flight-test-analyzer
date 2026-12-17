@@ -4,7 +4,7 @@
 function fuelDat() { return Object.assign(dataOf(), { ev: S.ev || null, sysName: sysModeName }); }
 function fuelRefresh() {
   const g = S.grid; S.fuel = null; if (!g) return;
-  if (S.sig.ff_kg && S.sig.ff_kg.derived) { delete S.sig.ff_kg; delete g.v.ff_kg; }
+  if (S.sig.ff_kg && S.sig.ff_kg.derived) derivedDrop('ff_kg');
   if (!g.v.ff) return;
   const F = S.fuel = fuelOn(fuelDat());
   derivedAdd('ff_kg', fuelKghOn(g, F.rho15), '연료 유량 (질량)', 'kg/h', `연료 유량 × 밀도(ρ15 ${f(F.rho15, 1)} kg/m³, 연료 온도 보정)`);
@@ -39,7 +39,7 @@ function renderFuel() {
 /* 비행 성능 (v0.75): 계산은 perf.js perfOn — 여기는 S.perf 와 계산 신호 p:isaDev · p:densAlt · p:sigma (외기온도 열이 있을 때) */
 function perfRefresh() {
   const g = S.grid; S.perf = null; if (!g) return;
-  for (const k of ['p:isaDev', 'p:densAlt', 'p:sigma']) if (S.sig[k] && S.sig[k].derived) { delete S.sig[k]; delete g.v[k]; }
+  for (const k of ['p:isaDev', 'p:densAlt', 'p:sigma']) if (S.sig[k] && S.sig[k].derived) derivedDrop(k);
   S.perf = perfOn(dataOf()); if (!S.perf || !S.perf.A.oat) return;
   const A = S.perf.A;
   derivedAdd('p:isaDev', A.isaDev, '표준대기 온도 차', '°C', '외기온도 − 표준대기 온도 (기압고도로 봄)');

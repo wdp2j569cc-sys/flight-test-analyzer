@@ -331,7 +331,7 @@ function resample(sig, G, gridDt, Type = Float64Array) {
 }
 const GRID_MAX = 1.5e6;   // 공통 시간축 최대 점 수 (12시간 시험이면 약 34 Hz)
 function buildGrid() {
-  S._cumKm = null;                  // 거리 위 축 캐시 (자료가 바뀌면 다시)
+  S._cumKm = null;                  // 거리 위 축 캐시 (자료가 바뀌면 다시, cumKmOf)
   let ts = Infinity, te = -Infinity;
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
   if (!isFinite(ts)) throw new Error('유효한 (시간, 값) 샘플이 없습니다. 시간 열 형식을 확인하세요.');
@@ -453,6 +453,16 @@ function speedUnitFix() {
   return { keys, from, to, r };
 }
 /* ---------- 이착륙 ---------- */
+/* 0.94.5 전역 상태 주인: S.grid · S.ev · S.posFill · S._cumKm 은 이 파일 */
+function gridClear() { S.grid = null; }
+function posFillReset() { S.posFill = null; }
+function extraEvents() {      // 이륙 포기 · 복행 (계산은 usar2.js detectRTO · detectGA, 0.94.5 에 usar2.js 에서 옮김)
+  if (!S.ev || !S.grid) return;
+  const D = dataOf();
+  try { S.ev.RTO = detectRTO(D); } catch (x) { S.ev.RTO = []; console.error(x); }
+  try { S.ev.GA = detectGA(D); } catch (x) { S.ev.GA = []; console.error(x); }
+}
+function cumKmOf() { return S._cumKm || (S._cumKm = cumDist(0, S.grid.N - 1)); }      // 이동 거리 (m) 누적, 위 가로축 '이동 거리'
 function computeEvents() {              // 화면 자료(S)로 사건 찾기 → S.ev (계산은 events.js computeEventsOn)
   S.ev = computeEventsOn(dataOf());
   extraEvents();          // 이륙 포기 · 복행 (usar2.js, v0.52)

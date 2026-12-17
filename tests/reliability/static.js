@@ -8,7 +8,7 @@
  *  6) 숨은 선택 의존 (v0.82.9): `typeof X === 'function'` 은 아래 OPTIONAL 에 이유가 있는 것만. 브라우저에서는 모든 파일이 있으므로
  *     화면 파일은 바로 부름 (파일이 빠지면 no-undef · 이 검사에서 잡힘). OPTIONAL 이름도 앱 파일 어딘가에 정의돼 있어야 함
  *  7) 긴 줄 (v0.82.10): 300자 넘는 줄 수가 LONG.max 를 넘으면 실패 (늘지 않게 · 줄면 max 를 낮춤, 0.92.5 부터 여유 LONG.slack 줄). 남은 것은 대부분 HTML · XML 템플릿 글자
- *  8) 전역 상태 주인 (v0.82.13): OWNER 의 S 필드는 주인 파일만 바꿈. 다른 파일은 주인 파일의 함수(tsSelSet · tsRangeSet · resReset 등)를 부름
+ *  8) 전역 상태 주인 (v0.82.13, 0.94.5 부터 모든 필드): OWNER 의 S 필드는 주인 파일만, 나머지 필드는 한 파일만 바꿈. 다른 파일은 주인 파일의 함수(tsSelSet · viewSet · cfgPut 등)를 부름
  * 결과: tests/reliability/out/static.json, 화면 요약. 기준을 넘는 결함이 있으면 종료 코드 1. */
 const fs = require('fs'), path = require('path');
 const { Linter } = require('eslint');
@@ -159,14 +159,24 @@ for (const k of Object.keys(OPTIONAL)) { const n = k.split(':')[1];
 const LONG = { len: 300, max: 16, slack: 5 }, longLines = [];
 for (const f of FILES) src[f].split('\n').forEach((l, i) => { if (l.length > LONG.len) longLines.push(`${f}:${i + 1} (${l.length}자)`); });
 const longOver = longLines.length > LONG.max;
-// 8) 전역 상태 주인: S.필드 = 값 · S.필드.push 같은 쓰기가 주인 파일 밖에 있으면 실패
-const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', tsModeSel: 'tab-ts.js', tsSysSel: 'tab-ts.js', res: 'icd.js', view: 'shell.js', curT: 'shell.js', xyAxes: 'tab-trk.js', extras: 'mapstate.js mapping.js' }, ownerBad = [];
-for (const f of FILES) src[f].split('\n').forEach((l, i) => { for (const [k, o] of Object.entries(OWNER)) {
-  if (!o.split(' ').includes(f) && new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=|\\.(push|splice|pop|shift)\\()`).test(l)) ownerBad.push(`${f}:${i + 1} S.${k} (주인 ${o})`); } });
-// 8-2) 0.90.9: 열 지정 상태는 항목 단위 쓰기(S.map[k] = · S.map.x = · delete S.guess[k])도 mapstate.js 만 (기술 부채 §37 항목 5)
-const OWNER_DEEP = { map: 'mapstate.js', tmap: 'mapstate.js', umap: 'mapstate.js', guess: 'mapstate.js', uDef: 'mapstate.js' };
-for (const f of FILES) src[f].split('\n').forEach((l, i) => { const c = l.replace(/\/\/.*$/, ''); for (const [k, o] of Object.entries(OWNER_DEEP)) {
-  if (f !== o && (new RegExp(`\\bS\\.${k}\\s*(=(?!=)|\\+=)|\\bS\\.${k}(\\[[^\\]]*\\]|\\.\\w+)\\s*(=(?!=)|\\+=)|\\bdelete\\s+S\\.${k}\\b|\\(S\\.${k}\\s*=`).test(c))) ownerBad.push(`${f}:${i + 1} S.${k} 쓰기 (주인 ${o})`); } });
+// 8) 전역 상태 주인 (v0.82.13 → 0.94.5 모든 필드): S 필드를 바꾸는 쓰기(S.필드 = · S.필드[키] = · S.필드.x.y = · delete S.필드… · S.필드….push( · splice( · Object.assign(S.필드)는
+//    (S.grid 는 만들기 · 비우기 ingest.js, 계산 신호 열 더하기 · 빼기 tools.js)
+//    OWNER 에 있으면 그 파일만, 없으면 한 파일만. app.js 는 S 를 만들고 저장값을 다시 읽는 곳이라 셈하지 않음. 다른 파일은 주인 파일의 함수(viewSet · cfgPut · derivedDrop …)를 부름
+const OWNER = { tsSel: 'tab-ts.js', tsRange: 'tab-ts.js', tsModeSel: 'tab-ts.js', tsSysSel: 'tab-ts.js', res: 'icd.js', view: 'shell.js', curT: 'shell.js', xyAxes: 'tab-trk.js',
+  extras: 'mapstate.js mapping.js', map: 'mapstate.js', tmap: 'mapstate.js', umap: 'mapstate.js', guess: 'mapstate.js', uDef: 'mapstate.js', red2: 'mapstate.js', val2: 'mapstate.js',
+  sig: 'analyze.js tools.js', busy: 'analyze.js', cfg: 'mapping.js', cfgPend: 'mapping.js', grid: 'ingest.js tools.js', ev: 'ingest.js', posFill: 'ingest.js', _cumKm: 'ingest.js',
+  files: 'main.js', pendingRecord: 'main.js', marks: 'shell.js', _reported: 'shell.js', _seenRes: 'shell.js', curDelta: 'plot-tools.js', vdF: 'tab-verdict.js',
+  panels: 'app.js', axes: 'app.js', xTop: 'app.js', ovAxes: 'app.js', evtLay: 'app.js', prAxes: 'app.js', modeNames: 'app.js' }, ownerBad = [];
+const S_WRITE = /\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\s*(?:=(?!=)|\+=|-=|\*=|\|\|=|&&=|\?\?=|\+\+|--)|\bdelete\s+S\.([A-Za-z_$][\w$]*)|\bS\.([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]*\])*\.(?:push|splice|pop|shift|unshift)\(|Object\.assign\(S\.([A-Za-z_$][\w$]*)\b/g;
+const sWriters = {};      // 필드 → { 파일: 첫 줄 }
+for (const f of FILES) { if (f === 'app.js') continue; src[f].split('\n').forEach((l, i) => { const c = l.replace(/\/\/.*$/, '');
+  for (const m of c.matchAll(S_WRITE)) { const k = m[1] || m[2] || m[3] || m[4]; const w = sWriters[k] || (sWriters[k] = {}); if (!(f in w)) w[f] = i + 1; } }); }
+for (const [k, w] of Object.entries(sWriters)) {
+  const own = OWNER[k] ? OWNER[k].split(' ') : null, fs_ = Object.keys(w);
+  if (own) { for (const f of fs_) if (!own.includes(f)) ownerBad.push(`${f}:${w[f]} S.${k} 쓰기 (주인 ${OWNER[k]})`); }
+  else if (fs_.length > 1) ownerBad.push(`S.${k} 를 여러 파일이 씀: ${fs_.map(f => `${f}:${w[f]}`).join(' · ')} (한 파일을 주인으로 정해 OWNER 에 넣고 나머지는 주인 함수로)`);
+}
+const sFields = Object.keys(sWriters).length;
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
@@ -191,5 +201,5 @@ console.log(`  코드 실행 함수(eval·new Function 등): ${execUse.length ? 
 console.log(`  숨은 선택 의존(typeof X === 'function'): 이유 있는 것 ${optSeen.size}곳, 목록 밖 ${hidden.length}곳`); for (const h of hidden) console.log(`    ✖ ${h}`);
 console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.max}줄 이하${longLines.length < LONG.max - LONG.slack ? ' · 줄었으면 LONG.max 를 낮추세요' : ''})`);
 if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`);
-console.log(`  전역 상태 주인 밖 쓰기(S.${Object.keys(OWNER).join(' · S.')} · 열 지정 S.${Object.keys(OWNER_DEEP).join(' · S.')}): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
+console.log(`  전역 상태 주인 밖 쓰기 (S 필드 ${sFields}개 · 주인을 정한 필드 ${Object.keys(OWNER).length}개, 나머지는 한 파일만): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
 process.exit(errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

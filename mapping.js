@@ -213,7 +213,7 @@ function renderExtraList() {
 }
 function readMapping() {
   mapFromUi([...$$('[data-map]')].map(s => [s.dataset.map, s.value]), [...$$('[data-tmap]')].map(s => [s.dataset.tmap, s.value]), [...$$('[data-unit]')].map(s => [s.dataset.unit, s.value]));
-  for (const s of $$('[data-ftime]')) S.files[+s.dataset.ftime].tcol = s.value;
+  for (const s of $$('[data-ftime]')) fileTimeCol(+s.dataset.ftime, s.value);
   for (const s of $$('[data-foff]')) { const F = S.files[+s.dataset.foff], v = parseFloat(s.value) || 0; if (v !== F.toff) F.toffMem = false; F.toff = v; }
   saveMapping();
 }
@@ -258,6 +258,10 @@ function cfgReadUI(scope) {
 /* 설정 바꾸기 · 저장 한 곳 (v0.74.1, 검토 §27 안 5). o = {키: 값} — cleanCfg 로 범위 · 꼴을 맞춰 S.cfg 에 넣고 저장 (o 를 안 주면 저장만: 목록을 그 자리에서 고친 뒤).
  * rerun = 결과는 다시 분석해야 바뀌는 칸 (활주로 목록 · 이중 계통 규칙 · 유효 비트 값 · ICD 분해능). 분석 뒤 바꾸면 '다시 분석' 알림(pendingChanges)에 잡음 —
  * 이 칸들은 화면 = S.cfg 라 화면 비교로는 안 잡히던 틈 (§26.4) */
+/* 설정 통째 바꾸기 (샘플 전으로 되돌림 · 프로필 적용) · 칸 하나 그대로 넣기 (cleanCfg · 저장 없이, 화면에서 읽은 목록 등). 0.94.5: S.cfg 는 이 파일만 바꿈 */
+function cfgReplace(c) { S.cfg = cleanCfg(Object.assign(c, { enc: S.cfg.enc })); return S.cfg; }
+function cfgPut(k, v) { S.cfg[k] = v; return v; }
+function cfgPendClear() { S.cfgPend = new Set(); }
 function cfgSet(o = {}, { rerun = false } = {}) {
   const ks = Object.keys(o);
   if (ks.length) { const c = cleanCfg(Object.assign({}, S.cfg, o)); for (const k of ks) S.cfg[k] = c[k]; }
@@ -327,21 +331,21 @@ function renderProfileUI() {
 }
 async function applyProfile(p) {
   // 이전 '설정 파일'(mapping/cfg/modeNames)도 그대로 받음
-  if (p.cfg) S.cfg = cleanCfg(Object.assign(migrateCfg(p.cfg), { enc: S.cfg.enc }));
+  if (p.cfg) cfgReplace(migrateCfg(p.cfg));
   cfgSet();
   if (p.mapping) { saveLS('fta.mapping', p.mapping); resReset(); }      // 열 분해능은 프로필 값으로 다시 읽음
-  if (p.modeNames) { S.modeNames = p.modeNames; saveLS('fta.modeNames', S.modeNames); }
+  if (p.modeNames) viewSet('modeNames', p.modeNames);
   const strObj = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).map(([k, v]) => [String(k), typeof v === 'number' ? v : String(v ?? '').replace(/[<>&"]/g, '').slice(0, 60)]));
   const lr = o => ({ L: (Array.isArray(o && o.L) ? o.L : []).map(String), R: (Array.isArray(o && o.R) ? o.R : []).map(String), ra: o && o.ra ? 1 : 0 });   // 축 칩 {L:[], R:[]}
   if (p.modeNames) p.modeNames = strObj(p.modeNames);
-  if (p.panels && p.axes) { S.panels = strObj(p.panels); saveLS('fta.panels2', S.panels); }
-  if (p.axes) { S.axes = strObj(p.axes); saveLS('fta.axes', S.axes); }
-  if (p.xTop && XTOP_NAME[p.xTop] !== undefined) { S.xTop = p.xTop; saveLS('fta.xTop', S.xTop); }
-  if (p.ovAxes) { S.ovAxes = lr(p.ovAxes); saveLS('fta.ovAxes', S.ovAxes); }
+  if (p.panels && p.axes) viewSet('panels', strObj(p.panels));
+  if (p.axes) viewSet('axes', strObj(p.axes));
+  if (p.xTop && XTOP_NAME[p.xTop] !== undefined) viewSet('xTop', p.xTop);
+  if (p.ovAxes) viewSet('ovAxes', lr(p.ovAxes));
   if (p.xyAxes) xyAxesSet(lr(p.xyAxes));
-  if (p.prAxes) { S.prAxes = lr(p.prAxes); saveLS('fta.prAxes', S.prAxes); }
-  if (p.evtLay && typeof p.evtLay === 'object') { S.evtLay = Object.fromEntries(Object.entries(p.evtLay).filter(([, v]) => Array.isArray(v) && AX_LIST.includes(v[1]))
-    .map(([k, v]) => [String(k), [Math.max(1, Math.min(PANEL_MAX, Math.round(+v[0]) || 1)), v[1]]])); saveLS('fta.evtLay', S.evtLay); }
+  if (p.prAxes) viewSet('prAxes', lr(p.prAxes));
+  if (p.evtLay && typeof p.evtLay === 'object') viewSet('evtLay', Object.fromEntries(Object.entries(p.evtLay).filter(([, v]) => Array.isArray(v) && AX_LIST.includes(v[1]))
+    .map(([k, v]) => [String(k), [Math.max(1, Math.min(PANEL_MAX, Math.round(+v[0]) || 1)), v[1]]])));
   if (p.name) saveLS('fta.profileCur', p.name);
   cfgToUI();
   if (S.files.length) {
@@ -402,7 +406,7 @@ function renderRed() {
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t || !t.dataset) return;
-  if (t.dataset.red2 !== undefined) { S.red2 = S.red2 || {}; if (t.value) S.red2[t.dataset.red2] = t.value; else delete S.red2[t.dataset.red2]; if (S.files.length) saveMapping(); renderRed(); return; }
+  if (t.dataset.red2 !== undefined) { mapRefSet('red2', t.dataset.red2, t.value); if (S.files.length) saveMapping(); renderRed(); return; }
   if (t.dataset.redmode !== undefined) { setRedRule(t.dataset.redmode, 'mode', t.value); renderRed(); return; }
   if (t.dataset.redsel !== undefined) { const u = unref(t.value); setRedRule(t.dataset.redsel, 'sel', u ? u.h : ''); renderRed(); return; }
   if (t.dataset.redsw !== undefined) { setRedRule(t.dataset.redsw, 'sw', t.value); }
@@ -435,9 +439,9 @@ function renderVb() {
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t || !t.dataset) return;
-  if (t.dataset.vb2 !== undefined) { S.val2 = S.val2 || {}; if (t.value) S.val2[t.dataset.vb2] = t.value; else delete S.val2[t.dataset.vb2]; if (S.files.length) saveMapping(); renderVb(); return; }
+  if (t.dataset.vb2 !== undefined) { mapRefSet('val2', t.dataset.vb2, t.value); if (S.files.length) saveMapping(); renderVb(); return; }
   if (t.dataset.vbok !== undefined) { setVbOk(t.dataset.vbok, t.value); return; }
-  if (t.id === 'vbAddCol' && t.value) { S.val2 = S.val2 || {}; S.val2[$('#vbAddKey').value] = t.value; saveMapping(); renderVb(); }
+  if (t.id === 'vbAddCol' && t.value) { mapRefSet('val2', $('#vbAddKey').value, t.value); saveMapping(); renderVb(); }
 });
 
 /* 설정 바꾸는 함수 (0.84.2, §35 안 C: validity.js · redund.js 는 설정을 읽기만, 저장은 화면 쪽) */

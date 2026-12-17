@@ -213,9 +213,3 @@ function ldDynRec(e) {
   const d = ldDyn(e), r = x => isFinite(x) ? +(+x).toFixed(4) : null; if (!d) return null;
   return { bounces: d.bounce, porpoise: d.porp && { swings: d.porp.swings, cycles: d.porp.cycles, maxPP: r(d.porp.maxPP), amp: d.porp.amp }, groundLoop: d.gloop && { maxRate: r(d.gloop.rate), maxDev: r(d.gloop.dev) } };
 }
-function extraEvents() {
-  if (!S.ev || !S.grid) return;
-  const D = dataOf();
-  try { S.ev.RTO = detectRTO(D); } catch (x) { S.ev.RTO = []; console.error(x); }
-  try { S.ev.GA = detectGA(D); } catch (x) { S.ev.GA = []; console.error(x); }
-}

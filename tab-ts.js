@@ -147,8 +147,7 @@ function tsFilterInput() {
 function applyTsTemplate(n) {
   const T = TS_TEMPLATES[n]; if (!T) return;
   tsSelSet(T.sel);
-  S.panels = Object.assign({}, T.panels); S.axes = Object.assign({}, T.axes);
-  saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes);
+  viewSet('panels', Object.assign({}, T.panels)); viewSet('axes', Object.assign({}, T.axes));
   renderTsControls(); renderTs();
 }
 function renderTs() {
@@ -174,7 +173,7 @@ function renderTs() {
   // 그래프 바로 위 칸별 왼쪽·오른쪽 세로축 편집기 (v0.27) — 고르면 바로 다시 그림, 보던 시간 구간은 그대로
   const colOf = Object.fromEntries(series.map(x => [x.key, x.color]));
   layoutAxisEd($('#tsAxEd'), { keys: () => S.tsSel, pa: k => [panelOf(k), axisOf(k)],
-    set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); S.panels[k] = Math.min(PANEL_MAX, p); S.axes[k] = a; saveLS('fta.panels2', S.panels); saveLS('fta.axes', S.axes); },
+    set: (k, p, a) => { if (!S.tsSel.includes(k)) S.tsSel.push(k); viewPut('panels', k, Math.min(PANEL_MAX, p)); viewPut('axes', k, a); },
     del: k => { S.tsSel = S.tsSel.filter(x => x !== k); } }, () => { S.tsRange = shownRange($('#tsPlot')); renderTsControls(); renderTs(); }, k => colOf[k]);
   { const np = new Set(S.tsSel.map(panelOf)).size, sm = $('#tsAxSum'); if (sm) sm.textContent = `${np}칸 · 신호 ${S.tsSel.length}개`; }      // v0.56: 접은 편집 칸 요약
   renderTsStats(series, S.tsRange); renderTsSummary(S.tsRange);

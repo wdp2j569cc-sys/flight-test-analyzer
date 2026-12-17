@@ -196,7 +196,8 @@ function outsideLegend(div) {         // 빈 자리가 없음 → 오른쪽 밖 
 /* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
  * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
 const CUR_COLS = ['#e06f00', '#0a64d6', '#1e8e3e', '#d70015', '#8944ab', '#00879e', '#c2367a', '#9a6b1c'], CUR_MAX = 52;     // v0.47 검사한 8색 (A = 주황)
-S.curDelta = 'prev';                  // Δ 기준: 'prev' = 바로 앞 커서, 'first' = 커서 A
+S.curDelta = 'prev';                  // Δ 기준 (바꾸기는 curDeltaSet): 'prev' = 바로 앞 커서, 'first' = 커서 A
+function curDeltaSet(v) { S.curDelta = v === 'first' ? 'first' : 'prev'; }
 function curName(k) { let n = k + 1, s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }   // A … Z, AA, AB …
 const curCol = k => CUR_COLS[k % CUR_COLS.length];
 function curList(cur) { return !cur ? [] : Array.isArray(cur.pts) ? cur.pts : ['A', 'B'].map(k => cur[k]).filter(t => t != null); }

@@ -10,7 +10,7 @@
 - **다시 계산 순서**는 `pipeline.js` 표 한 곳 (이착륙 → 연료 → 성능 → 계산 신호 → 모드 → 품질), 계산 기억은 `pipeMemo` 한 규칙.
 - **분석 실행**은 `analyze.js` 단계 함수(`ana*`), 설정 저장은 `cfgSet` 한 곳, 신호 고치기는 `sigFixOn` 한 곳.
 - **MATLAB** (`matlab/`): 같은 계산을 다시 하고 `fta_compare` 로 줄마다 대조, 기록 계약(`fta_contract.json`) · 예제 `--check` · 연동 e2e.
-- **지키는 장치 (정적 시험)**: 코딩 규칙 · 전역 이름 충돌 · HTML 주입 경로 · 코드 실행 함수 · 숨은 선택 의존(이유 목록 8곳) · 300자 넘는 줄 기준 · 전역 상태 주인(`S.tsSel` · `S.tsRange` · `S.res`).
+- **지키는 장치 (정적 시험)**: 코딩 규칙 · 전역 이름 충돌 · HTML 주입 경로 · 코드 실행 함수 · 숨은 선택 의존(이유 목록 8곳) · 300자 넘는 줄 기준 · 전역 상태 주인 (0.94.5 부터 S 필드 모두: 주인을 정한 38개는 그 파일만, 나머지는 한 파일만 바꿈. 화면 배치는 `app.js viewSet` · 설정은 `mapping.js cfgSet · cfgPut`).
 
 ## 39. 기술 부채 점검 (0.94.3, 2026-12-17)
 
@@ -66,4 +66,17 @@
 - **10**: `test.yml` 을 세 묶음 동시 실행 + 배포 작업(모두 통과 뒤)으로. 차례로 약 12분 → 가장 긴 묶음(정적 · 회귀 · 퍼징 약 4.5분) + 준비.
 - **6**: 사용자 지시('지우지마')대로 하지 않음.
 - 남은 것: 1 (실제 MATLAB 결과 받기), 7 의 남은 함수 (고칠 때 나눔).
+
+### 39.7 전역 상태 `S` 정리 (0.94.5, 2026-12-17, 사용자 요청)
+
+- **잰 것**: `S` 필드 71개 중 24개를 두 파일 이상이 바꿈 (`sig` 5곳 · `cfg` 4곳 · `panels` · `axes` 4곳 등). 정적 시험은 15개 필드만 주인을 봤음.
+- **바꾼 것** (동작 그대로, 주인 파일의 작은 함수로):
+  - 화면 배치 7개(`panels` · `axes` · `xTop` · `ovAxes` · `evtLay` · `prAxes` · `modeNames`): `app.js viewSet(이름, 값, 저장)` · `viewPut(이름, 키, 값)`. 저장 키 표 `VIEW_LS` 한 곳.
+  - 설정: `mapping.js cfgReplace` (통째로) · `cfgPut` (칸 하나, 정리 · 저장 없이) · `cfgPendClear`. `geo.js` · `main.js` · `tools.js` 가 씀.
+  - 신호: `analyze.js` (분석) · `tools.js` (`derivedAdd` 가 신호를 돌려줌, `derivedDrop`). `tool-cmd.js` · `tool-perf.js` 가 씀. 자료 비우기 `dataClear` → `gridClear`.
+  - 그 밖: `ingest.js` (`grid` · `ev` · `posFill` · `_cumKm`, `extraEvents` 를 `usar2.js` 에서 옮김 · `cumKmOf`), `main.js` (`fileTimeCol` · `pendingRecordTake`), `mapstate.js mapRefSet` (`red2` · `val2`), `analyze.js busySet`, `shell.js marksSet` · `marksAdd` · `flowReset` · `flowReported`, `plot-tools.js curDeltaSet`, `tab-verdict.js vdFSet`.
+- **지키는 장치**: 정적 시험 8 을 모든 필드로 넓힘. 쓰기(`S.x =` · `S.x[k] =` · `S.x.a.b =` · `delete S.x…` · `S.x.push(` · `Object.assign(S.x`)를 파일마다 모아 주인을 정한 38개는 주인 파일만, 나머지는 한 파일만. `app.js` 는 `S` 를 만들고 저장값을 다시 읽는 곳이라 셈하지 않음. 일부러 위반 줄을 넣어 두 경우(주인 밖 · 여러 파일) 모두 잡는 것을 확인.
+- 여러 파일이 바꾸는 필드: 24 → 2 (`sig`: 분석 · 계산 신호, `grid`: 만들기 · 계산 신호 열. 둘 다 주인 표에 이유와 함께).
+- 목록 안쪽을 고치던 네 곳(활주로 더하기 · 빼기, 공역 더하기, 개요 축에 레이더 고도 더하기)도 새 목록을 주인 함수로 넣게 바꾸고, 규칙이 `S.x.a.push(` 같은 깊은 곳도 봄.
+- 규칙 밖: 주인 함수가 돌려준 객체를 받아 고치는 것(예: `derivedAdd(…).cmd = …`)은 글자로는 못 잡음. 지금은 새로 만든 신호에 표시를 다는 한 곳뿐.
 

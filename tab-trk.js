@@ -169,7 +169,7 @@ function renderTrack() {
   const T = 'scatter';
   const data = groupTraces(idx, { x: i => cd[i - r.a] / 1000, y: i => alt[i], text: ptHover }, cb2, { type: T, mode: 'lines', showlegend: false });      // 범례 = 위 색 띠 (#trkKey)
   // 더 그릴 신호: 고도 위 편집기 ◧ 왼쪽(고도와 같은 눈금) / ◨ 오른쪽(따로 눈금). 기본 = 레이더 고도 (v0.26 → v0.27 편집)
-  if (!S.prAxes) S.prAxes = { L: V.radalt ? ['radalt'] : [], R: [] };
+  if (!S.prAxes) viewSet('prAxes', { L: V.radalt ? ['radalt'] : [], R: [] }, false);
   const sp = seriesPal(), PC = [FG(), sp[2], sp[7], sp[4], sp[3], sp[6]],     // v0.56: 그래프 선 색 순서 (테마 따름)
     prL = S.prAxes.L.filter(k => V[k] && k !== altK), prR = S.prAxes.R.filter(k => V[k] && k !== altK), prCol = {};
   const idx2 = stepIdx(r.a, r.b, 6000);     // 더 그리는 선은 WebGL 없이 (보조 축과 WebGL 을 같이 쓰면 다시 그릴 때 셰이더 오류, v0.27.1)

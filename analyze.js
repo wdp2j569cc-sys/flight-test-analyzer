@@ -4,7 +4,7 @@
 async function runAnalysis() {
   if (S.busy) return;
   if (!S._uFixing) uxRun();
-  S.posFill = null;                       // 속도 단위 확인 등은 원본 위치로
+  posFillReset();                         // 속도 단위 확인 등은 원본 위치로
   for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = { pts: [] }; }      // 이전 자료의 값 표시·커서·고정 범위
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
@@ -13,7 +13,7 @@ async function runAnalysis() {
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
     readMapping();
     cfgFromUI();
-    S.anaCfg = JSON.parse(JSON.stringify(S.cfg)); S.cfgPend = new Set();      // v0.74.1: 이 분석에 쓴 설정 ('다시 분석' 알림 비교)
+    S.anaCfg = JSON.parse(JSON.stringify(S.cfg)); cfgPendClear();      // v0.74.1: 이 분석에 쓴 설정 ('다시 분석' 알림 비교)
     if (prevHeader !== S.cfg.headerRow || prevSkip !== S.cfg.skipRows) { await Promise.all(S.files.map(parseFile)); guessMapping(); renderMapping(); readMapping(); }
     if (prevUnit !== S.cfg.tUnit) for (const F of S.files) F.cache = {};
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
@@ -173,12 +173,15 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
   if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')}. 그 항목의 시간 열을 확인하세요.`, 'err');
   if (noOv.length) msg($('#msg').textContent + ` ⚠ 시간이 서로 겹치지 않는 파일이 있습니다(${noOv.map(F => F.name).join(', ')}). 파일별 시간 열·시각 보정을 확인하세요.`, 'err');
   if (S.pendingRecord) {
-    S.repro = compareRecord(S.pendingRecord); S.pendingRecord = null;
+    S.repro = compareRecord(pendingRecordTake());
     msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개. 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
   }
 }
 function anaShow() {                 // 결과 보기 단추 · 타임라인 · 개요 탭
   $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
   viewReset(); $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';
-  S._reported = false; S._seenRes = false; showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
+  flowReset(); showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
 }
+/* 0.94.5 전역 상태 주인: S.busy · S.sig 는 이 파일 (계산 신호는 tools.js derivedAdd · derivedDrop) */
+function busySet(on) { S.busy = !!on; }
+function dataClear() { S.sig = {}; gridClear(); }

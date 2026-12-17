@@ -459,7 +459,7 @@ async function makeDeck(kind = 'pptx') {
   saveLS('fta.deck', Object.assign({}, sel, { _title: title }));
   $('#deckDlg').classList.remove('on');
   const back = curTab, evtVal = $('#evtSel').value, dark = isDark(), keep = { sub: TOOL.sub, trk: $('#trkRange').value, mt: $('#mtRange').value };
-  S.busy = true;
+  busySet(true);
   if (dark) document.documentElement.dataset.theme = 'light';
   const slides = [], files = [];
   const pic = async (id, w = 1600, h = 820, slot = 'full') => { const src = await presImage($(id), w, h, { slot }); return src ? { src, w, h } : null; };
@@ -483,7 +483,7 @@ async function makeDeck(kind = 'pptx') {
     S._lastDeck = { slides: slides.length, files: files.length, blob };
   } catch (e) { console.error(e); msg('발표 자료 오류: ' + e.message, 'err'); }
   finally {
-    S.busy = false; TOOL.sub = keep.sub;
+    busySet(false); TOOL.sub = keep.sub;
     if (dark) applyTheme();
     if (keep.trk) $('#trkRange').value = keep.trk; if (keep.mt) $('#mtRange').value = keep.mt;
     showTab(back); if (evtVal) { $('#evtSel').value = evtVal; if (back === 'evt') renderEvt(); }

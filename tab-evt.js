@@ -178,9 +178,9 @@ function evtTsPlot(e, i0, i1, range, G, rwyName) {     // 시간 그래프 (칸 
   $('#evtTs')._cur = { pts: [] };
   stackPlot($('#evtTs'), series, { rel: evtT0On(e), bands: false, events: eventMarks(e).filter(m => m.t >= range[0] && m.t <= range[1]), range, cursorEl: $('#evtCursor'), panelHeight: 170, xTop: S.xTop === 'none' ? 'hms' : S.xTop,
     marks: vdMarksOn(verdictData(), e) });      // 0.90.1 판정 지점 표시
-  { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) S.evtLay = JSON.parse(JSON.stringify(EVT_LAYOUT)); return S.evtLay; };
+  { const colOf = Object.fromEntries(series.map(x => [x.key, x.color])), edit = () => { if (!S.evtLay) viewSet('evtLay', JSON.parse(JSON.stringify(EVT_LAYOUT)), false); return S.evtLay; };
     layoutAxisEd($('#evtAxEd'), { keys: () => Object.keys(LAY), pa: k => LAY[k], set: (k, p, ax) => { edit()[k] = [Math.min(PANEL_MAX, p), ax]; }, del: k => { delete edit()[k]; } },
-      () => { saveLS('fta.evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }
+      () => { viewSet('evtLay', S.evtLay); renderEvt(); }, k => colOf[k]); }
 }
 /* rwyTraces(): geo.js (공역 + 실제 폭 활주로) */
 /* v0.59: 이착륙 상세 맨 위 카드 — 이 이착륙의 판정 항목(값 · 기준 · 판정).

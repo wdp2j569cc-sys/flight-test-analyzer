@@ -74,7 +74,7 @@ function flowGo(k) {
   if (k === 'map') { showTab('map'); return; }
   if (k === 'run') { if (!$('#btnRun').disabled) $('#btnRun').click(); return; }
   if (!(S.grid && S.ev)) return;
-  if (k === 'res') { S.vdF = 'issue'; showTab('ov'); renderVerdict();      // v0.76: 결과 확인 = 확인할 줄만 (없으면 처음 보기)
+  if (k === 'res') { vdFSet('issue'); showTab('ov'); renderVerdict();      // v0.76: 결과 확인 = 확인할 줄만 (없으면 처음 보기)
     const c = $('#ovVerdictCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (k === 'rep') $('#btnReport').click();
 }
@@ -109,6 +109,11 @@ function renderSideFoot() {
 
 /* ---- 보기 구간(타임라인 선택) ---- */
 S.view = null; S.viewVer = 0; S.curT = NaN; S.marks = [];
+/* 0.94.5 전역 상태 주인: 표시 시각 · 표시 지점(S.marks) · 작업 순서 표시(_reported · _seenRes)는 이 파일 */
+function marksSet(m) { S.marks = m; }
+function marksAdd(list) { S.marks.push(...list); }
+function flowReset() { S._reported = false; S._seenRes = false; }
+function flowReported() { S._reported = true; }
 /* 보는 구간(S.view) · 커서 시각(S.curT)은 이 파일만 바꿈 (v0.82.14) */
 function viewReset() { S.view = null; S.curT = NaN; }
 function viewIdx() {
@@ -226,8 +231,8 @@ function renderOverview() {
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
   // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
-  if (!S.ovAxes) S.ovAxes = { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, arr) => S.sig[k] && arr.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 };
-  if (!S.ovAxes.ra && S.sig.radalt) { if (!S.ovAxes.L.includes('radalt') && !S.ovAxes.R.includes('radalt')) S.ovAxes.L.push('radalt'); S.ovAxes.ra = 1; saveLS('fta.ovAxes', S.ovAxes); }     // v0.26: 레이더 고도 함께
+  if (!S.ovAxes) viewSet('ovAxes', { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, arr) => S.sig[k] && arr.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 }, false);
+  if (!S.ovAxes.ra && S.sig.radalt) { if (!S.ovAxes.L.includes('radalt') && !S.ovAxes.R.includes('radalt')) viewPut('ovAxes', 'L', S.ovAxes.L.concat(['radalt']), false); viewPut('ovAxes', 'ra', 1); }     // v0.26: 레이더 고도 함께
   const range = [g.t[a], g.t[b]];
   const ser = [], put = [];
   for (const sd of ['L', 'R']) S.ovAxes[sd].filter(k => S.sig[k]).forEach(k => { const ax = unitAxis(put, sd, k); put.push([k, ax]); ser.push(Object.assign(sigSeries(k, 'raw', null), { panel: 1, axis: ax })); });   // 단위가 다르면 좌2·우2 눈금

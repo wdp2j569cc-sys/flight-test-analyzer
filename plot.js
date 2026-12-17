@@ -145,7 +145,7 @@ function migrateLay090() {
   const P = S.panels || {}, A = S.axes || {};
   if (Object.keys(P).length || Object.keys(A).length) {
     for (const [k, v] of Object.entries(LAY_089.p)) { if (!(k in P)) P[k] = v; if (!(k in A)) A[k] = LAY_089.a[k] || 'L1'; }
-    S.panels = P; S.axes = A; saveLS('fta.panels2', P); saveLS('fta.axes', A);
+    viewSet('panels', P); viewSet('axes', A);
   }
   saveLS('fta.lay090', true);
 }
@@ -177,9 +177,9 @@ function axisOf(k) { return S.axes[k] || DEFAULT_AXIS[k] || 'L1'; }
 const XTOP_NAME = { none: '없음', clock: '시각', hms: '경과 (시:분:초)', elapsed: '경과 (초)', dist: '이동 거리 (km, GS 적분)' };
 function cumKmAt(t) {
   const g = S.grid;
-  if (!S._cumKm) { S._cumKm = cumDist(0, g.N - 1); }
+  const km = cumKmOf();
   const i = Math.max(0, Math.min(g.N - 1, Math.round((t - g.t[0]) / g.dt)));
-  return S._cumKm[i] / 1000;
+  return km[i] / 1000;
 }
 function sysModeValues() {             // 체계모드 기록값 종류 (그래프 눈금)
   const s = S.sig.sysmode; if (!s) return [];

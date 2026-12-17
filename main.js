@@ -78,12 +78,12 @@ function makeSample() {
 
 /* ---------- 이벤트 연결 ---------- */
 function filesChanged(note) {
-  S.sig = {}; S.grid = null; tsSelReset();
+  dataClear(); tsSelReset();
   guessMapping();
   renderMapping();
   $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
   $('#timeline').classList.remove('on'); viewReset();
-  S.marks = (S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : [];
+  marksSet((S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : []);
   for (const b of $$('#tabs button')) b.disabled = !['map', 'cfg', 'icd', 'tool'].includes(b.dataset.tab);
   for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = true;
   showTab(curTab === 'cfg' ? 'cfg' : 'map');      // 0.92.7: 분석 설정 화면에서 프로필을 적용해도 그 화면 그대로
@@ -103,12 +103,16 @@ async function addFile(name, blob, opts = {}) {
   if (rf) { F.tcol = String(rf.timeColumn ?? ''); F.toff = +rf.timeOffset || 0; }
 }
 /* 샘플이 쓴 설정(활주로·자동이륙 방식·GPS_TIME −18 s 같은 시각 보정 기억·열 지정)이 실제 자료에 남지 않게: 샘플 전 상태로 되돌림 */
+/* 파일 목록 S.files 는 이 파일이 주인 (0.94.5): 열 지정 화면은 시간 열을 이 함수로 바꿈 */
+function fileTimeCol(i, col) { S.files[i].tcol = col; }
+/* 분석 기록을 불러와 다음 분석에서 재현 확인 (한 번 쓰고 비움) */
+function pendingRecordTake() { const r = S.pendingRecord; S.pendingRecord = null; return r; }
 const SAMPLE_KEYS = ['fta.cfg', 'fta.mapping', 'fta.modeNames'];
 function leaveSample() {
   const sn = S.sampleSnap; if (!sn) return false;
   for (const [k, v] of Object.entries(sn.ls)) { try { if (v === null) LS.removeItem(k); else LS.setItem(k, v); } catch (e) { /* 저장 공간 */ } }
   try { LS.removeItem('fta.sampleSnap'); } catch (e) { /* 저장 공간 */ }
-  S.cfg = cleanCfg(Object.assign(JSON.parse(sn.cfg), { enc: S.cfg.enc })); S.modeNames = JSON.parse(sn.modeNames || '{}'); S.sampleSnap = null; resReset();
+  cfgReplace(JSON.parse(sn.cfg)); viewSet('modeNames', JSON.parse(sn.modeNames || '{}'), false); S.sampleSnap = null; resReset();
   const had = S.files.some(F => F.isSample);
   S.files = S.files.filter(F => !F.isSample); if (had) resetMapping();
   cfgToUI(); return true;
@@ -262,9 +266,9 @@ function bindFileUI() {
     S.files = []; resetMapping();
     for (const [nm, txt] of files) await addFile(nm, new Blob([txt]));
     files.forEach(([, , tc, off], i) => { S.files[i].isSample = true; if (tc) { S.files[i].tcol = tc; S.files[i].toff = off; } });
-    if (!allRunways().length) S.cfg.runways = [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }];
-    if (S.cfg.atoMode === '') S.cfg.atoMode = ato;
-    if (ald && S.cfg.aldMode === '') S.cfg.aldMode = ald;
+    if (!allRunways().length) cfgPut('runways', [{ name: '샘플', lat1: smp.rwy.rwy1Lat, lon1: smp.rwy.rwy1Lon, lat2: smp.rwy.rwy2Lat, lon2: smp.rwy.rwy2Lon, n1: '', n2: '' }]);
+    if (S.cfg.atoMode === '') cfgPut('atoMode', ato);
+    if (ald && S.cfg.aldMode === '') cfgPut('aldMode', ald);
     cfgSet(); cfgToUI();
     filesChanged(note);
     if (confirm(`샘플 CSV 파일 ${files.length}개도 내려받을까요? (취소해도 바로 시험할 수 있습니다)`)) for (const [nm, txt] of files) download(nm, txt);
@@ -293,9 +297,9 @@ function bindTabUI() {
   $('#tsSeg').addEventListener('change', e => tsPickSeg(e.target.value));
   $('#tab-ts').addEventListener('change', e => {
     if (e.target.id === 'tsFilter') return;
-    if (e.target.dataset.panel !== undefined) { S.panels[e.target.dataset.panel] = +e.target.value; saveLS('fta.panels2', S.panels); }
-    if (e.target.dataset.axis !== undefined) { S.axes[e.target.dataset.axis] = e.target.value; saveLS('fta.axes', S.axes); }
-    if (e.target.id === 'tsXTop') { S.xTop = e.target.value; saveLS('fta.xTop', S.xTop); }
+    if (e.target.dataset.panel !== undefined) viewPut('panels', e.target.dataset.panel, +e.target.value);
+    if (e.target.dataset.axis !== undefined) viewPut('axes', e.target.dataset.axis, e.target.value);
+    if (e.target.id === 'tsXTop') viewSet('xTop', e.target.value);
     if (e.target.id === 'tsXBot') { cfgSet({ timeDisp: e.target.value }); cfgToUI(); }
     if (e.target.matches('input, select')) renderTs();
   });
@@ -317,7 +321,7 @@ function bindTabUI() {
   });
   document.addEventListener('change', e => {
     if (e.target.dataset.curdelta === undefined) return;
-    S.curDelta = e.target.value === 'first' ? 'first' : 'prev';
+    curDeltaSet(e.target.value);
     for (const d of $$('.plot')) if (curList(d._cur).length) renderCursor(d);
   });
   $('#evtSel').addEventListener('change', renderEvt);
@@ -327,8 +331,7 @@ function bindTabUI() {
       msg(`자동이륙 방식을 "${modeName(+S.cfg.atoMode)}"(으)로 지정했습니다. 이륙 판정을 다시 계산했습니다.`, 'ok'); return;
     }
     const v = e.target.dataset.mname; if (v === undefined) return;
-    if (e.target.value.trim()) S.modeNames[v] = e.target.value.trim(); else delete S.modeNames[v];
-    saveLS('fta.modeNames', S.modeNames); setTimeout(() => { renderModeTimes(); renderModes(); }, 0);
+    viewPut('modeNames', v, e.target.value.trim() || undefined); setTimeout(() => { renderModeTimes(); renderModes(); }, 0);
   });
   $('#mtRange').addEventListener('change', renderModeTimes);
   $('#mtMin').addEventListener('input', renderModeTimes);
@@ -338,7 +341,7 @@ function bindTabUI() {
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
   $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); pendingWarn(); });
-  $('#btnReport').addEventListener('click', () => { S._reported = true; renderFlow(); return makeReport(); });
+  $('#btnReport').addEventListener('click', () => { flowReported(); renderFlow(); return makeReport(); });
   $('#ovKpis').addEventListener('click', e => { if (e.target.closest('[data-flow]')) flowGo('res'); });
   $('#flow').addEventListener('click', e => { const b = e.target.closest('[data-flow]'); if (b && b.getAttribute('aria-disabled') !== 'true') flowGo(b.dataset.flow); });
 }
@@ -393,7 +396,7 @@ function bindRecordUI() {
 }
 /* 활주로 목록 (추가 · 내장 · 파일) — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
 function bindRunwayButtons() {
-  $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); S.cfg.runways.push({ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }); renderRunwayUI(); });
+  $('#rwyAdd').addEventListener('click', () => { readRunwayUI(); cfgPut('runways', S.cfg.runways.concat([{ name: '', lat1: '', lon1: '', lat2: '', lon2: '', n1: '', n2: '' }])); renderRunwayUI(); });
   $('#rwyPreset').addEventListener('click', () => {
     readRunwayUI(); const dr = dropRetiredRunways(S.cfg.runways), m = mergeRunways(dr.list, RWY_PRESET);
     cfgSet({ runways: m.list }, { rerun: true }); renderRunwayUI();
@@ -407,7 +410,7 @@ function bindRunwayButtons() {
     cfgSet({ runways: m.list }, { rerun: true }); renderRunwayUI();
     msg(`활주로 ${r.list.length}개를 넣었습니다 (새로 ${m.added} · 바꿈 ${m.replaced}${r.bad ? ` · 좌표가 틀려 뺀 줄 ${r.bad}` : ''}).${S.grid ? ' 다시 분석하면 이착륙 결과에 반영됩니다.' : ''} 좌표는 측량값인지 확인하세요.`, 'ok');
   });
-  $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); S.cfg.runways.splice(+b.dataset.rwydel, 1); renderRunwayUI(); cfgSet({ runways: S.cfg.runways }, { rerun: true }); });
+  $('#rwyList').addEventListener('click', e => { const b = e.target.closest('[data-rwydel]'); if (!b) return; readRunwayUI(); cfgPut('runways', S.cfg.runways.filter((_, i) => i !== +b.dataset.rwydel)); renderRunwayUI(); cfgSet({ runways: S.cfg.runways }, { rerun: true }); });
 }
 function init() {
   loadState(); bindLock();
