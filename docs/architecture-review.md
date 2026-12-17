@@ -120,6 +120,10 @@
 | 5 | 파일 객체 `S.files[i]` 에 읽기 기억(`cache` · `_tc`)과 시각 맞춤(`dayShift` · `dayBase` · `_st` · `range`)이 함께 붙어 주인이 셋 | 읽기 기억은 `ingest.js` WeakMap, 시각 맞춤은 `analyze.js` 결과 표(파일 → {shift, base, range})로. `S.files` 주인을 다시 `main.js` 하나로 | 파일 객체 = '연 파일 + 사용자가 정한 값' 만. 실행 중 확인 규칙이 더 좁아짐 | 시각 맞춤 값은 분석 메시지 · 기록(`record.js` files) 이 읽음 → 읽는 곳을 모두 바꿔야 함. 회귀 시각 · 자정 사례 · 기록 재현(10번) | 중간 |
 | 6 | 단위 시험 한 파일 901줄 · 284개 | `tests/unit/` 아래 계산 파일별 묶음(사건 · 판정 · 연료 · 성능 · 품질 · 명령 추종 …)으로 나누고 `run.js` 는 모아 돌림. `--only 연료` | 찾기 · 고치기 쉬움, 회귀 사례 나누기와 같은 모양 | 시험 수 284 그대로인지 확인 | 작음 |
 
+### 40.2a 한 것
+
+- **안 1 (0.94.8)**: `ingest.js` 의 화면 표시 9개(`sinkTag` · `SYS_N` · `sysColor` · `PH_DARK` · `phColor` · `EVC` · `sysModeHtml` · `discLabel` · `sigValTxt` · `modeColor`)를 `modeview.js` 56줄로 옮김. `ingest.js` 609 → 556줄, `isDark` · `seriesPal` · `sysModeValues` 부름 0. 시험 기대값 그대로 통과.
+
 ### 40.3 하지 않을 것 (이유)
 
 - **큰 순환 47개 파일 풀기 · ES 모듈 · 번들러**: 빌드 도구 없는 단일 HTML · 잠금판(`lock-html.js`) 구조에서 얻는 것보다 바꾸는 범위가 큼. 계산 쪽은 이미 순수 함수 · 순환 없음이라 남은 순환은 화면끼리.
