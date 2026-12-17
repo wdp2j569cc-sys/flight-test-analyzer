@@ -88,12 +88,6 @@ window.addEventListener('change', e => {
   pickOpen(t, t.value, d ? d.value : '');
 }, true);
 document.addEventListener('mousedown', e => { const P = $('#colPick'); if (P && !P.contains(e.target)) pickClose(); });
-function guessTimeCol(hs) {       // UTC > TIME(그대로) > 그 밖의 시간 열 > GPS·TOW·WEEK (GPS 주 초는 날짜·윤초가 달라 기본으로는 안 고름)
-  const sc = h => /utc/i.test(h) ? 4 : /^\W*time\W*$/i.test(h) ? 3 : /gps|tow|week|egi|ins/i.test(h) ? 1 : 2;
-  let best = '', bs = 0;
-  for (const h of hs) if (GUESS.time.some(re => re.test(h)) && !/week/i.test(h) && sc(h) > bs) { bs = sc(h); best = h; }
-  return best;
-}
 // guessMapping · fuelToFus 는 mapstate.js (0.90.9, 열 지정 상태를 바꾸는 곳 한 파일. 기술 부채 §37 항목 5)
 function renderFiles() {
   renderFlow();

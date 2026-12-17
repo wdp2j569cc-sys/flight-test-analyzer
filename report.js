@@ -157,13 +157,6 @@ function resultsSummary(miss = []) {
   const X = { dynamics: ldDynRec, modeName, redundancy: redRecord, dataValidity: vbRecord, exceedances: excRecord, rejectGoAround: rtoGaRec };
   return resultsOn(D, X, miss);
 }
-/* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2) */
-function fieldConv(fd, r) {
-  let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
-  const sc = colScale(r);
-  if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(r, sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
-  return cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null;
-}
 /* 분석 기록 = 조각마다 만드는 함수 (v0.69, docs/architecture-review.md §26) → recordOn (record.js) 이 모으고 오류 난 조각은 missing 에 적음 */
 function analysisRecord() { return recordOn(recordParts(), { appVersion: APP_VERSION, created: new Date().toISOString() }); }
 function recordParts() {

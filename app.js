@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.94.8';
+const APP_VERSION = '0.94.9';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -10,9 +10,6 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 /* ---------- 정의 ---------- */
 /* 항목 = params.js 의 파라미터 사전 (core: 이착륙·조종방식 판정, extra: 추가 비행 파라미터) · FIELDS · FIELD 도 params.js (v0.55) */
-const defUnitOf = fd => fd.qty ? (fd.defUnit && UNITS[fd.qty].list[fd.defUnit] ? fd.defUnit : Object.keys(UNITS[fd.qty].list)[0]) : '';   // 열 이름에 단위가 없을 때
-const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
-const GUESS = { time: [/utc/i, new RegExp(W('time|sod|datetime|date_?time|timestamp|time_?stamp|sec_?of_?day|seconds_?of_?day') + '|시간|시각', 'i')] };     // 0.94.7: SOD · DATETIME · TIMESTAMP
 /* 조종방식 구간 색 MODE_COLORS · MODE_EXTRA 는 cfg.js (0.77.5 — 그래프 선 색과 따로) */
 /* 설정 표 · 기본값 · 설정 정리(cleanCfg · migrateCfg) 는 cfg.js (v0.57) */
 

@@ -130,3 +130,10 @@ function fuelToFus(why) {
   S.map.fuel_c = S.map.fuel; S.map.fuel = ''; S.guess.fuel_c = { conf: (S.guess.fuel && S.guess.fuel.conf) || '저장', why: [`${why} → 연료량 동체 (좌 · 우 탱크와 함께 총 연료량)`] }; delete S.guess.fuel;
   if (S.umap.fuel) S.umap.fuel_c = S.umap.fuel; if (S.tmap.fuel) { S.tmap.fuel_c = S.tmap.fuel; S.tmap.fuel = ''; }
 }
+/* 항목 열의 값 바꾸기: 열 분해능 · ICD LSB·오프셋 (원시 → 공학값) → 단위 칸 단위 → 기준 단위. 이중 계통 #2 열도 그 열의 분해능으로 (v0.44.2). 0.94.9: report.js 에서 옮김 (열 지정 상태 S.umap 을 읽는 곳, 구조 검토 §40 안 4) */
+function fieldConv(fd, r) {
+  let cv = fd.qty && S.umap[fd.key] ? UNITS[fd.qty].list[S.umap[fd.key]] : null, from = S.umap[fd.key];
+  const sc = colScale(r);
+  if (sc) { const c = cv || [1, 0]; cv = [sc[0] * c[0], sc[1] * c[0] + c[1]]; from = `${scaleTxt(r, sc)}${S.umap[fd.key] ? ' ' + S.umap[fd.key] : ''}`; }
+  return cv && (cv[0] !== 1 || cv[1] !== 0) ? { k: cv, from } : null;
+}

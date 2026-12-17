@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math, Set, Map, Float64Array, Int8Array, Array, Object, String, Number, JSON, isFinite, parseFloat, parseInt });
 // v0.68 (안 I): 판정 화면 이벤트를 tab-verdict.js 로 옮겨, 읽을 때도 document 가 없음 — 계산 파일이 화면을 건드리면 여기서 바로 오류
-for (const f of ['core.js', 'runway.js', 'events.js', 'params.js', 'geo.js', 'cfg.js', 'cmdresp.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: path.join(ROOT, f) });
+for (const f of ['core.js', 'runway.js', 'events.js', 'params.js', 'icd.js', 'geo.js', 'cfg.js', 'cmdresp.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'pipeline.js', 'quality.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: path.join(ROOT, f) });
 const X = new Proxy({}, { get: (_, k) => vm.runInContext(String(k), ctx) });     // X.distGSOn → vm 안 함수
 
 let pass = 0, fail = 0, cur = '';
@@ -831,6 +831,25 @@ section('vault.js 암호 세기 · 파일 암호화 (v0.82.11, 기술 부채 §3
   is('수직 속도 VS_m/s: 단위 맞음 (+3) · 자동 인식 점수 10 이상', [X.scoreColumn(P, X.headerInfo('ADC_VS_m/s'), st).sc >= 10, [...X.unitAs(P, X.headerInfo('ADC_VS_m/s')).unit].join()], [true, 'vspeed,m/s']);
   is('대기속도 EAS_m/s 는 그대로 속도 단위', [...X.unitAs(E, X.headerInfo('ADC_EAS_m/s')).unit], ['speed', 'm/s']); }
 
+
+section('params.js 열 이름 판단: 시간 열 · 기본 단위 (0.94.9, 구조 검토 §40 안 2)');
+{
+  is('guessTimeCol: UTC > TIME > 그 밖 시간 열 > GPS · TOW, WEEK 는 안 고름', [X.guessTimeCol(['GPS_TOW', 'TIME', 'UTC_TIME', 'EAS']), X.guessTimeCol(['GPS_TOW', 'TIME', 'EAS']), X.guessTimeCol(['GPS_TOW', 'ADC_TIME']), X.guessTimeCol(['GPS_TOW', 'GPS_WEEK', 'GPS_TIME']), X.guessTimeCol(['GPS_WEEK', 'EAS'])], ['UTC_TIME', 'TIME', 'ADC_TIME', 'GPS_TIME', '']);
+  is('guessTimeCol: SOD · DATETIME · 시각 (0.94.7)', [X.guessTimeCol(['SOD', 'ALT']), X.guessTimeCol(['DATETIME', 'FLAP']), X.guessTimeCol(['시각', '고도']), X.guessTimeCol(['SODIUM'])], ['SOD', 'DATETIME', '시각', '']);
+  const fd = X.FIELDS.find(x => x.qty), u0 = Object.keys(X.UNITS[fd.qty].list)[0];
+  is('defUnitOf: 양 없는 항목은 빈 글 · 기본 단위가 목록에 없으면 첫 단위', [X.defUnitOf({}), X.defUnitOf({ qty: fd.qty, defUnit: '없는단위' }), X.defUnitOf({ qty: fd.qty, defUnit: u0 })], ['', u0, u0]);
+}
+
+section('icd.js ICD 해석 (0.94.9, 화면을 icd-ui.js 로 떼어 Node 에서 시험, 구조 검토 §40 안 3)');
+{
+  is('icdNum: 0,25 · 1,024 · 1/1024 · 2^-7 · 180/2^15 · 0x10 · 빈 칸', [X.icdNum('0,25'), X.icdNum('1,024'), X.icdNum('1/1024'), X.icdNum('2^-7'), X.icdNum('180/2^15'), X.icdNum('0x10'), X.icdNum('')], [0.25, 1024, 1 / 1024, 1 / 128, 180 / 32768, 16, NaN]);
+  const t = X.icdTableFrom2d('PARAM_SIGNAL', 'a.csv', [['ICD 목록 2026'], ['Field Name', 'Description', 'Unit', 'LSB', 'Min', 'Max'], ['ADC_EAS', '등가 대기속도', 'kt', '0.125', '0', '400'], ['ADC_ALT', '기압 고도', 'ft', '1', '-1000', '50000'], ['INS_HDG', '기수 방위', 'deg', '180/2^15', '0', '360']]);
+  X.icdClassify(t);
+  is('icdTableFrom2d · icdClassify: 제목 줄 건너뛰고 머리줄 2번째 · 3행 · 이름 · 단위 · LSB 역할 · 파라미터 표', [t.headRow, t.rows, t.roles.name, t.roles.unit, t.roles.k, t.use], [2, 3, 'Field Name', 'Unit', 'LSB', 'param']);
+  const r = X.resTableParse('Field Name,Resolution\nADC_EAS,0.125\nADC_ALT,1\nBAD,abc\nADC_EAS,0.25\nINS_HDG,1/1024\n');
+  is('resTableParse: 분해능 1 은 빼고 · 읽지 못한 값 1 · 이름이 겹치는데 값이 다르면 충돌로 뺌', [JSON.stringify(r.map), r.one, r.bad, JSON.stringify(r.conf)], [JSON.stringify({ INS_HDG: 1 / 1024 }), 1, 1, '["ADC_EAS"]']);
+  is('icdUnitless: 없음 · % · enum 은 단위 없음, kt 는 단위', [X.icdUnitless('없음'), X.icdUnitless('%'), X.icdUnitless('enum'), X.icdUnitless('kt')], [true, true, true, false]);
+}
 
 section('params.js 연료 탱크 규칙 · 이중 계통 열 이름 · 파생 신호 (0.90.7, 구조 검토 §36)');
 {

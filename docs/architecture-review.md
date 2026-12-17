@@ -123,6 +123,9 @@
 ### 40.2a 한 것
 
 - **안 1 (0.94.8)**: `ingest.js` 의 화면 표시 9개(`sinkTag` · `SYS_N` · `sysColor` · `PH_DARK` · `phColor` · `EVC` · `sysModeHtml` · `discLabel` · `sigValTxt` · `modeColor`)를 `modeview.js` 56줄로 옮김. `ingest.js` 609 → 556줄, `isDark` · `seriesPal` · `sysModeValues` 부름 0. 시험 기대값 그대로 통과.
+- **안 2 (0.94.9)**: `guessTimeCol` · `GUESS` · `W` · `defUnitOf` → `params.js`, `fieldConv` → `mapstate.js`. 단위 시험 3개(시간 열 고르기 · 기본 단위).
+- **안 3 (0.94.9)**: `icd.js` 559 → 450줄 + `icd-ui.js` 114줄. 화면 고리 `ICD.ui = { apply, render }` 는 `icd-ui.js` 가 걸고 `icd.js` 는 `icdUi()` 로만 부름. `icd.js` 를 Node 단위 시험 vm 에 넣고 ICD 숫자 · 머리줄 · 분해능 표 시험 4개.
+- **안 4 (0.94.9)**: 정적 시험 9 '층 방향'. 계산 · 상태 파일 26개(계산 23 + `mapstate` · `ingest` · `icd`), 부를 수 있는 곳 = 같은 층 · `app.js` · `pipeline.js`. 이유 있는 예외: `geo.js` → `cfgPut`(S.cfg 주인 `mapping.js`) · `mapstate.js` → `fileTimeCol`(S.files 주인 `main.js`). `analyze.js` 는 분석 실행 · 화면 갱신을 부르는 곳이라 목록 밖.
 
 ### 40.3 하지 않을 것 (이유)
 

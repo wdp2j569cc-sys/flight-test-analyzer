@@ -532,3 +532,14 @@ function derivedSigsOn(sig, cfg, grid = null) {
   }
   return { put, del, notes };
 }
+
+/* ---------- 열 이름 판단: 시간 열 · 기본 단위 (0.94.9, 구조 검토 §40 안 2: app.js · mapping.js 에서 옮김. 열 지정 상태 mapstate.js 가 화면 파일을 부르지 않게) ---------- */
+const defUnitOf = fd => fd.qty ? (fd.defUnit && UNITS[fd.qty].list[fd.defUnit] ? fd.defUnit : Object.keys(UNITS[fd.qty].list)[0]) : '';   // 열 이름에 단위가 없을 때
+const W = w => `(^|[^a-z])(${w})([^a-z]|$)`;      // 단어 경계 (밑줄 포함)
+const GUESS = { time: [/utc/i, new RegExp(W('time|sod|datetime|date_?time|timestamp|time_?stamp|sec_?of_?day|seconds_?of_?day') + '|시간|시각', 'i')] };     // 0.94.7: SOD · DATETIME · TIMESTAMP
+function guessTimeCol(hs) {       // UTC > TIME(그대로) > 그 밖의 시간 열 > GPS·TOW·WEEK (GPS 주 초는 날짜·윤초가 달라 기본으로는 안 고름)
+  const sc = h => /utc/i.test(h) ? 4 : /^\W*time\W*$/i.test(h) ? 3 : /gps|tow|week|egi|ins/i.test(h) ? 1 : 2;
+  let best = '', bs = 0;
+  for (const h of hs) if (GUESS.time.some(re => re.test(h)) && !/week/i.test(h) && sc(h) > bs) { bs = sc(h); best = h; }
+  return best;
+}
