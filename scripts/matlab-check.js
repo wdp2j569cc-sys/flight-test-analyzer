@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const has = c => spawnSync('sh', ['-c', `command -v ${c}`]).status === 0;
 const node = a => [process.execPath, a, {}];
 const STEPS = [
+  ['MATLAB 문법 (Octave 전용 꼴)', ...node(['scripts/matlab-lint.js'])],
   ['기본값 표 (cfg.js)', ...node(['scripts/matlab-defaults.js', '--check'])],
   ['USAR2 예제', ...node(['matlab/tests/make_usar2.js', '--check'])],
   ['연료 예제', ...node(['matlab/tests/make_fuel.js', '--check'])],

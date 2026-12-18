@@ -45,7 +45,7 @@ for q = 1:numel(pick)
     ST = FN{strcmp(SEC, pick{q})}(ST);
   catch err
     errs{end + 1} = pick{q}; %#ok<AGROW>
-    strec('add', sprintf('[%s] 실행 오류', pick{q}), false, err.message, '오류 없음');
+    strec('add', sprintf('[%s] 실행 오류', pick{q}), false, [err.message where(err)], '오류 없음');
   end
 end
 close all;
@@ -58,4 +58,15 @@ if bad
   if ~isempty(errs), fprintf('실행 오류로 멈춘 묶음: %s\n', strjoin(errs, ', ')); end
 end
 ok = bad == 0;
+end
+
+function s = where(err)
+% 0.94.12: 실행 오류가 난 자리 (맨 안쪽 함수 + 이 패키지 파일 이름 · 줄, 4곳까지) — MATLAB 에서만 나는 오류를 사진 한 장으로 찾게
+here = fileparts(mfilename('fullpath')); s = ''; k = 0;
+for q = 1:numel(err.stack)
+  f = err.stack(q); [~, n] = fileparts(f.file); if isempty(n), n = f.name; end
+  if q > 1 && ~strncmpi(f.file, here, numel(here)), continue; end
+  s = sprintf('%s%s %s:%d', s, iff(k == 0, ' @', ' ←'), n, f.line); k = k + 1;
+  if k == 4, break; end
+end
 end

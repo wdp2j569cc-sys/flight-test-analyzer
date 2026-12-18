@@ -193,7 +193,7 @@ if ischar(x), x = str2double(strtrim(x)); end
 if isnumeric(x) && isscalar(x) && isfinite(x), v = double(x); return; end
 R = D.record;
 if isfield(R, 'results') && isfield(R.results, 'fuel') && isstruct(R.results.fuel) && isfield(R.results.fuel, 'window')
-  w = R.results.fuel.window;
+  w = R.results.fuel.window; recKey = kwfield(w, recKey);
   if isfield(w, recKey) && isnumeric(w.(recKey)) && isscalar(w.(recKey)) && isfinite(w.(recKey)), v = double(w.(recKey)); end
 end
 end

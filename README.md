@@ -48,7 +48,8 @@
 | `scripts/single-html.js` | 단일 HTML 만들기 (`npm run single`) |
 | `scripts/dist.js` | 배포 파일 한 번에 (`npm run dist`): 단일 HTML + 커밋된 `matlab/` 압축. 커밋 안 한 변경이 있으면 멈춤. 0.85.2: 회사 PC 용 `fta-matlab-html-<버전>.zip`(MATLAB + 단일 HTML 을 `.txt` 로, 풀고 `.html` 로 바꿔 엶)도 같이. 종류마다 최근 3개보다 오래된 파일은 목록만, `-- --prune` 이면 지움 |
 | `scripts/check.js` | 커밋 전 HTML 시험 한 번에 (`npm run check -- --accept-html`: static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만, 처음 실패에서 멈춤) |
-| `scripts/matlab-check.js` | MATLAB 점검 한 번에 (`npm run matlab`: 기본값 표 · 예제 `--check` → Octave 자체 시험 → 연동 e2e) |
+| `scripts/matlab-check.js` | MATLAB 점검 한 번에 (`npm run matlab`: MATLAB 문법 검사 · 기본값 표 · 예제 `--check` → Octave 자체 시험 → 연동 e2e) |
+| `scripts/matlab-lint.js` | MATLAB 에서 안 되는 Octave 전용 문법 찾기 (`[..](..)` 바로 색인 · `+=` · `!=` · `#` 주석 · 큰따옴표 글) |
 | `vendor/` | 외부 라이브러리(Plotly, mdb-reader, PowerPoint 틀)와 라이선스 |
 | `docs/` | 판정 기준서, 신뢰성 시험 결과서, 검증·사용성 시험 절차, 변경 이력 |
 | `tests/` | 회귀·정적·퍼징·E2E·성능·커버리지 시험과 시험 자료 |
@@ -375,7 +376,7 @@ GPS 시각과 UTC 차이는 `시각 보정(초)`에 -18을 넣어 맞춥니다.
 | `npm run single` 뒤 `FTA_HTML=dist/…html npm run e2e` (회귀는 `npm test`) | 같은 시험을 **단일 HTML** 로 | E2E 114 / 114 (0.94.11, 실행 중 확인 단계는 단일 HTML 에서 꺼짐. GitHub Actions 도 코드 바뀔 때마다 돌림. 회귀는 같은 계산 파일이라 `npm test` 1554 으로 갈음) |
 | `npm run lock` 뒤 `node tests/reliability/locked.js <잠근 HTML>` | **잠근 배포판**: 내용 안 보임 · 틀린 암호 거절 · 맞는 암호로 열려 분석까지 · '기억' | 6 / 6 (GitHub Actions 가 코드 바뀔 때마다 시험용 임시 암호로, 마지막 통과 0.94.2) |
 | `npm run perf` | 성능·부하·메모리: 1~12시간 자료, 이착륙 100회, 반복 분석 누수, **실제형 12시간 비행(64열, 151 MB)** | 38 / 38 (0.94.4, 실제형 12시간 분석 5.8 s, 탭 0.2~0.5 s) |
-| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산 · HTML 기록과 줄마다 대조(판정 · 연료 · 성능 · GNSS · 시험 계획 · 명령 추종) · 그림 · 기록 계약 · 예제 기록 | 261 / 261 (0.94.5, 묶음 11개 · `fta_selftest('묶음')` 로 하나만) |
+| `matlab/` 에서 `octave-cli --eval "fta_selftest"` (MATLAB 은 `fta_selftest`) | **MATLAB 연동 패키지**: 손 계산 · HTML 기록과 줄마다 대조(판정 · 연료 · 성능 · GNSS · 시험 계획 · 명령 추종) · 그림 · 기록 계약 · 예제 기록 | 262 / 262 (0.94.12, 묶음 11개 · `fta_selftest('묶음')` 로 하나만, MATLAB 문법 검사 `scripts/matlab-lint.js` 먼저) |
 | `node matlab/tests/link_e2e.js` | **HTML → MATLAB 파일 없이 보내기** 종단: Octave 창이 127.0.0.1 에서 기다림 · 브라우저 사전 확인(CORS·사설망) · HTML 메뉴로 보냄 · 내려받기 없음 · 창에 목록·비교 통과 · 연료 표 = MATLAB fta_fuel (v0.74) · 파일 안 생김 | 12 / 12 (0.94.5, 명령 추종 · 조종방식 전환 비교 포함; 단일 HTML 은 v0.34.0) |
 | `npm run coverage` | 구조 커버리지 (회귀+퍼징+E2E+단위) | 구문 98.8% · 분기 99.4% · 함수 95.8% (0.94.4) |
 | `npm run soak` | 장시간 무작위 조작 1500번(휠·끌기·탭·타임라인·테마·칩·창 크기), **실제형 12시간 비행 자료**: 오류·빠진 선·2D WebGL·멈춤 0, 메모리·DOM 증가 < 50 % (CI 400번) | 씨앗 3개 × 1500번 실패 0, DOM +1 % 이하 (v0.29.1). GitHub Actions 는 코드 바뀔 때마다 400번 (마지막 통과 0.94.2) |

@@ -36,8 +36,9 @@ while i <= N
   j = i; while j < N && ok(j + 1) && same(m(j + 1), m(i)) && same(y(j + 1), y(i)), j = j + 1; end
   if j > i
     mn = iff(hasM, enumname(D, 'mode', m(i)), ''); sn = iff(hasS, enumname(D, 'sys', y(i)), '');
+    nm = {sn, mn}; nm = nm(~cellfun(@isempty, nm));      % 0.94.12: [..](..) 꼴 바로 색인은 Octave 만 됨 (MATLAB 구문 오류)
     R(end + 1) = struct('i0', i, 'i1', j, 't0', G.t(i), 't1', G.t(j), 'clock0', ck(G, i), 'clock1', ck(G, j), 'dur', (j - i + 1) * G.dt, ...
-      'mode', m(i), 'sys', y(i), 'modeName', mn, 'sysName', sn, 'name', strjoin([{sn} {mn}](~cellfun(@isempty, {sn, mn})), ' · ')); %#ok<AGROW>
+      'mode', m(i), 'sys', y(i), 'modeName', mn, 'sysName', sn, 'name', strjoin(nm, ' · ')); %#ok<AGROW>
   end
   i = j + 1;
 end

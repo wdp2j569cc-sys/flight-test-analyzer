@@ -85,7 +85,7 @@ T = num(T, '연료', '15 °C 밀도 [kg/m³]', jnum(H, 'rho15'), F.rho15, 0.01);
 W = H.window;
 T = txt(T, '연료', '비행 전체 근거', fstr(W, 'basis'), F.window.basis);
 T = num(T, '연료', '비행 전체 시작 [s]', jnum(W, 'start'), F.window.t0, 0.01);
-T = num(T, '연료', '비행 전체 끝 [s]', jnum(W, 'xEnd'), F.window.t1, 0.01);
+T = num(T, '연료', '비행 전체 끝 [s]', jnum(W, kwfield(W, 'end')), F.window.t1, 0.01);
 rows = H.rows; if isstruct(rows), rows = num2cell(rows); end
 kmax = max([F.rows.kgh 0]);
 for q = 1:numel(rows)

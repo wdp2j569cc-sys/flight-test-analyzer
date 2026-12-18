@@ -10,11 +10,16 @@ check('v0.74 연료: 시작 = 이륙에 이어진 자동이륙 구간 (지상 �
 Df2 = Df; Df2.takeoffs = Df.takeoffs([]); Df2.landings = Df.landings([]);
 [okF, Tf] = fta_compare(Df2, struct('takeoffs', struct([]), 'landings', struct([]), 'fuel', Ff), 'Quiet', true);
 if istable_(Tf), nT = height(Tf); else, nT = numel(Tf); end
+if ~okF, cmpbad(Tf); end
 check('v0.74 연료 ↔ HTML 기록 results.fuel: 밀도 · 구간 · 비행 전체 · 체계모드 4줄 29 항목 모두 허용 범위 안', [okF nT], [1 29], 0);
 check('v0.74 연료: 비행 전체 kg/h · 소모 kg · 연료량 감소 = HTML (CSV 4자리 안)', [Ff.rows(1).kgh Ff.rows(1).kg Ff.rows(1).gauge], [234.2794 123.6149 125.1442], 2e-4);
 check('v0.74 연료: 연료량으로 본 15 °C 밀도 = HTML 809.7117', Ff.rho15Gauge, 809.7117, 1e-3);
 mf = contract_missing(Df.record, fta_readtext(fullfile(here, 'fta_contract.json')));
+if ~isempty(mf), fprintf('    기록 window 필드: %s\n', strjoin(fieldnames(Df.record.results.fuel.window)', ', ')); end
 same('v0.74 연료: 기록 약속 results.fuel 빠짐 없음 (window.end → xEnd 이름 바뀜 처리)', strjoin(mf(strncmp(mf, 'results.fuel', 12)), ','), '');
+Rx = Df.record; w = Rx.results.fuel.window; w.x_end = w.xEnd; w = rmfield(w, 'xEnd'); Rx.results.fuel.window = w;      % 0.94.12: MATLAB 판마다 예약어 end 를 다른 이름으로 바꿀 수 있음
+mx = contract_missing(Rx, fta_readtext(fullfile(here, 'fta_contract.json')));
+same('0.94.12 예약어 이름 (end → xEnd · x_end 어느 꼴이든): 찾는 이름 · 기록 약속 빠짐 없음', [kwfield(struct('xEnd', 1), 'end') '|' kwfield(w, 'end') '|' kwfield(struct('a', 1), 'a') '|' strjoin(mx(strncmp(mx, 'results.fuel', 12)), ',')], 'xEnd|x_end|a|');
 F8 = fta_fuel(Df, 'Rho15', 820);
 check('v0.74 연료: Rho15 820 → 소모량이 ρ820/ρ800 (25 °C 근처) 만큼 늘어남 (2.4~2.6 %)', [F8.rho15, F8.rows(1).kg / Ff.rows(1).kg > 1.024 && F8.rows(1).kg / Ff.rows(1).kg < 1.026], [820 1], 1e-12);
 % 손계산: 360 L/h · 35 °C 한 시간 → 360 × ρ(35) / 1000, ρ(35) = 800·exp(−a·20·(1 + 0.8·a·20)), a = 594.5418/800²

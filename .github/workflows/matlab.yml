@@ -51,6 +51,8 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      - name: MATLAB 에서 안 되는 Octave 전용 문법이 없는지 (CI 는 Octave 로만 돎)
+        run: node scripts/matlab-lint.js
       - name: MATLAB 설정 기본값 · 내장 활주로가 HTML(cfg.js · core.js)과 같은지
         run: node scripts/matlab-defaults.js --check
       - name: usar2 예제가 지금 HTML 계산(usar2.js)과 같은지
