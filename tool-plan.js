@@ -61,16 +61,16 @@ function drawPlanPlot(P) {
       const x = [], y = [];
       for (const r of R) { x.push(r.spd - r.spdTol, r.spd + r.spdTol, r.spd + r.spdTol, r.spd - r.spdTol, r.spd - r.spdTol, null); y.push(r.alt - r.altTol, r.alt - r.altTol, r.alt + r.altTol, r.alt + r.altTol, r.alt - r.altTol, null); }
       const col = css(PLAN_ST[st]);
-      data.push({ type: 'scatter', mode: 'lines', name: `${lab} ${R.length}`, x, y, line: { color: col, width: 2, dash }, hoverinfo: 'skip' });
+      data.push({ type: 'scatter', mode: 'lines', name: `${lab} ${R.length}`, x, y, line: { color: col, width: LINE_W.data, dash }, hoverinfo: 'skip' });
       const B = R.filter(r => r.best);
       if (B.length) data.push({ type: 'scatter', mode: 'markers', name: `${lab} 평균`, showlegend: false, x: B.map(r => r.best.spd), y: B.map(r => r.best.alt), text: B.map(r => `${r.id}: ${f(r.best.dur, 1)} s 유지`),
-        marker: { symbol: 'diamond', size: 9, color: col, line: { width: 1, color: isDark() ? '#1c1c1e' : '#fff' } }, hovertemplate: '%{text}<extra></extra>' });
+        marker: { symbol: 'diamond', size: 9, color: col, line: { width: LINE_W.aux, color: isDark() ? '#1c1c1e' : '#fff' } }, hovertemplate: '%{text}<extra></extra>' });
     }
     const box = new Map();               // 같은 상자(같은 고도 · 속도 · 허용)는 한 이름표로 묶음 (MATLAB 과 같음)
     for (const r of P.rows) { const k = [r.spd, r.alt, r.spdTol, r.altTol].join('|'); if (box.has(k)) box.get(k).ids.push(r.id); else box.set(k, { r, ids: [r.id] }); }
     const L = [...box.values()];
     data.push({ type: 'scatter', mode: 'text', name: '시험점', showlegend: false, x: L.map(b => b.r.spd), y: L.map(b => b.r.alt + b.r.altTol), text: L.map(b => b.ids.join(' · ')),
-      textposition: 'top center', textfont: { size: 11 }, hoverinfo: 'skip' });
+      textposition: 'top center', textfont: { size: FIG_FONT.label }, hoverinfo: 'skip' });
   }
   const lab = k => S.sig[k] ? S.sig[k].label : k;
   drawPlot(div, data, { margin: { l: 64, r: 20, t: 10, b: 50 }, hovermode: 'closest', legend: { orientation: 'h', y: -0.16 },

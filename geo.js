@@ -141,7 +141,7 @@ function rwyPolyTraces() {
       fill: 'toself', fillcolor: G.est ? 'rgba(120,124,130,0.35)' : 'rgba(120,124,130,0.55)', line: { color: G.est ? '#8e8e93' : 'rgba(255,255,255,0.95)', width: LINE_W.ref, dash: G.est ? 'dash' : 'solid' }, hoverinfo: 'text',
       hovertext: G.est ? `활주로 ${G.label} · 이착륙 활주 경로로 추정 · ${f(G.len, 0)} m × ${w} m (자료 탭에서 실제 좌표를 등록하면 그것을 씀)` : `활주로 ${G.label} · ${f(G.len, 0)} m × ${w} m`, showlegend: false, meta: { geo: 1 } });
     out.push({ type: 'scatter', mode: 'lines', name: '활주로 중심선', x: [G.lo1, G.lo2], y: [G.la1, G.la2],      // v0.27: 경로 그림에 글씨 없음 — 시단 번호는 마우스를 올리면
-      hovertext: [`활주로 ${esc(G.label)} 시단 ${esc(G.n1)}`, `활주로 ${esc(G.label)} 시단 ${esc(G.n2)}`], hoverinfo: 'text', line: { color: 'rgba(255,255,255,0.9)', width: 1, dash: 'dash' }, showlegend: false, meta: { geo: 1 } });
+      hovertext: [`활주로 ${esc(G.label)} 시단 ${esc(G.n1)}`, `활주로 ${esc(G.label)} 시단 ${esc(G.n2)}`], hoverinfo: 'text', line: { color: 'rgba(255,255,255,0.9)', width: LINE_W.aux, dash: 'dash' }, showlegend: false, meta: { geo: 1 } });
   }
   return out;
 }
@@ -151,7 +151,7 @@ function airspaceTraces() {
     const c = asColor(a, i), L = asLimits(a);
     const lim = isFinite(L.lo) || isFinite(L.hi) ? ` · ${isFinite(L.lo) ? a.floor : '?'}~${isFinite(L.hi) ? a.ceil : '?'} ${a.unit || 'ft'}` : '';
     return { type: 'scatter', mode: 'lines', name: a.name || `공역 ${i + 1}`, x: P.map(p => p[1]), y: P.map(p => p[0]), fill: a.kind === 'line' ? 'none' : 'toself', fillcolor: hexA(c, 0.10),
-      line: { color: c, width: 2, dash: a.check ? 'solid' : 'dash' }, hoverinfo: 'text', hoveron: 'points+fills', hovertext: `${a.name || '공역'}${lim}`, showlegend: true, legendgroup: 'airspace', meta: { geo: 1 } };
+      line: { color: c, width: LINE_W.data, dash: a.check ? 'solid' : 'dash' }, hoverinfo: 'text', hoveron: 'points+fills', hovertext: `${a.name || '공역'}${lim}`, showlegend: true, legendgroup: 'airspace', meta: { geo: 1 } };
   }).filter(Boolean);
 }
 /* 0.84.3 지도 처음 범위 한 규칙 (§35 안 A): 전체 궤적(fitGeoRange) · 이착륙 위치도(evtTrackPlot) 가 같이 씀. 전역 S 를 읽지 않음 (Node 단위 시험).
@@ -189,7 +189,7 @@ function mapImages(lay) {
     layer: 'below', opacity: +S.cfg.mapOpacity || 1, xanchor: 'left', yanchor: 'top' })));
   const attr = [...new Set(imgs.map(m => m.attr).filter(Boolean))];
   if (attr.length) (lay.annotations = lay.annotations || []).push({ xref: 'paper', yref: 'paper', x: 1, y: 0, xanchor: 'right', yanchor: 'bottom', showarrow: false,
-    text: '지도 © ' + esc(attr.join(' · ')), font: { size: 9, color: '#fff' }, bgcolor: 'rgba(0,0,0,0.45)', borderpad: 2 });
+    text: '지도 © ' + esc(attr.join(' · ')), font: { size: FIG_FONT.small, color: '#fff' }, bgcolor: 'rgba(0,0,0,0.45)', borderpad: 2 });
   lay.plot_bgcolor = '#20242a';
   if (lay.xaxis) lay.xaxis.showgrid = false; if (lay.yaxis) lay.yaxis.showgrid = false;
   return lay;
@@ -201,7 +201,7 @@ function airspace3d(altLo) {
     const P = asPolygon(a), L = asLimits(a); if (P.length < 3) return;
     const c = asColor(a, i);
     for (const [z, nm] of /** @type {[number, string][]} */ ([[L.lo, '하한'], [L.hi, '상한']])) if (isFinite(z)) out.push({ type: 'scatter3d', mode: 'lines', name: `${a.name || '공역'} ${nm}`, x: P.map(p => p[1]), y: P.map(p => p[0]), z: P.map(() => z),
-      line: { color: c, width: 3, dash: nm === '상한' ? 'solid' : 'dash' }, hoverinfo: 'name', showlegend: false });
+      line: { color: c, width: LINE_W.emph, dash: nm === '상한' ? 'solid' : 'dash' }, hoverinfo: 'name', showlegend: false });
     if (isFinite(L.hi)) for (let j = 0; j < P.length - 1; j += Math.max(1, Math.floor(P.length / 12))) out.push({ type: 'scatter3d', mode: 'lines', x: [P[j][1], P[j][1]], y: [P[j][0], P[j][0]],
       z: [isFinite(L.lo) ? L.lo : altLo, L.hi], line: { color: hexA(c, 0.5), width: LINE_W.ref }, hoverinfo: 'skip', showlegend: false });
   });

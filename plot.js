@@ -32,7 +32,7 @@ function relTicks(r, rel, minorStep) {      // 0.92.2: minorStep (초) 를 주�
   return { tickmode: 'array', tickvals: R.vals.map(v => tx(rel.t + v)), ticktext: R.vals.map(v => String(v)), _step: R.step, _minorVals: mv };
 }
 function evtXAxis(rel, range, minorStep) {
-  return Object.assign(timeAxis(range), relTicks(range, rel, minorStep), { title: { text: rel.label }, tickfont: { size: 10 } });
+  return Object.assign(timeAxis(range), relTicks(range, rel, minorStep), { title: { text: rel.label }, tickfont: { size: FIG_FONT.tick } });
 }
 function modeAtTimes(T, key = 'mode') {        // 각 시각의 조종방식(직전값). key = 'sysmode' 이면 체계모드 (0.88.0)
   const ms = S.sig[key], out = new Float64Array(T.length).fill(NaN);
@@ -89,10 +89,10 @@ function evtLabelAnns(EV, r, div, base = 0, maxRows = EVT_ROWS) {
     let k = ends.findIndex(x => x0 >= x + 4); if (k < 0) k = ends.length < maxRows ? ends.length : -1;
     if (k < 0) { more++; return; }      // 0.90.2: 줄이 다 차면 이름 생략 (선은 그대로, 확대하면 나옴)
     ends[k] = x0 + w;
-    ann.push({ name: 'evLab', text: `<b>${esc(String(e.label))}</b>`, showarrow: false, font: { size: 11, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: anchor,
+    ann.push({ name: 'evLab', text: `<b>${esc(String(e.label))}</b>`, showarrow: false, font: { size: FIG_FONT.label, color: e.color }, xref: 'x', yref: 'paper', x: tx(e.t), y: 1, xanchor: anchor,
       yanchor: 'bottom', yshift: base + 2 + k * EVT_ROW, textangle: 0, bgcolor: isDark() ? 'rgba(28,28,30,0.8)' : 'rgba(255,255,255,0.85)', borderpad: 1 });
   });
-  if (more) ann.push({ name: 'evMore', text: `이름표 ${more}개 생략 (확대하면 보임)`, showarrow: false, font: { size: 10, color: MUT() }, xref: 'paper', yref: 'paper', x: 1, y: 1,
+  if (more) ann.push({ name: 'evMore', text: `이름표 ${more}개 생략 (확대하면 보임)`, showarrow: false, font: { size: FIG_FONT.note, color: MUT() }, xref: 'paper', yref: 'paper', x: 1, y: 1,
     xanchor: 'right', yanchor: 'bottom', yshift: base + 2 + maxRows * EVT_ROW });
   return { ann, rows: ends.length, more };
 }
@@ -105,9 +105,9 @@ function markDeco(series, marks) {
     const y = x.Y[i]; if (!isFinite(y)) continue;
     const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
     tr.push({ type: 'scatter', mode: 'markers', name: 'vdMark', x: [tx(m.t)], y: [y], yaxis: x.ax, showlegend: false, hoverinfo: 'skip',
-      marker: { size: 9, color: col, line: { color: '#fff', width: 2 } } });
+      marker: { size: 9, color: col, line: { color: '#fff', width: LINE_W.data } } });
     ann.push({ name: 'vdMark', text: esc(m.text), align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
-      font: { size: 11 }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
+      font: { size: FIG_FONT.label }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
   }
   return { tr, ann };
 }
@@ -421,7 +421,7 @@ function endLabels(series, layout, r, nR, again) {
       const x = a.x, g = DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))];
       out.push({ name: 'endLab:' + x.key, text: `<span style="color:${x.color}">${g}</span> ${esc(labCut(x.name, x._cut))}`, showarrow: false, xref: 'paper', x: 1, xanchor: 'left',
         hovertext: labCut(x.name, x._cut) !== String(x.name) ? esc(x.name) : undefined,
-        xshift: xs != null ? xs : nR ? 64 : 6, yref: 'paper', y: 1 - a.py / H, yanchor: 'middle', align: 'left', font: { size: 11 } });
+        xshift: xs != null ? xs : nR ? 64 : 6, yref: 'paper', y: 1 - a.py / H, yanchor: 'middle', align: 'left', font: { size: FIG_FONT.label } });
     }
   }
   return out;
@@ -434,7 +434,7 @@ function spSideLegend(legP, ann, o) {
     const room = Math.max(1, Math.floor((p.hi - p.lo) * o.plotH / 15)), list = p.ps.slice(0, room);
     const txt = list.map(x => `<span style="color:${o.modeColor ? (isDark() ? '#c7c7cc' : '#48484a') : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]}</span> ${esc(cut(x.name))}`)
       .concat(p.ps.length > list.length ? [`… 외 ${p.ps.length - list.length}`] : []).join('<br>');
-    ann.push({ name: 'sigLeg', text: txt, showarrow: false, xref: 'paper', yref: 'paper', x: 1, xshift: o.nR ? 64 : 6, y: p.hi, xanchor: 'left', yanchor: 'top', align: 'left', font: { size: 11 } });
+    ann.push({ name: 'sigLeg', text: txt, showarrow: false, xref: 'paper', yref: 'paper', x: 1, xshift: o.nR ? 64 : 6, y: p.hi, xanchor: 'left', yanchor: 'top', align: 'left', font: { size: FIG_FONT.label } });
   }
   return Math.max(LW, o.endW);
 }
@@ -446,7 +446,7 @@ function spCritBands(series, tr0, shapes, ann) {
     const lo = isFinite(b.lo) ? b.lo : Math.min(mn, b.hi), hi = isFinite(b.hi) ? b.hi : Math.max(mx, b.lo);      // 끝없는 쪽은 자료 끝까지 (세로 범위를 넓히지 않게)
     if (!(hi > lo)) continue;
     shapes.push({ type: 'rect', xref: 'x', yref: x.ax, x0: tx(tr0[0]), x1: tx(tr0[1]), y0: lo, y1: hi, layer: 'below', fillcolor: b.color, line: { width: 0 }, name: 'crit' });
-    if (b.label) ann.push({ name: 'crit', text: b.label, showarrow: false, font: { size: 9.5, color: MUT() }, xref: 'x', yref: x.ax, x: tx(tr0[1]), y: isFinite(b.hi) ? b.hi : b.lo, xanchor: 'right', yanchor: b.ya || (isFinite(b.hi) ? 'top' : 'bottom') });
+    if (b.label) ann.push({ name: 'crit', text: b.label, showarrow: false, font: { size: FIG_FONT.small, color: MUT() }, xref: 'x', yref: x.ax, x: tx(tr0[1]), y: isFinite(b.hi) ? b.hi : b.lo, xanchor: 'right', yanchor: b.ya || (isFinite(b.hi) ? 'top' : 'bottom') });
   }
 }
 /* 조종방식 배경 (opt.bands) · 체계모드 배경 + 아래 이름 (opt.sysBands) — 0.90.9 stackPlot 에서 떼어 냄 */
@@ -463,7 +463,7 @@ function spModeBands(opt, r0, shapes, ann) {
       shapes.push(Object.assign({ type: 'rect', layer: 'below', line: { width: 0 }, fillcolor: sysColor(sg.v), opacity: 0.15 }, vband(sg.t0, sg.t1)));
       const w = Math.min(sg.t1, r0[1]) - Math.max(sg.t0, r0[0]);
       if (w > span * 0.035 && nl++ < 80) ann.push({ text: sysModeName(sg.v), showarrow: false, xref: 'x', yref: 'paper', x: tx(Math.max(sg.t0, r0[0]) + w / 2), y: 0.005, xanchor: 'center', yanchor: 'bottom',
-        font: { size: 10.5, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
+        font: { size: FIG_FONT.label, color: sysColor(sg.v) }, bgcolor: isDark() ? 'rgba(28,28,30,0.7)' : 'rgba(255,255,255,0.75)' });
     }
   }
 }
@@ -514,7 +514,7 @@ function stackPlot(div, series, opt = {}) {
       // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
       // 0.90.5 (사용자): 축 제목에는 언제나 신호 이름 (선 끝 이름 · 오른쪽 범례가 있어도). 여럿이면 선 색 · 모양 표시
       const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
-      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: 10, color: col },
+      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: FIG_FONT.tick, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
       if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
@@ -543,7 +543,7 @@ function stackPlot(div, series, opt = {}) {
   layout.xaxis = ta;
   const tr0 = opt.range || tAll;
   if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
-    title: { text: XTOP_NAME[opt.xTop], font: { size: 10 }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
+    title: { text: XTOP_NAME[opt.xTop], font: { size: FIG_FONT.label }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
   spCritBands(series, tr0, shapes, ann);      // 판정 기준 띠 (0.80.2)
   spModeBands(opt, opt.range || tAll, shapes, ann);      // 조종방식 · 체계모드 배경
   const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
@@ -647,7 +647,7 @@ function bandLegend(data, sp) {
   const M = sp.opt.sysBands && sp.opt.legend ? sysModeStats() : null; if (!M) return;
   M.values.forEach((v, k) => data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], yaxis: sp.topY, hoverinfo: 'skip', name: /모드$/.test(sysModeName(v)) ? sysModeName(v) : `${sysModeName(v)}모드`,      // v0.64: '지상모드 · 이륙모드 …' (사용자 요청)
     legendrank: 2000 + k,
-    marker: { symbol: 'square', size: 13, color: sysColor(v), opacity: 0.45, line: { color: sysColor(v), width: 1 } } }));
+    marker: { symbol: 'square', size: 13, color: sysColor(v), opacity: 0.45, line: { color: sysColor(v), width: LINE_W.aux } } }));
 }
 /* 선택 구간 통계 (시험점 정상상태 평균 등): 그려진 신호마다 원본 샘플로 */
 // 0.90.1 시간 그래프 아래 한 줄 요약 (verdict.js rangeSummaryOn): 보이는 구간 (확대 · 이동하면 다시)

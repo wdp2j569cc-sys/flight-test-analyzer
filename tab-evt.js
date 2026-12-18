@@ -142,7 +142,7 @@ function evtTrackPlot(e, i0, i1) {     // 구간 위치도
     { const inR = p => p && p.t >= g.t[i0] && p.t <= g.t[i1], eR = Object.assign({}, e, { pts: Object.fromEntries(Object.entries(e.pts).filter(([, p]) => inR(p))), wh: Object.fromEntries(Object.entries(e.wh || {}).filter(([, p]) => inR(p))) });
       tr.push(...eventPointTraces([eR]), ...wheelPointTraces(eR)); }      // v0.64: 그림 구간 밖 지점(활주이동 중 이륙시작 등)은 빼고
     const lat0 = g.v.lat[e.type === 'to' ? e.L : e.D];
-    const lay = Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: 12 } }, margin: { l: 70, r: 20, t: 40, b: 50 } });
+    const lay = Object.assign(geoLayout(lat0), { title: { text: '구간 위치 (색=비행구간)', font: { size: FIG_FONT.title } }, margin: { l: 70, r: 20, t: 40, b: 50 } });
     { const p = e.pts[e.type === 'to' ? 'L' : 'D'],       // 구간 위주 + 그 이착륙에 쓴 활주로(가까운 것)도 다 보이게 (0.84.3: 계산은 geo.js geoRangeOn)
         rw = shownRunways().filter(R => R === e.rwy || (p && isFinite(p.lat) && Math.min(hav(p.lat, p.lon, R.la1, R.lo1), hav(p.lat, p.lon, R.la2, R.lo2)) < R.len + 2000)),
         wm = Math.max(0, ...shownRunways().map(R => rwyWidthOf(R, S.cfg)), +S.cfg.rwyWidth || 45),
@@ -213,7 +213,7 @@ function wheelPointTraces(e) {
     const lbl = `${nm} ${e.type === 'to' ? '떨어짐' : '접지'}`;
     out.push({ type: 'scatter', mode: 'markers', name: lbl, x: [p.lon], y: [p.lat], hoverinfo: 'text',
       hovertext: [`${lbl}<br>${fmtT(p.t)}<br>GS ${f(p.gs, 1)} km/h${isFinite(p.along) ? `<br>시단 ${f(p.along, 1)} m, 편차 ${f(p.cross, 1)} m` : ''}`],
-      marker: { symbol: sym[k], size: 11, color: FG(), line: { width: 2 } } });
+      marker: { symbol: sym[k], size: 11, color: FG(), line: { width: LINE_W.data } } });
   }
   return out;
 }
@@ -239,11 +239,11 @@ function renderModes() {
   // 타임라인 (시간 = 가로축): 위 고도, 아래 비행구간·조종방식 막대
   const g = S.grid, data = [];
   const alt = S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : S.sig.radalt ? 'radalt' : null;
-  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: sigColor(alt), width: 2 }, xaxis: 'x', yaxis: 'y2' }); }
+  if (alt) { const s = S.sig[alt]; const [X, Y] = decim(s.t, s.v, 0, s.n); data.push({ type: 'scatter', mode: 'lines', x: X, y: Y, name: s.label, line: { color: sigColor(alt), width: LINE_W.data }, xaxis: 'x', yaxis: 'y2' }); }
   for (const v of M.values) {
     const x = [], y = [];
     for (const sg of M.segs) if (sg.val === v) { x.push(tx(g.t[sg.s]), tx(g.t[sg.e] + g.dt), null); y.push(modeName(v), modeName(v), null); }
-    data.push({ type: 'scatter', mode: 'lines', x, y, name: modeName(v), line: { color: modeColor(v), width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
+    data.push({ type: 'scatter', mode: 'lines', x, y, name: modeName(v), line: { color: modeColor(v), width: LINE_W.band }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
   }
   for (const [pi, p] of PHASES.entries()) {
     const x = [], y = [];
@@ -253,11 +253,11 @@ function renderModes() {
       if (inn && s0 < 0) s0 = i;
       if (!inn && s0 >= 0) { x.push(tx(g.t[s0]), tx(g.t[i - 1] + g.dt), null); y.push('비행구간', '비행구간', null); s0 = -1; }
     }
-    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: phColor(pi), width: 15 }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
+    if (x.length) data.push({ type: 'scatter', mode: 'lines', x, y, name: p[1], line: { color: phColor(pi), width: LINE_W.band }, xaxis: 'x', yaxis: 'y', hoverinfo: 'x+name' });
   }
   const cats = ['비행구간', ...names];
   drawPlot($('#modeGantt'), data, {
-    height: 210 + 30 * cats.length, margin: { l: 130, r: 20, t: 40, b: 44 }, title: { text: '시간에 따른 조종방식과 비행구간', font: { size: 13 } }, showlegend: false, hovermode: 'closest',
+    height: 210 + 30 * cats.length, margin: { l: 130, r: 20, t: 40, b: 44 }, title: { text: '시간에 따른 조종방식과 비행구간', font: { size: FIG_FONT.title } }, showlegend: false, hovermode: 'closest',
     xaxis: timeAxis(), yaxis: { domain: [0, 0.66], type: 'category', categoryarray: cats.slice().reverse(), categoryorder: 'array', fixedrange: true,
       tickmode: 'array', tickvals: cats, ticktext: cats },      // 0.88.0: 줄 이름 모두 (보고서 그림에서 하나 걸러 빠지던 것)
     yaxis2: { domain: [0.72, 1], title: { text: alt ? S.sig[alt].label + ' [m]' : '' }, fixedrange: true },

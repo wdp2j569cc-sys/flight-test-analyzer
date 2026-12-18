@@ -92,7 +92,7 @@ function eventPointTraces(list) {
     if (!ps.length) continue;
     out.push({ type: 'scatter', mode: 'markers', name: nm, x: ps.map(p => p[1].lon), y: ps.map(p => p[1].lat),
       hovertext: ps.map(p => `${nm} ${p[0].k}<br>${fmtT(p[1].t)}<br>${f(p[1].lat, 6)}, ${f(p[1].lon, 6)}<br>GS ${f(p[1].gs, 1)} km/h`), hoverinfo: 'text',
-      marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
+      marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: LINE_W.aux } } });
   }
   return out;
 }
@@ -127,7 +127,7 @@ function renderTrack() {
     const idx = stepIdx(r.a, r.b, PATH_PTS), st = idx[1] - idx[0] || 1;
     const data = [...rwyTraces(), ...trackTraces(r.a, r.b, colorBy, st, true), ...eventPointTraces(evs)];
     const lay = fitGeoRange(geoLayout(V.lat[r.a] || V.lat.find(isFinite)), r.a, r.b);
-    lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: 12 } }; lay.margin.t = 34;
+    lay.title = { text: '평면 경로 (가로=경도, 세로=위도)', font: { size: FIG_FONT.title } }; lay.margin.t = 34;
     Object.assign(lay, modeLegend(lay, '지점 · 활주로'));      // 조종방식 · 구간 색은 위 색 띠 (#trkKey)
     mapImages(lay);
     drawPlot($('#trkPlot'), data, lay);
@@ -144,10 +144,10 @@ function renderTrack() {
       const mx = Math.max(dx, dy, dz, 1);
       const d3 = colorBy === 'alt'
         ? [{ type: 'scatter3d', mode: 'lines', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(i => alt[i]), text: i3.map(ptHover), hoverinfo: 'text', name: '고도',
-            line: { width: 5, color: i3.map(i => alt[i]), colorscale: 'Viridis' } }]
-        : groupTraces(i3, { x: i => V.lon[i], y: i => V.lat[i], z: i => alt[i], text: ptHover }, cb2, { type: 'scatter3d', mode: 'lines', width: 5 });
+            line: { width: LINE_W.path3d, color: i3.map(i => alt[i]), colorscale: 'Viridis' } }]
+        : groupTraces(i3, { x: i => V.lon[i], y: i => V.lat[i], z: i => alt[i], text: ptHover }, cb2, { type: 'scatter3d', mode: 'lines', width: LINE_W.path3d });
       d3.unshift(...airspace3d(al[0]));
-      d3.unshift({ type: 'scatter3d', mode: 'lines', name: '지면 투영', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(() => al[0]), line: { color: '#bdc1c6', width: 2 }, hoverinfo: 'skip', showlegend: false });
+      d3.unshift({ type: 'scatter3d', mode: 'lines', name: '지면 투영', x: i3.map(i => V.lon[i]), y: i3.map(i => V.lat[i]), z: i3.map(() => al[0]), line: { color: '#bdc1c6', width: LINE_W.data }, hoverinfo: 'skip', showlegend: false });
       const D3 = { R: ['이륙시작', EVC().R], L: ['이륙', EVC().L], C: ['이륙완료', EVC().C], A: ['접근 기준높이', EVC().A], D: ['접지', EVC().D], E: ['착륙활주 끝', FG()] };
       for (const [k, [nm, col]] of Object.entries(D3)) {
         const ps = evs.map(e => e.pts[k]).filter(p => p && isFinite(p.lat));
@@ -155,7 +155,7 @@ function renderTrack() {
           hovertext: ps.map(p => `${nm}<br>${fmtT(p.t)}`), hoverinfo: 'text', marker: { size: 5, color: col } });
       }
       drawPlot($('#trk3d'), d3, {
-        margin: { l: 0, r: 0, t: 34, b: 0 }, title: { text: `3D 경로 (수직 ${ex}배 과장)`, font: { size: 12 } }, showlegend: false,
+        margin: { l: 0, r: 0, t: 34, b: 0 }, title: { text: `3D 경로 (수직 ${ex}배 과장)`, font: { size: FIG_FONT.title } }, showlegend: false,
         scene: { aspectmode: 'manual', aspectratio: { x: dx / mx, y: dy / mx, z: Math.max(dz / mx, 0.05) },
           xaxis: { title: { text: '경도' }, tickformat: '.3f' }, yaxis: { title: { text: '위도' }, tickformat: '.3f' }, zaxis: { title: { text: S.sig[altK].label + ' (m)' } } },
       });
@@ -175,7 +175,7 @@ function renderTrack() {
   const idx2 = stepIdx(r.a, r.b, 6000);     // 더 그리는 선은 WebGL 없이 (보조 축과 WebGL 을 같이 쓰면 다시 그릴 때 셰이더 오류, v0.27.1)
   [...prL, ...prR].forEach((k, j) => { prCol[k] = k === 'radalt' ? FG() : PC[j % PC.length];
     data.push({ type: 'scatter', mode: 'lines', name: S.sig[k].label + (prR.includes(k) ? ' (오른쪽 축)' : ''), x: idx2.map(i => cd[i - r.a] / 1000), y: idx2.map(i => V[k][i]), yaxis: prR.includes(k) ? 'y2' : 'y',
-      line: { color: prCol[k], width: 2, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
+      line: { color: prCol[k], width: LINE_W.data, dash: prR.includes(k) ? 'dash' : 'dot' }, hoverinfo: 'x+y+name' }); });
   axisChips($('#prAxEd'), S.prAxes, m => { viewSet('prAxes', m); renderTrack(); }, { color: k => prCol[k] });
   const defs = { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C], A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
   for (const [k, [nm, sym, col]] of Object.entries(defs)) {
@@ -185,8 +185,8 @@ function renderTrack() {
   const asShapes = [], asAnn = [];
   if (altK === 'alt_msl' || altK === 'alt_wgs') airspaces().filter(a => a.check).forEach((a, i) => { const L = asLimits(a), col = asColor(a, i);
     for (const [z, nm] of [[L.hi, '상한'], [L.lo, '하한']]) if (isFinite(z)) { asShapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z, y1: z, line: { color: col, width: LINE_W.ref, dash: 'dash' } });
-      asAnn.push({ xref: 'paper', x: 1, y: z, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`, font: { size: 10, color: col } }); } });
-  drawPlot($('#trkProf'), data, { margin: { l: 70, r: prR.length ? 70 : 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: 12 } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
+      asAnn.push({ xref: 'paper', x: 1, y: z, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`, font: { size: FIG_FONT.note, color: col } }); } });
+  drawPlot($('#trkProf'), data, { margin: { l: 70, r: prR.length ? 70 : 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: FIG_FONT.title } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
     legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: [altK, ...prL].map(k => S.sig[k].label + ((S.sig[k].unit || 'm') === 'm' ? '' : ` [${S.sig[k].unit}]`)).join(' · ') + ' (m)' }, rangemode: 'tozero' },
     ...(prR.length ? { yaxis2: { overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero', title: { text: prR.map(k => S.sig[k].label + (S.sig[k].unit ? ` [${S.sig[k].unit}]` : '')).join(' · ') } } } : {}) });
   renderAsCheck();
@@ -221,8 +221,8 @@ function renderXY() {
     const idx = stepIdx(r.a, r.b, mode === 'markers' ? Math.max(800, Math.floor(XY_PTS / nY)) : XY_PTS).filter(i => isFinite(X[i]) && isFinite(Y[i]));     // 점 그림은 그림 하나에 합쳐 8000 점까지 (점마다 화면 요소, v0.29)
     const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${ptHover(i)}`;
     if (colorBy === 'time') data.push({ type: 'scatter', mode, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), text: idx.map(hov), hoverinfo: 'text', name: nm, yaxis: ya,
-      marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 1, color: '#aeaeb2' } });
-    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scatter', mode, msize: 4, width: 1.5 })) {
+      marker: { size: 4, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: LINE_W.aux, color: '#aeaeb2' } });
+    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], text: hov }, colorBy, { type: 'scatter', mode, msize: 4, width: LINE_W.data })) {
       tr.yaxis = ya; tr.marker = Object.assign(tr.marker || {}, { symbol: sym }); tr.name = (S.xyAxes.L.length + S.xyAxes.R.length > 1 ? nm + ' · ' : '') + tr.name; data.push(tr);
     }
     j++;
@@ -247,8 +247,8 @@ function renderXY3d(xk, zk, colorBy, mode, r) {
     const idx = stepIdx(r.a, r.b, Math.max(1000, Math.floor(XY_PTS / ys.length))).filter(i => isFinite(X[i]) && isFinite(Y[i]) && isFinite(Z[i]));
     const hov = i => `${esc(S.sig[xk].label)} ${f(X[i], 2)}<br>${esc(nm)} ${f(Y[i], 2)}<br>${esc(S.sig[zk].label)} ${f(Z[i], 2)}<br>${ptHover(i)}`;
     if (colorBy === 'time') data.push({ type: 'scatter3d', mode, name: nm, x: idx.map(i => X[i]), y: idx.map(i => Y[i]), z: idx.map(i => Z[i]), text: idx.map(hov), hoverinfo: 'text',
-      marker: { size: 2.5, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: 2, color: '#aeaeb2' } });
-    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], z: i => Z[i], text: hov }, colorBy, { type: 'scatter3d', mode, msize: 2.5, width: 3 })) {
+      marker: { size: 2.5, symbol: sym, color: idx.map(i => (g.t[i] - S.t0) / 60), colorscale: 'Turbo', showscale: j === 0, colorbar: { title: { text: '경과(분)' } } }, line: { width: LINE_W.data, color: '#aeaeb2' } });
+    else for (const tr of groupTraces(idx, { x: i => X[i], y: i => Y[i], z: i => Z[i], text: hov }, colorBy, { type: 'scatter3d', mode, msize: 2.5, width: LINE_W.emph })) {
       tr.marker = Object.assign(tr.marker || {}, { symbol: sym }); if (ys.length > 1) tr.name = nm + ' · ' + tr.name; data.push(tr);
     }
   });
@@ -277,9 +277,9 @@ function renderSideProfile(e, i0, i1) {
   const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
   const data = [], mk = [];
   const AT = e.type === 'to' ? atoSeg(e) : null, pIdx = AT ? idx.filter(i => i >= AT.a && i <= AT.b) : idx;      // v0.63: 이륙 평면 경로 = 자동이륙 방식 구간만
-  if (!F.noPlan) data.push(...groupTraces(pIdx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: 3, xaxis: 'x', yaxis: 'y' }));
+  if (!F.noPlan) data.push(...groupTraces(pIdx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: LINE_W.emph, xaxis: 'x', yaxis: 'y' }));
   if (V.radalt) data.push({ type: 'scatter', mode: 'lines', name: 'RALT (레이더 고도)', x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('radalt'), width: 2 } });
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('radalt'), width: LINE_W.data } });
   if (AG) data.push({ type: 'scatter', mode: 'lines', name: `AGL (WGS84 − 활주로 중앙 ${f(AG.el.v, 1)} m)`, x: idx.map(xOf), y: idx.map(AG.f), text: idx.map(ptHover), hoverinfo: 'text',
     xaxis: 'x', yaxis: 'y2', line: { color: sigColor('agl'), width: LINE_W.data, dash: 'dash' } });
   else if (hk) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면 (WGS84 고도 없음)`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
@@ -292,29 +292,29 @@ function renderSideProfile(e, i0, i1) {
     const w = rwyWidthOf(F.G, c);         // v0.64: 활주로 설정의 폭 (비우면 설정 rwyWidth)
     if (!F.noPlan) {           // v0.63: 활주로 전체가 보이게 (착륙은 정지 뒤 남은 활주로까지) · 양 끝 번호 · 범례
       x0 = Math.min(x0, 0); x1 = Math.max(x1, F.len);
-      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: 1.2 } },
+      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: LINE_W.ref } },
         { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: isDark() ? '#e5e5ea' : '#fff', width: LINE_W.ref, dash: 'dash' } });
       F.ends.forEach((n, k) => n && rAnn.push({ xref: 'x', yref: 'y', x: k ? F.len : 0, y: 0, xanchor: k ? 'right' : 'left', yanchor: 'middle', xshift: k ? -4 : 4, showarrow: false,
-        text: `<b>${esc(n)}</b>`, font: { size: 11, color: FG() }, bgcolor: isDark() ? 'rgba(28,28,30,0.75)' : 'rgba(255,255,255,0.8)' }));
+        text: `<b>${esc(n)}</b>`, font: { size: FIG_FONT.label, color: FG() }, bgcolor: isDark() ? 'rgba(28,28,30,0.75)' : 'rgba(255,255,255,0.8)' }));
       data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `활주로 ${F.G.label} (${f(F.len, 0)} × ${f(w, 0)} m)${F.disp ? ' · 그림용' : ''}`,
-        marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: 1 } } });
+        marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: LINE_W.aux } } });
     }
-    for (const xe of SP.eor) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: 1, dash: 'dot' } });     // EOR (양 끝)
+    for (const xe of SP.eor) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: LINE_W.aux, dash: 'dot' } });     // EOR (양 끝)
     if (SP.ref) {      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m). 0.85.0: 값은 sideSpecOn (MATLAB fg_side 와 같음)
-      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: SP.ref.x, x1: SP.ref.x, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dashdot' } });
-      rAnn.push({ xref: 'x', yref: 'paper', x: SP.ref.x, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false, text: SP.ref.label, font: { size: 11, color: MUTED() } });
+      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: SP.ref.x, x1: SP.ref.x, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dashdot' } });
+      rAnn.push({ xref: 'x', yref: 'paper', x: SP.ref.x, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false, text: SP.ref.label, font: { size: FIG_FONT.label, color: MUTED() } });
     }
   }
-  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: SP.h15, y1: SP.h15, layer: 'below', line: { color: MUTED(), width: 1, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
-  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: SP.h15, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${SP.h15} m (50 ft)`, font: { size: 11, color: MUTED() } });
+  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: SP.h15, y1: SP.h15, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
+  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: SP.h15, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${SP.h15} m (50 ft)`, font: { size: FIG_FONT.label, color: MUTED() } });
   const HA = SP.height.agl, aglTxt = !HA ? '' : !HA.est ? `AGL: 활주로 중앙 ${f(HA.elev, 1)} m 입력`      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
     : `<span style="color:${SP.height.warn ? EVC().D : MUTED()}">${SP.height.warn ? '⚠ ' : ''}AGL: 활주로 중앙 ${f(HA.elev, 1)} m 자료 추정${SP.height.warn ? ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)' : ''}</span>`;
   if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
     const B = tdBoxOn(c), { aim, bl, bc } = B;
     if (B.on) {      // v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳 (전에는 조준점도 0 보다 커야 그림)
-      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: 1, dash: 'dash' } });
+      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: LINE_W.aux, dash: 'dash' } });
       data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `접지 목표 상자 (${aim} ± ${bl} m, ± ${bc} m)`,
-        marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: 1 } } });
+        marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: LINE_W.aux } } });
     }
   }
   const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '분석 설정에서 활주로를 넣으세요'}</span>`;
@@ -324,11 +324,11 @@ function renderSideProfile(e, i0, i1) {
     const p = e.pts[k]; if (!p || F.noPlan || !(p.i >= PR.a && p.i <= PR.b)) continue;
     const q = F.pos(p.i), h = V.radalt && isFinite(p.radalt) ? p.radalt : hk ? p[hk] - gref : NaN;
     const ht = [`${nm}<br>${fmtT(p.t)}<br>거리 ${f(q.along, 1)} m${isFinite(q.cross) ? ` · 편차 ${f(q.cross, 1)} m` : ''} · 높이 ${f(h, 1)} m`];
-    if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: 1 } } });
+    if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: LINE_W.aux } } });
   }
   data.push(...mk);
   const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = PLAN_Y, cmx = cr.length ? Math.max(...cr) : 0;      // v0.64: 중심선 편차 축 ± 40 m 고정 (사용자 요청)
-  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m (± ${cm} m 밖은 잘림)`, font: { size: 11, color: EVC().D } });
+  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m (± ${cm} m 밖은 잘림)`, font: { size: FIG_FONT.label, color: EVC().D } });
   const pad = (x1 - x0) * 0.03;
   const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
     xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
@@ -338,9 +338,9 @@ function renderSideProfile(e, i0, i1) {
     annotations: [
       ...(F.noPlan ? []
           : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${
-              AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: 13 } }, ...rAnn]),
+              AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: FIG_FONT.title } }, ...rAnn]),
       { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${
-          EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: 13 } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
+          EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: FIG_FONT.title } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
   drawPlot(div, data, lay);
 }
 const MUTED = () => isDark() ? '#98989d' : '#6e6e73';      // 0.80: 그림 제목 옆 설명 글 색 (대비 4.5:1 이상)
@@ -375,7 +375,7 @@ function renderEvtWind(e, i0, i1) {
   { const V = S.grid.v, rawAdd = (Y, name, color, dash, unit, axes) => { if (!Y.some(isFinite)) return;
       for (const ax of axes) { (RIGHT[ax] = RIGHT[ax] || { unit, name, Y: [] }).Y.push(...Y.filter(isFinite));
         data.push({ type: 'scatter', mode: 'lines', name, legendgroup: name, showlegend: ax === axes[0], x: X, y: Y, yaxis: ax, connectgaps: false,
-          line: { color, width: 2, dash }, hovertemplate: `%{y:.1f} ${unit}<extra>${name}</extra>`, _scaled: 1 }); } };
+          line: { color, width: LINE_W.data, dash }, hovertemplate: `%{y:.1f} ${unit}<extra>${name}</extra>`, _scaled: 1 }); } };
     const ral = e.type === 'ld' && V.radalt;
     if (ak) rawAdd(Array.from(WD.T, (t, j) => V[ak][j0 + j]), `대기속도 (${ak.toUpperCase()}, km/h, 오른쪽 축)`, FG(), 'solid', 'km/h', ral ? ['y3'] : ['y3', 'y4']);
     if (ral) rawAdd(Array.from(WD.T, (t, j) => V.radalt[j0 + j]), 'RALT (m, 아래 칸 오른쪽 축)', seriesPal()[5], 'dash', 'm', ['y4']); }
@@ -402,19 +402,19 @@ function renderEvtWind(e, i0, i1) {
   { const EV = evtMerge(eventMarks(e).filter(x => x.t >= T0 && x.t <= T1));      // 0.80.2: 2 s 안 이벤트 합침 (시간 그래프와 같게)
     EV.forEach(m => shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(m.t), x1: tx(m.t), y0: 0, y1: 1, layer: 'below', opacity: 0.6, line: { color: m.color, width: LINE_W.aux, dash: 'dot' } }));
     const L = evtLabelAnns(EV, [T0, T1], div); ann.push(...L.ann); evRows = L.rows; }      // 0.90.0: 가로 이름표 · 위 띠
-  for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: 1 } });
+  for (const y of ['y', 'y2']) shapes.push({ type: 'line', xref: 'paper', yref: y, x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#8e8e93', width: LINE_W.aux } });
   const LIMS = [[+S.cfg.wlHead, 'y', '정풍 제한'], [-S.cfg.wlTail, 'y', '배풍 제한'], [+S.cfg.wlCross, 'y2', '측풍 제한'], [-S.cfg.wlCross, 'y2', '측풍 제한']]
     .filter(([v]) => isFinite(v) && v !== 0).map(([v, ax, nm]) => [v * WU.k, ax, nm]);      // 설정 km/h → 그림 단위
   for (const [v, ax, nm] of LIMS) {
     { let m = Math.abs(v) * 1.12; for (const d of data) if ((d.yaxis || 'y') === ax && !d._scaled) for (const y of d.y) if (isFinite(y)) m = Math.max(m, Math.abs(y));      // 0.80.2: 제한 넘는 쪽 = 옅은 빨강 띠 (자료 끝까지, 세로 범위를 넓히지 않게)
       shapes.push({ type: 'rect', xref: 'x', yref: ax, x0: X[0], x1: X[X.length - 1], y0: v, y1: Math.sign(v) * m, layer: 'below', fillcolor: 'rgba(255,59,48,0.08)', line: { width: 0 }, name: 'crit' }); }
     shapes.push({ type: 'line', xref: 'paper', yref: ax, x0: 0, x1: 1, y0: v, y1: v, line: { color: '#ff3b30', width: LINE_W.ref, dash: 'dash' } });
-    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} ${WU.u}`, showarrow: false, font: { size: 10.5, color: '#d70015' }, xref: 'paper', yref: ax, x: 1, y: v, xanchor: 'right', yanchor: v > 0 ? 'bottom' : 'top',
+    ann.push({ text: `${nm} ${f(Math.abs(v), 1)} ${WU.u}`, showarrow: false, font: { size: FIG_FONT.label, color: '#d70015' }, xref: 'paper', yref: ax, x: 1, y: v, xanchor: 'right', yanchor: v > 0 ? 'bottom' : 'top',
       bgcolor: isDark() ? 'rgba(28,28,30,0.65)' : 'rgba(255,255,255,0.75)' });      // 0.88.0: 오른쪽 끝 (왼쪽은 축 이름 · 이벤트 이름과 겹침)
   }
   windCursorSetup(div, e, WD, data.filter(d => !d._scaled), shapes, ann);
   const all = data.filter(d => !d._scaled).flatMap(d => d.y).concat(LIMS.map(x => x[0])).filter(isFinite), mx = Math.max(36 * WU.k, ...all.map(Math.abs)) * 1.1, st = niceStep(mx / 3), R = Math.ceil(mx / st) * st;
-  const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: 11 } } });
+  const yax = (dom, t) => ({ domain: dom, range: [-R, R], dtick: st, fixedrange: true, zeroline: false, title: { text: t, font: { size: FIG_FONT.label } } });
   const cd = cursorDeco(div._cur);
   // 0.88.0 (사용자: 가로축이 이상함): 위 칸(정풍)에도 같은 가로 눈금을 보이게 → 위 칸 선은 x2 (x 와 같은 범위)
   for (const d of data) if ((d.yaxis || 'y') === 'y' || d.yaxis === 'y3') d.xaxis = 'x2';
@@ -424,7 +424,7 @@ function renderEvtWind(e, i0, i1) {
     const top = Math.max(1, ...A.Y) * 1.05; let s2 = niceStep(top / n); while (s2 * n < top) s2 = niceStep(s2 * 1.5);
     const tv = []; for (let q = 0; q <= n; q++) tv.push(q * s2);
     return { overlaying: ov, side: 'right', anchor: ov === 'y' ? 'x2' : 'x', domain: dom, range: [-s2 * n, s2 * n], tickmode: 'array', tickvals: tv, ticktext: tv.map(v => String(+v.toFixed(6))), showgrid: false, zeroline: false, fixedrange: true,
-      title: { text: A.unit === 'm' ? 'RALT m' : `대기속도 km/h${ak ? ` (${ak.toUpperCase()})` : ''}`, font: { size: 11 } }, tickfont: { size: 10 } };
+      title: { text: A.unit === 'm' ? 'RALT m' : `대기속도 km/h${ak ? ` (${ak.toUpperCase()})` : ''}`, font: { size: FIG_FONT.label } }, tickfont: { size: FIG_FONT.tick } };
   };
   drawPlot(div, data, { margin: { l: 70, r: 72, t: 26 + evRows * EVT_ROW, b: 46 }, hovermode: 'x unified', shapes: shapes.concat(cd.shapes), annotations: ann.concat(cd.ann), legend: { orientation: 'h', y: -0.09, _keep: 1 },
     xaxis: Object.assign({}, xa0, { anchor: 'y2' }),      // v0.77: 시간 그래프와 같은 축

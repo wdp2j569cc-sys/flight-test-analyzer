@@ -195,6 +195,12 @@ const tsNoCheck = LAYER_CALC.filter(f => !/^\/\/ @ts-check\b/.test(src[f]));
 const tsRun = require('child_process').spawnSync(process.execPath, [path.join(path.dirname(require.resolve('typescript/package.json')), require('typescript/package.json').bin.tsc), '-p', path.join(ROOT, 'tsconfig.json'), '--pretty', 'false'], { cwd: ROOT, encoding: 'utf8' });
 const tsBad = (tsRun.stdout + tsRun.stderr).split('\n').filter(l => /error TS\d+/.test(l));
 if (tsRun.status !== 0 && !tsBad.length) tsBad.push(`tsc 실행 실패 (끝 코드 ${tsRun.status}): ${(tsRun.stderr || tsRun.stdout).slice(0, 300)}`);
+// 11. 그래프 공통 양식 (0.94.14): 글자 크기 · 선 굵기 숫자를 그래프 코드에 직접 쓰지 않음 → cfg.js FIG_FONT · LINE_W (0 = 선 없음은 괜찮음)
+const figBad = [];
+for (const f of FILES.filter(x => x !== 'cfg.js')) src[f].split('\n').forEach((l, i) => {
+  if (/(?:tick|text)?font: \{ (?:[^{}]*?, )?size: \d/.test(l)) figBad.push(`${f}:${i + 1} 글자 크기 숫자 (FIG_FONT 쓰기)`);
+  if (/line: \{[^{}]*?width: (?!0\b)\d/.test(l) || /(?:msize: [\d.]+|mode: 'lines'), width: \d/.test(l)) figBad.push(`${f}:${i + 1} 선 굵기 숫자 (LINE_W 쓰기)`);
+});
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
@@ -222,4 +228,5 @@ if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`
 console.log(`  전역 상태 주인 밖 쓰기 (S 필드 ${sFields}개 · 주인을 정한 필드 ${Object.keys(OWNER).length}개, 나머지는 한 파일만): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
 console.log(`  층 방향 (계산 · 상태 파일 ${LAYER_CALC.length}개 → 화면 파일 부름): ${layerBad.length}곳, 이유 있는 예외 ${layerSeen.size}곳`); for (const b of [...new Set(layerBad)]) console.log(`    ✖ ${b}`);
 console.log(`  JSDoc 형식 검사 (계산 · 상태 파일 ${LAYER_CALC.length}개 @ts-check): 빠진 파일 ${tsNoCheck.length} · 형식 오류 ${tsBad.length}`); for (const b of [...tsNoCheck.map(f => `${f}: 맨 위에 // @ts-check 없음`), ...tsBad.slice(0, 30)]) console.log(`    ✖ ${b}`);
-process.exit(tsNoCheck.length || tsBad.length || layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);
+console.log(`  그래프 공통 양식 (글자 크기 FIG_FONT · 선 굵기 LINE_W, 숫자 직접 씀): ${figBad.length}곳`); for (const b of figBad.slice(0, 30)) console.log(`    ✖ ${b}`);
+process.exit(figBad.length || tsNoCheck.length || tsBad.length || layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

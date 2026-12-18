@@ -33,17 +33,21 @@ function themeLayout(L) {
   const dark = isDark(), fg = dark ? '#e5e5ea' : '#1d1d1f', grid = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
   L.paper_bgcolor = 'rgba(0,0,0,0)'; if (!L.plot_bgcolor) L.plot_bgcolor = 'rgba(0,0,0,0)';      // 바탕 지도 칸 색(geo.js)은 그대로
   if (!L.colorway) L.colorway = MAC_COLORS[dark ? 'dark' : 'light'];
-  L.font = Object.assign({ family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', size: 11 }, L.font || {}, { color: fg });
-  L.hoverlabel = Object.assign({ bgcolor: dark ? 'rgba(44,44,46,0.96)' : 'rgba(255,255,255,0.97)', bordercolor: dark ? '#48484a' : '#d1d1d6', font: { color: fg, family: L.font.family, size: 11.5 } }, L.hoverlabel || {});
+  L.font = Object.assign({ family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', size: FIG_FONT.label }, L.font || {}, { color: fg });
+  L.hoverlabel = Object.assign({ bgcolor: dark ? 'rgba(44,44,46,0.96)' : 'rgba(255,255,255,0.97)', bordercolor: dark ? '#48484a' : '#d1d1d6', font: { color: fg, family: L.font.family, size: FIG_FONT.label } }, L.hoverlabel || {});
   placeLegend(L, dark, line);
   if (L.legend) L.legend.font = Object.assign({}, L.legend.font || {}, { color: fg });
   if (L.legend && L.legend.orientation !== 'h' && L.legend.tracegroupgap === undefined) L.legend.tracegroupgap = 2;      // 0.80.2: 항목마다 묶음(legendgroup)이면 Plotly 기본 10 px 틈 → 범례가 길어져 빈 자리에 못 들어가던 것
-  if (L.title && typeof L.title === 'object') L.title.font = Object.assign({}, L.title.font || {}, { color: fg });
+  if (L.legend) L.legend.font = Object.assign({ size: FIG_FONT.label }, L.legend.font || {});
+  if (typeof L.title === 'string') L.title = { text: L.title };      // 0.94.14 공통 양식: 그래프 제목 크기 한 가지 (제목 글만 준 그래프도)
+  if (L.title && typeof L.title === 'object') L.title.font = Object.assign({ size: FIG_FONT.title }, L.title.font || {}, { color: fg });
   if (!Object.keys(L).some(k => /^[xy]axis\d*$/.test(k)) && !L.scene) { L.xaxis = {}; L.yaxis = {}; }
   for (const k of Object.keys(L)) if (/^[xy]axis\d*$/.test(k) && L[k]) {
     const a = L[k]; a.gridcolor = grid; a.zerolinecolor = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'; if (!a.linecolor || a.linecolor === '#c7c7cc' || a.linecolor === '#505055') a.linecolor = line;
     if (a.ticks === undefined) a.ticks = ''; if (a.exponentformat === undefined) a.exponentformat = 'power'; if (a.title && typeof a.title === 'object') a.title.standoff = a.title.standoff ?? 6;     // 0.80.2 exponentformat: 800n · 2µ 같은 SI 접두어 대신 10의 거듭제곱 (단위 km/h · m 와 헷갈림)
-    if (!a._colored) { a.tickfont = Object.assign({}, a.tickfont || {}, { color: fg }); if (a.title && typeof a.title === 'object') a.title.font = Object.assign({}, a.title.font || {}, { color: fg }); }
+    if (typeof a.title === 'string') a.title = { text: a.title };
+    a.tickfont = Object.assign({ size: FIG_FONT.tick }, a.tickfont || {}); if (a.title && typeof a.title === 'object') a.title.font = Object.assign({ size: FIG_FONT.label }, a.title.font || {});      // 0.94.14 공통 양식: 눈금 10 · 축 이름 11 (따로 정한 칸은 그대로)
+    if (!a._colored) { a.tickfont.color = fg; if (a.title && typeof a.title === 'object') a.title.font.color = fg; }
   }
   if (L.scene) for (const k of ['xaxis', 'yaxis', 'zaxis']) { L.scene[k] = Object.assign({ exponentformat: 'power' }, L.scene[k] || {}, { gridcolor: grid, color: fg, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }); }
   return L;
@@ -223,7 +227,7 @@ function renderOverview() {
     const data = [...rwyTraces(), ...mtr].map(t => mtr.includes(t) ? t : Object.assign(t, { showlegend: false }));     // v0.28: 이착륙 지점 표시 없음 (경로·활주로만)
     const t0 = isFinite(S.curT) ? S.curT : g.t[a];
     data.push({ type: 'scatter', mode: 'markers', name: '커서', x: [sigAt('lon', t0)], y: [sigAt('lat', t0)], hoverinfo: 'skip', showlegend: false,
-      marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: 2.5 } } });
+      marker: { size: 15, color: 'rgba(0,122,255,.25)', line: { color: '#007aff', width: LINE_W.data } } });
     md._curIdx = data.length - 1;
     const lay = fitGeoRange(geoLayout(V.lat[a] || V.lat.find(isFinite)), a, b); lay.margin = { l: 60, r: 10, t: 6, b: 40 };
     Object.assign(lay, modeLegend(lay, '비행조종방식', true));
