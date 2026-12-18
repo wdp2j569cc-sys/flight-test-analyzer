@@ -180,6 +180,12 @@ function mapsInRange(imgs, xr, yr) {
 }
 /* 평면 경로 그래프용: 공역 → 활주로 순 (경로보다 아래) */
 function rwyTraces() { return [...airspaceTraces(), ...rwyPolyTraces()]; }
+// 0.94.16: 지도 출처는 40자 안팎에서 줄을 바꿈 (가로세로 비 고정으로 좁아진 지도 칸에서 눈금 글자와 겹치지 않게)
+function mapAttrText(attr) {
+  const words = ('지도 © ' + attr.join(' · ')).split(' '), lines = [''];
+  for (const w of words) { const L = lines[lines.length - 1]; if (L && (L + ' ' + w).length > 40) lines.push(w); else lines[lines.length - 1] = L ? L + ' ' + w : w; }
+  return lines.map(esc).join('<br>');
+}
 /* 바탕 지도 그림 (layout.images) — 좁은 것(해상도 높은 것)이 위 */
 function mapImages(lay) {
   if (S.cfg.mapBg === 'off' || !GEO.imgs.length) return lay;
@@ -188,8 +194,8 @@ function mapImages(lay) {
   lay.images = (lay.images || []).concat(imgs.map(m => ({ source: m.src, xref: 'x', yref: 'y', x: m.w, y: m.n, sizex: m.e - m.w, sizey: m.n - m.s, sizing: 'stretch',
     layer: 'below', opacity: +S.cfg.mapOpacity || 1, xanchor: 'left', yanchor: 'top' })));
   const attr = [...new Set(imgs.map(m => m.attr).filter(Boolean))];
-  if (attr.length) (lay.annotations = lay.annotations || []).push({ xref: 'paper', yref: 'paper', x: 1, y: 0, xanchor: 'right', yanchor: 'bottom', showarrow: false,
-    text: '지도 © ' + esc(attr.join(' · ')), font: { size: FIG_FONT.small, color: '#fff' }, bgcolor: 'rgba(0,0,0,0.45)', borderpad: 2 });
+  if (attr.length) (lay.annotations = lay.annotations || []).push({ name: 'mapAttr', xref: 'x domain', yref: 'y domain', x: 1, y: 0, xanchor: 'right', yanchor: 'bottom', showarrow: false,      // 0.94.16: 가로세로 비 고정으로 줄어든 지도 칸 구석 (종이 구석이면 눈금 글자와 겹침)
+    text: mapAttrText(attr), font: { size: FIG_FONT.small, color: '#fff' }, bgcolor: 'rgba(0,0,0,0.45)', borderpad: 2 });
   lay.plot_bgcolor = '#20242a';
   if (lay.xaxis) lay.xaxis.showgrid = false; if (lay.yaxis) lay.yaxis.showgrid = false;
   return lay;

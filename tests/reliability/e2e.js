@@ -248,6 +248,14 @@ async function scenario(browser, theme) {
     ok('그래프 zip 에 이착륙 바람', names.some(x => /_wind\.png$/.test(x)));
     await page.evaluate(p => { for (const [k, v] of Object.entries(p)) { const el = document.createElement('input'); el.dataset.ti = k; el.value = v; document.body.appendChild(el); el.dispatchEvent(new Event('input', { bubbles: true })); el.remove(); } }, prev);
   });
+  await S('내보낸 그림 글자 겹침 없음 (보고서 · 낱장 크기)', async () => {     // 0.94.16
+    const r = await page.evaluate(async () => { const out = [];
+      for (const id of ['tsPlot', 'trkPlot', 'evtWind', 'evtTs', 'evtProf', 'evtTrk']) { const d = $('#' + id); if (!d || !d.data || d.dataset.note) continue;
+        for (const [w, h, o] of [[1000, 720, { placeIn: 6.5, keepTitle: true }], [1600, 820, { slot: 'full', stamp: figStamp(figName(d)) }]]) {
+          const g = await figRender(d, w, h, o); if (!g) continue; const L = figOverlaps(g.gd); Plotly.purge(g.gd); g.gd.remove(); out.push(id + ' ' + w + ': ' + L.length + (L.length ? ' ' + JSON.stringify(L.slice(0, 3)) : '')); } }
+      return out; });
+    ok('그림 6종 × 2 크기: 글자 · 범례 겹침 0', r.length >= 8 && r.every(x => / 0$/.test(x)), r.join(' | '));
+  });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {
     for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }

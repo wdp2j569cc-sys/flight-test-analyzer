@@ -514,7 +514,9 @@ function stackPlot(div, series, opt = {}) {
       // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
       // 0.90.5 (사용자): 축 제목에는 언제나 신호 이름 (선 끝 이름 · 오른쪽 범례가 있어도). 여럿이면 선 색 · 모양 표시
       const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
-      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, tickfont: { size: FIG_FONT.tick, color: col },
+      // 0.94.16: 내보내는 그림은 축 이름을 칸 위 가로 글로 옮기므로(pptx.js figTidyStack) 자르지 않은 이름도 같이 둠
+      const full = (tf.pre ? esc(tf.pre) : '') + sers.map(x => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(x.name)}</span>` : esc(x.name)).join(' · ') + unit;
+      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, _ttlFull: full !== ttl ? full : undefined, tickfont: { size: FIG_FONT.tick, color: col },
         zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
         fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
       if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
