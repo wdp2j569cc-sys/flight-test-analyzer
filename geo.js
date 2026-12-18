@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ---------- 지도 바탕 · 활주로 · 비행 공역 ----------
  * 바탕 지도: (1) 지도 타일 서버(기본 Esri 위성영상, 폐쇄망이면 내부 지도 서버 주소)에서 지금 범위를 받아 한 장의 그림으로 만들고
@@ -199,7 +200,7 @@ function airspace3d(altLo) {
   airspaces().forEach((a, i) => {
     const P = asPolygon(a), L = asLimits(a); if (P.length < 3) return;
     const c = asColor(a, i);
-    for (const [z, nm] of [[L.lo, '하한'], [L.hi, '상한']]) if (isFinite(z)) out.push({ type: 'scatter3d', mode: 'lines', name: `${a.name || '공역'} ${nm}`, x: P.map(p => p[1]), y: P.map(p => p[0]), z: P.map(() => z),
+    for (const [z, nm] of /** @type {[number, string][]} */ ([[L.lo, '하한'], [L.hi, '상한']])) if (isFinite(z)) out.push({ type: 'scatter3d', mode: 'lines', name: `${a.name || '공역'} ${nm}`, x: P.map(p => p[1]), y: P.map(p => p[0]), z: P.map(() => z),
       line: { color: c, width: 3, dash: nm === '상한' ? 'solid' : 'dash' }, hoverinfo: 'name', showlegend: false });
     if (isFinite(L.hi)) for (let j = 0; j < P.length - 1; j += Math.max(1, Math.floor(P.length / 12))) out.push({ type: 'scatter3d', mode: 'lines', x: [P[j][1], P[j][1]], y: [P[j][0], P[j][0]],
       z: [isFinite(L.lo) ? L.lo : altLo, L.hi], line: { color: hexA(c, 0.5), width: LINE_W.ref }, hoverinfo: 'skip', showlegend: false });
@@ -264,7 +265,7 @@ function fromGeoJSON(d) {
 }
 function addAirspaces(list) {
   const add = [];
-  for (const a0 of list) { const a = cleanAirspace(a0); if (a && ((a.pts.length >= (a.kind === 'line' ? 2 : 3)) || (a.kind === 'circle' && a.c && a.r > 0))) add.push(a); }
+  for (const a0 of list) { const a = cleanAirspace(a0); if (a && ((a.pts.length >= (a.kind === 'line' ? 2 : 3)) || (a.kind === 'circle' && a.c && +a.r > 0))) add.push(a); }
   cfgPut('airspaces', (S.cfg.airspaces || []).map(cleanAirspace).filter(Boolean).concat(add));
   return add.length;
 }

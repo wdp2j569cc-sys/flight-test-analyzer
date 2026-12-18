@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 비행 파라미터 사전과 열 자동 판단
  * CSV 1행 열 이름(+ 앞부분 값)을 보고 어떤 파라미터인지 점수로 판단한다.
@@ -43,6 +44,14 @@ const IMPLIED_UNIT = { kcas: ['speed', 'kt'], kias: ['speed', 'kt'], ktas: ['spe
 const CMD_TOK = ['cmd', 'cmnd', 'command', 'commanded', 'tgt', 'target', 'dmd', 'demand', 'ref', 'sel', 'selected', 'set', 'setpoint', 'sp', 'req', 'request', 'bug'];
 const cmdSyn = (names, ko) => [...names.flatMap(n => CMD_TOK.flatMap(c => [[n, c], n + c, c + n])), ...ko.flatMap(k => [k + '명령', k + '지령', '목표' + k, k + '목표'])];
 const CMD_NEG = ['err', 'error', 'diff', 'delta', 'type', 'valid', 'vld', 'flag', 'status', 'limit', 'lim', 'max', 'min', '오차', '형식'];
+/** 신호 항목 (열 이름 판단 · 단위 · 범위)
+ * @typedef {object} Param
+ * @property {string} key 신호 키 (alt_msl 등) @property {string} label 화면 이름 @property {string} [qty] 물리량 (UNITS 키, 없으면 단위 없음)
+ * @property {string} kind cont · disc 등 @property {string} group 묶음 @property {number[]} [range] 값 범위
+ * @property {(string | string[])[]} [strong] @property {(string | string[])[]} [weak] @property {(string | string[])[]} [neg]
+ * @property {string} [defUnit] 기본 단위 @property {string} [unit] 고정 단위 글 @property {boolean} [bin] @property {boolean} [modeLike]
+ */
+/** @type {Param[]} */
 const PARAMS = [
   // ── 핵심(이착륙·조종방식 판정에 씀)
   { key: 'alt_msl', label: '해발/기압 고도', qty: 'len', kind: 'cont', group: 'core', range: [-500, 20000],
@@ -316,6 +325,7 @@ function scoreColumn(P, H, st) {
  *  - W_Speed·Z_Body_Accel 은 +아래 → 부호를 바꿈. WOW 필드는 없음(기체 고유 자료로 받아야 함)
  * [필드 ID, 이름(붙여쓴 소문자), 항목, 단위, 우선순위 가점, 설명]   ctx = STANAG 파일일 때만 (일반 이름과 겹침)
  */
+/** @type {[string, string[], string, string, number, string, string?][]} */
 const STANAG_FIELDS = [
   ['0101.04', ['latitude'], 'lat', 'rad', 0, '#101 Inertial States'],
   ['0101.05', ['longitude'], 'lon', 'rad', 0, '#101 Inertial States'],

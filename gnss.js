@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* GNSS 품질 (v0.78.0)
  * 위성 수(nsat) · HDOP(hdop) 열이 있으면 공통 시간축에서 품질이 나쁜 구간을 찾는다.
@@ -14,6 +15,7 @@ function gnssBadAt(ns, hd, i, c) {
   return (isFinite(a) && a < c.gnssMinSat) || (isFinite(b) && b > c.gnssMaxHdop) ? 1 : 0;
 }
 
+/** @param {FtaData} D */
 function gnssOn(D) {
   const g = D.grid, c = D.cfg, ns = g.v.nsat, hd = g.v.hdop;
   if (!ns && !hd) return null;

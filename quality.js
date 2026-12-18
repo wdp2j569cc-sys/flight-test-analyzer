@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 데이터 품질 점검 (v0.82.6, 기술 부채 §31 안 3 — mapping.js computeQuality 에서 떼어 냄, 점검 내용 그대로).
  * qualityOn(D) 는 자료만 읽음: D = dataOf() + { ev, modes, emptySig, fmt(시각 → 글), icdLim(k) → [lo, hi, 단위] | null,
@@ -157,6 +158,7 @@ function qcLandingOn(D, add, fmt) {     // 착륙 접지 하중 · 바운스 · 
   }
 }
 const QC_CHECKS = [qcRollOn, qcGnssOn, qcWowRadaltOn, qcAltRefOn, qcWowFlipsOn, qcModeGapOn, qcAirspaceOn, qcEmptyOn, qcLandingOn];
+/** @param {FtaData} D */
 function qualityOn(D) {
   const rows = [], fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '', go) => rows.push(Object.assign({ item, sig, value, status, note }, go ? { go } : {}));
   for (const [k, s] of Object.entries(D.sig)) if (!s.derived) rows.push(qualitySignalRowOn(D, k, s));

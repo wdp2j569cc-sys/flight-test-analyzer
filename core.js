@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ==================== 기초 계산 (v0.53, app.js 에서 떼어 냄) ====================
  * 화면(DOM)을 건드리지 않는 기초 함수: 글자 · 숫자 · 시각 읽기와 표시, 거리(위경도 · GS 적분), 활주로 좌표, 원본 신호 보간.
@@ -8,8 +9,28 @@
 /* 지금 분석 자료 묶음 (판정 · 탐지 함수에 넘김) */
 /* 각도 차를 (−180, 180] ° 로 감음 (0.94.2: limits · 명령 오차 · 사용자 식이 같이 씀, MATLAB private/ang180.m 과 같음) */
 const ang180 = d => { if (!isFinite(d)) return NaN; d = ((d % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
+/** 계산 함수가 받는 자료 한 묶음 (v0.54~, 화면 전역 S 대신 이것만 읽음 → Node 단위 시험 · MATLAB 과 같은 값)
+ * @typedef {object} Sig 원본 신호 한 개
+ * @property {Float64Array} t 시각 [s] @property {Float32Array | Float64Array} v 값 (기준 단위) @property {number} [mdt] 중앙 표본 간격 [s]
+ * @property {string} [kind] cont · disc @property {boolean} [deduped] 같은 값 줄 뺌 @property {boolean} [derived] 계산 신호 (원본 아님)
+ *
+ * @typedef {object} Grid 공통 시간축
+ * @property {Float64Array} t 시각 [s] @property {number} N 칸 수 @property {number} dt 간격 [s] @property {number} [hz]
+ * @property {Record<string, Float32Array | Float64Array>} v 신호별 값 @property {string[]} [keys]
+ *
+ * @typedef {object} FtaData
+ * @property {Grid} grid @property {Record<string, Sig>} sig @property {Record<string, any>} cfg 분석 설정 (DEF_CFG 키)
+ * @property {any} [st] 비행 단계 @property {(key: string, t: number) => number} [at] 시각 값 (화면 보강 포함)
+ * @property {any} [ev] 이착륙 · 사건 @property {any} [quality] 품질 점검 결과
+ * @property {(r: any) => string} [fmt] 품질 점검 값 글 (화면이 넘김, 없으면 qualityFmt)
+ * @property {((add: Function) => void)[]} [extra] 품질 점검 더할 줄 (이중 계통 · 유효 비트, 화면이 넘김)
+ * @property {(e: any) => any} [unc] 이착륙 불확도 기억 @property {(e: any) => any} [att] 자세 기억
+ * @property {(e: any) => any} [dyn] 동특성 기억 @property {(e: any) => any} [exc] 한계 초과 기억
+ */
+/** @returns {FtaData} */
 function dataOf() { return { grid: S.grid, sig: S.sig, cfg: S.cfg, st: S.ev ? S.ev.st : null, at: sigAt }; }
 /* D 에서 신호 key 의 t 시각 값. D.at (지금 화면 자료 = sigAt, 위치 보강 포함) 이 있으면 그것, 없으면 원본 보간 */
+/** @param {FtaData} D @param {string} key @param {number} t @returns {number} */
 function atOn(D, key, t) { return D.at ? D.at(key, t) : sampleAt(D.sig[key], t, D.cfg, D.grid); }
 
 /* ---------- 글자 · 숫자 표시 ---------- */
@@ -213,7 +234,7 @@ function ofcDate(x, withTime) {
     if (/T\d.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) d = new Date(s);
     else return `${+m[1]}. ${+m[2]}. ${+m[3]}.` + (withTime && m[4] ? ` ${p2(m[4])}:${m[5]}` : '');
   }
-  if (isNaN(d)) return '';
+  if (isNaN(d.getTime())) return '';
   return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` + (withTime ? ` ${p2(d.getHours())}:${p2(d.getMinutes())}` : '');
 }
 

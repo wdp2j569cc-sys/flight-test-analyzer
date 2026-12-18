@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 시험 계획 대비 실적 · 비행 범위 (v0.79.0)
  * 시험 계획 = CSV 글 (설정 testPlan). 첫 줄 = 머리 (이름으로 찾음), 줄마다 시험점 하나:
@@ -7,6 +8,7 @@
  * 고도 = 해발/기압 고도(alt_msl) → 없으면 WGS84 고도(alt_wgs). 속도 = 설정 planSpd (auto = EAS → CAS → TAS).
  * 계산만 (전역 S · 화면 없음). D = {grid, cfg, st}. MATLAB: matlab/fta_plan.m 이 같은 식. */
 
+/** @type {[string, RegExp][]} */
 const PLAN_COLS = [          // [키, 머리 이름 정규식] — 허용 칸을 먼저 봄 (고도허용 ⊃ 고도)
   ['altTol', /(고도|alt).*(허용|tol|±)|^(dh|tol_?alt|alt_?tol)$/i],
   ['spdTol', /(속도|spd|speed).*(허용|tol|±)|^(dv|tol_?spd|spd_?tol)$/i],
@@ -44,6 +46,7 @@ function planSigs(g, c) {
   return { h, v: want.find(k => g.v[k]) || null };
 }
 
+/** @param {FtaData} D */
 function planOn(D) {
   const g = D.grid, c = D.cfg; if (!g) return null;
   const P = planParse(c.testPlan); if (!P.pts.length && !P.errs.length) return null;

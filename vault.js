@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* vault.js — 앱 잠금 + 이 PC 에 저장하는 정보 암호화 (v0.30)
  * - 처음 열 때 앱 암호를 정하고, 열 때마다 잠금을 풂. 암호를 잊으면 저장 정보는 복구할 수 없음(초기화 후 다시 설정).
@@ -154,6 +155,7 @@ const VAULT = (() => {
   #vdlg button.pri { background:#1a73e8; border-color:#1a73e8; color:#fff; } #vdlg .err { color:#d93025; min-height:19px; font-size:12px; }`;
   let styled = false;
   const addCss = () => { if (styled) return; styled = true; const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
+  /** 잠금 화면 칸 (입력 · 단추 · 글, 모양은 id 로만 알 수 있어 any) @param {string} id @returns {any} */
   const $ = id => document.getElementById(id);
   const meterHtml = id => `<div id="${id}" class="pwm"><i></i><span></span></div>`;
   function bindMeter(input, m) {
@@ -183,7 +185,7 @@ const VAULT = (() => {
       <input type="password" id="p2" autocomplete="new-password" placeholder="암호 확인">
       <div class="err" id="le"></div><button id="lb">설정하고 시작</button></form>`);
     bindMeter($('p1'), $('pm1'));
-    el.querySelector('#lf').onsubmit = async e => {
+    /** @type {HTMLFormElement} */ (el.querySelector('#lf')).onsubmit = async e => {
       e.preventDefault(); const a = $('p1').value, b = $('p2').value, ck = pwCheck(a);
       if (!ck.ok) { $('le').textContent = ck.msg; return; }
       if (a !== b) { $('le').textContent = '두 암호가 다릅니다.'; return; }
@@ -202,7 +204,7 @@ const VAULT = (() => {
       else if ($('lb').textContent !== '확인 중…') $('lb').disabled = false;
     };
     tick();
-    el.querySelector('#lf').onsubmit = async e => {
+    /** @type {HTMLFormElement} */ (el.querySelector('#lf')).onsubmit = async e => {
       e.preventDefault(); if (failState().until > Date.now()) return;
       $('lb').disabled = true; $('lb').textContent = '확인 중…'; $('le').textContent = '';
       try {
@@ -250,17 +252,19 @@ const VAULT = (() => {
         ${twice ? '<input type="password" id="v2" autocomplete="new-password" placeholder="암호 확인">' : ''}
         <div class="err" id="ve"></div><div class="row"><button type="button" id="vc">취소</button><button class="pri" id="vk">확인</button></div></form>`;
       document.body.appendChild(d);
-      if (check) bindMeter(d.querySelector('#v1'), d.querySelector('#vm'));
-      setTimeout(() => { if (!d.contains(document.activeElement)) (d.querySelector('#vo') || d.querySelector('#v1')).focus(); }, 30);
+      /** 묻는 창 칸 @param {string} sel @returns {any} */
+      const q = sel => d.querySelector(sel);
+      if (check) bindMeter(q('#v1'), q('#vm'));
+      setTimeout(() => { if (!d.contains(document.activeElement)) (q('#vo') || q('#v1')).focus(); }, 30);
       const end = v => { d.remove(); res(v); };
-      d.querySelector('#vc').onclick = () => end(null);
+      q('#vc').onclick = () => end(null);
       d.addEventListener('keydown', e => { if (e.key === 'Escape') end(null); });
-      d.querySelector('form').onsubmit = e => {
-        e.preventDefault(); const a = d.querySelector('#v1').value, er = d.querySelector('#ve');
+      q('form').onsubmit = e => {
+        e.preventDefault(); const a = q('#v1').value, er = q('#ve');
         if (check) { const ck = pwCheck(a); if (!ck.ok) { er.textContent = ck.msg; return; } }
         if (!a) { er.textContent = '암호를 넣으세요.'; return; }
-        if (twice && a !== d.querySelector('#v2').value) { er.textContent = '두 암호가 다릅니다.'; return; }
-        end(old ? [d.querySelector('#vo').value, a] : a);
+        if (twice && a !== q('#v2').value) { er.textContent = '두 암호가 다릅니다.'; return; }
+        end(old ? [q('#vo').value, a] : a);
       };
     });
   }

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 비행 성능 (v0.75, 사용자 요청): ① 대기 상태 ② 순항 성능 · 항속 ③ 상승 · 하강 성능 ⑥ 엔진 출력 추세
  * 계산만 (전역 S · 화면 없음). D = {grid, sig, cfg, st?} — st = 공통 시간축 칸마다 지상(1) / 공중(0), 없으면 모두 공중으로 봄.
@@ -155,6 +156,7 @@ function engineOn(D, A) {
 }
 
 /* ---------- 묶음 ---------- */
+/** @param {FtaData} D */
 function perfOn(D) {
   const g = D.grid; if (!g || !g.v.alt_msl) return null;
   const A = atmosOn(g), tas = perfTasOn(g, A), roc = perfRocOn(g);
@@ -164,6 +166,7 @@ function perfOn(D) {
   return { A, atm, tasSrc: tas ? tas.src : null, rocSrc: roc ? roc.src : null, cruise: cruiseOn(D, A, tas, roc), climb: climbOn(D, A, tas, roc), engine: engineOn(D, A) };
 }
 /* 분석 기록 results.perf (숫자 4자리) */
+/** @param {FtaData} D */
 function perfRecOn(D) {
   const P = perfOn(D); if (!P) return null;
   const r = x => (isFinite(x) ? +(+x).toFixed(4) : null), o = x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r(v) : v]));

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ==================== 이중 계통 (#1 · #2 채널) — v0.40 ====================
  * 같은 항목이 계통마다 열로 따로 내려올 때 (ADS1_IAS / ADS2_IAS, EGI 1 Lat / EGI 2 Lat, EECU1 · PFMU1 · FLCC1 / …2, IAS#1 / IAS#2 …):
@@ -105,7 +106,7 @@ function redMerge(s1, s2, segs) {
 /* 두 계통 차이: #1 샘플 시각에서 #2 를 보간 (각도는 ±180°, 위경도는 m). 허용 = RED_TOL (넘은 시간 합) */
 const RED_TOL = { speed: 9.26, len: 15, angle: 2, vspeed: 1, accel: 0.1, temp: 2, latlon: 30 };      // km/h(5 kt) · m(50 ft) · ° · m/s · g · °C · m
 function redDiff(key, s1, s2, lat0 = 0) {      // lat0 = 위도 신호 첫 값 (경도 m 환산)
-  const fd = FIELD[key] || {}, ang = key === 'hdg' || key === 'wdir', ll = key === 'lat' || key === 'lon';
+  const fd = FIELD[key] || /** @type {Partial<Param>} */ ({}), ang = key === 'hdg' || key === 'wdir', ll = key === 'lat' || key === 'lon';
   const tol = ll ? RED_TOL.latlon : RED_TOL[fd.qty] ?? NaN, gap = Math.max(5 * Math.max(s1.mdt || 0, s2.mdt || 0), 0.05);
   const k = ll ? (key === 'lat' ? 111320 : 111320 * Math.cos(lat0 * Math.PI / 180)) : 1;
   let n = 0, mx = 0, tMx = NaN, sq = 0, over = 0, lastT = NaN;

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 시험 판정 숫자 · 판정 줄 (v0.68, modea.js 에서 떼어 냄 — docs/architecture-review.md 안 I)
  * 판정 규칙 · 기준 세트(FAA / Part 2 USAR) · 기준 속도 · 이착륙 속도 · 방향 조종 · 측풍 · 중량 · verdictRows. 화면(DOM)을 만지지 않음.
@@ -152,6 +153,7 @@ function usarRows(row, R, c) {     // 기체 제원 점검 (한 번): USAR 73
 }
 /* 판정 줄 (v0.74.1: 자료 D 만 읽음 — Node 단위 시험). D = dataOf() + ev · quality, 고를 수 있는 기억 함수 unc · att · dyn · exc (화면은 이미 계산한 것을 씀) */
 // 0.90.1 판정 지점 표시 (설계 2026-12-15 그래프 읽기): 이착륙 e 의 판정 줄 → 그래프 위 점 [{ t, key, item, text, st }]. 지점 · 신호가 없으면 뺌 (최대 중심선 편차는 시각을 기록하지 않아 뺌)
+/** @type {[string, (e: any, D: any) => number, (D: any) => string][]} */
 const VD_MARK = [['접지 강하율', (e, D) => e.pts.D && e.pts.D.t, D => D.sig.vs ? 'vs' : D.sig.radalt ? 'radalt' : ''], ['접지 하중 nz', (e, D) => e.pts.D && e.pts.D.t, () => 'nz'],
   ['기수 들기 속도 VR', (e, D) => (rotationTOn(e, D) || {}).t, D => asSrcIn(D.sig)], ['15 m 높이 속도 V15m', (e, D) => e.pts.C && e.pts.C.t, D => asSrcIn(D.sig)]];
 function vdMarksOn(D, e) {
@@ -236,6 +238,7 @@ function vdEventRowsOn(V, e, nm) {
       lim: isFinite(ULim.xw.v) ? `≥ ${+wnd(ULim.xw.v, c).toFixed(2)} (${ULim.xw.txt}${WU.u === 'km/h' ? '' : ` = ${ULim.xw.v} km/h`})` : ULim.xw.need, st: isFinite(ULim.xw.v) && xk >= ULim.xw.v ? 'ok' : 'na',
       basis: isFinite(ULim.xw.v) ? (xk >= ULim.xw.v ? 'USAR 233(a) 이 시험으로 0.2 VS0 측풍 실증' : 'USAR 233(a) 측풍이 0.2 VS0 보다 약해 실증 자료로는 못 씀 (부적합 아님)') : 'USAR 233(a)' }); }
 }
+/** @param {FtaData} D */
 function verdictRowsOn(D) {
   if (!D.ev || !D.grid) return [];      // v0.82.1: 새 파일을 읽는 중(시간축 없음)에 늦게 온 화면 그리기는 빈 줄
   const c = D.cfg, R = [], rule = c.accRule || 'guard', u = e => (D.unc ? D.unc(e) : eventUncOn(D, e));

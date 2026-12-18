@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 열 지정 상태 (v0.68, mapping.js 화면에서 떼어 냄 — docs/architecture-review.md 안 K)
  * 열 참조 = "파일번호::열이름". 저장은 열 이름으로만 해서, 파일 이름이 시험마다 달라도 같은 열 이름이면 다시 찾음.

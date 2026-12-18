@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 연료 소모 (v0.73, docs/superpowers/specs/2026-12-10-fuel-flow-design.md)
  * 엔진 연료 유량(L/h, 체적)을 엔진 앞 연료 온도로 밀도 보정해 kg/h 로 바꾸고,
@@ -114,6 +115,7 @@ function fuelSysName(D, v) {
 }
 
 /* 표 자료. 유량 열이 없으면 null */
+/** @param {FtaData} D */
 function fuelOn(D) {
   const g = D.grid, c = D.cfg; if (!g || !g.v.ff) return null;
   const rho15Cfg = +c.fuelRho15 > 0 ? +c.fuelRho15 : 800, Tf = g.v.fuel_t, tempSig = !!Tf;

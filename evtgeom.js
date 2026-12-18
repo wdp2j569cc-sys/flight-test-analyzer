@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ==================== 이착륙 기하 · 그림 구간 · 바람 (v0.65, tab-trk.js 에서 떼어 냄, docs/architecture-review.md 안 G) ====================
  * 모두 자료 묶음 dat = { grid, sig, cfg [, at, rws] } 만 읽는다 (전역 S · 화면 없음 → tests/unit 에서 Node 로 시험).

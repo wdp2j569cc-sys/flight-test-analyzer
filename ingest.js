@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 자료 읽기: CSV · 파일 지문 · 시간 열 · 신호 추출 · 공통 시간축 · 위치 채우기 · 조종방식 구간 · 자동 시간 열 (v0.58, app.js 에서 떼어 냄 — index.html 에서 app.js 다음, 이 순서대로 읽음) */
 /* ---------- CSV ---------- */
@@ -22,7 +23,7 @@ async function parseFile(F) {
   const whole = F.blob.size <= HEAD_BYTES;
   if (!whole) lines.pop();                                   // 잘린 마지막 줄
   const hi = Math.max(0, (S.cfg.headerRow | 0) - 1), hl = lines[hi] || '';
-  const delim = [',', ';', '\t'].map(d => [d, hl.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const delim = [',', ';', '\t'].map(d => /** @type {[string, number]} */ ([d, hl.split(d).length])).sort((a, b) => b[1] - a[1])[0][0];
   F.delim = delim; F.split = l => (l.indexOf('"') < 0 ? l.split(delim) : splitQuoted(l, delim));
   F.commaDec = delim !== ',' && lines.slice(hi + 1, hi + 200).some(l => /(^|[;\t])\s*-?\d+,\d+\s*($|[;\t])/.test(l));
   const seen = {};
@@ -284,7 +285,9 @@ function buildSignal(Ms, { ci, tci, kind, label, unit, key, conv = null }) {    
   const parts = Ms.map(F => ({ F, c: fileMem(F).cache[pk] })).filter(x => x.c);
   let tot = 0, missT = 0;
   for (const x of parts) { tot += x.c.t.length; missT += x.c.missT; Object.assign(labels, x.c.labels); }
-  let t = new Float64Array(tot), v = new Float64Array(tot), o = 0;
+  /** @type {Float64Array} */ let t = new Float64Array(tot);
+  /** @type {Float32Array | Float64Array} */ let v = new Float64Array(tot);
+  let o = 0;
   for (const { F, c } of parts) {           // 파일별 시각 보정 + 자정 맞춤 후 이어 붙임
     const sh = tShift(F, tci), off = sh.off + (F.toff || 0) + fileAlign(F).dayShift + fileAlign(F).dayBase, k = sh.k;
     for (let i = 0; i < c.t.length; i++) { t[o] = c.t[i] * k + off; v[o++] = c.v[i]; }
@@ -314,6 +317,9 @@ function buildSignal(Ms, { ci, tci, kind, label, unit, key, conv = null }) {    
     col: `${groupName(F0)}: ${F0.headers[ci]}` + (conv ? ` (${conv.from}→${unit})` : ''), tcol: F0.headers[tci] + (off0 ? ` (${off0 > 0 ? '+' : ''}${off0} s)` : ''), file: F0.name };
 }
 /* ---------- 공통 시간축 ---------- */
+/** 신호 sig 를 공통 시간축 G 에 맞춤. Type = 결과 배열 (위경도 · 큰 값은 Float64Array)
+ * @param {{t: Float64Array, v: Float32Array | Float64Array, mdt?: number, kind?: string, deduped?: boolean}} sig @param {any} G @param {number} gridDt
+ * @param {Float32ArrayConstructor | Float64ArrayConstructor} [Type] */
 function resample(sig, G, gridDt, Type = Float64Array) {
   const out = new Type(G.length).fill(NaN);
   const T = sig.t, V = sig.v, n = T.length;
@@ -455,7 +461,7 @@ function speedUnitFix() {
   rs.sort((a, b) => a - b);
   const r = rs[rs.length >> 1]; if (Math.abs(r - 1) < 0.2) return null;
   const from = S.umap[keys[0]], target = UNITS.speed.list[from][0] * r;
-  const [to, fu] = Object.entries(UNITS.speed.list).map(([u, c]) => [u, c[0]]).sort((a, b) => Math.abs(Math.log(a[1] / target)) - Math.abs(Math.log(b[1] / target)))[0];
+  const [to, fu] = Object.entries(UNITS.speed.list).map(([u, c]) => /** @type {[string, number]} */ ([u, c[0]])).sort((a, b) => Math.abs(Math.log(a[1] / target)) - Math.abs(Math.log(b[1] / target)))[0];
   if (to === from || Math.abs(fu / target - 1) > 0.15) return { keys, from, to: null, r };
   return { keys, from, to, r };
 }

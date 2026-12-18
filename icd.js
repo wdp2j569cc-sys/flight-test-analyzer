@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ---------- ICD 사전 (ESICD · Access ICD) ----------
  * Access 파일(.accdb/.mdb)을 내보내기 없이 바로 읽는다(vendor/mdb-reader.min.js). 표를 CSV로 내보낸 파일 여러 개도 된다.

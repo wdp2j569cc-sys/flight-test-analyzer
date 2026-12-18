@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* 분석 기록 조립 (v0.69, docs/architecture-review.md §26 — 검토 후보 1 단계 1) · 결과 칸 resultsOn (v0.71, 2단계).
  * 기록 = 조각(parts)마다 값을 만드는 함수. recordOn 이 차례대로 부르고, 오류 난 조각은 null 로 두고 missing 에 적는다.
@@ -95,6 +96,7 @@ function gnssEvtRec(u) {
   return { gnss: { hdopMax: r(g.hdopMax), satMin: r(g.satMin), badDur: r(g.badDur), uPos: r(g.uPos) } };
 }
 /* 연료 소모 (v0.73): fuel.js fuelOn 의 표를 기록 칸으로. 유량 열이 없으면 null */
+/** @param {FtaData} D */
 function fuelRecOn(D) {
   const F = fuelOn(D); if (!F) return null;
   const r = recNum, w = F.window;

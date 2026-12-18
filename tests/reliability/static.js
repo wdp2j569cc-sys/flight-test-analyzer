@@ -190,6 +190,11 @@ for (const f of LAYER_CALC) {
     if (LAYER_WHY[`${f}:${n}`]) { layerSeen.add(`${f}:${n}`); continue; }
     layerBad.push(`${f}:${r.identifier.loc.start.line} ${n} (${d})`); }
 }
+// 10. JSDoc 형식 검사 (0.94.13): 계산 · 상태 파일은 맨 위 '// @ts-check' 필수, TypeScript 검사기(tsc, tsconfig.json)로 오류 0
+const tsNoCheck = LAYER_CALC.filter(f => !/^\/\/ @ts-check\b/.test(src[f]));
+const tsRun = require('child_process').spawnSync(process.execPath, [path.join(path.dirname(require.resolve('typescript/package.json')), require('typescript/package.json').bin.tsc), '-p', path.join(ROOT, 'tsconfig.json'), '--pretty', 'false'], { cwd: ROOT, encoding: 'utf8' });
+const tsBad = (tsRun.stdout + tsRun.stderr).split('\n').filter(l => /error TS\d+/.test(l));
+if (tsRun.status !== 0 && !tsBad.length) tsBad.push(`tsc 실행 실패 (끝 코드 ${tsRun.status}): ${(tsRun.stderr || tsRun.stdout).slice(0, 300)}`);
 const errors = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'error').map(m => ({ file: f, ...m })));
 const warns = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'warn').map(m => ({ file: f, ...m })));
 const metricMsgs = Object.entries(lint).flatMap(([f, ms]) => ms.filter(m => m.sev === 'metric').map(m => ({ file: f, ...m })));
@@ -216,4 +221,5 @@ console.log(`  ${LONG.len}자 넘는 줄: ${longLines.length}줄 (기준 ${LONG.
 if (longOver) for (const l of longLines.slice(0, 20)) console.log(`    ✖ ${l}`);
 console.log(`  전역 상태 주인 밖 쓰기 (S 필드 ${sFields}개 · 주인을 정한 필드 ${Object.keys(OWNER).length}개, 나머지는 한 파일만): ${ownerBad.length}곳`); for (const b of ownerBad) console.log(`    ✖ ${b}`);
 console.log(`  층 방향 (계산 · 상태 파일 ${LAYER_CALC.length}개 → 화면 파일 부름): ${layerBad.length}곳, 이유 있는 예외 ${layerSeen.size}곳`); for (const b of [...new Set(layerBad)]) console.log(`    ✖ ${b}`);
-process.exit(layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);
+console.log(`  JSDoc 형식 검사 (계산 · 상태 파일 ${LAYER_CALC.length}개 @ts-check): 빠진 파일 ${tsNoCheck.length} · 형식 오류 ${tsBad.length}`); for (const b of [...tsNoCheck.map(f => `${f}: 맨 위에 // @ts-check 없음`), ...tsBad.slice(0, 30)]) console.log(`    ✖ ${b}`);
+process.exit(tsNoCheck.length || tsBad.length || layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ==================== 설정 표 (v0.57, 구조 정리 안 C) ====================
  * 설정 키마다 한 줄: d 기본값 · e 고를 수 있는 값 · r [최소, 최대] · n 글자 수 상한(기본 500) · l 이름(기본값과 다른 설정 목록 · 사용성 기록)
@@ -206,7 +207,7 @@ const CMP_SKIP = [...Object.keys(CFG_SPEC).filter(k => CFG_SPEC[k].view), 'theme
 const WIND_LIM = Object.fromEntries(['windH', 'windAdsH', 'gustSec'].map(k => [k, CFG_SPEC[k].r]));
 const cfgLive = k => !!(CFG_SPEC[k] && CFG_SPEC[k].live);     // 합격 기준 · 기준 세트 · 기체 제원 · 자세 · 한계 초과: 분석을 다시 돌리지 않음
 const cfgVd = k => !!(CFG_SPEC[k] && CFG_SPEC[k].vd);
-const OLD_MODE_TABLE = DEF_CFG.modeTable.replace('0x10 점검\n', '');
+const OLD_MODE_TABLE = String(DEF_CFG.modeTable).replace('0x10 점검\n', '');
 /* 설정 정리: 저장된 값·가져온 프로파일·분석 기록의 설정을 그대로 믿지 않음
  * (숫자 칸에 글자가 오면 계산이 '글자 이어붙이기'가 되고, 이름에 HTML 이 있으면 화면에 들어감) */
 function cleanCfg(c0) {

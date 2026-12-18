@@ -12,7 +12,8 @@ description: 비행시험 분석기에 새 계산 기능(HTML 탭 · 분석 기�
 
 - [ ] 새 파일 `X.js` 에 `xOn(D)` — 인자는 `dataOf()` 의 `{grid, sig, cfg, st, at}` 만. **전역 `S` · `document` · `$(` 를 읽지 않는다.**
 - [ ] 기록용 `xRecOn(D)` — 숫자는 소수 4자리 정도로 둥글게 (MATLAB 비교 허용차와 맞춤).
-- [ ] 새 파일을 세 곳에 등록: `index.html` 스크립트 순서(쓰는 파일보다 앞) · `tests/reliability/static.js` 의 `FILES` · `tests/unit/run.js` 의 vm 목록.
+- [ ] 새 계산 파일 맨 위에 `// @ts-check` (JSDoc 형식 검사, 정적 시험 10), 계산 함수에는 `/** @param {FtaData} D */`. 계산 층이면 `static.js` 의 `LAYER_CALC` 에도 넣는다.
+- [ ] 새 파일을 네 곳에 등록: `tsconfig.json` 의 `files` (index.html 순서) · `index.html` 스크립트 순서(쓰는 파일보다 앞) · `tests/reliability/static.js` 의 `FILES` · `tests/unit/run.js` 의 vm 목록.
 - [ ] `tests/unit/uNN-*.js` 묶음(계산 파일별, 맞는 묶음이 없으면 새 `uNN-이름.js`, 이름 순서대로 돎)에 손계산 단위 시험 (값 · 빈 자료 · 열 없음). `node tests/unit/run.js --only 이름` 으로 그 묶음만.
 
 ## 2. 설정 · 화면 · 기록

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ==================== 이착륙 자세 · 크랩각 · 한계 초과 — v0.42 ====================
  * ① 자세: 이륙 순간(바퀴가 떨어진 때)과 접지 순간의 피치·롤·기수 방위, 지면 궤적 방향(GS 북·동 성분 → 없으면 위경도 ±1 s 이동)
@@ -99,7 +100,7 @@ function excParse(txt = S.cfg.excTable) {
     const p = s.split(/[,\t;]/).map(x => x.trim());
     const k0 = excKey(p[0]), key = typeof k0 === 'string' ? k0 : '', lo = optNum(p[1]), hi = optNum(p[2]), dur = Math.max(0, optNum(p[3]) || 0), ph = EXC_PH[p[4] || '전체'], lv = /주의|warn/i.test(p[5] || '') ? 'warn' : 'bad';
     out.push({ key, lo, hi, dur, ph: ph || 'all', lv, line: n + 1, src: s,
-      err: !key ? (k0 && k0.many ? `항목 "${p[0]}" 이 여러 개와 맞음 (${k0.many.slice(0, 4).join(' · ')}). 더 정확히 쓰거나 키(eas, alt_msl …)로 쓰세요` : `항목 "${
+      err: !key ? (typeof k0 === 'object' && k0.many ? `항목 "${p[0]}" 이 여러 개와 맞음 (${k0.many.slice(0, 4).join(' · ')}). 더 정확히 쓰거나 키(eas, alt_msl …)로 쓰세요` : `항목 "${
           p[0]}" 을 모름 (열 지정 항목 이름 또는 키)`) : !isFinite(lo) && !isFinite(hi) ? '최소·최대가 모두 비어 있음' : isFinite(lo) && isFinite(hi) && lo > hi ? '최소 > 최대' : p[4] && !ph ? `구간 "${p[4]}" 을 모름 (전체·공중·지상)` : '' });
   });
   return out;

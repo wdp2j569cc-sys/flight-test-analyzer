@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* ---------- Excel 읽기 (외부 라이브러리 없이) ----------
  *  .xlsx · .xlsm : ZIP 안의 XML (브라우저 내장 DecompressionStream 으로 풂)
