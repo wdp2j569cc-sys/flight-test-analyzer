@@ -315,17 +315,47 @@ function figTidyLegend(T) {     // 2) 범례: 그림 안이면 아래로 옮기�
   if (L.title && L.title.text) L.title = Object.assign({}, L.title, { side: 'left' });
   if (xa.title && typeof xa.title === 'object') xa.title.standoff = undefined;
 }
+/* 그림 머리줄 (0.94.15, MATLAB ftstamp 와 같은 내용): 따로 저장 · 복사하는 그림 맨 위 한 줄. 왼쪽 = 시험 번호 · 일자 · 기체 │ 무슨 그림, 오른쪽 = 자료 파일 · 만든 시각.
+   사람 이름(조종 · 운용자, 작성 · 검토 · 승인자)은 넣지 않음. 보고서 · 발표 자료 그림에는 넣지 않음 (쪽 머리 · 슬라이드 제목과 겹침) */
+const FIG_KO = { tsPlot: '시간 그래프', trkPlot: '비행경로', ovMap: '비행경로', trk3d: '3D 비행경로', trkProf: '고도 프로필', xyPlot: '교차 그래프', ovAlt: '고도 · 속도',
+  evtTrk: '구간 위치', evtProf: '측면 프로필', evtWind: '바람', evtTs: '시간 그래프', modeGantt: '비행조종방식 사용', cmpTrend: '추세' };
+function figName(div) {
+  const id = (div && div.id) || '', h2 = div && div.closest && div.closest('.card')?.querySelector('h2');
+  const nm = FIG_KO[id] || (h2 && h2.firstChild && String(h2.firstChild.textContent).trim()) || id || '그림';
+  const o = /^evt/.test(id) && $('#evtSel') && $('#evtSel').selectedOptions[0], ev = o && o.value ? o.textContent.replace(/\s*\(.*$/, '').trim() : '';
+  return ev ? `${ev} · ${nm}` : nm;
+}
+/* 묶음 파일 이름 앞: 시험 번호 (없으면 자료 파일 이름), 파일 이름에 못 쓰는 글자는 _ */
+function figFilePrefix() { return (testInfo().no || base()).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'data'; }
+function figStamp(name) {
+  const T = testInfo(), who = [T.no, T.date && ofcDate(T.date), T.ac].filter(Boolean).join(' · ');
+  return { left: who ? `${who} │ ${name}` : name, right: `${base()} · ${ofcDate(new Date(), true)}` };
+}
+/* lay 맨 위에 머리줄을 넣고 늘린 높이(px)를 돌려줌. 위 여백만 늘려 그래프 칸 크기는 그대로 */
+function figStampAdd(lay, h, px, st) {
+  const sh = Math.round(px * 2), M = lay.margin = Object.assign({ l: 80, r: 80, t: 100, b: 80 }, lay.margin);
+  const w = lay.width, pw = Math.max(1, w - M.l - M.r), ph = Math.max(1, h - M.t - M.b), t0 = M.t;
+  M.t = t0 + sh; lay.height = h + sh;
+  const fs = Math.round(px * 0.9 * 10) / 10, right = textW(st.left, fs) + textW(st.right, fs) + px * 2 > w ? ofcDate(new Date(), true) : st.right;
+  const xl = -(M.l - 6) / pw, xr = 1 + (M.r - 6) / pw, y = 1 + (M.t - 3) / ph, yl = 1 + t0 / ph;
+  const ann = (x, text, xanchor) => ({ name: 'figStamp', xref: 'paper', yref: 'paper', x, y, xanchor, yanchor: 'top', text: esc(text), showarrow: false, font: { size: fs, color: '#555' } });
+  lay.annotations = [...(lay.annotations || []), ann(xl, st.left, 'left'), ann(xr, right, 'right')];
+  lay.shapes = [...(lay.shapes || []), { type: 'line', xref: 'paper', yref: 'paper', x0: xl, x1: xr, y0: yl, y1: yl, line: { color: '#bbb', width: LINE_W.aux } }];
+  if (lay.title && lay.title.text) lay.title = Object.assign({}, lay.title, { yref: 'container', y: 1 - (sh + t0 / 2) / lay.height, yanchor: 'middle' });
+  return sh;
+}
 /* 그래프 div → 그림 (지금 화면과 같은 내용, 글자는 한 크기). 기본: 발표용 PNG dataURL, 제목은 슬라이드 제목으로 뺌 */
-async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2, xRange = null } = {}) {
+async function presImage(div, w = 1600, h = 820, { placeIn, slot = 'full', keepTitle = false, format = 'png', scale = 2, xRange = null, stamp = null } = {}) {
   if (!div || !div.data || div.dataset.note) return null;
   const { lay, px } = figLayout(div, w, h, { placeIn: placeIn ?? slotIn(w, h, slot), keepTitle, xRange });
-  try { return await Plotly.toImage({ data: figTraces(div.data, px), layout: lay, config: { staticPlot: true } }, { format, width: w, height: h, scale }); }
+  const H = stamp ? h + figStampAdd(lay, h, px, stamp) : h;
+  try { return await Plotly.toImage({ data: figTraces(div.data, px), layout: lay, config: { staticPlot: true } }, { format, width: w, height: H, scale }); }
   catch (e) { console.warn(e); return null; }
 }
 /* 도구줄 PNG·SVG: 화면 크기 그대로, 글자만 한 크기 */
 async function saveFigFile(div, format) {
   const w = div.clientWidth || 1000, h = (div._fullLayout && div._fullLayout.height) || div.clientHeight || 600;
-  const url = await presImage(div, w, h, { placeIn: w / FIG_DPI, keepTitle: true, format, scale: format === 'png' ? 2 : 1 });
+  const url = await presImage(div, w, h, { placeIn: w / FIG_DPI, keepTitle: true, format, scale: format === 'png' ? 2 : 1, stamp: figStamp(figName(div)) });
   if (!url) return;
   const blob = format === 'svg' ? new Blob([decodeURIComponent(url.slice(url.indexOf(',') + 1))], { type: 'image/svg+xml' }) : new Blob([dataUrlBytes(url)], { type: 'image/png' });
   saveBlob(`${imgName(div)}.${format}`, blob);
@@ -339,7 +369,7 @@ async function withLight(fn, redraw = () => showTab(curTab)) {
 }
 async function copyPlot(div) {
   try {
-    const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; const w = Math.max(900, d.clientWidth || 1000); return presImage(d, w, Math.max(500, (d._fullLayout && d._fullLayout.height) || 600), { placeIn: w / FIG_DPI }); });
+    const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; const w = Math.max(900, d.clientWidth || 1000); return presImage(d, w, Math.max(500, (d._fullLayout && d._fullLayout.height) || 600), { placeIn: w / FIG_DPI, stamp: figStamp(figName(d)) }); });
     if (!url) throw new Error('그림이 없습니다');
     const blob = await (await fetch(url)).blob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -348,7 +378,7 @@ async function copyPlot(div) {
 }
 async function savePresPlot(div, size) {
   const [nm, w, h, slot] = PRES_SIZES[size] || PRES_SIZES.full;
-  const url = await withLight(() => presImage((div.id && $('#' + div.id)) || div, w, h, { slot }));
+  const url = await withLight(() => { const d = (div.id && $('#' + div.id)) || div; return presImage(d, w, h, { slot, stamp: figStamp(figName(d)) }); });
   if (!url) return;
   saveBlob(`${imgName(div)}_${size}.png`, new Blob([dataUrlBytes(url)], { type: 'image/png' }));
   msg(`발표용 그림(${nm}, ${w * 2}×${h * 2} 픽셀, 흰 바탕·글자 ${S.cfg.figPt} pt)을 저장했습니다.`, 'ok');
@@ -391,7 +421,7 @@ function deckIntro({ sel, add, title, g, FL, tot, evs }) {
   if (sel.flights && FL.length) add({ title: '비행시간', table: { head: ['비행', '이륙', '접지', '비행시간'], rows: [...FL.map((x, i) => [`#${i + 1}`, fmtT(x.t0), fmtT(x.t1), hms(x.t1 - x.t0, 1)]), ['합계', '', '', hms(tot, 1)]], num: [0, 0, 0, 1] } }, 'flights');
 }
 // 발표 자료: deckFigs
-async function deckFigs({ sel, add, pic, evs }) {
+async function deckFigs({ sel, add, pic, evs, figs }) {
   if (sel.track || sel.d3 || sel.prof) {
     showTab('trk'); selectWholeRange(); renderTrack(); await sleep(400);
     for (let w = 0; w < 300 && S.grid.v[$('#trkAlt').value] && !S._t3dDone; w++) await sleep(50);   // 3D 는 뒤에 그려짐
@@ -418,9 +448,10 @@ async function deckFigs({ sel, add, pic, evs }) {
             ['이륙 GS / EAS', `${f(P.L.gs, 1)} / ${f(P.L.eas, 1)} km/h`], ['이륙완료까지 거리', f(e.totGS, 1) + ' m'], ['이륙 지점 시단 거리 / 편차', isFinite(P.L.along) ? `${f(P.L.along, 1)} / ${f(P.L.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']]
         : [['접지', fmtT(P.D.t)], ['접지 GS / EAS', `${f(P.D.gs, 1)} / ${f(P.D.eas, 1)} km/h`], ['접지 강하율', f(e.sink, 2) + ' m/s'], ['바운스', e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'],
             ['착륙 지상활주 거리', f(e.rollGS, 1) + ' m'], ['착륙 지상활주 시간', f(e.rollT, 2) + ' s'], ['접지 지점 시단 거리 / 편차', isFinite(P.D.along) ? `${f(P.D.along, 1)} / ${f(P.D.cross, 1)} m` : '-'], ['활주로', e.rwy ? e.rwy.label : '-']];
-      add({ title: `${nm} 결과`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820, 'left'), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
+      add({ title: `${nm} 결과`, figName: `${nm} · 구간 위치`, sub: $('#evtTitle').textContent.replace(/^\s*(이륙|착륙) #\d+ 결과\s*/, '') || '', img: await pic('#evtTrk', 1000, 820, 'left'), table: { head: ['항목', '값'], rows, num: [0, 1], widths: [0.55, 0.45] } }, `${e.type}${e.k}_result`);
       const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
       const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
+      const wd = figs ? await pic('#evtWind', 1600, 760) : null; if (wd) add({ title: `${nm} 바람`, img: wd }, `${e.type}${e.k}_wind`);      // 바람은 zip 에만 (발표 자료는 그대로)
     }
   }
 }
@@ -454,26 +485,34 @@ function deckChecks({ sel, add }) {
 }
 async function makeDeck(kind = 'pptx') {
   if (!S.grid || S.busy) { if (S.busy) msg('다른 작업 중입니다. 끝난 뒤 다시 누르세요.', 'err'); return; }
-  const sel = Object.fromEntries(DECK_ITEMS.map(([k]) => [k, deckOn(k)]));
+  const figs = kind === 'figs';      // 0.94.15 그래프 모두 (zip): 발표 자료 그림을 모두, 그림마다 머리줄 · 파일 이름은 시험 번호로 시작
+  const sel = Object.fromEntries(DECK_ITEMS.map(([k]) => [k, figs || deckOn(k)]));
   const title = $('#deckTitle').value.trim() || '비행시험 결과';
-  saveLS('fta.deck', Object.assign({}, sel, { _title: title }));
+  if (!figs) saveLS('fta.deck', Object.assign({}, sel, { _title: title }));
   $('#deckDlg').classList.remove('on');
   const back = curTab, evtVal = $('#evtSel').value, dark = isDark(), keep = { sub: TOOL.sub, trk: $('#trkRange').value, mt: $('#mtRange').value };
   busySet(true);
   if (dark) document.documentElement.dataset.theme = 'light';
-  const slides = [], files = [];
-  const pic = async (id, w = 1600, h = 820, slot = 'full') => { const src = await presImage($(id), w, h, { slot }); return src ? { src, w, h } : null; };
-  const add = (s, fname) => { slides.push(s); if (s.img && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.png`, data: dataUrlBytes(s.img.src) });
+  const slides = [], files = [], jobs = [], pre = figFilePrefix();
+  const pic = async (id, w = 1600, h = 820, slot = 'full') => { const d = $(id);
+    if (figs) return d && d.data && !d.dataset.note ? { div: d, w, h, slot } : null;      // 그릴 때 제목을 알아야 머리줄을 쓰므로 add 에서 바로 그림 (자료는 그 자리에서 복사되어 다음 탭으로 넘어가도 됨)
+    const src = await presImage(d, w, h, { slot }); return src ? { src, w, h } : null; };
+  const add = (s, fname) => { if (figs) { if (s.img && fname) { const n = String(jobs.length + 1).padStart(2, '0'), { div, w, h, slot } = s.img;
+      jobs.push(presImage(div, w, h, { slot, stamp: figStamp(s.figName || s.title) }).then(src => src && { name: `${pre}_${n}_${fname}.png`, data: dataUrlBytes(src) })); } slides.push(s); return; }
+    slides.push(s); if (s.img && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.png`, data: dataUrlBytes(s.img.src) });
     if (s.table && fname) files.push({ name: `${String(slides.length).padStart(2, '0')}_${fname}.csv`, data: '﻿' + [s.table.head, ...s.table.rows].map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\r\n') }); };
   const g = S.grid, FL = flightList(), tot = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
   const evs = [...S.ev.TO.map((e, i) => ['to:' + i, e]), ...S.ev.LD.map((e, i) => ['ld:' + i, e])].sort((a, b) => (a[1].pts.L || a[1].pts.D).t - (b[1].pts.L || b[1].pts.D).t);
   try {
     msg('발표 자료 만드는 중… (그림을 다시 그리느라 잠시 걸립니다)');
-    const C = { sel, add, pic, title, g, FL, tot, evs };
+    const C = { sel, add, pic, title, g, FL, tot, evs, figs };
     deckIntro(C);
     await deckFigs(C);
     await deckTools(C);
     deckChecks(C);
+    if (figs) { const out = (await Promise.all(jobs)).filter(Boolean); if (!out.length) throw new Error('저장할 그래프가 없습니다.');
+      saveBlob(`${pre}_그래프.zip`, zipBlob(out)); msg(`그래프 ${out.length}개를 PNG 로 묶어 저장했습니다 (${pre}_그래프.zip). 그림마다 맨 위에 시험 번호 · 일자 · 기체와 그림 이름이 있습니다.`, 'ok');
+      S._lastDeck = { slides: slides.length, files: out.length, names: out.map(x => x.name) }; return; }
     if (!slides.length) throw new Error('고른 항목이 없습니다.');
     const name = base() + (kind === 'pptx' ? '_발표자료.pptx' : '_그림.zip');
     const meta = { title, footer: `${title} · ${ofcDate(new Date())}` };

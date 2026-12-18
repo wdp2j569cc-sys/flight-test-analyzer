@@ -236,6 +236,18 @@ async function scenario(browser, theme) {
     await page.click('#btnDeck'); n = await dl(() => page.click('#deckZip')); ok('그림 ZIP > 300 KB', n > 300000);
     await page.click('#btnDeck'); await page.click('#deckCancel');
   });
+  await S('그래프 모두 (PNG zip) · 그림 머리줄', async () => {     // 0.94.15
+    const prev = await page.evaluate(() => Object.assign({}, testInfo()));
+    await page.evaluate(() => { for (const [k, v] of [['no', 'FT 9/1'], ['date', '2026-12-04'], ['ac', '시험기'], ['op', '조종자갑']]) { const el = document.createElement('input'); el.dataset.ti = k; el.value = v; document.body.appendChild(el); el.dispatchEvent(new Event('input', { bubbles: true })); el.remove(); } });
+    const st = await page.evaluate(() => figStamp(figName($('#evtWind'))));
+    ok('머리줄: 시험 번호 · 공문서 날짜 · 기체 · 그림 이름', /^FT 9\/1 · 2026\. 12\. 4\. · 시험기 │ (이륙|착륙) #\d+ · 바람$/.test(st.left), st.left);
+    ok('머리줄에 사람 이름 없음', !/조종자갑/.test(st.left + st.right));
+    await page.click('#mExport [data-menu]'); const n = await dl(() => page.click('#btnFigZip'));
+    const names = await page.evaluate(() => S._lastDeck.names || []);
+    ok('그래프 zip > 300 KB, 파일 이름 = 시험 번호_순번_그림', n > 300000 && names.length >= 8 && names.every(x => /^FT_9_1_\d\d_[a-z0-9_]+\.png$/.test(x)), names.join(' '));
+    ok('그래프 zip 에 이착륙 바람', names.some(x => /_wind\.png$/.test(x)));
+    await page.evaluate(p => { for (const [k, v] of Object.entries(p)) { const el = document.createElement('input'); el.dataset.ti = k; el.value = v; document.body.appendChild(el); el.dispatchEvent(new Event('input', { bubbles: true })); el.remove(); } }, prev);
+  });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {
     for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }

@@ -185,7 +185,7 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
   }
 }
 function anaShow() {                 // 결과 보기 단추 · 타임라인 · 개요 탭
-  $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false;
+  $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false; $('#btnFigZip').disabled = false;
   viewReset(); $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';
   flowReset(); showTab('ov'); setView(null, 'init'); requestAnimationFrame(drawTimeline);     // 개요는 showTab 에서 한 번만 그림
 }

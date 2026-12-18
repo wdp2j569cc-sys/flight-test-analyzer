@@ -85,7 +85,7 @@ function filesChanged(note) {
   $('#timeline').classList.remove('on'); viewReset();
   marksSet((S.pendingRecord && S.pendingRecord.marks) ? S.pendingRecord.marks.slice() : []);
   for (const b of $$('#tabs button')) b.disabled = !['map', 'cfg', 'icd', 'tool'].includes(b.dataset.tab);
-  for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy']) $(id).disabled = true;
+  for (const id of ['#btnExpGrid', '#btnExpEv', '#btnExpMode', '#btnMlSend', '#btnMlCopy', '#btnFigZip']) $(id).disabled = true;
   showTab(curTab === 'cfg' ? 'cfg' : 'map');      // 0.92.7: 분석 설정 화면에서 프로필을 적용해도 그 화면 그대로
   msg(note || '파일별 기본 시간 열과 항목별 열을 확인하고 "열 지정 적용 & 분석"을 누르세요.', 'ok');
 }
@@ -347,6 +347,7 @@ function bindTabUI() {
   $('#ovFlCopy').addEventListener('click', () => copyTables(['#ovFlTable']));
   $('#mtCopy').addEventListener('click', () => copyTables(['#mtFlights table', '#mtTable'].filter(id => $(id))));
   $('#btnExpGrid').addEventListener('click', exportGrid);
+  $('#btnFigZip').addEventListener('click', () => makeDeck('figs'));
   $('#btnExpEv').addEventListener('click', exportEvents);
   $('#btnExpMode').addEventListener('click', exportModes);
   $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); pendingWarn(); });
