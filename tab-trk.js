@@ -184,7 +184,8 @@ function renderTrack() {
   }
   const asShapes = [], asAnn = [];
   if (altK === 'alt_msl' || altK === 'alt_wgs') airspaces().filter(a => a.check).forEach((a, i) => { const L = asLimits(a), col = asColor(a, i);
-    for (const [z, nm] of [[L.hi, '상한'], [L.lo, '하한']]) if (isFinite(z)) { asShapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z, y1: z, line: { color: col, width: LINE_W.ref, dash: 'dash' } });
+    for (const [z, nm] of [[L.hi, '상한'], [L.lo, '하한']]) if (isFinite(z) && !asAnn.some(x => x.y === z && x.text === `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`)) { asShapes.push(      // 0.94.17: 이름 · 높이가 같은 공역은 한 번만 (같은 자리에 겹쳐 쓰지 않게)
+{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z, y1: z, line: { color: col, width: LINE_W.ref, dash: 'dash' } });
       asAnn.push({ xref: 'paper', x: 1, y: z, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${esc(a.name || '공역')} ${nm} ${nm === '상한' ? a.ceil : a.floor} ${a.unit || 'ft'}`, font: { size: FIG_FONT.note, color: col } }); } });
   drawPlot($('#trkProf'), data, { margin: { l: 70, r: prR.length ? 70 : 20, t: 34, b: 50 }, title: { text: '고도 프로필 (가로 = 이동 거리, GS 적분)', font: { size: FIG_FONT.title } }, hovermode: 'closest', shapes: asShapes, annotations: asAnn,
     legend: { orientation: 'h', y: -0.25 }, xaxis: { title: { text: '이동 거리 (km)' } }, yaxis: { title: { text: [altK, ...prL].map(k => S.sig[k].label + ((S.sig[k].unit || 'm') === 'm' ? '' : ` [${S.sig[k].unit}]`)).join(' · ') + ' (m)' }, rangemode: 'tozero' },

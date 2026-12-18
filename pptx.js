@@ -384,18 +384,13 @@ function figOverlaps(gd) {
   return out;
 }
 const boxHit = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1;
-function figMoveKind(A) {      // 옮기는 방법: ev = 사건 이름표(칸 위 줄), end = 선 끝 이름(그 칸 높이 안), free = 자료 위 이름표(빈자리), null = 그대로
+function figMoveKind(A, screen = false) {      // 옮기는 방법: ev = 사건 이름표(칸 위 줄), end = 선 끝 이름(그 칸 높이 안), free = 자료 위 이름표(빈자리), null = 그대로
   const nm = A.name || '';
   if (nm === 'evLab' || nm === 'evMore') return 'ev';
   if (/^endLab:/.test(nm) || nm === 'sigLeg') return 'end';
-  if (nm === 'figStamp' || nm === 'mapAttr') return null;
+  if (nm === 'figStamp' || nm === 'mapAttr' || nm === 'curLab' || (screen && A._lbl)) return null;      // 화면에서는 사용자가 찍은 값 표시를 옮기지 않음
   if (nm === 'vdMark' || (A.xref && A.xref !== 'paper') || (A.yref && A.yref !== 'paper')) return 'free';      // 자료 · 기준선 자리에 붙은 이름표
   return null;
-}
-/* 판정 지점 이름표 (그림용 짧은 글): '✔ 기수 들기 속도 VR: 측정 157.6 km/h · 기준 … · 적합' → '✔ VR 157.6 km/h' (판정은 색 · 기호로) */
-function vdMarkShort(t) {
-  const m = String(t).match(/^(\S+)\s+(.+?):\s*측정\s+(.+?)\s+·\s+기준/); if (!m) return t;
-  const ab = m[2].match(/([A-Za-z][A-Za-z0-9]*)$/); return `${m[1]} ${ab ? ab[1] : m[2]} ${m[3]}`;
 }
 function figPlotBoxes(gd) {      // 칸 자리 (겹쳐 그린 오른쪽 축 등 같은 자리는 하나로)
   const seen = new Set();
@@ -413,8 +408,8 @@ function figLinePts(gd) {      // 선 · 점 자리 (자료 위 이름표가 선
   }
   return out;
 }
-function figPlace(gd, B, anns, W, H) {      // 이름표마다 옮길 거리 { i: { dx, dy } } (화면 px, 아래 = +) 와 필요한 위 높이
-  const moves = {}, kindOf = b => anns[b.i] ? figMoveKind(anns[b.i]) : null, plots = figPlotBoxes(gd);
+function figPlace(gd, B, anns, W, H, screen = false) {      // 이름표마다 옮길 거리 { i: { dx, dy } } (화면 px, 아래 = +) 와 필요한 위 높이
+  const moves = {}, kindOf = b => anns[b.i] ? figMoveKind(anns[b.i], screen) : null, plots = figPlotBoxes(gd);
   const stampB = B.ann.filter(b => anns[b.i] && anns[b.i].name === 'figStamp'), stampBot = stampB.length ? Math.max(...stampB.map(b => b.y1)) + 2 : 0;
   const isT = b => b.k === 'title' && b.cls === 'gtitle', gT = B.fixed.find(isT);
   const placed = B.fixed.filter(b => !isT(b)).concat(B.ann.filter(b => !kindOf(b) && !stampB.includes(b)), B.legend ? [B.legend] : []);
@@ -458,10 +453,10 @@ function figPlace(gd, B, anns, W, H) {      // 이름표마다 옮길 거리 { i
   const needTop = isFinite(evTop) ? stampBot + (gT ? gT.y1 - gT.y0 + 4 : 0) + 2 - evTop : 0;
   return { moves, placed, needTop, stampH: stampBot, titleH: gT ? gT.y1 - gT.y0 : 0 };
 }
-async function figDeclutter(gd, W, H, px) {
-  for (let pass = 0; pass < 4; pass++) {
+async function figDeclutter(gd, W, H, px, { screen = false, m0 = null } = {}) {      // screen: 화면 그래프 (범례는 fitLegend 가 맡음, 2번까지)
+  for (let pass = 0; pass < (screen ? 2 : 4); pass++) {
     const L = gd.layout, anns = (L.annotations || []).map(a => Object.assign({}, a)), M = Object.assign({}, gd._fullLayout.margin), B = figBoxes(gd);
-    const { moves, placed, needTop, stampH, titleH } = figPlace(gd, B, anns, W, H);
+    const { moves, placed, needTop, stampH, titleH } = figPlace(gd, B, anns, W, H, screen);
     let changed = false;
     for (const [i, { dx, dy, sc }] of Object.entries(moves)) { const A = anns[+i];
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !(sc < 1)) continue; changed = true;
@@ -470,11 +465,17 @@ async function figDeclutter(gd, W, H, px) {
     // 그림 밖으로 나간 글자 → 그 쪽 여백 (위는 머리줄 · 제목 · 사건 이름표 높이까지)
     const all = placed.concat(B.ann.filter(b => anns[b.i] && anns[b.i].name !== 'figStamp')), pad = 3;
     const ext = { t: Math.max(needTop, pad - Math.min(...all.map(b => b.y0))), b: Math.max(...all.map(b => b.y1)) - H + pad, l: pad - Math.min(...all.map(b => b.x0)), r: Math.max(...all.map(b => b.x1)) - W + pad };
-    for (const s of ['t', 'b', 'l', 'r']) if (ext[s] > 0.5) { M[s] = Math.round(M[s] + ext[s]); changed = true; }
+    // 화면: 좌우 여백은 늘리지 않음 (칸보다 긴 종이 기준 글은 여백을 늘려도 못 맞추고 칸만 좁아짐), 위아래는 그림 높이의 1/5 까지
+    for (const s of screen ? ['t', 'b'] : ['t', 'b', 'l', 'r']) { const cap = screen ? H * 0.2 - (M[s] - ((m0 && m0[s]) ?? M[s])) : Infinity, d = Math.min(ext[s], cap);
+      if (d > 0.5) { M[s] = Math.round(M[s] + d); changed = true; } }
     const upd = {};
     // 범례가 축 이름 · 눈금 · 이름표와 겹치면 아래로 (아래 여백도 그만큼)
-    if (B.legend && L.legend && L.legend.yanchor === 'top') { const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
+    if ((!screen || L.legend && L.legend.y < 0) && B.legend && L.legend && L.legend.yanchor === 'top') {      // 화면은 그래프 아래 범례만 (칸 안 · 오른쪽 범례는 fitLegend)
+      const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
       if (hit.length) { const d = Math.max(...hit.map(p => p.y1)) - B.legend.y0 + 4; upd.legend = Object.assign({}, L.legend, { y: L.legend.y - d / gd._fullLayout._size.h }); M.b = Math.round(M.b + d); changed = true; } }
+    // 그래프 위 가로 범례 (y ≥ 1, 아래 끝 기준)가 눈금 · 글자에 닿으면 위로 (위 여백도 그만큼)
+    else if (B.legend && L.legend && L.legend.yanchor === 'bottom' && L.legend.y >= 1) { const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
+      if (hit.length) { const d = B.legend.y1 - Math.min(...hit.map(p => p.y0)) + 3; upd.legend = Object.assign({}, L.legend, { y: L.legend.y + d / gd._fullLayout._size.h }); M.t = Math.round(M.t + d); changed = true; } }
     if (!changed) return;
     // 위 여백이 바뀌면 머리줄 · 그림 제목 자리를 다시 (종이 기준 자리라 칸 높이를 따라 움직이므로)
     const ph = Math.max(1, H - M.t - M.b);

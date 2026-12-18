@@ -123,7 +123,7 @@ function applyLabels(div) {
     if (ax && ax.autorange && !div._frozen.has(nm)) { upd[nm + '.range'] = ax.range.slice(); upd[nm + '.autorange'] = false; div._frozen.add(nm); }
   }
   if (!L.length && div._frozen.size && !div._sp) { for (const nm of div._frozen) upd[nm + '.autorange'] = true; div._frozen.clear(); }
-  return plotOp(div, 'lab', () => Plotly.relayout(div, upd));
+  return plotOp(div, 'lab', () => Plotly.relayout(div, upd)).then(() => screenTidy(div));
 }
 function bindLabelClick(div) {
   if (div._lbBound) return;
@@ -205,7 +205,7 @@ function cursorDeco(cur) {
   const shapes = [], ann = [];
   curList(cur).forEach((t, k) => {
     shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: tx(t), x1: tx(t), y0: 0, y1: 1, line: { color: curCol(k), width: LINE_W.ref } });
-    ann.push({ text: `<b>${curName(k)}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(t), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: curCol(k), size: FIG_FONT.emph } });
+    ann.push({ name: 'curLab', text: `<b>${curName(k)}</b>`, showarrow: false, xref: 'x', yref: 'paper', x: tx(t), y: 1, xanchor: 'left', yanchor: 'bottom', font: { color: curCol(k), size: FIG_FONT.emph } });
   });
   return { shapes, ann };
 }

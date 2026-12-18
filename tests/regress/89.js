@@ -14,9 +14,9 @@ module.exports = {
       showTab('evt'); $('#evtSel').value = 'ld:0'; renderEvt(); await new Promise(r => setTimeout(r, 900));
       const d = $('#evtTs'), A = (d.layout.annotations || []).filter(a => a.name === 'vdMark'), P = d.data.filter(x => x.name === 'vdMark');
       const row = verdictRows().find(r => r.type === 'ld' && r.idx === 0 && r.item.startsWith('접지 강하율'));
-      const sink = A.find(a => /접지 강하율/.test(a.text));
+      const sink = A.find(a => /접지 강하율/.test(a.hovertext));      // 0.94.16: 화면 글은 짧게, 전체 글은 hovertext
       return { n: A.length, pts: P.reduce((s, x) => s + x.x.length, 0), size: P.length ? P[0].marker.size : 0, line: P.length ? P[0].marker.line.width : 0,
-        sink: sink ? sink.text : '', want: row ? `측정 ${row.val} ${row.unit}` : '?', st: row ? VD_ST[row.st][0] : '?', arrow: A.every(a => a.showarrow === true) };
+        sink: sink ? sink.hovertext : '', want: row ? `측정 ${row.val} ${row.unit}` : '?', st: row ? VD_ST[row.st][0] : '?', arrow: A.every(a => a.showarrow === true) };
     });
     const r = await look();
     is('착륙 그래프: 판정 지점 이름표 · 점 있음 (점 = 이름표 수, 지름 9 · 흰 테두리 2)', [r.n > 0, r.pts, r.size, r.line, r.arrow], [true, r.n, 9, 2, true]);
@@ -26,7 +26,7 @@ module.exports = {
       let err = ''; try { renderEvt(); await new Promise(r => setTimeout(r, 700)); } catch (x) { err = String(x); }
       const A = ($('#evtTs').layout.annotations || []).filter(a => a.name === 'vdMark');
       Object.assign(S.sig, keep); for (const k of Object.keys(keep)) if (!keep[k]) delete S.sig[k];
-      return [err, A.some(a => /강하율/.test(a.text))];
+      return [err, A.some(a => /강하율/.test(a.hovertext))];
     });
     is('레이더 고도 · 수직 속도 열 없음 → 강하율 점 없음 · 오류 없음', r2, ['', false]);
     // 0.90.1 Task 8: 그래프 아래 한 줄 요약 (확대하면 바뀜) · 보고서 시간 그래프 그림 설명

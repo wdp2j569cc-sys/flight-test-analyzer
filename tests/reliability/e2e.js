@@ -255,6 +255,10 @@ async function scenario(browser, theme) {
           const g = await figRender(d, w, h, o); if (!g) continue; const L = figOverlaps(g.gd); Plotly.purge(g.gd); g.gd.remove(); out.push(id + ' ' + w + ': ' + L.length + (L.length ? ' ' + JSON.stringify(L.slice(0, 3)) : '')); } }
       return out; });
     ok('그림 6종 × 2 크기: 글자 · 범례 겹침 0', r.length >= 8 && r.every(x => / 0$/.test(x)), r.join(' | '));
+    const sc = [];      // 0.94.16: 화면 그래프 (1500 px 창)
+    for (const t of ['ov', 'ts', 'trk', 'evt']) { await tab(t); await wait(2000);
+      sc.push(...await page.evaluate(() => [...document.querySelectorAll('section.tab.on .js-plotly-plot')].filter(d => d.offsetParent && !d._is3d && d._fullLayout).map(d => { const L = figOverlaps(d); return d.id + ': ' + L.length + (L.length ? ' ' + JSON.stringify(L.slice(0, 3)) : ''); }))); }
+    ok('화면 그래프: 글자 · 범례 겹침 0', sc.length >= 8 && sc.every(x => / 0$/.test(x)), sc.join(' | '));
   });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {

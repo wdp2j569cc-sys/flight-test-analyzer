@@ -97,6 +97,11 @@ function evtLabelAnns(EV, r, div, base = 0, maxRows = EVT_ROWS) {
   return { ann, rows: ends.length, more };
 }
 // 0.90.1 판정 지점 (verdict.js vdMarksOn): 그 신호 칸에 점(판정 색, 흰 테두리) + 화살표 이름표. 그 신호가 그래프에 없거나 구간 밖이면 뺌
+/* 판정 지점 이름표 (그림용 짧은 글): '✔ 기수 들기 속도 VR: 측정 157.6 km/h · 기준 … · 적합' → '✔ VR 157.6 km/h' (판정은 색 · 기호로) */
+function vdMarkShort(t) {
+  const m = String(t).match(/^(\S+)\s+(.+?):\s*측정\s+(.+?)\s+·\s+기준/); if (!m) return t;
+  const ab = m[2].match(/([A-Za-z][A-Za-z0-9]*)$/); return `${m[1]} ${ab ? ab[1] : m[2]} ${m[3]}`;
+}
 function markDeco(series, marks) {
   const tr = [], ann = [];
   for (const m of marks || []) {
@@ -106,7 +111,8 @@ function markDeco(series, marks) {
     const col = ((VD_ST[m.st] || VD_ST.na)[1].match(/#[0-9a-f]{3,8}/i) || ['#8e8e93'])[0];
     tr.push({ type: 'scatter', mode: 'markers', name: 'vdMark', x: [tx(m.t)], y: [y], yaxis: x.ax, showlegend: false, hoverinfo: 'skip',
       marker: { size: 9, color: col, line: { color: '#fff', width: LINE_W.data } } });
-    ann.push({ name: 'vdMark', text: esc(m.text), align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
+    // 0.94.16: 화면도 짧게, 전체 글은 마우스를 올리면 (hovertext)
+    ann.push({ name: 'vdMark', text: esc(vdMarkShort(m.text)), hovertext: esc(m.text), align: 'left', xref: 'x', yref: x.ax, x: tx(m.t), y, showarrow: true, arrowhead: 0, arrowcolor: col, ax: 0, ay: -30,
       font: { size: FIG_FONT.label }, bgcolor: isDark() ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.92)', bordercolor: col, borderwidth: 1, borderpad: 2 });
   }
   return { tr, ann };
@@ -316,7 +322,27 @@ function drawPlot(div, data, layout) {
   if (div._labels && div._labels.length) { if (div._is3d) layout.scene.annotations = div._labels; else layout.annotations = div._baseAnn.concat(div._labels); }
   { const g = new Set(); let n = 0; for (const t of data) if (t && t.name && t.showlegend !== false && !(t.legendgroup && g.has(t.legendgroup))) { n++; if (t.legendgroup) g.add(t.legendgroup); } layout._legN = n; }
   themeLayout(layout); if (MINOR_IDS.has(div.id)) minorAxes(layout);
-  return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => { bindLabelClick(div); return fitLegend(div); });
+  return plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => { bindLabelClick(div); return fitLegend(div); }).then(() => screenTidy(div));
+}
+/* 0.94.16: 세로축 이름이 칸 높이보다 길면 (좁은 화면) 글자를 75 % 까지 줄이고, 그래도 길면 끝을 '…' 로 */
+function axTitleShrink(div) {
+  const fl = div._fullLayout, upd = {}; if (!fl) return;
+  for (const k of Object.keys(fl)) {
+    if (!/^yaxis\d*$/.test(k)) continue; const ax = fl[k], t = ax.title && ax.title.text; if (!t || !ax._length) continue;
+    const el = div.querySelector(`.${k.replace('axis', '')}title`), r = el && el.getBoundingClientRect(); if (!r || r.height < 2) continue;
+    const room = ax._length + 16; if (r.height <= room) continue;
+    const fs = (ax.title.font && ax.title.font.size) || FIG_FONT.label, sc = Math.max(0.75, room / r.height), plain = String(t).replace(/<[^>]+>/g, '');
+    upd[k + '.title.font.size'] = Math.round(fs * sc * 10) / 10;
+    if (room / r.height < 0.75) upd[k + '.title.text'] = esc([...plain].slice(0, Math.max(4, Math.floor(plain.length * room / (r.height * 0.75)) - 1)).join('') + '…');
+  }
+  if (Object.keys(upd).length) return Plotly.relayout(div, upd);
+}
+/* 0.94.16 (사용자 요청): 화면 그래프도 내보내기와 같은 글자 겹침 정리 (pptx.js figDeclutter). 사용자가 찍은 값 표시 · 커서 이름은 옮기지 않음 */
+function screenTidy(div) {
+  const fl = div && div._fullLayout;
+  if (!fl || div._is3d || !div.offsetParent || !div.layout) return;
+  if (div._m0L !== div.layout) { div._m0L = div.layout; div._m0 = Object.assign({}, fl.margin); }      // 처음 그린 여백 (확대해 다시 그려도 여백이 계속 늘지 않게)
+  return plotOp(div, 'tidy', () => figDeclutter(div, fl.width, fl.height, FIG_FONT.label, { screen: true, m0: div._m0 }).then(() => axTitleShrink(div)).catch(e => console.warn('글자 겹침 정리 못 함', e)));
 }
 /* 0.87.0 (사용자 요청): 이착륙 탭 그래프 = 주 눈금 + 보조 눈금 · 보조 격자 (주 간격 1 · 5 배수 → 5칸, 2 배수 → 4칸).
  * 눈금을 직접 준 축(tickmode array)은 _minorVals 가 있을 때만 (이착륙 시간축 = relTicks), 상태 이름 축 · 겹친 축(overlaying)은 빼고 */
@@ -574,6 +600,7 @@ function stackPlot(div, series, opt = {}) {
     if (!div.data) return;
     renderCursor(div);
     bindLabelClick(div);
+    screenTidy(div);
     if (div._spBound) return;
     div._spBound = true;
     div.on('plotly_click', ev => {
@@ -598,7 +625,7 @@ function stackPlot(div, series, opt = {}) {
           div.layout.annotations = div.layout.annotations.filter(ke).concat(L); sp.ann = sp.ann.filter(ke).concat(L); } }
       sp.busy = true; sp.drawn = r;
       plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
-        sp.busy = false;
+        sp.busy = false; screenTidy(div);
         if (sp.pending !== undefined) { const p = sp.pending; sp.pending = undefined; if (div._sp === sp && JSON.stringify(p) !== JSON.stringify(sp.drawn)) redraw(p); }
       }, () => { sp.busy = false; sp.pending = undefined; });
     };
