@@ -130,6 +130,21 @@ async function scenario(browser, theme) {
     await tab('trk'); await wait(400); await add('#prAxEd [data-add="0|R"]'); ok('고도 프로필 오른쪽 축', await page.evaluate(() => !!$('#trkProf').layout.yaxis2));
     await tab('ov'); await wait(400); await add('#ovAxEd [data-add="0|R"]');
   });
+  await S('이륙거리 판정 탭: 이착륙 탭에서 보내기 · 받기 · 다시 보내면 그 줄 고침', async () => {     // 0.95.0 TakeoffLearn
+    await tab('evt'); await wait(300); const to = await page.$$eval('#evtSel option', o => o.map(x => x.value).filter(v => /^to:/.test(v)));
+    ok('이륙 이벤트 있음', to.length > 0); await page.selectOption('#evtSel', to[0]); await wait(300);
+    ok('이륙을 고르면 보내기 단추 보임', await page.evaluate(() => !$('#evtTko').hidden));
+    await page.click('#evtTko'); await page.waitForFunction(() => /이륙거리 판정 \(.+\): 새 줄 1 · 고친 줄 0/.test($('#msg').textContent), null, { timeout: 20000 });
+    const fr = page.frames().find(f => f !== page.mainFrame() && /TakeoffLearn|srcdoc/.test(f.url()));
+    ok('TakeoffLearn 화면이 탭 안에 열림', !!fr);
+    const st = fr && await fr.evaluate(() => { const S = window.__app.state(), k = S.UI.ac; return { n: S.Tests[k].length, row: S.Tests[k][S.Tests[k].length - 1], info: S.Info[k][S.Info[k].length - 1] }; });
+    ok('받은 줄: 18칸 · 지상활주 > 0 · 사용 0 · 풍속 높이 10', st && st.row.length === 18 && st.row[5] > 0 && st.row[6] === 0 && st.row[12] === 10, JSON.stringify(st && st.row));
+    ok('시험 기록: ID-TO1 · ISO 날짜 · 측정 방법 · 비고에 파일 이름', st && /-TO1$/.test(st.info[0]) && /^\d{4}-\d{2}-\d{2}$/.test(st.info[1]) && /GNSS/.test(st.info[4]) && /sample_fcc\.csv/.test(st.info[5]), JSON.stringify(st && st.info));
+    await page.click('#tkoAll'); await page.waitForFunction(() => /고친 줄 [1-9]/.test($('#msg').textContent), null, { timeout: 20000 });
+    ok('다시 보내면 새 줄이 아니라 그 줄을 고침', (await fr.evaluate(() => { const S = window.__app.state(); return S.Tests[S.UI.ac].length; })) === st.n);
+    await page.evaluate(() => { $('#tkoPrev').closest('details').open = true; });
+    ok('보낼 값 표', /시험 ID[\s\S]*-TO1/.test(await page.textContent('#tkoPrev')));
+  });
   await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
     await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
   });
@@ -262,7 +277,7 @@ async function scenario(browser, theme) {
   });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {
-    for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info', 'tool', 'icd', 'map']) { await tab(t); await wait(120); } }
+    for (const th of ['dark', 'light', 'auto']) { await page.click(`#themeSeg [data-theme=${th}]`); for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info', 'tool', 'tko', 'icd', 'map']) { await tab(t); await wait(120); } }
   });
   await S('CSV + Excel(.xlsx·.xls) 섞어 열기 → 분석', async () => {
     await tab('map'); await page.click('#btnClear');

@@ -8,6 +8,7 @@ function renderEvtSelect() {
 }
 function renderEvt() {
   const v = $('#evtSel').value;
+  $('#evtTko').hidden = !/^to:/.test(v);
   if (!v) { $('#evtKpi').innerHTML = ''; $('#evtVd').innerHTML = ''; return; }
   const [ty, i] = v.split(':');
   const e = ty === 'to' ? S.ev.TO[+i] : S.ev.LD[+i];

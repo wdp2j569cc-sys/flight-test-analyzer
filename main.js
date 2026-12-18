@@ -432,5 +432,6 @@ function init() {
   bindTabUI();
   bindRecordUI();
   bindRunwayButtons();
+  bindTko();
 }
 VAULT.ready(init);

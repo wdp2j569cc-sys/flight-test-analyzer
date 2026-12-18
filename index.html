@@ -26,6 +26,8 @@
 <div class="navsec">점검</div>
 <button data-tab="info" disabled title="품질 · 분석 정보 (7)"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><span>품질 · 분석 정보</span><kbd>7</kbd></button>
 <button data-tab="tool" title="분석 도구 (8)"><svg viewBox="0 0 24 24"><path d="M14 6l4-2 2 2-2 4-4 0z"/><path d="M14 10l-9 9-2-2 9-9"/><path d="M4 7h5M6.5 4.5v5"/></svg><span>분석 도구</span><kbd>8</kbd></button>
+<div class="navsec">판정</div>
+<button data-tab="tko" title="이륙거리 판정 (9)"><svg viewBox="0 0 24 24"><path d="M3 19h18"/><path d="M4 16l7-7 3 1-6 6"/><path d="M15 6h6M18 3v6"/></svg><span>이륙거리 판정</span><kbd>9</kbd></button>
     </nav>
     <div class="side-foot" id="sideFoot"><div>자료를 여세요</div></div>
   </aside>
@@ -92,6 +94,14 @@
     <button class="btn" id="deckPptx">PowerPoint (.pptx) 만들기</button><button class="btn sub" id="deckZip">그림·표 파일 묶음 (ZIP)</button>
     <span style="flex:1"></span><button class="btn sub" id="deckAll">모두</button><button class="btn sub" id="deckNone">없음</button><button class="btn sub" id="deckCancel">닫기</button>
   </div></div></div>
+<section class="tab" id="tab-tko">
+  <div class="card">
+    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" id="tkoAll" disabled>분석한 이륙 보내기</button>
+    <span class="hint">분석한 이륙을 아래 이륙거리 판정 화면의 비행시험 줄로 넣습니다 (지금 고른 무인기). 같은 시험 ID 는 그 줄을 고치고, 사용 칸은 0 으로 들어가니 값을 확인한 뒤 1 로 바꾸세요. 이 화면의 자료는 이 PC 브라우저에 따로 저장됩니다.</span></div>
+    <details style="margin-top:6px"><summary>보낼 값 보기</summary><div id="tkoPrev" style="overflow:auto;margin-top:6px"></div></details>
+  </div>
+  <div class="card" style="padding:0"><iframe id="tkoFrame" title="이륙거리 판정 (TakeoffLearn)" style="display:block;width:100%;height:calc(100vh - 170px);min-height:600px;border:0;border-radius:inherit"></iframe></div>
+</section>
 <section class="tab" id="tab-tool">
   <div class="card" style="padding:8px 14px"><div class="seg" id="toolSeg"></div></div>
   <div class="card" id="toolNeed" style="display:none"><span class="muted">먼저 자료를 열고 분석하세요. (비행 비교·추세는 저장한 분석 기록만으로도 됩니다)</span></div>
@@ -546,7 +556,7 @@
 <section class="tab" id="tab-evt">
   <div class="card">
     <label>이벤트 선택 <select id="evtSel"></select></label>
-    <span class="hint" style="margin-left:12px">WOW 신호 변화로 이륙(공중으로)·접지(지상으로) 시점을 찾습니다. 판정 기준은 위 오른쪽 [분석 설정]에서 바꿉니다.</span> <button class="btn sub" onclick="toggleCfgTab()" style="margin-left:8px">분석 설정 열기</button>
+    <span class="hint" style="margin-left:12px">WOW 신호 변화로 이륙(공중으로)·접지(지상으로) 시점을 찾습니다. 판정 기준은 위 오른쪽 [분석 설정]에서 바꿉니다.</span> <button class="btn sub" onclick="toggleCfgTab()" style="margin-left:8px">분석 설정 열기</button> <button class="btn sub" id="evtTko" style="margin-left:8px" title="이 이륙의 중량 · 기온 · 고도 · 바람 · 지상활주 거리를 이륙거리 판정 탭의 비행시험 줄로 넣습니다">이륙거리 판정으로 보내기</button>
   </div>
   <div class="kpis" id="evtVd"></div>
   <div class="row">
@@ -648,6 +658,7 @@
 <script src="limits.js"></script>
 <script src="usar2.js"></script>
 <script src="evtgeom.js"></script>
+<script src="tkolink.js"></script>
 <script src="fuel.js"></script>
 <script src="perf.js"></script>
 <script src="tool-perf.js"></script>
@@ -668,6 +679,7 @@
 <script src="tab-trk.js"></script>
 <script src="tab-evt.js"></script>
 <script src="tab-verdict.js"></script>
+<script src="tab-tko.js"></script>
 <script src="shell.js"></script>
 <script src="sample.js"></script>
 <script src="main.js"></script>

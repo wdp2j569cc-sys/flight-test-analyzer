@@ -129,6 +129,8 @@
   "tab-evt.js|rowsK",
   "tab-evt.js|rowsK.push(`<tr><td>${k}</td><td class=\"num\">${val}${u ? ' ' + u : ''}</td></tr>`)",
   "tab-evt.js|v",
+  "tab-tko.js|h",
+  "tab-tko.js|x.row[i]",
   "tab-trk.js|V[x]",
   "tab-trk.js|V[y]",
   "tab-trk.js|WIND_SRC[AW.crossSrc]",

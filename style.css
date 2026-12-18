@@ -299,7 +299,7 @@ button.vdchip.all.on { background:var(--text); color:var(--card); }
 .flowbar #msg.full, .flowbar #msg.err { white-space:normal; }
 #timeline .tlbar #tlInfo:empty { display:none; } #timeline .tlbar #tlInfo { flex:none; white-space:nowrap; }
 #timeline .tlbar #tlNow { flex:1 1 0; min-width:0; margin:0; min-height:20px; flex-wrap:nowrap; overflow:hidden; white-space:nowrap; }
-body[data-tab="map"] #timeline, body[data-tab="cfg"] #timeline, body[data-tab="icd"] #timeline, body[data-tab="info"] #timeline { display:none; }
+body[data-tab="map"] #timeline, body[data-tab="cfg"] #timeline, body[data-tab="icd"] #timeline, body[data-tab="info"] #timeline, body[data-tab="tko"] #timeline { display:none; }
 details.axbox { margin:0 0 6px; }
 details.axbox > summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--mu); padding:3px 0; list-style-position:inside; }
 details.axbox[open] > summary { margin-bottom:6px; }

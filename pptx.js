@@ -470,11 +470,12 @@ async function figDeclutter(gd, W, H, px, { screen = false, m0 = null } = {}) { 
       if (d > 0.5) { M[s] = Math.round(M[s] + d); changed = true; } }
     const upd = {};
     // 범례가 축 이름 · 눈금 · 이름표와 겹치면 아래로 (아래 여백도 그만큼)
-    if ((!screen || L.legend && L.legend.y < 0) && B.legend && L.legend && L.legend.yanchor === 'top') {      // 화면은 그래프 아래 범례만 (칸 안 · 오른쪽 범례는 fitLegend)
+    const ya = L.legend && (L.legend.yanchor || (gd._fullLayout.legend || {}).yanchor);      // 0.95.0: 'auto' 면 Plotly 가 정한 쪽 (화면 바람 그래프)
+    if ((!screen || L.legend && L.legend.y < 0) && B.legend && L.legend && ya === 'top') {      // 화면은 그래프 아래 범례만 (칸 안 · 오른쪽 범례는 fitLegend)
       const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
       if (hit.length) { const d = Math.max(...hit.map(p => p.y1)) - B.legend.y0 + 4; upd.legend = Object.assign({}, L.legend, { y: L.legend.y - d / gd._fullLayout._size.h }); M.b = Math.round(M.b + d); changed = true; } }
     // 그래프 위 가로 범례 (y ≥ 1, 아래 끝 기준)가 눈금 · 글자에 닿으면 위로 (위 여백도 그만큼)
-    else if (B.legend && L.legend && L.legend.yanchor === 'bottom' && L.legend.y >= 1) { const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
+    else if (B.legend && L.legend && ya === 'bottom' && L.legend.y >= 1) { const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
       if (hit.length) { const d = B.legend.y1 - Math.min(...hit.map(p => p.y0)) + 3; upd.legend = Object.assign({}, L.legend, { y: L.legend.y + d / gd._fullLayout._size.h }); M.t = Math.round(M.t + d); changed = true; } }
     if (!changed) return;
     // 위 여백이 바뀌면 머리줄 · 그림 제목 자리를 다시 (종이 기준 자리라 칸 높이를 따라 움직이므로)

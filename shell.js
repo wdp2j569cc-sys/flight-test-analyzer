@@ -422,7 +422,7 @@ function toggleCfgTab() { if (curTab === 'cfg') showTab(S._cfgBack || 'map'); el
 function showTab(t, again) {
   const tlWas = document.body.dataset.tab; curTab = t; { const b = $('#btnCfg'); if (b) b.classList.toggle('on', t === 'cfg'); } document.body.dataset.tab = t;
   applyTlFold(t);      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
-  if (tlWas && /^(map|icd|info|cfg)$/.test(tlWas) && !/^(map|icd|info|cfg)$/.test(t)) requestAnimationFrame(() => drawTimeline());
+  if (tlWas && /^(map|icd|info|cfg|tko)$/.test(tlWas) && !/^(map|icd|info|cfg|tko)$/.test(t)) requestAnimationFrame(() => drawTimeline());
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.tab === t);
   const nb = $(`#tabs button[data-tab="${t}"] span`); if (nb) $('#pageTitle').textContent = nb.textContent;
   renderSideFoot();
@@ -431,6 +431,7 @@ function showTab(t, again) {
   { const dx = $('#xyPlot'); if (t !== 'xy' && dx && dx._is3d && dx.data) { Plotly.purge(dx); dx._pq = null; } }      // 교차 그래프 3D 도 (v0.31)      // 3D(WebGL 그림판)는 비행경로 탭을 떠나면 비움 (v0.29)
   if (t === 'icd') renderIcd();
   if (t === 'tool') renderTool();
+  if (t === 'tko') renderTko();      // 0.95.0 이륙거리 판정 (TakeoffLearn)
   if (!S.grid) return;
   if (t === 'ts') { renderTsControls(); renderTs(); }
   if (t === 'ov') { renderOverview(); if (!S._seenRes) { S._seenRes = true; renderFlow(); } }

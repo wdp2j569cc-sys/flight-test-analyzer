@@ -27,7 +27,10 @@ const lic = fs.readdirSync(path.join(ROOT, 'vendor')).filter(f => /LICENSE/i.tes
   .map(f => `==== vendor/${f} ====\n` + fs.readFileSync(path.join(ROOT, 'vendor', f), 'utf8')).join('\n');
 const end = html.lastIndexOf('</body>');                 // 마지막 </body> (스크립트 문자열 안의 </body> 말고)
 if (end < 0) throw new Error('</body> 없음');
-html = html.slice(0, end) + `<script type="text/plain" id="third-party-licenses">\n${safe(lic)}\n</script>\n` + html.slice(end);
+// 0.95.0: 이륙거리 판정 탭의 TakeoffLearn 화면 (한 파일) 을 base64 로 넣음 → tab-tko.js 가 iframe srcdoc 으로 씀. base64 라 태그로 오해될 글자가 없음
+const tko = fs.readFileSync(path.join(ROOT, 'vendor', 'takeoff', 'TakeoffLearn_web.html')).toString('base64');
+const tkoLic = '==== vendor/takeoff (TakeoffLearn 이륙거리 판정) ====\n엔진 vendor/takeoff/web/takeoff_engine.js 는 고치지 않음 (vendor/takeoff/먼저_읽기.txt)\n';
+html = html.slice(0, end) + `<script type="text/plain" id="tkoDoc">${tko}</script>\n<script type="text/plain" id="third-party-licenses">\n${safe(lic + '\n' + tkoLic)}\n</script>\n` + html.slice(end);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 console.log(`단일 HTML: ${path.relative(process.cwd(), out)} (스크립트 ${n}개 · 스타일 ${nCss}개 포함, ${(html.length / 1048576).toFixed(1)} MB)`);

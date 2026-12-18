@@ -16,6 +16,11 @@
 - 안내 글은 줄표(—)로 잇지 말고 마침표 · 쌍점 · 괄호로, 명령형 '~할 것' 대신 '~하세요'. 맞춤법은 한국어 공문서 작성 스킬 목록대로.
 - 다시 읽어 들이는 자료(분석 기록 · CSV · 프로필 JSON)는 ISO `2026-12-04` 그대로. 회귀 사례 84 가 모든 탭 · 보고서를 검사한다.
 
+# 이륙거리 판정 (TakeoffLearn, `vendor/takeoff/`)
+
+- 엔진 `vendor/takeoff/web/takeoff_engine.js` 와 묶음 검증 파일은 고치지 않는다. 새 묶음을 받으면 통째로 바꾸고, `TakeoffLearn_web.html` 끝의 분석기 받기 코드('fta-tko-add')를 다시 넣은 뒤 `tests/takeoff.js` 의 `ENGINE_SHA` 를 바꿔 `npm run takeoff` 를 통과시킨다.
+- 분석기 → TakeoffLearn 값 옮기기는 `tkolink.js` 한 곳 (칸 순서 · 단위 · 부호는 `vendor/takeoff/web/INTEGRATION.md` 4절).
+
 # MATLAB 패키지 (`matlab/`)
 
 - `matlab/` 를 바꾸거나, MATLAB 이 따라 하는 HTML 계산 파일(`core.js` · `cfg.js` · `usar2.js` · `fuel.js` · `perf.js` · `record.js` · `mlink.js` 등)을 바꾸면 `npm run matlab` 을 통과시킨 뒤 커밋한다 (기본값 표 · 예제 3종 `--check` → Octave 자체 시험 → 연동 e2e). GitHub Actions `matlab.yml` 도 `matlab/**` · 맨 위 `*.js` 가 바뀌면 같은 단계를 돈다.

@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>이륙거리 판정</title>
+<style>
+:root {
+  --bg: #f2f2f7; --side: #e8e8ed; --card: #fff; --line: #c6c6c8; --tile: #f2f2f7; --track: #e3e3e8;
+  --text: #1c1c1e; --sub: #636366; --blue: #007aff; --accent: #0058d0; --bluetx: #0040dd;
+  --green: #248a3d; --greenbg: #1e8038; --red: #d70015; --redbg: #ffd6d6; --orange: #c93400;
+  --amberbg: #fff4d6; --ambertx: #7a4a00;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+.app { display: flex; min-height: 100%; }
+nav { width: 200px; background: var(--side); padding: 16px 10px; flex: none; }
+nav h1 { font-size: 17px; margin: 4px 8px 16px; }
+nav button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: var(--text);
+  padding: 12px 12px; border-radius: 10px; margin-bottom: 4px; cursor: pointer; min-height: 44px; }
+nav button.on { background: var(--accent); color: #fff; font-weight: bold; }
+nav .ver { font-size: 12px; color: var(--sub); margin: 18px 8px 0; }
+main { flex: 1; padding: 20px 24px 40px; min-width: 0; }
+.page { display: none; } .page.on { display: block; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.head h2 { margin: 0; font-size: 24px; } .head p { margin: 2px 0 0; color: var(--sub); font-size: 14px; }
+.seg { display: inline-flex; background: var(--track); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: none; font: inherit; padding: 7px 16px; border-radius: 8px; cursor: pointer; min-height: 38px; color: var(--text); }
+.seg button.on { background: var(--accent); color: #fff; font-weight: bold; }
+.card { background: var(--card); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+.card h3 { margin: 0 0 10px; font-size: 16px; color: var(--sub); font-weight: normal; }
+.grid2 { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .app { flex-direction: column; } nav { width: auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  nav h1, nav .ver { display: none; } nav button { width: auto; display: inline-block; margin: 0; } .grid2 { grid-template-columns: 1fr; } main { padding: 14px; } }
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row label { flex: 1; } .row .u { width: 48px; color: var(--sub); font-size: 14px; }
+.row input[type=text], .row input:not([type]) { width: 120px; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; text-align: right; min-height: 40px; }
+input.bad { background: var(--redbg); border-color: var(--red); }
+.hint { font-size: 13px; color: var(--sub); }
+.err { font-size: 13px; color: var(--red); }
+.btn { font: inherit; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; min-height: 42px; }
+.btn.primary { background: var(--accent); color: #fff; font-weight: bold; }
+.btn.plain { background: var(--track); color: var(--text); }
+.btn.danger { background: var(--track); color: var(--red); }
+.btn:disabled { opacity: .45; cursor: default; }
+.switch { border: 0; font: inherit; border-radius: 20px; padding: 6px 14px; min-width: 64px; min-height: 36px; cursor: pointer; background: var(--track); color: var(--text); }
+.switch.on { background: var(--greenbg); color: #fff; font-weight: bold; }
+.band { border-radius: 12px; padding: 14px 16px; font-size: 22px; font-weight: bold; color: #fff; margin-bottom: 12px; }
+.band.good { background: var(--greenbg); } .band.bad { background: var(--red); } .band.none { background: var(--sub); }
+.big { display: flex; gap: 18px; flex-wrap: wrap; }
+.big div { min-width: 140px; } .big b { display: block; font-size: 30px; } .big span { color: var(--sub); font-size: 14px; }
+.bar { position: relative; height: 22px; background: var(--tile); border: 1px solid var(--line); border-radius: 6px; margin: 12px 0 4px; overflow: hidden; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar s { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 15px; }
+.kv dt { color: var(--sub); } .kv dd { margin: 0; }
+.warn { background: var(--amberbg); color: var(--ambertx); border-radius: 10px; padding: 9px 12px; font-weight: bold; margin: 8px 0; font-size: 14px; }
+.notice { background: var(--amberbg); color: var(--ambertx); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+.blue { color: var(--bluetx); } .red { color: var(--red); } .green { color: var(--green); }
+svg text { font-family: inherit; }
+.tblwrap { overflow: auto; max-height: 62vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+table.t { border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+table.t th { position: sticky; top: 0; background: var(--tile); font-weight: normal; color: var(--sub); padding: 6px 6px; border-bottom: 1px solid var(--line); z-index: 1; }
+table.t td { border-bottom: 1px solid #e5e5ea; padding: 0; }
+table.t td.n { padding: 0 8px; color: var(--sub); text-align: right; }
+table.t td.note { padding: 0 8px; font-size: 13px; color: var(--sub); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+table.t input { width: 78px; border: 0; background: transparent; font: inherit; padding: 7px 6px; text-align: right; }
+table.t input.w { width: 108px; text-align: left; }
+table.t input:focus { outline: 2px solid var(--accent); background: #fff; }
+table.t tr.sel td { background: #e6efff; }
+table.t td.status-used { color: var(--green); } table.t td.status-outlier, table.t td.status-excluded { color: var(--orange); }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+pre.sum { white-space: pre-wrap; font: inherit; font-size: 14px; margin: 0; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1c1c1e; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px; display: none; z-index: 9; }
+.small { font-size: 13px; }
+textarea { width: 100%; font: 13px/1.4 monospace; }
+select.sel { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; min-height: 40px; background: #fff; color: var(--text); }
+select.sel:disabled { opacity: .5; }
+.row input.wide { width: 300px; text-align: left; } .row input.mid { width: 180px; text-align: left; }
+input.num { width: 110px; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; text-align: right; min-height: 40px; }
+.grid2r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 480px); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .grid2r { grid-template-columns: 1fr; } .row input.wide { width: 100%; } }
+.msg { min-height: 22px; font-weight: bold; font-size: 14px; margin: 6px 0; white-space: pre-wrap; }
+.msg.good { color: var(--green); } .msg.bad { color: var(--red); }
+table.t td.c { padding: 0 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+<nav>
+  <h1>이륙거리 판정</h1>
+  <button data-page="judge" class="on">이륙거리 판정</button>
+  <button data-page="tests">비행시험</button>
+  <button data-page="plan">비행 전 예측·기록</button>
+  <button data-page="ref">기준자료</button>
+  <button data-page="cfg">설정</button>
+  <div class="ver" id="ver"></div>
+</nav>
+<main>
+  <div id="factoryNotice" class="notice" style="display:none">※ 기준자료가 처음 제공된 임시값입니다. 실제 값으로 바꾼 뒤 사용하세요.</div>
+
+  <!-- ============ 판정 ============ -->
+  <section class="page on" id="p-judge">
+    <div class="head"><div><h2>이륙거리 판정</h2><p>중량·기온·당일 조건을 넣으면 바로 판정합니다</p></div><div class="seg acSeg"></div></div>
+    <div class="grid2">
+      <div>
+        <div class="card"><h3>입력</h3>
+          <div class="row"><label for="inW">중량</label><input id="inW" inputmode="decimal"><span class="u">kg</span></div>
+          <div class="row"><label for="inT">기온</label><input id="inT" inputmode="decimal"><span class="u">°C</span></div>
+          <div class="row"><label for="inPA">고도</label><input id="inPA" inputmode="decimal"><span class="u">m</span></div>
+          <div class="row"><label for="inQNH">QNH (모르면 빈칸)</label><input id="inQNH" inputmode="decimal"><span class="u">hPa</span></div>
+          <div class="hint" id="hintPA"></div>
+          <div class="row"><label for="inRH">습도 (모르면 0)</label><input id="inRH" inputmode="decimal"><span class="u">%</span></div>
+          <div class="row"><label for="inSlope">활주로 경사 (오르막 +)</label><input id="inSlope" inputmode="decimal"><span class="u">%</span></div>
+          <div class="row"><label for="inWind">바람 (맞바람 +, 뒷바람 −)</label><input id="inWind" inputmode="decimal"><span class="u">m/s</span></div>
+          <div class="row"><label for="inTail">호기</label><select id="inTail" class="sel" title="계층 보정 방식에서 이 호기의 보정을 씀 (기존 방식은 호기를 나누지 않음)"></select></div>
+          <div class="row"><label>실측 보정 (비행시험 반영)</label><button class="switch" id="corrBtn"></button></div>
+          <div class="err" id="inErr"></div>
+        </div>
+        <div class="card toolbar">
+          <button class="btn plain" id="copyRep">결과 복사</button>
+          <button class="btn plain" id="saveRep">보고서 저장</button>
+          <button class="btn plain" id="saveTable" title="중량 x 기온 판정 거리 표 (지금 당일 조건·보정, CSV)">판정표 저장</button>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="band none" id="band">판정 불가</div>
+          <div class="big">
+            <div><span>판정 거리</span><b id="oD">-</b></div>
+            <div><span>허용 거리</span><b id="oMax">-</b></div>
+            <div><span>여유</span><b id="oMargin">-</b></div>
+          </div>
+          <div class="bar" id="bar"><i></i><s></s></div>
+          <div class="hint" id="barHint"></div>
+          <div id="recBox" style="margin-top:10px;display:none"><span class="blue" id="oRec"></span>
+            <button class="btn plain" id="applyRec" style="margin-left:8px">추천 중량으로 바꾸기</button></div>
+          <div id="warns"></div>
+        </div>
+        <div class="card"><h3>세부 결과</h3>
+          <dl class="kv">
+            <dt>가속-정지</dt><dd id="oASD">-</dd>
+            <dt>15 m 높이까지</dt><dd id="oD15">-</dd>
+            <dt>운용 한계</dt><dd id="oLimW">-</dd>
+            <dt></dt><dd id="oLimT">-</dd>
+            <dt>공기</dt><dd id="oAir">-</dd>
+            <dt>실측 보정</dt><dd id="oCorr">-</dd>
+          </dl>
+        </div>
+        <div class="card"><h3>기온에 따른 판정 거리 (지금 중량·당일 조건)</h3>
+          <svg id="plot" viewBox="0 0 640 300" width="100%" role="img" aria-label="기온에 따른 판정 거리 그래프"></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 비행시험 ============ -->
+  <section class="page" id="p-tests">
+    <div class="head"><div><h2>비행시험</h2><p>비행 후 실제로 달린 거리를 기록합니다 · 고치면 바로 저장</p></div><div class="seg acSeg"></div></div>
+    <div class="toolbar">
+      <button class="btn primary" id="addTest">+ 시험 추가</button>
+      <button class="btn danger" id="delTest" disabled>선택한 시험 삭제</button>
+      <button class="btn plain" id="expTests">표 내보내기 (CSV)</button>
+    </div>
+    <div class="card"><pre class="sum" id="testSum"></pre></div>
+    <div class="tblwrap"><table class="t" id="testTbl"></table></div>
+    <p class="hint">실측 m = 실제로 달린 지상활주 거리 (판정 기준) · 15m 거리 = 이륙 시작부터 15 m(50 ft) 높이까지 (모르면 빈칸) · 사용 = 중단한 이륙이면 0<br>
+      바람 : 맞바람 +, 뒷바람 − · 고도 = 기압고도 (QNH 를 적으면 표고) · 습도 모르면 0 · 회차 = 같은 날 같은 호기 한 번 띄운 시험끼리 같은 번호 ·
+      실측 이륙속도·풍속 높이·이륙방향·풍향·엔진 정상(1/0)은 알 때만</p>
+  </section>
+
+  <!-- ============ 기준자료 ============ -->
+  <section class="page" id="p-ref">
+    <div class="head"><div><h2>기준자료 (담당자)</h2><p>무인기별 지상활주·15 m 높이 거리 표 (중량 × 온도, 기압고도별) · 고치면 바로 저장</p></div><div class="seg acSeg"></div></div>
+    <div class="hint" id="refInfo"></div>
+    <div class="warn" id="refWarn" style="display:none"></div>
+    <div class="grid2r">
+      <div>
+        <div class="toolbar">
+          <div class="seg" id="refKindSeg"><button data-k="1" class="on" title="판정에 쓰는 지상활주 거리 표">지상활주 표 (판정)</button><button data-k="2" title="15 m(50 ft) 높이까지 거리 표. 같은 중량·온도·고도 칸, 비워 두면 시험 비율 사용">15 m 높이까지 표 (참고)</button></div>
+        </div>
+        <div class="tblwrap" style="max-height:none"><table class="t" id="refTbl"></table></div>
+        <p class="hint">칸 단위 m · 비운 칸은 계산에서 뺌 · 15 m 표는 비워 두면 비행시험 비율을 씀</p>
+        <div class="msg" id="refMsg" role="status"></div>
+      </div>
+      <div>
+        <div class="card"><h3>표 크기 (쉼표로 구분, 고친 뒤 적용)</h3>
+          <div class="row"><label for="refName">이름</label><input id="refName" class="wide"></div>
+          <div class="row"><label for="refW">중량 kg</label><input id="refW" class="wide" title="예: 1475, 1525, 1575"></div>
+          <div class="row"><label for="refT">온도 °C</label><input id="refT" class="wide" title="예: 15, 25, 35"></div>
+          <div class="row"><label for="refP">기압고도 m</label><input id="refP" class="wide" title="예: 0, 1500. 비우면 0 m 하나"></div>
+          <div class="toolbar" style="margin-top:10px"><button class="btn primary" id="refApplySize" title="같은 중량·온도·고도의 칸 값은 그대로 두고 표 크기를 바꿉니다">표 크기 적용</button></div>
+        </div>
+        <div class="card"><h3>고도별 표</h3>
+          <div class="row"><label for="refPSel">보는 표</label><select id="refPSel" class="sel" title="고칠 고도의 표 고르기"></select></div>
+          <div class="toolbar" style="margin-top:10px">
+            <input id="refNewP" inputmode="decimal" class="num" title="추가하거나 바꿀 기압고도 (m)" aria-label="추가하거나 바꿀 기압고도 (m)"><span class="hint">m</span>
+            <button class="btn plain" id="altAdd" title="왼쪽 칸의 고도로 빈 표를 하나 더합니다">추가</button>
+            <button class="btn plain" id="altSet" title="지금 보는 표의 고도를 왼쪽 칸 값으로 바꿉니다">고도 변경</button>
+            <button class="btn danger" id="altDel" title="지금 보는 고도 표를 지웁니다 (확인 창이 뜸)">삭제</button>
+          </div>
+        </div>
+        <div class="card"><h3>이륙형상 실속속도 (해면 표준대기)</h3>
+          <div class="row"><label for="vW">중량 kg</label><input id="vW" class="wide" title="쉼표로 구분. 이륙거리 표의 중량과 달라도 됩니다"></div>
+          <div class="row"><label for="vV">실속 km/h</label><input id="vV" class="wide" title="위 중량과 같은 개수. 둘 다 비우면 기본값 사용"></div>
+          <div class="toolbar" style="margin-top:10px"><button class="btn primary" id="vSave" title="중량과 실속속도를 짝지어 저장합니다">저장</button><span class="hint" id="vStat"></span></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn plain" id="refImport" title="한 줄 = 중량, 온도, 기압고도, 이륙거리 (CSV)">엑셀에서 불러오기</button>
+          <button class="btn plain" id="refExport" title="이 무인기 표를 양식 파일(CSV)로 저장합니다">엑셀로 내보내기</button>
+          <input type="file" id="refFileIn" accept=".csv,.txt,.xlsx,.xls,text/csv" style="display:none">
+        </div>
+        <div class="toolbar">
+          <button class="btn plain" id="copyA" title="이 무인기 표를 A 무인기 값으로 덮어씁니다 (확인 창이 뜸)">A 무인기 값 복사</button>
+          <button class="btn danger" id="restoreRef" title="이 무인기 표를 처음 제공된 값으로 되돌립니다 (확인 창이 뜸)">처음 값으로 복원</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 설정 ============ -->
+  <section class="page" id="p-cfg">
+    <div class="head"><div><h2>설정 (담당자)</h2><p>바꾸면 바로 다시 계산하고 저장합니다 (다음에 열어도 그대로)</p></div></div>
+    <div class="grid2">
+      <div>
+        <div class="card"><h3>판정</h3><div id="cfgJudge"></div></div>
+        <div class="card"><h3>보정 · 화면</h3>
+          <div class="row"><label>시험 없는 무인기에 다른 무인기 보정 전달</label><button class="switch" id="transferBtn" title="켜면 시험 기록이 없는 무인기에 A 무인기 보정을 빌려 씁니다"></button></div>
+          <div class="row"><label for="methodSel">보정 방식</label><select id="methodSel" class="sel" title="판정 화면과 비행 전 예측이 함께 쓰는 보정 방식. 방식 비교 결과를 보고 담당자가 바꿈">
+            <option value="legacy">기존 (무인기별)</option><option value="hier">계층 (호기·정비 사건별)</option></select></div>
+          <div class="row"><label for="fontSel">글씨 크기</label><select id="fontSel" class="sel"><option value="1">작게</option><option value="1.125">보통</option><option value="1.25">크게</option></select></div>
+          <div class="hint">화면 전체가 커지거나 작아집니다 (브라우저 확대 Ctrl + / − 도 됨)</div>
+        </div>
+        <div class="card"><h3>가속-정지 거리 (단발 : 엔진 고장 인지 → 중단 → 완전 정지)</h3><div id="cfgAsd"></div></div>
+        <div class="card"><h3>정비 사건 (계층 방식에서 씀)</h3>
+          <div class="tblwrap" style="max-height:260px"><table class="t" id="evTbl"></table></div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="btn plain" id="evAdd" title="오늘 날짜로 한 줄 추가 (무인기·호기·내용을 채우세요)">사건 추가</button>
+            <button class="btn danger" id="evDel" title="표에서 한 번 누른 줄을 지웁니다">선택한 사건 삭제</button>
+            <span class="hint" id="evMsg"></span>
+          </div>
+        </div>
+        <div class="toolbar"><button class="btn danger" id="cfgDefault" title="판정 설정을 처음 값으로">설정을 기본값으로</button></div>
+      </div>
+      <div>
+        <div class="card"><h3>보정 방식 비교 (기존 ↔ 계층)</h3>
+          <p class="small">지금 비행시험 자료로 두 방식의 예측 오차를 비교해 어느 방식을 쓸지 권고합니다 (MATLAB판 compareMethods 와 같은 계산). 자료는 바뀌지 않습니다.</p>
+          <div class="toolbar"><button class="btn primary" id="cmpRun">방식 비교 실행</button><span class="hint" id="cmpProg"></span>
+            <button class="btn plain" id="cmpApply" style="display:none">권고 방식으로 바꾸기</button></div>
+          <pre class="sum" id="cmpOut"></pre>
+        </div>
+        <div class="card"><h3>자료 파일</h3>
+          <p class="small">자료는 이 브라우저 안에만 저장됩니다 (인터넷으로 보내지 않음). 브라우저 기록을 지우면 함께 지워지므로
+            <b>자료 파일로 저장</b>해 두세요.</p>
+          <div class="toolbar">
+            <button class="btn primary" id="saveFile">자료 파일로 저장</button>
+            <button class="btn plain" id="loadFile">자료 파일 불러오기</button>
+            <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+          </div>
+          <p class="hint">MATLAB판 자료(takeoff_data.mat)는 MATLAB 에서 <code>tools/export_web_json</code> 으로 바꾼 파일을 불러오면 됩니다.</p>
+          <div class="hint" id="saveInfo"></div>
+        </div>
+        <div class="card"><h3>백업 (이 브라우저 안)</h3>
+          <p class="small">자료가 바뀌기 직전 상태를 날짜별로 남깁니다 (10분 안의 연속 편집은 하나, 최근 30개까지).
+            브라우저 기록을 지우면 백업도 지워지므로 자료 파일 저장도 함께 하세요.</p>
+          <div class="toolbar"><select id="bkSel" class="sel" style="max-width:100%"></select>
+            <button class="btn plain" id="bkRestore">백업에서 되돌리기</button></div>
+        </div>
+        <div class="card"><h3>자체 점검</h3>
+          <p class="small">MATLAB판과 같은 값을 내는지 미리 계산해 둔 사례로 확인합니다.</p>
+          <button class="btn plain" id="selfTest">점검</button>
+          <pre class="sum" id="selfOut" style="margin-top:8px"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 비행 전 예측·기록 ============ -->
+  <section class="page" id="p-plan">
+    <div class="head"><div><h2>비행 전 예측 · 기록</h2><p>비행 전에 예측을 기록하고, 비행 뒤 실측과 비교합니다 (MATLAB판 before_flight · after_flight 와 같은 계산)</p></div></div>
+    <div class="grid2">
+      <div>
+        <div class="card"><h3>예정 비행</h3>
+          <div class="row"><label for="plAc">무인기</label><select id="plAc" class="sel"></select></div>
+          <div class="row"><label for="plTail">호기</label><input id="plTail" list="plTailList" class="mid"><datalist id="plTailList"></datalist></div>
+          <div class="row"><label for="plDate">비행 날짜 (비우면 오늘)</label><input id="plDate" class="mid" placeholder="2026-12-24"></div>
+          <div class="row"><label for="plId">시험 ID (비행 후에도 같은 ID)</label><input id="plId" class="mid"></div>
+          <div class="row"><label for="plW">중량</label><input id="plW" inputmode="decimal"><span class="u">kg</span></div>
+          <div class="row"><label for="plT">기온 (예보)</label><input id="plT" inputmode="decimal"><span class="u">°C</span></div>
+          <div class="row"><label for="plPA">고도 (QNH 를 넣으면 표고)</label><input id="plPA" inputmode="decimal"><span class="u">m</span></div>
+          <div class="row"><label for="plQNH">QNH (모르면 빈칸)</label><input id="plQNH" inputmode="decimal"><span class="u">hPa</span></div>
+          <div class="row"><label for="plRH">습도 (모르면 0)</label><input id="plRH" inputmode="decimal"><span class="u">%</span></div>
+          <div class="row"><label for="plWind">바람 (앞바람 +, 뒷바람 −)</label><input id="plWind" inputmode="decimal"><span class="u">m/s</span></div>
+          <div class="row"><label for="plSlope">활주로 경사 (오르막 +)</label><input id="plSlope" inputmode="decimal"><span class="u">%</span></div>
+          <div class="row"><label for="plNote">메모</label><input id="plNote" class="wide"></div>
+          <details style="margin-top:8px"><summary class="hint">예보가 얼마나 틀릴 수 있는지 (보통 그대로)</summary>
+            <div class="row"><label for="plWsd">중량 표준편차</label><input id="plWsd" inputmode="decimal"><span class="u">kg</span></div>
+            <div class="row"><label for="plTsd">기온 표준편차</label><input id="plTsd" inputmode="decimal"><span class="u">°C</span></div>
+            <div class="row"><label for="plWindsd">바람 표준편차</label><input id="plWindsd" inputmode="decimal"><span class="u">m/s</span></div>
+          </details>
+          <div class="toolbar" style="margin-top:12px"><button class="btn primary" id="plRun">예측하고 기록</button></div>
+          <div class="err" id="plErr"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card"><h3>예측 결과</h3><div class="band none" id="plBand">아직 예측하지 않았습니다</div><pre class="sum" id="plOut"></pre></div>
+        <div class="card"><h3>비행 후 비교 (예측 기록 ↔ 비행시험 실측)</h3>
+          <div class="toolbar"><button class="btn primary" id="evalRun">비교하기</button></div>
+          <div id="evalBand"></div>
+          <div class="tblwrap" style="max-height:none"><table class="t" id="evalTbl"></table></div>
+          <pre class="sum" id="evalOut" style="margin-top:8px"></pre>
+        </div>
+        <div class="card"><h3>예측 기록 파일</h3>
+          <p class="small">예측 기록은 이 브라우저 안에 따로 저장됩니다 (확인값으로 이어 붙여 나중에 바뀌었는지 알 수 있음). 자료 파일과 함께 기록 파일도 저장해 두세요.</p>
+          <div class="toolbar">
+            <button class="btn primary" id="logSave">기록 파일로 저장</button>
+            <button class="btn plain" id="logLoad">기록 파일 불러오기</button>
+            <button class="btn plain" id="logCsv">기록 표 내보내기 (CSV)</button>
+            <input type="file" id="logIn" accept=".json,application/json" style="display:none">
+          </div>
+          <div class="row"><label for="logAnchor">종이 일지의 확인값 (선택)</label><input id="logAnchor" class="mid"><button class="btn plain" id="logVerify">기록 확인</button></div>
+          <div class="hint" id="logInfo"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="takeoff_engine.js"></script>
+<script>
+/* SELFTEST_CASES */
+var SELFTEST = {};
+</script>
+<script>
+(function () {
+  'use strict';
+  var E = window.TakeoffEngine, COL = E.COL;
+  var KEY = 'TakeoffLearnWeb.v1';
+  var $ = function (id) { return document.getElementById(id); };
+  var fin = function (v) { return typeof v === 'number' && isFinite(v); };
+  var fmtF = E.fmtF, fmtG = E.fmtG;
+  var show = function (v) { return fin(v) ? String(Number(v.toPrecision(10))) : ''; };   // 입력 칸 (1668.6000000002 -> 1668.6)
+
+  // ------------------------------------------------------------ 상태
+  var S;
+  function freshState() {
+    return { Ref: E.factoryRef(), Tests: [[], [], []], Info: [[], [], []], Cfg: E.defaultCfg(),
+             UI: { ac: 0, W: 1600, T: 25, PA: 0, QNH: null, RH: 0, Slope: 0, Wind: 0, corrOn: true, tail: '', fontScale: 1.125 } };
+  }
+  function load() {
+    try {
+      var t = localStorage.getItem(KEY);
+      if (t) return normalizeData(JSON.parse(t));
+    } catch (e) { toast('저장된 자료를 읽지 못해 처음 값으로 엽니다'); }
+    return freshState();
+  }
+  var arr = function (v) { return v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]; };
+  var nv = function (v) { return v === null || v === undefined || v === '' ? NaN : Number(v); };
+  function normalizeData(D) {
+    var F = freshState();
+    if (D.format && D.format !== 'TakeoffLearnWeb') throw new Error('이륙거리 판정 자료 파일이 아닙니다');
+    var Ref = arr(D.Ref).map(function (A) {
+      var nW = arr(A.Weight).length, nT = arr(A.Temp).length, P = arr(A.PAlt); if (!P.length) P = [0];
+      var Dd = arr(A.Distance).map(nv), D15 = arr(A.D15).map(nv);
+      if (D15.length !== Dd.length) D15 = Dd.map(function () { return NaN; });
+      return { Name: String(A.Name || ''), Weight: arr(A.Weight).map(nv), Temp: arr(A.Temp).map(nv), PAlt: P.map(nv),
+               Distance: Dd, D15: D15, VWeight: arr(A.VWeight).map(nv), VLOF: arr(A.VLOF).map(nv), Modified: String(A.Modified || '') };
+    });
+    if (Ref.length !== 3) throw new Error('기준자료는 무인기 3종이어야 합니다');
+    var Tests = [0, 1, 2].map(function (k) { return arr(arr(D.Tests)[k]).map(function (r) { return E.normRow(arr(r).map(nv)); }); });
+    var Info = [0, 1, 2].map(function (k) {
+      var I = arr(arr(D.Info)[k]);
+      return Tests[k].map(function (_, i) { var r = arr(I[i]); var o = []; for (var j = 0; j < 6; j++) o.push(r[j] === undefined || r[j] === null ? '' : String(r[j])); return o; });
+    });
+    var Cfg = E.mergeCfg(D.Cfg);
+    Cfg.TempRange = arr(Cfg.TempRange).map(nv);
+    return { Ref: Ref, Tests: Tests, Info: Info, Cfg: Cfg, UI: Object.assign(F.UI, D.UI || {}) };
+  }
+  function dataOut() {
+    var j = function (v) { return fin(v) ? v : null; };
+    return { format: 'TakeoffLearnWeb', version: 1, saved: new Date().toISOString(), program: E.VERSION,
+             Ref: S.Ref.map(function (A) { return { Name: A.Name, Weight: A.Weight, Temp: A.Temp, PAlt: A.PAlt,
+               Distance: A.Distance.map(j), D15: A.D15.map(j), VWeight: A.VWeight, VLOF: A.VLOF, Modified: A.Modified || '' }; }),
+             Tests: S.Tests.map(function (X) { return X.map(function (r) { return r.map(j); }); }),
+             Info: S.Info, Cfg: S.Cfg, UI: S.UI };
+  }
+  // 날짜별 백업 (MATLAB판 BackupKeep · BackupGapMin 과 같음) : 자료가 바뀌기 직전 상태를 브라우저 안에 남김.
+  //   10분 안의 연속 편집은 백업 하나, 최근 30개까지. 마지막 입력(UI)만 바뀐 것은 백업하지 않음.
+  //   force : 불러오기·되돌리기·처음 값 복원·삭제처럼 한꺼번에 바뀌는 일 앞에서는 간격과 관계없이 남김
+  var BKEY = KEY + '.backups', BACKUP_KEEP = 30, BACKUP_GAP_MIN = 10;
+  function backups() { try { var b = JSON.parse(localStorage.getItem(BKEY) || '[]'); return Array.isArray(b) ? b : []; } catch (e) { return []; } }
+  function noUI(t) { try { var o = JSON.parse(t); delete o.UI; delete o.saved; return JSON.stringify(o); } catch (e) { return t; } }
+  function backupSnap(oldText, newText, force) {
+    if (!oldText || noUI(oldText) === noUI(newText)) return;
+    var B = backups(), now = Date.now();
+    if (!force && B.length && now - B[B.length - 1].t < BACKUP_GAP_MIN * 60000) return;
+    B.push({ t: now, data: oldText });
+    while (B.length > BACKUP_KEEP) B.shift();
+    for (;;) {
+      try { localStorage.setItem(BKEY, JSON.stringify(B)); return; }
+      catch (e) { if (B.length <= 1) return; B.shift(); }       // 저장 공간이 모자라면 오래된 것부터 버림
+    }
+  }
+  function save(force) {
+    try {
+      var txt = JSON.stringify(dataOut()), old = localStorage.getItem(KEY);
+      backupSnap(old, txt, force === true);
+      localStorage.setItem(KEY, txt);
+      $('saveInfo').textContent = '● 자동 저장됨 ' + new Date().toLocaleTimeString('ko-KR');
+      return true;
+    } catch (e) { toast('브라우저에 저장하지 못했습니다 : 자료 파일로 저장하세요'); return false; }
+  }
+  function isHier() { return String(S.Cfg.CompareCurrent || 'legacy').toLowerCase() === 'hier'; }
+  var Ms;
+  function rebuild() { Ms = E.buildModels(S.Ref, S.Cfg); }
+  function isFactory(k) { if (k === undefined) k = S.UI.ac; return E.RefTable.isFactory(S.Ref[k], k); }
+
+  function toast(s) { var t = $('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 2600); }
+  function download(name, text, type) {
+    var b = new Blob([text], { type: type || 'text/plain;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function stamp() { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function today() { return stamp().slice(0, 10); }
+
+  // ------------------------------------------------------------ 화면 공통
+  function setPage(p) {
+    document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.page === p); });
+    document.querySelectorAll('.page').forEach(function (s) { s.classList.toggle('on', s.id === 'p-' + p); });
+    render();
+  }
+  document.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () { setPage(b.dataset.page); }; });
+  function acSegs() {
+    document.querySelectorAll('.acSeg').forEach(function (seg) {
+      seg.innerHTML = '';
+      S.Ref.forEach(function (A, k) {
+        var b = document.createElement('button');
+        b.textContent = A.Name || E.AC[k]; b.className = k === S.UI.ac ? 'on' : '';
+        b.onclick = function () { S.UI.ac = k; sel = -1; refP = 0; $('refMsg').textContent = ''; save(); render(); };
+        seg.appendChild(b);
+      });
+    });
+  }
+  function render() {
+    acSegs();
+    $('factoryNotice').style.display = isFactory() ? 'block' : 'none';
+    var p = document.querySelector('.page.on').id;
+    if (p === 'p-judge') renderJudge();
+    else if (p === 'p-tests') renderTests();
+    else if (p === 'p-ref') renderRef();
+    else if (p === 'p-plan') renderPlan();
+    else renderCfg();
+  }
+
+  // ------------------------------------------------------------ 판정
+  var IN = ['W', 'T', 'PA', 'QNH', 'RH', 'Slope', 'Wind'];
+  var lastR = null, lastC = null;
+  function limitsFor(f) {
+    var L = E.condLimits(Ms[S.UI.ac], S.Cfg);
+    return f === 'W' ? L.W : f === 'T' ? L.T : f === 'PA' ? L.PA : f === 'QNH' ? L.QNH : f === 'RH' ? L.RH : f === 'Slope' ? L.Slope : L.Wind;
+  }
+  function inputsToUI() {
+    IN.forEach(function (f) { var el = $('in' + f); if (!el.classList.contains('bad')) el.value = show(S.UI[f]); });
+  }
+  IN.forEach(function (f) {
+    var el = $('in' + f);
+    el.addEventListener('change', function () {
+      var t = el.value.trim().replace(',', '.'), v = t === '' ? NaN : Number(t), L = limitsFor(f), msg = '';
+      if (f === 'QNH' && t === '') { S.UI.QNH = null; el.classList.remove('bad'); $('inErr').textContent = ''; save(); renderJudge(); return; }
+      if (!fin(v)) msg = '숫자를 넣으세요';
+      else if (v < L[0] || v > L[1]) msg = fmtG(L[0]) + ' ~ ' + fmtG(L[1]) + ' 사이로 넣으세요';
+      if (msg) { el.classList.add('bad'); $('inErr').textContent = el.previousElementSibling.textContent + ' : ' + msg + ' (계산은 이전 값으로)'; return; }
+      el.classList.remove('bad'); $('inErr').textContent = '';
+      S.UI[f] = v; save(); renderJudge();
+    });
+  });
+  $('corrBtn').onclick = function () { S.UI.corrOn = !S.UI.corrOn; save(); renderJudge(); };
+  $('inTail').onchange = function () { S.UI.tail = $('inTail').value; save(); renderJudge(); };
+  function cond() {                     // MATLAB caseOf : 날짜 = 오늘, 호기 = 판정 화면에서 고른 호기
+    var U = S.UI;
+    return { k: U.ac, W: U.W, T: U.T, PA: U.PA, QNH: fin(U.QNH) ? U.QNH : NaN, RH: U.RH || 0, Wind: U.Wind, Slope: U.Slope,
+             Tail: U.tail || '', Date: E.todayNum(), corrOn: U.corrOn };
+  }
+  function tailsOf(k) {                 // 그 무인기 비행시험에 나온 호기 (MATLAB unique : 정렬)
+    var t = {}; S.Info[k].forEach(function (r) { var v = String(r[2] || '').trim(); if (v) t[v] = 1; });
+    return Object.keys(t).sort();
+  }
+  function syncTail() {
+    var t = tailsOf(S.UI.ac);
+    if (S.UI.tail && t.indexOf(S.UI.tail) < 0) S.UI.tail = '';           // 다른 무인기의 호기
+    $('inTail').innerHTML = '<option value="">호기 전체</option>' + t.map(function (v) { return '<option' + (v === S.UI.tail ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+    $('inTail').value = S.UI.tail; $('inTail').disabled = !isHier();
+  }
+  // 보정은 입력(중량·기온·당일 조건)과 상관없음 : 시험·기준자료·설정·무인기·호기·날짜가 같으면 다시 학습하지 않음 (MATLAB corrCached)
+  var corrKey = null, corrVal = null;
+  function corrCached(C) {
+    var key = JSON.stringify([S.Ref, S.Tests, S.Info, S.Cfg, C.k, C.Tail, C.Date, C.corrOn]);
+    if (key !== corrKey) { corrVal = E.verdictCorr(Ms, S.Tests, S.Info, S.Cfg, C.k, C); corrKey = key; }
+    return corrVal;
+  }
+  function renderJudge() {
+    inputsToUI();
+    var cb = $('corrBtn'); cb.textContent = S.UI.corrOn ? '켬' : '끔'; cb.classList.toggle('on', S.UI.corrOn);
+    var C = cond();
+    $('hintPA').textContent = fin(C.QNH) ? '고도 칸 = 표고 → 기압고도 ' + fmtF(E.paFromQnh(C.PA, C.QNH), 0) + ' m 로 계산' : 'QNH 빈칸 : 고도 칸 = 기압고도';
+    syncTail(); C.Tail = S.UI.tail;
+    var M = Ms[C.k], cc = corrCached(C), R = E.verdict(Ms, S.Tests, S.Info, S.Cfg, C, true, cc.Cr);
+    R.CorrNote = cc.note;
+    lastR = R; lastC = C;
+    var band = $('band'), V = E.verdictView(R, S.Cfg);
+    $('oMax').textContent = fmtG(S.Cfg.MaxDistance) + ' m';
+    if (!R.ok) {
+      band.className = 'band none'; band.textContent = '기준자료 오류 · ' + R.msg;
+      ['oD', 'oMargin'].forEach(function (i) { $(i).textContent = '-'; });
+      ['oASD', 'oD15', 'oLimW', 'oLimT', 'oAir', 'oCorr'].forEach(function (i) { $(i).textContent = '-'; });
+      $('recBox').style.display = 'none'; $('warns').innerHTML = ''; $('plot').innerHTML = ''; return;
+    }
+    band.className = 'band ' + (R.Good ? 'good' : 'bad'); band.textContent = V.band;
+    $('oD').textContent = fin(R.Distance) ? fmtF(R.Distance, 1) + ' m' : '계산 안 됨';
+    $('oMargin').textContent = fin(R.Margin) ? (R.Margin >= 0 ? '+' : '') + fmtF(R.Margin, 1) + ' m' : '-';
+    $('oMargin').className = R.Good ? 'green' : 'red';
+    var xmax = Math.max(1.25 * S.Cfg.MaxDistance, fin(R.Distance) ? 1.05 * R.Distance : 0);
+    var bar = $('bar'); bar.querySelector('i').style.width = (fin(R.Distance) ? 100 * Math.min(R.Distance, xmax) / xmax : 100) + '%';
+    bar.querySelector('i').style.background = R.Good ? 'var(--green)' : 'var(--red)';
+    bar.querySelector('s').style.left = (100 * S.Cfg.MaxDistance / xmax) + '%';
+    $('barHint').textContent = '세로선 = 허용 거리';
+    if (V.rec) { $('recBox').style.display = 'block'; $('oRec').textContent = fin(R.RecW) ? '추천 중량 ' + fmtF(R.RecW, 1) + ' kg 이하 (' + V.rec + ')' : V.rec;
+      $('applyRec').style.display = fin(R.RecW) ? '' : 'none'; } else $('recBox').style.display = 'none';
+    $('warns').innerHTML = V.warn.map(function (w) { return '<div class="warn">주의 : ' + esc(w) + '</div>'; }).join('');
+    var A = R.AS;
+    $('oASD').innerHTML = esc(V.asd.replace(/^가속-정지 /, '')) + '<br><span class="hint">가속 ' + fmtF(A.Acc, 0) + ' + 인지·링크·엔진·형상 ' + fmtF(A.t, 1) + ' 초 동안 ' + fmtF(A.Delay, 0) + ' + 제동 ' + fmtF(A.Brake, 0) + ' m</span>';
+    $('oASD').className = S.Cfg.RunwayLength > 0 && R.ASD > S.Cfg.RunwayLength ? 'red' : '';
+    $('oD15').textContent = V.d15.replace(/^15 m 높이까지( \(참고\))? : /, '') + ' (판정은 지상활주 기준)';
+    $('oLimW').textContent = V.limW; $('oLimT').textContent = V.limT;
+    $('oAir').textContent = '기압고도 ' + fmtF(R.Env.PA, 0) + ' m · 밀도고도 ' + fmtF(R.DA, 0) + ' m';
+    $('oCorr').textContent = R.CorrNote ? '계층 : 호기 전체 (무인기 수준) 보정' : V.corr.replace(/^실측 보정 : /, '');
+    $('oCorr').title = R.CorrNote || '';
+    drawPlot(M, R);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  $('applyRec').onclick = function () { if (lastR && fin(lastR.RecW)) { S.UI.W = lastR.RecW; save(); renderJudge(); toast('중량을 ' + fmtF(lastR.RecW, 1) + ' kg 로 바꿨습니다'); } };
+  function drawPlot(M, R) {
+    var Cfg = S.Cfg, n = 60, Tg = [];
+    for (var i = 0; i < n; i++) Tg.push(Cfg.TempRange[0] + (Cfg.TempRange[1] - Cfg.TempRange[0]) * i / (n - 1));
+    var Dg = E.verdictCurve(M, R, Cfg, R.W, Tg);
+    var ys = Dg.filter(fin).concat([Cfg.MaxDistance]); if (fin(R.Distance)) ys.push(R.Distance);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), pad = (y1 - y0) * 0.08 || 20; y0 -= pad; y1 += pad;
+    var L = 64, Rr = 620, T = 16, B = 254;
+    var X = function (t) { return L + (Rr - L) * (t - Tg[0]) / (Tg[n - 1] - Tg[0]); };
+    var Y = function (d) { return B - (B - T) * (d - y0) / (y1 - y0); };
+    var s = '';
+    var step = niceStep((y1 - y0) / 5);
+    for (var g = Math.ceil(y0 / step) * step; g <= y1; g += step) s += '<line x1="' + L + '" x2="' + Rr + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e5e5ea"/><text x="' + (L - 8) + '" y="' + (Y(g) + 4) + '" font-size="12" fill="#636366" text-anchor="end">' + fmtG(g) + '</text>';
+    for (var t = Math.ceil(Tg[0] / 10) * 10; t <= Tg[n - 1]; t += 10) s += '<text x="' + X(t) + '" y="' + (B + 18) + '" font-size="12" fill="#636366" text-anchor="middle">' + t + '</text>';
+    s += '<line x1="' + L + '" x2="' + Rr + '" y1="' + Y(Cfg.MaxDistance) + '" y2="' + Y(Cfg.MaxDistance) + '" stroke="#636366" stroke-width="1.2" stroke-dasharray="6 5"/>';
+    var path = '', on = false;
+    for (i = 0; i < n; i++) { if (fin(Dg[i])) { path += (on ? 'L' : 'M') + X(Tg[i]).toFixed(1) + ' ' + Y(Dg[i]).toFixed(1); on = true; } else on = false; }
+    s += '<path d="' + path + '" fill="none" stroke="#007aff" stroke-width="2"/>';
+    if (fin(R.Distance) && R.T >= Tg[0] && R.T <= Tg[n - 1]) s += '<circle cx="' + X(R.T) + '" cy="' + Y(R.Distance) + '" r="7" fill="' + (R.Good ? '#248a3d' : '#d70015') + '" stroke="#fff" stroke-width="2"/>';
+    s += '<text x="' + ((L + Rr) / 2) + '" y="' + (B + 38) + '" font-size="13" fill="#636366" text-anchor="middle">기온 (°C)</text>';
+    s += '<text x="14" y="' + ((T + B) / 2) + '" font-size="13" fill="#636366" text-anchor="middle" transform="rotate(-90 14 ' + ((T + B) / 2) + ')">판정 거리 (m)</text>';
+    // 범례
+    s += '<g transform="translate(' + (L + 10) + ',' + (T + 4) + ')"><rect width="250" height="24" rx="6" fill="#fff" opacity=".9"/>' +
+         '<line x1="8" x2="30" y1="12" y2="12" stroke="#007aff" stroke-width="2"/><text x="36" y="16" font-size="12">판정 거리</text>' +
+         '<line x1="104" x2="126" y1="12" y2="12" stroke="#636366" stroke-width="1.2" stroke-dasharray="6 5"/><text x="132" y="16" font-size="12">허용 ' + fmtG(Cfg.MaxDistance) + ' m</text></g>';
+    $('plot').innerHTML = s;
+  }
+  function niceStep(r) { var p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+  function report() {
+    var C = lastC, src = { Name: S.Ref[C.k].Name, factory: isFactory(), issued: stamp() };
+    var CC = Object.assign({}, C); CC.QNH = fin(C.QNH) ? C.QNH : NaN;
+    return E.verdictReport(lastR, S.Cfg, CC, src);
+  }
+  $('copyRep').onclick = function () {
+    var t = report();
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { toast('결과를 복사했습니다'); }, function () { fallbackCopy(t); });
+    else fallbackCopy(t);
+  };
+  function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    try { document.execCommand('copy'); toast('결과를 복사했습니다'); } catch (e) { toast('복사하지 못했습니다'); } a.remove(); }
+  $('saveTable').onclick = function () {
+    var k = S.UI.ac, M = Ms[k]; if (!M.ok || !lastR) return;
+    var CC = Object.assign({}, lastC); CC.QNH = fin(lastC.QNH) ? lastC.QNH : NaN;
+    download('판정표_' + E.AC[k] + '.csv', '\ufeff' + E.verdictTableText(M, lastR, S.Cfg, S.Ref[k].Name, CC), 'text/csv;charset=utf-8');
+  };
+  $('saveRep').onclick = function () { download('이륙판정_' + stamp().replace(/[: ]/g, '-') + '.txt', '\ufeff' + report().replace(/\n/g, '\r\n')); };
+
+  // ------------------------------------------------------------ 비행시험
+  var TCOLS = [
+    { h: '시험 ID', info: 0, w: 1 }, { h: '날짜', info: 1, w: 1 }, { h: '호기', info: 2, w: 1 },
+    { h: '중량 kg', c: COL.W }, { h: '기온 °C', c: COL.T }, { h: '습도 %', c: COL.RH }, { h: '고도 m', c: COL.PA },
+    { h: 'QNH hPa', c: COL.QNH }, { h: '바람 m/s', c: COL.Wind }, { h: '경사 %', c: COL.Slope }, { h: '실측 m', c: COL.Ground },
+    { h: '15m 거리', c: COL.D15 }, { h: '사용', c: COL.Use }, { h: '회차', c: COL.Sortie },
+    { h: '실측 이륙속도 km/h', c: COL.VLOF }, { h: '엔진 정상', c: COL.EngOK }, { h: '풍속 높이 m', c: COL.WindH },
+    { h: '이륙방향 °', c: COL.Heading }, { h: '풍향 °', c: COL.WindDir }, { h: '측풍 m/s', c: COL.Xwind }, { h: '돌풍 m/s', c: COL.Gust },
+    { h: '형상', info: 3, w: 1 }, { h: '측정 방법', info: 4, w: 1 }, { h: '비고', info: 5, w: 1 }];
+  var sel = -1;
+  function nextId(k) {
+    var pre = E.AC[k] + '-', mx = 0;
+    S.Info[k].forEach(function (r) { var m = /^[A-C]-(\d+)$/.exec(r[0]); if (m) mx = Math.max(mx, +m[1]); });
+    return pre + String(mx + 1).padStart(3, '0');
+  }
+  $('addTest').onclick = function () {
+    var k = S.UI.ac, x = E.TEST_DEF.slice(), U = S.UI;
+    x[COL.W] = U.W; x[COL.T] = U.T; x[COL.PA] = U.PA; x[COL.Wind] = U.Wind; x[COL.Slope] = U.Slope;
+    x[COL.QNH] = fin(U.QNH) ? U.QNH : NaN; x[COL.RH] = U.RH || 0;
+    S.Tests[k].push(x); S.Info[k].push([nextId(k), today(), '', '', '', '']);
+    sel = S.Tests[k].length - 1; save(); renderTests(); toast('새 시험 줄을 만들었습니다 : 실측 m 칸을 채우세요');
+  };
+  $('delTest').onclick = function () {
+    var k = S.UI.ac; if (sel < 0 || sel >= S.Tests[k].length) return;
+    if (!confirm((sel + 1) + '번 시험 (' + S.Info[k][sel][0] + ') 을 지울까요?')) return;
+    S.Tests[k].splice(sel, 1); S.Info[k].splice(sel, 1); sel = -1; save(true); renderTests();
+  };
+  function renderTests() {
+    var k = S.UI.ac, M = Ms[k], X = S.Tests[k], I = S.Info[k];
+    $('testSum').textContent = E.testsView(M, X, S.Cfg, S.Ref[k].Name);
+    var Dg = M.ok ? E.corrFromTests(M, X, S.Cfg).Dg : null;
+    var h = '<thead><tr><th>#</th>' + TCOLS.map(function (c) { return '<th>' + c.h + '</th>'; }).join('') + '<th>계산</th></tr></thead><tbody>';
+    X.forEach(function (x, i) {
+      h += '<tr data-i="' + i + '"' + (i === sel ? ' class="sel"' : '') + '><td class="n">' + (i + 1) + '</td>';
+      TCOLS.forEach(function (c, j) {
+        var v = c.info !== undefined ? I[i][c.info] : show(x[c.c]);
+        h += '<td><input' + (c.w ? ' class="w"' : ' inputmode="decimal"') + ' data-j="' + j + '" value="' + esc(v) + '"></td>';
+      });
+      var st = Dg ? Dg.status[i] : '';
+      h += '<td class="note status-' + st + '" title="' + esc(Dg ? Dg.note[i] : '') + '">' + esc(Dg ? Dg.note[i] : '') + '</td></tr>';
+    });
+    if (!X.length) h += '<tr><td colspan="' + (TCOLS.length + 2) + '" class="note" style="padding:14px">시험이 없습니다. [+ 시험 추가] 를 누르세요.</td></tr>';
+    $('testTbl').innerHTML = h + '</tbody>';
+    $('delTest').disabled = !(sel >= 0 && sel < X.length);
+  }
+  $('testTbl').addEventListener('focusin', function (e) {
+    var tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    var i = +tr.dataset.i; if (i !== sel) { sel = i; document.querySelectorAll('#testTbl tr').forEach(function (r) { r.classList.toggle('sel', r.dataset.i === String(i)); }); $('delTest').disabled = false; }
+  });
+  $('testTbl').addEventListener('change', function (e) {
+    var inp = e.target, tr = inp.closest('tr[data-i]'); if (!tr) return;
+    var k = S.UI.ac, i = +tr.dataset.i, c = TCOLS[+inp.dataset.j], t = inp.value.trim();
+    if (c.info !== undefined) { S.Info[k][i][c.info] = t.replace(/[\r\n\t]/g, ' '); }
+    else {
+      var v = t === '' ? NaN : Number(t.replace(',', '.'));
+      if (t !== '' && !fin(v)) { inp.classList.add('bad'); toast('숫자를 넣으세요 (비우면 빈 값)'); return; }
+      if (c.c === COL.Use || c.c === COL.EngOK) { if (t === '') v = c.c === COL.Use ? 1 : 1; if (v !== 0 && v !== 1) { inp.classList.add('bad'); toast('1 (예) 또는 0 (아니오)'); return; } }
+      if (c.c === COL.RH && t === '') v = 0;
+      S.Tests[k][i][c.c] = v;
+    }
+    inp.classList.remove('bad'); save(); renderTests();
+    var nx = document.querySelector('#testTbl tr[data-i="' + i + '"] input[data-j="' + inp.dataset.j + '"]'); if (nx) nx.focus();
+  });
+  $('expTests').onclick = function () {
+    var k = S.UI.ac, rows = [TCOLS.map(function (c) { return c.h; }).join(',')];
+    S.Tests[k].forEach(function (x, i) { rows.push(TCOLS.map(function (c) {
+      var v = c.info !== undefined ? S.Info[k][i][c.info] : (fin(x[c.c]) ? String(x[c.c]) : '');
+      v = String(v); if (/^[=+\-@]/.test(v) && c.info !== undefined) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')); });
+    download('비행시험_' + E.AC[k] + '_' + today() + '.csv', '\ufeff' + rows.join('\r\n'), 'text/csv;charset=utf-8');
+  };
+
+  // ------------------------------------------------------------ 기준자료 (편집 규칙·알림 글은 엔진 RefTable = MATLAB RefTable.m)
+  var refP = 0, refKind = 1, RT = E.RefTable;
+  function parseList(t) {           // MATLAB parseList : 하나라도 숫자가 아니면 [] (받는 쪽이 거부)
+    var v = String(t).trim().split(/[,;\s]+/).filter(function (s) { return s !== ''; }).map(function (s) {
+      return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN; });
+    return v.some(function (x) { return !fin(x); }) ? [] : v;
+  }
+  function refMsg(s, good) { var m = $('refMsg'); m.textContent = s; m.className = 'msg ' + (good ? 'good' : 'bad'); }
+  function refChanged(k, msg, modified) {
+    S.Ref[k].Modified = modified === undefined ? E.issuedStr(new Date()) : modified;
+    rebuild();
+    refP = Math.min(Math.max(refP, 0), RT.pAlt(S.Ref[k]).length - 1);
+    var ok = save(true);
+    render();
+    if (ok) refMsg(msg || '저장했습니다.', true);
+  }
+  function renderRef() {
+    var k = S.UI.ac, A = S.Ref[k], M = Ms[k], P = RT.pAlt(A), D15 = RT.d15(A);
+    refP = Math.min(Math.max(refP, 0), P.length - 1);
+    if (document.activeElement !== $('refName')) $('refName').value = A.Name;
+    $('refW').value = RT.numList(A.Weight); $('refT').value = RT.numList(A.Temp); $('refP').value = RT.numList(P);
+    $('refPSel').innerHTML = P.map(function (p, i) { return '<option value="' + i + '"' + (i === refP ? ' selected' : '') + '>표 ' + (i + 1) + ' · ' + fmtG(p) + ' m</option>'; }).join('');
+    document.querySelectorAll('#refKindSeg button').forEach(function (b) { b.classList.toggle('on', +b.dataset.k === refKind); });
+    var tab = refKind === 1 ? A.Distance : D15, nW = A.Weight.length, nT = A.Temp.length;
+    var h = '<thead><tr><th>중량 \\ 온도</th>' + A.Temp.map(function (t) { return '<th>' + fmtG(t) + ' °C</th>'; }).join('') + '</tr></thead><tbody>';
+    for (var i = 0; i < nW; i++) {
+      h += '<tr><td class="n">' + fmtG(A.Weight[i]) + ' kg</td>';
+      for (var j = 0; j < nT; j++) h += '<td><input inputmode="decimal" data-i="' + i + '" data-j="' + j + '" value="' + show(E.num(tab[i + nW * (j + nT * refP)])) + '"></td>';
+      h += '</tr>';
+    }
+    $('refTbl').innerHTML = h + '</tbody>';
+    $('vW').value = RT.numList(A.VWeight); $('vV').value = RT.numList(A.VLOF);
+    var V = A.VLOF;
+    $('vStat').textContent = !V.length ? '비어 있음 : 기본 ' + fmtG(S.Cfg.VS_kmh) + ' km/h (' + fmtG(S.Cfg.VS_RefWeight) + ' kg)'
+      : V.length === 1 ? '1점 : 다른 중량은 √중량 비례' : V.length + '점 : 사이는 직선 보간';
+    $('copyA').disabled = k === 0;
+    var info = $('refInfo'), warn = '', fac = RT.isFactory(A, k), cnt = function (a, ip) { var m = nW * nT, n = 0; for (var q = ip * m; q < (ip + 1) * m; q++) if (fin(E.num(a[q]))) n++; return n; };
+    var at = function (w) { return P.length > 1 ? ' · ' + fmtG(w) + ' m' : ''; };
+    info.style.color = '';
+    if (refKind === 2 && M.ok) {
+      var n15 = D15.filter(function (v) { return fin(v) && v > 0; }).length, s;
+      if (n15 === 0) s = '15 m 표가 비어 있습니다. 비워 두면 비행시험의 15 m 거리 비율로 참고값을 냅니다 (판정은 지상활주).';
+      else if (!M.Base15) s = '15 m 표를 아직 쓸 수 없습니다 (' + M.msg15 + ') · 그 전까지는 비행시험 비율 사용';
+      else s = '15 m 표 유효 ' + M.N15 + '칸 · ' + M.Base15.Name + ' 곡면 · 표 사이 오차 ' + fmtF(M.Base15.Err, 1) + ' m · 참고값 (판정은 지상활주)';
+      if (P.length > 1) s += ' · ' + fmtG(P[refP]) + ' m 표 ' + cnt(D15, refP) + '칸';
+      info.textContent = s; if (n15 > 0 && !M.Base15) info.style.color = 'var(--red)';
+      var bad = [], w = M.Worst15;
+      D15.forEach(function (v, q) { var g = E.num(A.Distance[q]); if (fin(v) && fin(g) && v <= g) bad.push(q); });
+      if (bad.length) { var q0 = bad[0], iw = q0 % nW, it = Math.floor(q0 / nW) % nT, ip = Math.floor(q0 / (nW * nT));
+        warn = '※ 15 m 거리가 지상활주보다 짧거나 같은 칸 ' + bad.length + '개 (예: ' + fmtG(A.Weight[iw]) + ' kg · ' + fmtG(A.Temp[it]) + ' °C' + (P.length > 1 ? ' · ' + fmtG(P[ip]) + ' m' : '') + '). 확인하세요.'; }
+      else if (M.Base15 && w[4]) warn = '※ 15 m 표 ' + fmtG(w[0]) + ' kg · ' + fmtG(w[1]) + ' °C' + at(w[2]) + ' 칸이 주변 흐름보다 ' + E.fmtS(100 * (Math.exp(w[3]) - 1), 0) + ' % 벗어남. 잘못 넣은 값인지 확인하세요.';
+    } else if (M.ok) {
+      var s2 = '유효 ' + M.N + '칸 · ' + M.Base.Name + ' 곡면 · 표 사이 오차 ' + fmtF(M.Base.Err, 1) + ' m';
+      if (P.length > 1) s2 += ' · ' + fmtG(P[refP]) + ' m 표 ' + cnt(A.Distance, refP) + '칸';
+      if (fac) s2 += ' · 임시값'; else if (A.Modified) s2 += ' · 수정 ' + A.Modified;
+      info.textContent = s2; if (fac) info.style.color = 'var(--orange)';
+      var w2 = M.Worst;
+      if (w2[4]) warn = '※ ' + fmtG(w2[0]) + ' kg · ' + fmtG(w2[1]) + ' °C' + at(w2[2]) + ' 칸이 주변 흐름보다 ' + E.fmtS(100 * (Math.exp(w2[3]) - 1), 0) + ' % 벗어남. 잘못 넣은 값인지 확인하세요.';
+    } else { info.textContent = '기준자료 오류 : ' + M.msg; info.style.color = 'var(--red)'; }
+    $('refWarn').style.display = warn ? 'block' : 'none'; $('refWarn').textContent = warn;
+  }
+  document.querySelectorAll('#refKindSeg button').forEach(function (b) { b.onclick = function () { refKind = +b.dataset.k; renderRef(); }; });
+  $('refPSel').onchange = function () { refP = +$('refPSel').value; renderRef(); };
+  $('refTbl').addEventListener('change', function (e) {
+    var inp = e.target, k = S.UI.ac;
+    var r = RT.setCell(S.Ref[k], refKind === 2 ? 'd15' : 'ground', +inp.dataset.i, +inp.dataset.j, refP, inp.value);
+    if (r.err) { refMsg(r.err, false); renderRef(); return; }
+    S.Ref[k] = r.A; refChanged(k, '');
+  });
+  $('refName').onchange = function () { S.Ref[S.UI.ac].Name = $('refName').value.trim() || E.AC[S.UI.ac] + ' 무인기'; save(); render(); };
+  $('refApplySize').onclick = function () {
+    var k = S.UI.ac, P = $('refP').value.trim() === '' ? [0] : parseList($('refP').value);
+    var r = RT.setAxes(S.Ref[k], parseList($('refW').value), parseList($('refT').value), P);
+    if (r.err) return refMsg(r.err, false);
+    if (r.ask && !confirm(r.ask)) { renderRef(); return; }
+    S.Ref[k] = r.A; refChanged(k, r.msg);
+  };
+  function altEdit(op) {
+    var k = S.UI.ac, t = $('refNewP').value.trim(), v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) ? Number(t) : NaN;
+    var r = RT.altChange(S.Ref[k], op, refP, v);
+    if (r.err) return refMsg(r.err, false);
+    if (r.ask && !confirm(r.ask)) return;
+    S.Ref[k] = r.A; refP = r.i; $('refNewP').value = '';
+    refChanged(k, r.msg);
+  }
+  $('altAdd').onclick = function () { altEdit('add'); };
+  $('altSet').onclick = function () { altEdit('set'); };
+  $('altDel').onclick = function () { altEdit('del'); };
+  $('vSave').onclick = function () {
+    var k = S.UI.ac, tW = $('vW').value, tV = $('vV').value, W = parseList(tW), V = parseList(tV);
+    if (!tW.trim() && !tV.trim()) { W = []; V = []; } else if (!W.length && !V.length) W = [NaN];
+    var r = RT.setVlof(S.Ref[k], W, V);
+    if (r.err) return refMsg(r.err, false);
+    S.Ref[k] = r.A; refChanged(k, r.msg);
+  };
+  $('refExport').onclick = function () {
+    var k = S.UI.ac, X = RT.toRows(S.Ref[k]);
+    download('기준자료_' + E.AC[k] + '.csv', '\ufeff' + RT.csvText(X), 'text/csv;charset=utf-8');
+    refMsg(X.length + '줄을 저장했습니다. 값을 채운 뒤 [엑셀에서 불러오기]로 다시 넣으세요.', true);
+  };
+  $('refImport').onclick = function () { $('refFileIn').value = ''; $('refFileIn').click(); };
+  $('refFileIn').onchange = function () {
+    var f = $('refFileIn').files[0]; if (!f) return;
+    if (/\.xlsx?$/i.test(f.name)) return refMsg('파일을 읽지 못했습니다 : 이 프로그램에서는 엑셀 파일을 읽을 수 없습니다. 엑셀에서 CSV 로 저장해 불러오세요.', false);
+    var rd = new FileReader();
+    rd.onload = function () {
+      var k = S.UI.ac, r;
+      try { r = RT.importRows(S.Ref[k], RT.readCsv(decodeText(rd.result))); }
+      catch (ex) { return refMsg('파일을 읽지 못했습니다 : ' + ex.message, false); }
+      if (r.err) return refMsg(r.err, false);
+      if (!confirm(r.ask)) return;
+      S.Ref[k] = r.A; refP = 0; refChanged(k, r.msg);
+    };
+    rd.readAsArrayBuffer(f);
+  };
+  // 글 파일 : UTF-8 (BOM 있어도 됨) 이면 UTF-8, 아니면 한국어 윈도 엑셀 CSV (CP949) — MATLAB RefTable.readText 와 같은 규칙
+  function decodeText(buf) {
+    var b = new Uint8Array(buf);
+    if (b.length >= 3 && b[0] === 239 && b[1] === 187 && b[2] === 191) b = b.subarray(3);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { /* CP949 로 */ }
+    try { return new TextDecoder('euc-kr').decode(b); } catch (e) { return new TextDecoder('utf-8').decode(b); }
+  }
+  $('copyA').onclick = function () {
+    var k = S.UI.ac; if (k === 0) return;
+    var n = S.Ref[k].Distance.filter(function (v) { return fin(E.num(v)); }).length;
+    if (!confirm(S.Ref[k].Name + ' 의 이륙거리 표와 실속속도 표를 A 무인기 값으로 덮어씁니다.\n지금 입력된 값 ' + n + '칸은 지워집니다.')) return;
+    S.Ref[k] = RT.copyData(S.Ref[k], S.Ref[0]);
+    refChanged(k, 'A 무인기 값을 복사했습니다. 이 무인기에 맞게 고치세요.');
+  };
+  $('restoreRef').onclick = function () {
+    var k = S.UI.ac;
+    if (!confirm(S.Ref[k].Name + ' 기준자료를 처음 제공된 값(임시값)으로 되돌릴까요?\n실제 값이 지워집니다.')) return;
+    S.Ref[k] = RT.copyData(S.Ref[k], E.factoryRef()[k]); refP = 0;
+    refChanged(k, '처음 제공된 값으로 되돌렸습니다.', '');
+  };
+
+  // ------------------------------------------------------------ 설정
+  var evSel = -1;
+  function renderCfg() {
+    var mk = function (g) { return E.CFG_SPEC.filter(function (p) { return p.group === g; }).map(function (p) {
+      return '<div class="row" title="' + esc(p.tip) + '"><label for="cf_' + p.f + '">' + esc(p.lab) + '</label><input id="cf_' + p.f + '" data-f="' + p.f + '" inputmode="decimal" value="' + show(S.Cfg[p.f]) + '"><span class="u">' + p.unit + '</span></div>'; }).join(''); };
+    $('cfgJudge').innerHTML = mk('judge'); $('cfgAsd').innerHTML = mk('asd');
+    var tb = $('transferBtn'); tb.textContent = S.Cfg.TransferFromA ? '켬' : '끔'; tb.classList.toggle('on', !!S.Cfg.TransferFromA);
+    $('methodSel').value = isHier() ? 'hier' : 'legacy';
+    $('fontSel').value = String(S.UI.fontScale || 1.125);
+    renderEvents();
+    var B = backups(), sl = $('bkSel');
+    sl.innerHTML = B.length ? B.slice().reverse().map(function (b, i) {
+      var d = new Date(b.t), p = function (n) { return String(n).padStart(2, '0'); }, info = '';
+      try { var o = JSON.parse(b.data); info = ' · 시험 ' + o.Tests.map(function (x) { return x.length; }).join('·') + '건'; } catch (e) { info = ''; }
+      return '<option value="' + (B.length - 1 - i) + '">' + (i + 1) + '. ' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + info + '</option>'; }).join('')
+      : '<option value="">아직 백업이 없습니다 (자료가 바뀌면 생김)</option>';
+    $('bkRestore').disabled = !B.length;
+  }
+  function renderEvents(msg) {
+    var ev = S.Cfg.Events, nm = ['무인기', '호기', '날짜', '내용'];
+    var h = '<thead><tr><th>#</th>' + nm.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+    ev.forEach(function (r, i) {
+      h += '<tr data-i="' + i + '"' + (i === evSel ? ' class="sel"' : '') + '><td class="n">' + (i + 1) + '</td>' +
+        r.map(function (v, j) { return '<td><input class="w" data-j="' + j + '" value="' + esc(v) + '" aria-label="' + nm[j] + '"' + (j === 3 ? ' style="width:200px"' : '') + '></td>'; }).join('') + '</tr>';
+    });
+    if (!ev.length) h += '<tr><td colspan="5" class="note" style="padding:12px">정비 사건이 없습니다 (예 : 엔진 교체). 계층 방식에서 이 날짜 뒤 그 호기의 수준이 바뀐 것으로 봅니다.</td></tr>';
+    $('evTbl').innerHTML = h + '</tbody>';
+    var m = $('evMsg');
+    if (msg) { m.textContent = msg; m.style.color = 'var(--red)'; }
+    else { m.textContent = ev.length + '건 (기존 방식은 안 씀)'; m.style.color = ''; }
+  }
+  function setEvents(ev) { S.Cfg.Events = ev; corrKey = null; save(true); renderEvents(); }
+  $('evAdd').onclick = function () {
+    var ev = S.Cfg.Events.slice(); ev.push([E.AC[S.UI.ac], '', E.dateStr(E.todayNum()), '']); evSel = ev.length - 1; setEvents(ev);
+  };
+  $('evTbl').addEventListener('focusin', function (e) {
+    var tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    evSel = +tr.dataset.i; document.querySelectorAll('#evTbl tr').forEach(function (r) { r.classList.toggle('sel', r.dataset.i === String(evSel)); });
+  });
+  $('evTbl').addEventListener('change', function (e) {
+    var tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    var i = +tr.dataset.i, j = +e.target.dataset.j, v = e.target.value.trim(), bad = '';
+    if (j === 0) { v = v.toUpperCase(); if (E.AC.indexOf(v) < 0) bad = '무인기는 A, B, C 중 하나로 적으세요.'; }
+    else if (j === 2) { var d = E.parseDate(v); if (d.bad || !fin(d.d)) bad = '날짜를 읽을 수 없습니다. 예 : 2026-03-02'; else v = E.dateStr(d.d); }
+    if (bad) { renderEvents(bad); return; }
+    var ev = S.Cfg.Events.map(function (r) { return r.slice(); }); ev[i][j] = v.replace(/[\r\n\t]/g, ' '); setEvents(ev);
+  });
+  $('evDel').onclick = function () {
+    var ev = S.Cfg.Events;
+    if (evSel < 0 || evSel >= ev.length) { renderEvents('지울 줄을 표에서 먼저 고르세요.'); return; }
+    ev = ev.slice(); ev.splice(evSel, 1); evSel = -1; setEvents(ev);
+  };
+  function changeMethod(m) {
+    var nm = { legacy: '기존 (무인기별)', hier: '계층 (호기·정비 사건별)' };
+    if ((isHier() ? 'hier' : 'legacy') === m) return true;
+    if (!confirm('보정 방식을 [' + nm[m] + '] 로 바꿉니다.\n판정 화면과 비행 전 예측이 모두 이 방식을 씁니다.\n자체 점검의 방식 비교 결과를 확인한 뒤 바꾸세요.')) { renderCfg(); return false; }
+    S.Cfg.CompareCurrent = m; corrKey = null; save(true); renderCfg(); return true;
+  }
+  $('methodSel').onchange = function () { changeMethod($('methodSel').value); };
+  $('fontSel').onchange = function () { S.UI.fontScale = Number($('fontSel').value); applyFont(); save(); };
+  // 글씨 크기 : MATLAB판과 같은 값 (작게 1 · 보통 1.125 · 크게 1.25, 자료 파일 UI.fontScale). 이 화면은 '보통' 을 바탕 크기로 그림
+  function applyFont() { var z = (S.UI.fontScale || 1.125) / 1.125; document.body.style.zoom = Math.abs(z - 1) < 1e-9 ? '' : String(Math.round(z * 1000) / 1000); }
+  // 방식 비교 : 한 번에 다 하면 화면이 멈추므로 조금씩 (compareMethodsIter)
+  var cmpIt = null, cmpRes = null;
+  $('cmpRun').onclick = function () {
+    if (cmpIt) return;
+    var it;
+    try { it = E.compareMethodsIter(S.Ref, S.Tests, S.Info, S.Cfg); } catch (e) { $('cmpOut').textContent = '비교하지 못했습니다 : ' + e.message; return; }
+    cmpIt = it; cmpRes = null; $('cmpRun').disabled = true; $('cmpApply').style.display = 'none'; $('cmpOut').textContent = '';
+    var t0 = Date.now();
+    (function tick() {
+      var t1 = Date.now(), more = true;
+      while (more && Date.now() - t1 < 40) more = it.step();
+      $('cmpProg').textContent = more ? '계산 중 ... 시험 ' + it.done() + ' / ' + it.total : '완료 (' + ((Date.now() - t0) / 1000).toFixed(1) + ' 초)';
+      if (more) { setTimeout(tick, 0); return; }
+      cmpRes = it.result(); cmpIt = null; $('cmpRun').disabled = false;
+      $('cmpOut').textContent = cmpRes.text;
+      var cur = isHier() ? 'hier' : 'legacy';
+      if (cmpRes.decision !== cur) { $('cmpApply').style.display = ''; $('cmpApply').textContent = '권고 방식 [' + E.methodName(cmpRes.decision) + '] 으로 바꾸기'; }
+    })();
+  };
+  $('cmpApply').onclick = function () { if (cmpRes && changeMethod(cmpRes.decision)) $('cmpApply').style.display = 'none'; };
+  $('bkRestore').onclick = function () {
+    var B = backups(), i = $('bkSel').value; if (i === '' || !B[+i]) return;
+    var D;
+    try { D = normalizeData(JSON.parse(B[+i].data)); } catch (e) { alert('이 백업을 읽지 못했습니다 : ' + e.message); return; }
+    if (!confirm($('bkSel').selectedOptions[0].textContent + ' 백업으로 되돌릴까요? 지금 자료도 백업에 남습니다.')) return;
+    S = D; corrKey = null; rebuild(); save(true); applyFont(); render(); toast('백업에서 되돌렸습니다');
+  };
+  document.addEventListener('change', function (e) {
+    var f = e.target.dataset && e.target.dataset.f; if (!f) return;
+    var p = E.CFG_SPEC.filter(function (q) { return q.f === f; })[0], v = Number(e.target.value.trim().replace(',', '.'));
+    if (!(fin(v) && v >= p.lim[0] && v <= p.lim[1])) { e.target.classList.add('bad'); toast(p.lab + ' : ' + fmtG(p.lim[0]) + ' ~ ' + fmtG(p.lim[1])); return; }
+    e.target.classList.remove('bad'); S.Cfg[f] = v; save(); toast('설정을 바꿨습니다');
+  });
+  $('transferBtn').onclick = function () { S.Cfg.TransferFromA = !S.Cfg.TransferFromA; save(); renderCfg(); };
+  $('cfgDefault').onclick = function () {
+    if (!confirm('설정 칸과 보정 전달을 기본값으로 되돌릴까요?')) return;
+    var D = E.defaultCfg(); E.CFG_SPEC.forEach(function (p) { S.Cfg[p.f] = D[p.f]; }); S.Cfg.TransferFromA = D.TransferFromA; save(true); renderCfg();
+  };
+  $('saveFile').onclick = function () { download('takeoff_data_' + today() + '.json', JSON.stringify(dataOut(), null, 1), 'application/json'); };
+  $('loadFile').onclick = function () { $('fileIn').value = ''; $('fileIn').click(); };
+  $('fileIn').onchange = function () {
+    var f = $('fileIn').files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var D = normalizeData(JSON.parse(String(rd.result).replace(/^\ufeff/, '')));
+        if (!confirm('"' + f.name + '" 자료로 바꿀까요? 지금 자료는 백업에 남습니다 ([설정] > 백업에서 되돌리기).')) return;
+        S = D; corrKey = null; rebuild(); save(true); applyFont(); render(); toast('자료를 불러왔습니다');
+      } catch (e) { alert('불러오지 못했습니다 : ' + e.message); }
+    };
+    rd.readAsText(f, 'utf-8');
+  };
+  $('selfTest').onclick = function () {
+    var out = [], bad = 0, cases = SELFTEST.cases || [];
+    var Tests = [0, 1, 2].map(function (k) { return arr(arr(SELFTEST.tests)[k]).map(function (r) { return E.normRow(arr(r).map(nv)); }); });
+    var Cfg = E.defaultCfg(), Ms2 = E.buildModels(E.factoryRef(), Cfg);
+    var same = function (a, b) { a = nv(a); b = nv(b); return (isNaN(a) && isNaN(b)) || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)); };
+    cases.forEach(function (c, i) {
+      var R = E.verdict(Ms2, Tests, Cfg, c.C, true);
+      var ok = same(R.Distance, c.Distance) && same(R.MaxW, c.MaxW) && same(R.ASD, c.ASD);
+      if (!ok) bad++;
+      out.push((ok ? '통과 ' : '틀림 ') + (i + 1) + ' : ' + c.name + ' · 판정 거리 ' + fmtF(R.Distance, 3) + ' m (MATLAB ' + fmtF(nv(c.Distance), 3) + ' m)');
+    });
+    if (!cases.length) out.push('점검 사례가 없습니다 (개발용 파일)');
+    else out.push(bad ? '※ 틀린 사례가 있습니다. 담당자에게 알리세요.' : '모두 통과 (처음 제공값과 가상 시험으로 계산, 지금 자료는 바꾸지 않음)');
+    $('selfOut').textContent = out.join('\n');
+  };
+
+  // ------------------------------------------------------------ 비행 전 예측 · 기록 (MATLAB easy/before_flight · after_flight)
+  //   예측 기록은 자료와 따로 이 브라우저에 (MATLAB판 예측 기록 파일과 같은 내용, 확인값(SHA-256)으로 이어 붙임)
+  var LKEY = KEY + '.log', logBroken = false;
+  function loadLog() {
+    var t = localStorage.getItem(LKEY);
+    if (!t) return [];
+    try { logBroken = false; return E.logFromJSON(JSON.parse(t)); }
+    catch (e) { logBroken = true; return []; }       // 못 읽은 기록은 덮어쓰지 않음
+  }
+  function saveLog(Log) {
+    if (logBroken) throw new Error('저장된 예측 기록을 읽을 수 없어 새 기록을 덧붙이지 않습니다. 기록 파일을 불러오거나 담당자에게 알리세요.');
+    var old = localStorage.getItem(LKEY);
+    if (old) localStorage.setItem(LKEY + '.prev', old);          // 바로 앞 기록 (MATLAB .bak 과 같은 뜻)
+    localStorage.setItem(LKEY, JSON.stringify(E.logToJSON(Log)));
+  }
+  var PL = [['plW', 'W'], ['plT', 'T'], ['plPA', 'PA'], ['plQNH', 'QNH'], ['plRH', 'RH'], ['plWind', 'Wind'], ['plSlope', 'Slope'],
+            ['plWsd', 'Wsd'], ['plTsd', 'Tsd'], ['plWindsd', 'Windsd']];
+  var PT = [['plTail', 'Tail'], ['plDate', 'Date'], ['plId', 'TestID'], ['plNote', 'Note']];
+  function planUI() {
+    if (!S.UI.plan) S.UI.plan = { k: S.UI.ac, Tail: '', Date: '', TestID: '', Note: '', W: S.UI.W, T: S.UI.T, PA: S.UI.PA, QNH: null,
+                                  RH: 0, Wind: 0, Slope: 0, Wsd: 15, Tsd: 3, Windsd: 1.5 };
+    return S.UI.plan;
+  }
+  function renderPlan() {
+    var P = planUI();
+    $('plAc').innerHTML = S.Ref.map(function (A, k) { return '<option value="' + k + '"' + (k === P.k ? ' selected' : '') + '>' + esc(A.Name || E.AC[k]) + '</option>'; }).join('');
+    $('plTailList').innerHTML = tailsOf(P.k).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
+    PL.forEach(function (f) { if (!$(f[0]).classList.contains('bad')) $(f[0]).value = show(P[f[1]]); });
+    PT.forEach(function (f) { $(f[0]).value = P[f[1]] || ''; });
+    var Log = loadLog();
+    $('logInfo').textContent = logBroken ? '저장된 예측 기록을 읽을 수 없습니다. 기록 파일을 불러오세요.'
+      : '예측 기록 ' + Log.length + '건 · ' + E.predLogVerify(Log).text;
+    $('logInfo').style.color = logBroken ? 'var(--red)' : '';
+  }
+  $('plAc').onchange = function () { planUI().k = +$('plAc').value; save(); renderPlan(); };
+  PT.forEach(function (f) { $(f[0]).addEventListener('change', function () { planUI()[f[1]] = $(f[0]).value.trim(); save(); }); });
+  PL.forEach(function (f) {
+    $(f[0]).addEventListener('change', function () {
+      var el = $(f[0]), t = el.value.trim().replace(',', '.'), v = t === '' ? NaN : Number(t);
+      if (f[1] === 'QNH' && t === '') { planUI().QNH = null; el.classList.remove('bad'); save(); return; }
+      if (!fin(v)) { el.classList.add('bad'); $('plErr').textContent = el.closest('.row').querySelector('label').textContent + ' : 숫자를 넣으세요'; return; }
+      el.classList.remove('bad'); $('plErr').textContent = ''; planUI()[f[1]] = v; save();
+    });
+  });
+  $('plRun').onclick = function () {
+    var P = planUI(), out = [], E1, Log;
+    if (document.querySelector('#p-plan input.bad')) { $('plErr').textContent = '빨간 칸을 고친 뒤 다시 누르세요.'; return; }
+    var Plan = { Aircraft: E.AC[P.k], Tail: P.Tail || '', Date: P.Date || E.dateStr(E.todayNum()), TestID: P.TestID || '',
+                 W: [P.W, P.Wsd], T: [P.T, P.Tsd], PA: P.PA, QNH: fin(P.QNH) ? P.QNH : NaN, RH: fin(P.RH) ? P.RH : 0,
+                 Wind: [P.Wind, P.Windsd], Slope: P.Slope, Note: P.Note || '' };
+    try {
+      E1 = E.predictPlan(S.Ref, S.Tests, S.Info, S.Cfg, Plan, null, new Date());
+      Log = E.predLogAdd(loadLog(), E1);
+      saveLog(Log);
+    } catch (e) { $('plErr').textContent = e.message; return; }
+    $('plErr').textContent = '';
+    var good = E1.Verdict === '가능', band = $('plBand');
+    band.className = 'band ' + (good ? 'good' : 'bad');
+    band.textContent = good ? '판정 : 가능' : '판정 : 초과 (이 중량으로는 이륙하지 마세요)';
+    out.push('이륙에 필요한 거리 ' + fmtF(E1.Judge_day, 0) + ' m  /  쓸 수 있는 거리 ' + fmtF(E1.MaxDist, 0) + ' m');
+    if (fin(E1.RecW)) out.push('추천 중량 : ' + fmtF(Math.floor(E1.RecW), 0) + ' kg 이하');
+    if (E1.MC_OutRange > E.OUT_RANGE_WARN) out.push('※ 기준자료 범위를 벗어난 조건입니다. 담당자와 확인하세요.');
+    out.push('예측을 기록했습니다. 기록 확인값 : ' + Log[Log.length - 1].Hash.slice(0, 12));
+    out.push('(종이 일지에 확인값을 적어 두면 나중에 기록이 바뀌지 않았는지 맞춰 볼 수 있습니다.)', '');
+    out.push(E.planText(E1, S.Cfg));
+    $('plOut').textContent = out.join('\n');
+    renderPlan();
+  };
+  function evaluateLog() { return E.predLogEvaluate(loadLog(), S.Ref, S.Tests, S.Info, S.Cfg); }
+  $('evalRun').onclick = function () {
+    if (logBroken) loadLog();
+    var R; try { R = evaluateLog(); } catch (e) { $('evalOut').textContent = '비교하지 못했습니다 : ' + e.message; return; }
+    var L = R.Used, h = '<thead><tr><th>시험 ID</th><th>날짜</th><th>예측</th><th>실측</th><th>차이</th><th>판정 거리 안</th></tr></thead><tbody>';
+    for (var i = Math.max(0, L.length - 5); i < L.length; i++) {
+      var x = L[i];
+      h += '<tr><td class="c">' + esc(x.TestID) + '</td><td class="c">' + esc(x.PlanDate) + '</td><td class="n">' + fmtF(x.P50_std, 0) + ' m</td><td class="n">' +
+           fmtF(x.Act_S0, 0) + ' m</td><td class="n">' + E.fmtS(x.Err_pct, 1) + ' %</td><td class="c ' + (x.Covered === 1 ? 'green' : 'red') + '">' +
+           (x.Covered === 1 ? '예' : '아니오 (담당자 확인)') + '</td></tr>';
+    }
+    if (!L.length) h += '<tr><td colspan="6" class="note" style="padding:12px">아직 비교할 비행이 없습니다. 실측을 기록했는지 확인하세요.</td></tr>';
+    $('evalTbl').innerHTML = h + '</tbody>';
+    $('evalBand').innerHTML = R.alarm ? '<div class="warn red">경보 : 실측이 예측보다 계속 ' + (R.alarm === 'long' ? '깁니다' : '짧습니다') + '. 담당자에게 알리세요.</div>'
+      : '<div class="hint" style="margin:6px 0">경보 없음 : 실측이 예측보다 한쪽으로 계속 치우치지 않았습니다.</div>';
+    var tail = [];
+    if (R.nFlagged > 0) tail.push('※ 비교에서 뺀 예측 ' + R.nFlagged + '건 (비행 뒤 기록, 같은 시험 중복 등). 담당자가 확인할 수 있습니다.');
+    $('evalOut').textContent = tail.concat([R.text]).join('\n');
+  };
+  $('logSave').onclick = function () {
+    var Log = loadLog(); if (logBroken) return toast('저장된 예측 기록을 읽을 수 없습니다');
+    download('takeoff_predlog_' + today() + '.json', JSON.stringify(E.logToJSON(Log), null, 1), 'application/json');
+  };
+  $('logCsv').onclick = function () {
+    var R; try { R = evaluateLog(); } catch (e) { return toast('내보내지 못했습니다 : ' + e.message); }
+    download('예측기록_' + today() + '.csv', '\ufeff' + E.predLogCsv(R.Log), 'text/csv;charset=utf-8');
+  };
+  $('logLoad').onclick = function () { $('logIn').value = ''; $('logIn').click(); };
+  $('logIn').onchange = function () {
+    var f = $('logIn').files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var L;
+      try { L = E.logFromJSON(JSON.parse(String(rd.result).replace(/^\ufeff/, ''))); } catch (e) { return alert('불러오지 못했습니다 : ' + e.message); }
+      var V = E.predLogVerify(L);
+      if (!confirm('"' + f.name + '" 의 예측 기록 ' + L.length + '건으로 바꿀까요? 지금 기록은 바로 앞 기록으로 하나 남습니다.\n' + V.text)) return;
+      logBroken = false; saveLog(L); renderPlan(); toast('예측 기록을 불러왔습니다');
+    };
+    rd.readAsText(f, 'utf-8');
+  };
+  $('logVerify').onclick = function () {
+    var Log = loadLog(), a = $('logAnchor').value.trim();
+    var V = E.predLogVerify(Log, a || undefined);
+    $('logInfo').textContent = '예측 기록 ' + Log.length + '건 · ' + V.text; $('logInfo').style.color = V.ok && V.anchorFound ? '' : 'var(--red)';
+  };
+
+  // ------------------------------------------------------------ 시작
+  $('ver').textContent = E.VERSION;
+  S = load(); rebuild(); applyFont(); render();
+  window.__app = { state: function () { return S; }, models: function () { return Ms; }, last: function () { return lastR; } };
+})();
+</script>
+</body>
+</html>

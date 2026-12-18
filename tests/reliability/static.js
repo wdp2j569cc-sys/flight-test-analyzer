@@ -16,7 +16,7 @@ const espree = require('espree');
 const globals = require('globals');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'icd-ui.js', 'geo.js', 'geo-ui.js', 'cfg.js', 'cmdresp.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'modea-ui.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'tool-cmd.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'plot-tools.js', 'modeview.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'shell.js', 'sample.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
+const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'icd-ui.js', 'geo.js', 'geo-ui.js', 'cfg.js', 'cmdresp.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'modea-ui.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'tkolink.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'tool-cmd.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'plot-tools.js', 'modeview.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'tab-tko.js', 'shell.js', 'sample.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
 const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
 const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -177,7 +177,7 @@ const sFields = Object.keys(sWriters).length;
 // 9) 층 방향 (0.94.9, 구조 검토 §40 안 4): 계산 · 상태 파일은 화면 파일의 전역 이름을 부르지 않는다.
 //    ESLint 범위 분석으로 그 파일 안에서 풀리지 않는 '전역 참조' 만 셈 (짧은 지역 이름 겹침을 피함). 부를 수 있는 곳: 같은 층 · app.js(정의 · 전역 상태 S) · pipeline.js(다시 계산 순서 · 계산 기억)
 const LAYER_CALC = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'geo.js', 'cfg.js', 'cmdresp.js', 'gnss.js', 'plan.js', 'valid.js', 'modea.js', 'verdict.js',
-  'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'fuel.js', 'perf.js', 'record.js', 'quality.js', 'mapstate.js', 'ingest.js', 'icd.js'];
+  'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'tkolink.js', 'fuel.js', 'perf.js', 'record.js', 'quality.js', 'mapstate.js', 'ingest.js', 'icd.js'];
 const LAYER_OK = new Set([...LAYER_CALC, 'app.js', 'pipeline.js']);
 const LAYER_WHY = {        // 이유 있는 예외: 전역 상태 주인 함수 (주인 표 s-owner.json 의 쓰는 곳이 화면 파일에 있음)
   'geo.js:cfgPut': '설정 S.cfg 주인 함수 (mapping.js)', 'mapstate.js:fileTimeCol': '파일 목록 S.files 주인 함수 (main.js)' };

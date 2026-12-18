@@ -1,0 +1,8 @@
+﻿이륙거리 판정 HTML판 통합 묶음
+
+1. TakeoffLearn_web.html : 브라우저로 바로 열리는 완성본
+2. web/INTEGRATION.md : 다른 프로그램에 합치는 방법·자료 형식·검증 (받는 쪽 개발자용)
+3. 합친 뒤 검증 : node tests/web_xc.js 등 (INTEGRATION.md 7절)
+
+web/takeoff_engine.js 는 고치지 말고, 고칠 일이 있으면 원래 저장소(takeoff-learning)에서 고친 묶음을 다시 받으세요.
+사례 파일은 모두 가상 자료이며 실제 시험 자료는 들어 있지 않습니다.

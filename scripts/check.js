@@ -10,6 +10,7 @@ const env = { ...process.env, FTA_QUIET: verbose ? '' : '1' };
 const STEPS = [
   ['static', ['tests/reliability/static.js', ...args.filter(a => a !== '--verbose')]],
   ['unit', ['tests/unit/run.js']],
+  ['이륙거리 판정 묶음', ['tests/takeoff.js']],
   ['회귀', ['tests/run.js']],
   ['fuzz', ['tests/reliability/fuzz.js']],
   ['e2e', ['tests/reliability/e2e.js']]

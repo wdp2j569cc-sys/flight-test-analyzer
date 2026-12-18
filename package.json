@@ -1,10 +1,11 @@
 {
   "name": "flight-test-analyzer",
-  "version": "0.94.17",
+  "version": "0.95.0",
   "private": true,
   "description": "비행시험 데이터 분석기 (브라우저, 오프라인)",
   "scripts": {
-    "test": "node tests/unit/run.js && node tests/run.js",
+    "test": "node tests/unit/run.js && node tests/takeoff.js && node tests/run.js",
+    "takeoff": "node tests/takeoff.js",
     "unit": "node tests/unit/run.js",
     "static": "node tests/reliability/static.js",
     "typecheck": "tsc -p tsconfig.json",

@@ -190,6 +190,11 @@ function fitLegend(div) {
 }
 function outsideLegend(div) {         // 빈 자리가 없음 → 오른쪽 밖 (항목이 많을 때와 같은 꼴, 그림 내보내기는 아래로)
   const L = div.layout; Object.assign(L.legend, { _in: '', _auto: 1 });
+  const ml = (L.margin && L.margin.l) || 0, sz = div._fullLayout && div._fullLayout._size;
+  if (div.clientWidth - ml - 150 < 320 && sz) {       // 0.95.0: 좁은 그림(좁은 화면의 지도 등)은 오른쪽에 두면 그림 칸이 너무 좁아짐 → 가로축 이름 아래로 (여백은 Plotly 가 늘림)
+    return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.orientation': 'h', 'legend.x': 0, 'legend.xanchor': 'left', 'legend.y': -(sz.b + 2) / sz.h, 'legend.yanchor': 'top',
+      'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0, 'margin.r': Math.min((L.margin && L.margin.r) || 0, 40) }));
+  }
   return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': 1.02, 'legend.xanchor': 'left', 'legend.y': 1, 'legend.yanchor': 'top', 'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0,
     'margin.r': Math.max((L.margin && L.margin.r) || 0, 150) }));
 }
