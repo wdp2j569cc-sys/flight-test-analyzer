@@ -123,7 +123,10 @@ ftlegend(a, H, L); ylabel(a, '속도 [km/h]'); title(a, '속도 – 시간');
 a = ax(4); hold(a, 'on'); ftgrid(a); box(a, 'on');
 if isfield(G.v, 'nz')
   plot(a, t, G.v.nz(idx), 'LineWidth', 1.5); ylabel(a, 'nz [g]');
-  w = max(1, Td - nrows(G, 0.5)):min(G.N, Td + nrows(G, 1)); info.nzPeak = max(G.v.nz(w));
+  w = max(1, Td - nrows(G, 0.5)):min(G.N, Td + nrows(G, 1)); info.nzPeak = max(G.v.nz(w)); info.nzSrc = 'grid';
+  if isfield(e, 'nzPeak') && isnumeric(e.nzPeak) && isscalar(e.nzPeak) && isfinite(e.nzPeak)
+    info.nzPeak = e.nzPeak; info.nzSrc = 'raw';           % 0.96.2: HTML 이 원본 nz 샘플로 구한 접지 최대값 (격자에 안 잡히는 짧은 충격까지)
+  end
   nzH = cfgv(c, 'nzHard');                                % 설정의 하드랜딩 의심 기준 (기본 1.7 g)
   title(a, sprintf('수직 하중 – 시간 (접지 최대 %.2f g, %.2g g 이상 하드랜딩 의심)', info.nzPeak, nzH));
   plot(a, [t(1) t(end)], [nzH nzH], '--', 'Color', [0.85 0.19 0.15]);

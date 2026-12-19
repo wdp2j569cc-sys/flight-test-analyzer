@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.96.1",
+  "appVersion": "0.96.2",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.96.1",
+    "appVersion": "0.96.2",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -1037,6 +1037,7 @@
           "cross": 4.9887
         },
         "sink": 0.58,
+        "nzPeak": 1.469,
         "bounces": 1,
         "rollTime": 9.5,
         "rollGS": 209.3339,

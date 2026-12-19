@@ -71,7 +71,7 @@ function resultsOn(D, X, miss = []) {
       wind: T(`results.takeoffs[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.takeoffs[${j}].attitude`, () => attRecOn(D, e)),
       takeoffInfo: takeoffInfoRecOn(D, e), agl: aglRecOn(D, e), plotRange: T(`results.takeoffs[${j}].plotRange`, () => plotRangeRecOn(D, e)), side: T(`results.takeoffs[${j}].side`, () => sideRecOn(D, e)), ...gnssEvtRec(U(e)) })),
     landings: ev.LD.map((e, j) => ({ k: e.k, runway: e.rwy ? e.rwy.label : null, gate: P(e.pts.A), touchdown: P(e.pts.D), rollEnd: P(e.pts.E),
-      sink: r(e.sink), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(U(e).rollU), tU: r(U(e).tU), sinkU: r(U(e).sinkU),
+      sink: r(e.sink), nzPeak: r(e.nzPk), bounces: e.bounce ? e.bounce.n : 0, rollTime: r(e.rollT), rollGS: r(e.rollGS), rollGeo: r(e.rollGeo), rollEnded: !e.rollTrunc, rollU: r(U(e).rollU), tU: r(U(e).tU), sinkU: r(U(e).sinkU),
       wind: T(`results.landings[${j}].wind`, () => windRecOn(D, e)), speeds: spRecOn(D, e), attitude: T(`results.landings[${j}].attitude`, () => attRecOn(D, e)), agl: aglRecOn(D, e),
       plotRange: T(`results.landings[${j}].plotRange`, () => plotRangeRecOn(D, e)), side: T(`results.landings[${j}].side`, () => sideRecOn(D, e)), dynamics: T(`results.landings[${j}].dynamics`, () => X.dynamics(e)), ...gnssEvtRec(U(e)) })),
     flights: flightListOn(ev).map(fl => ({ k: fl.k, takeoff: r(fl.t0), landing: r(fl.t1), duration: r(fl.t1 - fl.t0) })),

@@ -14,6 +14,8 @@ check(sprintf('긴 샘플 ↔ HTML 기록: 이착륙 · 연료 · 비행 성능 
 check('긴 샘플: 연료 6 줄 (비행 전체 + 체계모드 5) · GNSS 나쁜 구간 1 · 순항 구간 있음', [numel(C5.fuel.rows), sum(strcmp({C5.fuel.rows.kind}, 'mode')), numel(C5.gnss.segs), numel(C5.perf.cruise) > 0], [6 5 1 1], 0);
 m5 = contract_missing(D5.record, fta_readtext(fullfile(here, 'fta_contract.json')));
 same('긴 샘플: 기록 약속 필드 빠짐 없음', strjoin(m5, ','), '');
+f6 = figure('Visible', vis); I6 = fta_draw_graph(f6, D5, 'perf', 'ld', 1); close(f6);
+check('긴 샘플 착륙 그림: 접지 하중 = HTML 원본 샘플 값 (기록 nzPeak)', [I6.nzPeak, strcmp(I6.nzSrc, 'raw')], [D5.landings(1).nzPeak, 1], 1e-9);
 f5 = fta_plot_fuel(C5.fuel, 'Visible', vis, 'Quiet', true); close(f5);
 ST.D5 = D5;
 end
