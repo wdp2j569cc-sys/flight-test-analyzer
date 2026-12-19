@@ -274,6 +274,12 @@ async function scenario(browser, theme) {
     for (const t of ['ov', 'ts', 'trk', 'evt']) { await tab(t); await wait(2000);
       sc.push(...await page.evaluate(() => [...document.querySelectorAll('section.tab.on .js-plotly-plot')].filter(d => d.offsetParent && !d._is3d && d._fullLayout).map(d => { const L = figOverlaps(d); return d.id + ': ' + L.length + (L.length ? ' ' + JSON.stringify(L.slice(0, 3)) : ''); }))); }
     ok('화면 그래프: 글자 · 범례 겹침 0', sc.length >= 8 && sc.every(x => / 0$/.test(x)), sc.join(' | '));
+    const vp = page.viewportSize();      // 0.95.2: 좁은 PC 창 (1000 · 1366 px) 에서도 화면 그래프 겹침 0
+    for (const w of [1000, 1366]) { await page.setViewportSize({ width: w, height: vp ? vp.height : 900 }); await wait(900); const sw = [];
+      for (const t of ['ov', 'ts', 'trk', 'evt']) { await tab(t); await wait(2000);
+        sw.push(...await page.evaluate(() => [...document.querySelectorAll('section.tab.on .js-plotly-plot')].filter(d => d.offsetParent && !d._is3d && d._fullLayout).map(d => { const L = figOverlaps(d); return d.id + ' ' + d.clientWidth + ': ' + L.length + (L.length ? ' ' + JSON.stringify(L.slice(0, 3)) : ''); }))); }
+      ok(`화면 그래프 ${w} px 창: 글자 · 범례 겹침 0`, sw.length >= 8 && sw.every(x => / 0$/.test(x)), sw.join(' | ')); }
+    if (vp) await page.setViewportSize(vp);
   });
   await S('보고서', async () => { await page.click('#btnReport'); await page.waitForFunction(() => /보고서를 새 창에/.test($('#msg').textContent), null, { timeout: 60000 }); });
   await S('화면 밝기 전환 + 모든 탭', async () => {

@@ -19,6 +19,7 @@
 # 이륙거리 판정 (TakeoffLearn, `vendor/takeoff/`)
 
 - 엔진 `vendor/takeoff/web/takeoff_engine.js` 와 묶음 검증 파일은 고치지 않는다. 새 묶음을 받으면 통째로 바꾸고, `TakeoffLearn_web.html` 끝의 분석기 받기 코드('fta-tko-add')를 다시 넣은 뒤 `tests/takeoff.js` 의 `ENGINE_SHA` 를 바꿔 `npm run takeoff` 를 통과시킨다.
+  이 단계는 `node scripts/takeoff-update.js <새 묶음 폴더 또는 .zip>` 가 한 번에 한다 (`--dry` 는 확인만, 실패하면 되돌림).
 - 분석기 → TakeoffLearn 값 옮기기는 `tkolink.js` 한 곳 (칸 순서 · 단위 · 부호는 `vendor/takeoff/web/INTEGRATION.md` 4절).
 
 # MATLAB 패키지 (`matlab/`)

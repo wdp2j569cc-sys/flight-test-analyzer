@@ -338,11 +338,20 @@ function axTitleShrink(div) {
   if (Object.keys(upd).length) return Plotly.relayout(div, upd);
 }
 /* 0.94.16 (사용자 요청): 화면 그래프도 내보내기와 같은 글자 겹침 정리 (pptx.js figDeclutter). 사용자가 찍은 값 표시 · 커서 이름은 옮기지 않음 */
-function screenTidy(div) {
+function screenTidy(div, again = true) {
   const fl = div && div._fullLayout;
   if (!fl || div._is3d || !div.offsetParent || !div.layout) return;
   if (div._m0L !== div.layout) { div._m0L = div.layout; div._m0 = Object.assign({}, fl.margin); }      // 처음 그린 여백 (확대해 다시 그려도 여백이 계속 늘지 않게)
-  return plotOp(div, 'tidy', () => figDeclutter(div, fl.width, fl.height, FIG_FONT.label, { screen: true, m0: div._m0 }).then(() => axTitleShrink(div)).catch(e => console.warn('글자 겹침 정리 못 함', e)));
+  // 0.95.2: 창 크기가 바뀌면 Plotly 가 나중에 그래프 크기만 다시 맞춤(autosize) → 그때 정리도 다시 (안 하면 옛 폭 자리라 범례 · 이름표가 겹침)
+  if (!div._rzTidy && div.on) { div._rzTidy = true; div.on('plotly_relayout', ev => { if (ev && ev.autosize) screenTidy(div); }); }
+  return plotOp(div, 'tidy', () => figDeclutter(div, fl.width, fl.height, FIG_FONT.label, { screen: true, m0: div._m0 }).then(() => axTitleShrink(div)).catch(e => console.warn('글자 겹침 정리 못 함', e)))
+    .then(() => legendRetry(div, again));
+}
+/* 0.95.2 (좁은 PC 창 겹침 시험): 정리한 뒤에도 범례가 글자와 겹치면 (칸 안 범례 위로 공역 이름표가 옮겨짐 · 위 범례가 두 줄로 늘어 눈금에 닿음)
+ * 범례 자리를 다시 고르고 (칸 안 범례만) 한 번 더 정리 */
+function legendRetry(div, again) {
+  if (!again || !div._fullLayout || !div.offsetParent || !figOverlaps(div).some(p => p.includes('legend'))) return;
+  return Promise.resolve(fitLegend(div)).then(() => screenTidy(div, false));
 }
 /* 0.87.0 (사용자 요청): 이착륙 탭 그래프 = 주 눈금 + 보조 눈금 · 보조 격자 (주 간격 1 · 5 배수 → 5칸, 2 배수 → 4칸).
  * 눈금을 직접 준 축(tickmode array)은 _minorVals 가 있을 때만 (이착륙 시간축 = relTicks), 상태 이름 축 · 겹친 축(overlaying)은 빼고 */

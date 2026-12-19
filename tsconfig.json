@@ -27,6 +27,7 @@
     "geo-ui.js",
     "cfg.js",
     "cmdresp.js",
+    "figtidy.js",
     "pptx.js",
     "tools.js",
     "gnss.js",

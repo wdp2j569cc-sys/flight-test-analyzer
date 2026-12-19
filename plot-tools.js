@@ -191,12 +191,15 @@ function fitLegend(div) {
 function outsideLegend(div) {         // 빈 자리가 없음 → 오른쪽 밖 (항목이 많을 때와 같은 꼴, 그림 내보내기는 아래로)
   const L = div.layout; Object.assign(L.legend, { _in: '', _auto: 1 });
   const ml = (L.margin && L.margin.l) || 0, sz = div._fullLayout && div._fullLayout._size;
-  if (div.clientWidth - ml - 150 < 320 && sz) {       // 0.95.0: 좁은 그림(좁은 화면의 지도 등)은 오른쪽에 두면 그림 칸이 너무 좁아짐 → 가로축 이름 아래로 (여백은 Plotly 가 늘림)
+  // 0.95.2: 오른쪽 세로축(눈금 · 축 이름)이 있으면 그 폭만큼 범례를 더 오른쪽으로 (1.02 에 두면 오른쪽 축 눈금 위에 겹침)
+  const pr = sz ? sz.l + sz.w : 0, ext = sz ? Math.max(0, ...figBoxes(div).fixed.filter(b => b.x0 >= pr - 1).map(b => b.x1 - pr)) : 0;
+  if (div.clientWidth - ml - 150 - ext < 320 && sz) {       // 0.95.0: 좁은 그림(좁은 화면의 지도 등)은 오른쪽에 두면 그림 칸이 너무 좁아짐 → 가로축 이름 아래로 (여백은 Plotly 가 늘림)
     return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.orientation': 'h', 'legend.x': 0, 'legend.xanchor': 'left', 'legend.y': -(sz.b + 2) / sz.h, 'legend.yanchor': 'top',
       'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0, 'margin.r': Math.min((L.margin && L.margin.r) || 0, 40) }));
   }
-  return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': 1.02, 'legend.xanchor': 'left', 'legend.y': 1, 'legend.yanchor': 'top', 'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0,
-    'margin.r': Math.max((L.margin && L.margin.r) || 0, 150) }));
+  const mr = Math.max((L.margin && L.margin.r) || 0, 150 + ext), pw = sz ? Math.max(1, (div._fullLayout.width || div.clientWidth) - sz.l - mr) : 1;
+  return plotOp(div, 'legend', () => Plotly.relayout(div, { 'legend.x': ext ? 1 + (ext + 8) / pw : 1.02, 'legend.xanchor': 'left', 'legend.y': 1, 'legend.yanchor': 'top', 'legend.bgcolor': 'rgba(0,0,0,0)', 'legend.borderwidth': 0,
+    'margin.r': mr }));
 }
 /* 데이터 커서 (v0.37): 그래프를 누를 때마다 커서 A, B, C, D … 를 계속 더함. 모든 커서 시각의 신호 값과 차이(Δ)를 표로 (열이 늘어남)
  * div._cur = { pts: [시각…] } (찍은 순서). 예전 { A, B } 꼴도 읽음. 시간 그래프 · 이착륙 전체 그래프(stackPlot) · 이착륙 바람 그래프 */
