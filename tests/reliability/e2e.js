@@ -184,6 +184,13 @@ async function scenario(browser, theme) {
     if (pn) { const pz = await dl(() => page.click('#accPng')); ok('그래프 PNG 저장 (0.98.1): PNG 파일', pz > 1000 && fs.readFileSync(lastDl).slice(1, 4).toString() === 'PNG'); await wait(2500); }
     else { await page.click('#accPng'); ok('그릴 점이 없으면 PNG 저장 안내', /저장할 그래프가 없습니다/.test(await page.textContent('#msg'))); }
     await page.evaluate(() => { saveLS('fta.accum.ac', 0); accAcFill(); });
+    // 0.98.2 이륙거리 판정 화면 = 분석기 글씨 · 메뉴 띠 · 다크
+    const sk = await fr.evaluate(() => ({ n: document.querySelectorAll('#fta-skin').length, fs: getComputedStyle(document.body).fontSize, nav: getComputedStyle(document.querySelector('nav')).flexDirection,
+      app: getComputedStyle(document.querySelector('.app')).flexDirection, dark: document.documentElement.classList.contains('fta-dark') }));
+    ok('이륙거리 판정 모양: 글씨 13px · 메뉴 위쪽 띠 · 모양 한 개 · 테마 따라감 (0.98.2)', sk.n === 1 && sk.fs === '13px' && sk.app === 'column' && sk.nav === 'row' && sk.dark === (theme === 'dark'), JSON.stringify(sk));
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme === 'dark' ? 'light' : 'dark'); await wait(300);
+    ok('다크 · 라이트를 바꾸면 이륙거리 판정 화면도', (await fr.evaluate(() => document.documentElement.classList.contains('fta-dark'))) === (theme !== 'dark'));
+    await page.evaluate(() => applyTheme()); await wait(300);
   });
   await S('이착륙: 성능 해석 6칸 (0.97.0, MATLAB fta_plot perf 와 같은 그림)', async () => {
     await tab('evt'); await wait(300);

@@ -16,6 +16,7 @@ is('엔진 파일이 받은 그대로 (SHA-256)', crypto.createHash('sha256').up
 is('TakeoffLearn_web.html 안의 엔진 = web/takeoff_engine.js (글자 하나까지)', html.includes(eng.trim()));
 is('분석기 받기 코드 (fta-tko-add → fta-tko-added, 부모 창에서 온 것만)', /type !== 'fta-tko-add'/.test(html) && /o\.type = 'fta-tko-added'/.test(html) && /ev\.source !== window\.parent/.test(html));
 is('분석기 자료 요청 (fta-tko-get → fta-tko-data) · 무인기 지정 (m.ac) (0.98.0)', /'fta-tko-get'/.test(html) && /'fta-tko-data'/.test(html) && /m\.ac/.test(html));
+is('분석기 모양 (fta-tko-skin → 글자 모양 한 개 · 다크 표시) (0.98.2)', /'fta-tko-skin'/.test(html) && /st\.id = 'fta-skin'/.test(html) && /classList\.toggle\('fta-dark'/.test(html));
 is('바깥으로 통신하는 코드 없음 (fetch · XMLHttpRequest · WebSocket · sendBeacon)', !/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/.test(html + eng));
 let o = last(run('tests/web_xc.js'));
 is('파이썬판 대조 300사례', /300 사례.*숫자 다름 0, 글 다름 0/.test(o), o);

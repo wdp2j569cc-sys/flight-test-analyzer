@@ -3361,6 +3361,7 @@ var SELFTEST = {"tests": [[[1600, 22, 0, 1.5, 0.3, 368, 1, 1], [1650, 30, 0, 0, 
   // 분석기 '이착륙' 탭의 [이륙거리 판정으로 보내기] : 시험 한 줄(18칸) + 시험 기록(6칸). 같은 시험 ID 는 새 줄이 아니라 그 줄을 고침.
   // 사용 칸은 분석기가 0 으로 보냄 (담당자가 확인한 뒤 1 로). 분석기가 고른 무인기(m.ac, 0.98.0), 없으면 지금 고른 무인기에 넣음.
   // 0.98.0 'fta-tko-get' : 분석기 '이착륙 실측 누적' 화면이 비행시험 표 전체와 엔진 진단(corrFromTests, 기준자료 예측 대비)을 받아 감.
+  // 0.98.2 'fta-tko-skin' : 분석기와 같은 글씨 크기 · 단추 · 카드 모양과 다크 화면 (글자 모양만 덮어씀, 계산 · 화면 구조는 그대로).
   function ftaNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function ftaDg(k) {
     var X = S.Tests[k] || [];
@@ -3381,6 +3382,12 @@ var SELFTEST = {"tests": [[[1600, 22, 0, 1.5, 0.3, 368, 1, 1], [1650, 30, 0, 0, 
     if (window.parent === window || ev.source !== window.parent) return;
     var m = ev.data; if (!m) return;
     if (m.type === 'fta-tko-get') { var d = ftaData(); d.type = 'fta-tko-data'; ev.source.postMessage(d, '*'); return; }
+    if (m.type === 'fta-tko-skin') {        // 0.98.2 분석기 글씨 · 크기 · 다크 (분석기 tko-skin.js 가 보냄)
+      var st = document.getElementById('fta-skin');
+      if (!st) { st = document.createElement('style'); st.id = 'fta-skin'; document.head.appendChild(st); }
+      if (typeof m.css === 'string') st.textContent = m.css;
+      document.documentElement.classList.toggle('fta-dark', !!m.dark); return;
+    }
     if (m.type !== 'fta-tko-add' || !Array.isArray(m.rows)) return;
     var k = m.ac === 0 || m.ac === 1 || m.ac === 2 ? m.ac : S.UI.ac, rows = m.rows.filter(function (r) { return r && Array.isArray(r.row) && r.row.length === 18 && Array.isArray(r.info) && r.info.length === 6; });
     var reply = function (o) { o.type = 'fta-tko-added'; o.k = k; ev.source.postMessage(o, '*'); };

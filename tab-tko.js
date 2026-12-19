@@ -8,9 +8,11 @@ function tkoFrame() {
   if (TKO.ready) return TKO.ready;
   const f = $('#tkoFrame');
   TKO.ready = new Promise(res => {
-    f.addEventListener('load', () => res(f), { once: true });
+    f.addEventListener('load', () => { tkoSkinSend(f); res(f); }, { once: true });
     const doc = document.getElementById('tkoDoc'), b64 = doc ? doc.textContent.trim() : '';
-    if (b64) f.srcdoc = new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+    // 0.98.2 다크 · 라이트를 바꾸면 이륙거리 판정 화면도 (tko-skin.js)
+    new MutationObserver(() => tkoSkinSend(f)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (b64) f.srcdoc = tkoSkinInto(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))));
     else f.src = 'vendor/takeoff/TakeoffLearn_web.html';
   });
   return TKO.ready;

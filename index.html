@@ -100,7 +100,7 @@
     <label class="chk">무인기 <select id="tkoAcSel"></select></label><span class="hint">분석한 이륙을 고른 무인기의 비행시험 줄로 넣습니다 (아래 이륙거리 판정 화면). 같은 시험 ID 는 그 줄을 고치고, 사용 칸은 0 으로 들어가니 값을 확인한 뒤 1 로 바꾸세요. 이 화면의 자료는 이 PC 브라우저에 따로 저장됩니다.</span></div>
     <details style="margin-top:6px"><summary>보낼 값 보기</summary><div id="tkoPrev" style="overflow:auto;margin-top:6px"></div></details>
   </div>
-  <div class="card" style="padding:0"><iframe id="tkoFrame" title="이륙거리 판정 (TakeoffLearn)" style="display:block;width:100%;height:calc(100vh - 170px);min-height:600px;border:0;border-radius:inherit"></iframe></div>
+  <div><iframe id="tkoFrame" title="이륙거리 판정 (TakeoffLearn)" style="display:block;width:100%;height:calc(100vh - 170px);min-height:600px;border:0;background:transparent"></iframe></div>
 </section>
 <section class="tab" id="tab-tool">
   <div class="card" style="padding:8px 14px"><div class="seg" id="toolSeg"></div></div>
@@ -685,6 +685,7 @@
 <script src="tab-evt.js"></script>
 <script src="tab-perf6.js"></script>
 <script src="tab-verdict.js"></script>
+<script src="tko-skin.js"></script>
 <script src="tab-tko.js"></script>
 <script src="shell.js"></script>
 <script src="sample.js"></script>
