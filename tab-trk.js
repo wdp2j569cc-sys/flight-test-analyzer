@@ -268,81 +268,111 @@ function atoSeg(e) { return atoSegOn(evtDat(), e); }
 function profRange(e, i0, i1, F, hOf) { return profRangeOn(evtDat(), e, i0, i1, F, hOf); }
 function profCtx(e, i0, i1) { return profCtxOn(evtDat(), e, i0, i1); }
 function evtPlotRange(e) { return evtPlotRangeOn(evtDat(), e); }
+/* 0.95.3: renderSideProfile 를 단계별로 나눔 (그림 내용 그대로). K = 그리기 문맥 { e, F, hk, gref, AG, PR, SP, V, idx, pp, xOf, pIdx, AT } */
+function sideHeightTraces(K) {      // 높이 칸: RALT · AGL (없으면 고도 − 지면)
+  const { V, AG, hk, gref, idx, xOf } = K, out = [];
+  if (V.radalt) out.push({ type: 'scatter', mode: 'lines', name: 'RALT (레이더 고도)', x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('radalt'), width: LINE_W.data } });
+  if (AG) out.push({ type: 'scatter', mode: 'lines', name: `AGL (WGS84 − 활주로 중앙 ${f(AG.el.v, 1)} m)`, x: idx.map(xOf), y: idx.map(AG.f), text: idx.map(ptHover), hoverinfo: 'text',
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('agl'), width: LINE_W.data, dash: 'dash' } });
+  else if (hk) out.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면 (WGS84 고도 없음)`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
+    xaxis: 'x', yaxis: 'y2', line: { color: sigColor(hk) || sigColor('agl'), width: LINE_W.data, dash: 'dash' } });
+  return out;
+}
+function sideRunwayDeco(K, G, X) {      // 활주로 상자 · 양 끝 번호 · 범례, EOR 선, 그림 구간 기준선. G = { data, shapes, rAnn }, X = { x0, x1 } (활주로가 보이게 넓힘)
+  const { F, SP } = K, { data, shapes, rAnn } = G;
+  if (!isFinite(F.len)) return;
+  const w = rwyWidthOf(F.G, S.cfg);         // v0.64: 활주로 설정의 폭 (비우면 설정 rwyWidth)
+  if (!F.noPlan) {           // v0.63: 활주로 전체가 보이게 (착륙은 정지 뒤 남은 활주로까지) · 양 끝 번호 · 범례
+    X.x0 = Math.min(X.x0, 0); X.x1 = Math.max(X.x1, F.len);
+    shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: LINE_W.ref } },
+      { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: isDark() ? '#e5e5ea' : '#fff', width: LINE_W.ref, dash: 'dash' } });
+    F.ends.forEach((n, k) => n && rAnn.push({ xref: 'x', yref: 'y', x: k ? F.len : 0, y: 0, xanchor: k ? 'right' : 'left', yanchor: 'middle', xshift: k ? -4 : 4, showarrow: false,
+      text: `<b>${esc(n)}</b>`, font: { size: FIG_FONT.label, color: FG() }, bgcolor: isDark() ? 'rgba(28,28,30,0.75)' : 'rgba(255,255,255,0.8)' }));
+    data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `활주로 ${F.G.label} (${f(F.len, 0)} × ${f(w, 0)} m)${F.disp ? ' · 그림용' : ''}`,
+      marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: LINE_W.aux } } });
+  }
+  for (const xe of SP.eor) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: LINE_W.aux, dash: 'dot' } });     // EOR (양 끝)
+  if (SP.ref) {      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m). 0.85.0: 값은 sideSpecOn (MATLAB fg_side 와 같음)
+    const yt = F.noPlan ? 0.94 : 0.44;
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: SP.ref.x, x1: SP.ref.x, y0: 0, y1: yt, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dashdot' } });
+    rAnn.push({ xref: 'x', yref: 'paper', x: SP.ref.x, y: yt, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false, text: SP.ref.label, font: { size: FIG_FONT.label, color: MUTED() } });
+  }
+}
+function sideAglTxt(SP) {      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
+  const HA = SP.height.agl, warn = SP.height.warn;
+  if (!HA) return '';
+  if (!HA.est) return `AGL: 활주로 중앙 ${f(HA.elev, 1)} m 입력`;
+  return `<span style="color:${warn ? EVC().D : MUTED()}">${warn ? '⚠ ' : ''}AGL: 활주로 중앙 ${f(HA.elev, 1)} m 자료 추정${warn ? ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)' : ''}</span>`;
+}
+function sideTdBox(K, G) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳
+  const { e, F } = K;
+  if (e.type !== 'ld' || F.noPlan || !isFinite(F.len)) return;
+  const B = tdBoxOn(S.cfg), { aim, bl, bc } = B;
+  if (!B.on) return;
+  G.shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: LINE_W.aux, dash: 'dash' } });
+  G.data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `접지 목표 상자 (${aim} ± ${bl} m, ± ${bc} m)`,
+    marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: LINE_W.aux } } });
+}
+function sideRwyTxt(F) {
+  if (F.noPlan) return '';
+  if (F.G) return F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '';
+  return ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '분석 설정에서 활주로를 넣으세요'}</span>`;
+}
+function sideMarkers(K) {      // 평면 칸의 사건 점 (이륙시작 · 이륙 · 이륙완료 / 접근 기준높이 · 접지 · 착륙활주 끝)
+  const { e, F, PR, V, hk, gref } = K, mk = [];
+  if (F.noPlan) return mk;
+  const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
+    : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
+  for (const [k, [nm, sym, col]] of Object.entries(defs)) {
+    const p = e.pts[k]; if (!p || !(p.i >= PR.a && p.i <= PR.b)) continue;
+    const q = F.pos(p.i), h = V.radalt && isFinite(p.radalt) ? p.radalt : hk ? p[hk] - gref : NaN;
+    const ht = [`${nm}<br>${fmtT(p.t)}<br>거리 ${f(q.along, 1)} m${isFinite(q.cross) ? ` · 편차 ${f(q.cross, 1)} m` : ''} · 높이 ${f(h, 1)} m`];
+    mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: LINE_W.aux } } });
+  }
+  return mk;
+}
+function sideTitles(K, rAnn) {      // 0.80: 칸마다 굵은 제목 + 작은 회색 설명
+  const { e, F, AT, V, AG, hk, gref, PR, SP } = K;
+  const planT = F.noPlan ? [] : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${
+    AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${sideRwyTxt(F)}</span>`, font: { size: FIG_FONT.title } }, ...rAnn];
+  const hSrc = AG ? sideAglTxt(SP) : hk ? `<span style="color:${EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : '';
+  return [...planT, { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false,
+    text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', hSrc].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: FIG_FONT.title } }];
+}
+function sideLayout(K, shapes, annotations, X) {
+  const { F } = K, cm = PLAN_Y, pad = (X.x1 - X.x0) * 0.03;
+  return { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
+    xaxis: { anchor: 'y2', range: [X.x0 - pad, X.x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
+    // 0.87.0 (사용자: 축 이름 · 부호 검토): 위에서 내려다본 그림 = 진행 방향(→)의 오른쪽이 아래. 예전에는 + 오른쪽을 위로 그려 좌우가 뒤집혀 보였음
+    yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [cm, -cm], fixedrange: true, title: { text: '중심선 편차 (m, + = 진행 방향 오른쪽 = 아래)' }, zeroline: false, visible: !F.noPlan },
+    yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '지면 위 높이 (m)' } },
+    annotations };
+}
 function renderSideProfile(e, i0, i1) {
-  const div = $('#evtProf'), g = S.grid, V = g.v, c = S.cfg;
+  const div = $('#evtProf'), V = S.grid.v;
   const PC = profCtx(e, i0, i1);
   if (PC.err) { note(div, PC.err); return; }
   clearNote(div);
   const { F, hk, gref, AG, PR } = PC, SP = sideSpecOn(evtDat(), e, PC); div._prof = PR; div._side = SP;      // 0.85.0: 기준선 · 높이 기준 = evtgeom.js sideSpecOn
   const idx = stepIdx(PR.a, PR.b, 6000), P = new Map(idx.map(i => [i, F.pos(i)]));
   const pp = i => P.get(i) || F.pos(i), xOf = i => pp(i).along;
-  const data = [], mk = [];
   const AT = e.type === 'to' ? atoSeg(e) : null, pIdx = AT ? idx.filter(i => i >= AT.a && i <= AT.b) : idx;      // v0.63: 이륙 평면 경로 = 자동이륙 방식 구간만
+  const K = { e, F, hk, gref, AG, PR, SP, V, idx, pp, xOf, pIdx, AT }, data = [];
   if (!F.noPlan) data.push(...groupTraces(pIdx, { x: xOf, y: i => pp(i).cross, text: ptHover }, 'mode', { type: 'scatter', mode: 'lines', width: LINE_W.emph, xaxis: 'x', yaxis: 'y' }));
-  if (V.radalt) data.push({ type: 'scatter', mode: 'lines', name: 'RALT (레이더 고도)', x: idx.map(xOf), y: idx.map(i => V.radalt[i]), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('radalt'), width: LINE_W.data } });
-  if (AG) data.push({ type: 'scatter', mode: 'lines', name: `AGL (WGS84 − 활주로 중앙 ${f(AG.el.v, 1)} m)`, x: idx.map(xOf), y: idx.map(AG.f), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: sigColor('agl'), width: LINE_W.data, dash: 'dash' } });
-  else if (hk) data.push({ type: 'scatter', mode: 'lines', name: `${S.sig[hk].label} − 지면 (WGS84 고도 없음)`, x: idx.map(xOf), y: idx.map(i => V[hk][i] - gref), text: idx.map(ptHover), hoverinfo: 'text',
-    xaxis: 'x', yaxis: 'y2', line: { color: sigColor(hk) || sigColor('agl'), width: LINE_W.data, dash: 'dash' } });
+  data.push(...sideHeightTraces(K));
   const xs = idx.map(xOf).filter(isFinite); if (!xs.length) { note(div, '위치 값이 없습니다.'); return; }
-  let x0 = Math.min(...xs), x1 = Math.max(...xs);
-  if (!(x1 - x0 >= 1)) { note(div, '진행 거리를 구하지 못해 그리지 않습니다 (GS 값이 없거나 그 구간에서 움직임이 없음). 높이는 시간 그래프에서 보세요.'); return; }   // v0.75.2: 거리 축 −1~1 세로선만 그려지던 것
-  const shapes = [], rAnn = [];
-  if (isFinite(F.len)) {
-    const w = rwyWidthOf(F.G, c);         // v0.64: 활주로 설정의 폭 (비우면 설정 rwyWidth)
-    if (!F.noPlan) {           // v0.63: 활주로 전체가 보이게 (착륙은 정지 뒤 남은 활주로까지) · 양 끝 번호 · 범례
-      x0 = Math.min(x0, 0); x1 = Math.max(x1, F.len);
-      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: -w / 2, y1: w / 2, layer: 'below', fillcolor: isDark() ? 'rgba(174,174,178,0.30)' : 'rgba(99,99,102,0.22)', line: { color: '#8e8e93', width: LINE_W.ref } },
-        { type: 'line', xref: 'x', yref: 'y', x0: 0, x1: F.len, y0: 0, y1: 0, layer: 'below', line: { color: isDark() ? '#e5e5ea' : '#fff', width: LINE_W.ref, dash: 'dash' } });
-      F.ends.forEach((n, k) => n && rAnn.push({ xref: 'x', yref: 'y', x: k ? F.len : 0, y: 0, xanchor: k ? 'right' : 'left', yanchor: 'middle', xshift: k ? -4 : 4, showarrow: false,
-        text: `<b>${esc(n)}</b>`, font: { size: FIG_FONT.label, color: FG() }, bgcolor: isDark() ? 'rgba(28,28,30,0.75)' : 'rgba(255,255,255,0.8)' }));
-      data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `활주로 ${F.G.label} (${f(F.len, 0)} × ${f(w, 0)} m)${F.disp ? ' · 그림용' : ''}`,
-        marker: { symbol: 'square', size: 13, color: 'rgba(99,99,102,0.35)', line: { color: '#8e8e93', width: LINE_W.aux } } });
-    }
-    for (const xe of SP.eor) shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: xe, x1: xe, y0: 0, y1: 1, layer: 'below', line: { color: '#8e8e93', width: LINE_W.aux, dash: 'dot' } });     // EOR (양 끝)
-    if (SP.ref) {      // 0.84.0: 그림 구간 기준선 (이륙 EOR + 216 m · 착륙 EOR − 216 m). 0.85.0: 값은 sideSpecOn (MATLAB fg_side 와 같음)
-      shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: SP.ref.x, x1: SP.ref.x, y0: 0, y1: F.noPlan ? 0.94 : 0.44, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dashdot' } });
-      rAnn.push({ xref: 'x', yref: 'paper', x: SP.ref.x, y: F.noPlan ? 0.94 : 0.44, yanchor: 'top', xanchor: 'right', xshift: -3, showarrow: false, text: SP.ref.label, font: { size: FIG_FONT.label, color: MUTED() } });
-    }
-  }
-  shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: SP.h15, y1: SP.h15, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
-  rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: SP.h15, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${SP.h15} m (50 ft)`, font: { size: FIG_FONT.label, color: MUTED() } });
-  const HA = SP.height.agl, aglTxt = !HA ? '' : !HA.est ? `AGL: 활주로 중앙 ${f(HA.elev, 1)} m 입력`      // 0.84.0: 추정이면 눈에 띄게 (비행장마다 입력 · 추정이 다르면 높이 기준이 달라짐)
-    : `<span style="color:${SP.height.warn ? EVC().D : MUTED()}">${SP.height.warn ? '⚠ ' : ''}AGL: 활주로 중앙 ${f(HA.elev, 1)} m 자료 추정${SP.height.warn ? ' (활주로 설정에 중앙점 WGS84 고도를 넣으세요)' : ''}</span>`;
-  if (e.type === 'ld' && !F.noPlan && isFinite(F.len)) {      // v0.63: 착륙 = 접지 목표 상자 (평면 칸, 접지점 분산 표와 같은 상자). 높이 칸은 v0.50 대로 RALT · AGL 만
-    const B = tdBoxOn(c), { aim, bl, bc } = B;
-    if (B.on) {      // v0.82.4: 상자 판단은 core.js tdBoxOn 한 곳 (전에는 조준점도 0 보다 커야 그림)
-      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: aim - bl, x1: aim + bl, y0: -bc, y1: bc, layer: 'below', fillcolor: 'rgba(52,199,89,0.12)', line: { color: '#34c759', width: LINE_W.aux, dash: 'dash' } });
-      data.push({ type: 'scatter', mode: 'markers', x: [null], y: [null], xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', name: `접지 목표 상자 (${aim} ± ${bl} m, ± ${bc} m)`,
-        marker: { symbol: 'square', size: 13, color: 'rgba(52,199,89,0.2)', line: { color: '#34c759', width: LINE_W.aux } } });
-    }
-  }
-  const rwyTxt = F.noPlan ? '' : F.G ? (F.disp ? ` · 활주로 ${esc(F.G.label)}: 그림용 (판정 위치가 활주로 밖)` : '') : ` · <span style="color:${EVC().D}">활주로 없음: ${allRunways().length ? '등록한 활주로가 이 위치 근처(중심선 300 m 안)에 없음' : '분석 설정에서 활주로를 넣으세요'}</span>`;
-  const defs = e.type === 'to' ? { R: ['이륙시작', 'triangle-up', EVC().R], L: ['이륙', 'diamond', EVC().L], C: ['이륙완료', 'star', EVC().C] }
-    : { A: ['접근 기준높이', 'triangle-down', EVC().A], D: ['접지', 'x', EVC().D], E: ['착륙활주 끝', 'square', FG()] };
-  for (const [k, [nm, sym, col]] of Object.entries(defs)) {
-    const p = e.pts[k]; if (!p || F.noPlan || !(p.i >= PR.a && p.i <= PR.b)) continue;
-    const q = F.pos(p.i), h = V.radalt && isFinite(p.radalt) ? p.radalt : hk ? p[hk] - gref : NaN;
-    const ht = [`${nm}<br>${fmtT(p.t)}<br>거리 ${f(q.along, 1)} m${isFinite(q.cross) ? ` · 편차 ${f(q.cross, 1)} m` : ''} · 높이 ${f(h, 1)} m`];
-    if (!F.noPlan) mk.push({ type: 'scatter', mode: 'markers', name: nm, legendgroup: nm, x: [q.along], y: [q.cross], xaxis: 'x', yaxis: 'y', hovertext: ht, hoverinfo: 'text', marker: { symbol: sym, size: 12, color: col, line: { color: '#fff', width: LINE_W.aux } } });
-  }
-  data.push(...mk);
+  const X = { x0: Math.min(...xs), x1: Math.max(...xs) };
+  if (!(X.x1 - X.x0 >= 1)) { note(div, '진행 거리를 구하지 못해 그리지 않습니다 (GS 값이 없거나 그 구간에서 움직임이 없음). 높이는 시간 그래프에서 보세요.'); return; }   // v0.75.2: 거리 축 −1~1 세로선만 그려지던 것
+  const G = { data, shapes: [], rAnn: [] };
+  sideRunwayDeco(K, G, X);
+  G.shapes.push({ type: 'line', xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: SP.h15, y1: SP.h15, layer: 'below', line: { color: MUTED(), width: LINE_W.aux, dash: 'dot' } });      // 0.84.0: 높이 15 m (≈ 50 ft) 기준선
+  G.rAnn.push({ xref: 'paper', yref: 'y2', x: 1, y: SP.h15, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `${SP.h15} m (50 ft)`, font: { size: FIG_FONT.label, color: MUTED() } });
+  sideTdBox(K, G);
+  data.push(...sideMarkers(K));
   const cr = pIdx.map(i => Math.abs(pp(i).cross)).filter(isFinite), cm = PLAN_Y, cmx = cr.length ? Math.max(...cr) : 0;      // v0.64: 중심선 편차 축 ± 40 m 고정 (사용자 요청)
-  if (!F.noPlan && cmx > cm) rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m (± ${cm} m 밖은 잘림)`, font: { size: FIG_FONT.label, color: EVC().D } });
-  const pad = (x1 - x0) * 0.03;
-  const lay = { margin: { l: 70, r: 20, t: 30, b: 50 }, hovermode: 'closest', shapes, legend: { orientation: 'h', y: -0.1, _keep: 1 },
-    xaxis: { anchor: 'y2', range: [x0 - pad, x1 + pad], title: { text: `진행 거리 (m, 0 = ${F.name}, 왼쪽 → 오른쪽으로 진행)` }, zeroline: true },
-    // 0.87.0 (사용자: 축 이름 · 부호 검토): 위에서 내려다본 그림 = 진행 방향(→)의 오른쪽이 아래. 예전에는 + 오른쪽을 위로 그려 좌우가 뒤집혀 보였음
-    yaxis: { domain: F.noPlan ? [0.99, 1] : [0.56, 1], range: [cm, -cm], fixedrange: true, title: { text: '중심선 편차 (m, + = 진행 방향 오른쪽 = 아래)' }, zeroline: false, visible: !F.noPlan },
-    yaxis2: { domain: [0, F.noPlan ? 0.94 : 0.44], rangemode: 'tozero', fixedrange: true, title: { text: '지면 위 높이 (m)' } },
-    annotations: [
-      ...(F.noPlan ? []
-          : [{ xref: 'paper', yref: 'paper', x: 0, y: 1.0, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>평면 경로</b>  <span style="font-size:11px;color:${MUTED()}">위에서 본 그림 · ${e.type === 'to' ? '이륙' : '착륙'} #${e.k} · 색 = 조종방식${
-              AT ? ' · 자동이륙 방식 구간만' : ''}${isFinite(F.hdg) ? ` · 진행 방위 ${f(F.hdg, 0)}°` : ''}${rwyTxt}</span>`, font: { size: FIG_FONT.title } }, ...rAnn]),
-      { xref: 'paper', yref: 'paper', x: 0, y: F.noPlan ? 0.94 : 0.44, xanchor: 'left', yanchor: 'bottom', showarrow: false, text: `<b>높이 변화</b>  <span style="font-size:11px;color:${MUTED()}">(${[V.radalt ? 'RALT' : '', AG ? aglTxt : hk ? `<span style="color:${
-          EVC().D}">⚠ ${S.sig[hk].label} − 지면 ${f(gref, 1)} m (WGS84 고도 없음)</span>` : ''].filter(Boolean).join(' · ')}) · ${PR.aName} → ${PR.bName}</span>`, font: { size: FIG_FONT.title } }] };      // 0.80: 굵은 제목 + 작은 회색 설명
-  drawPlot(div, data, lay);
+  if (!F.noPlan && cmx > cm) G.rAnn.push({ xref: 'paper', yref: 'paper', x: 1, y: 1.0, xanchor: 'right', yanchor: 'bottom', showarrow: false, text: `편차 최대 ${f(cmx, 1)} m (± ${cm} m 밖은 잘림)`, font: { size: FIG_FONT.label, color: EVC().D } });
+  drawPlot(div, data, sideLayout(K, G.shapes, sideTitles(K, G.rAnn), X));
 }
 const MUTED = () => isDark() ? '#98989d' : '#6e6e73';      // 0.80: 그림 제목 옆 설명 글 색 (대비 4.5:1 이상)
 /* ---------- 이착륙 바람 (v0.26, v0.35 AC 25-7D) — 계산은 evtgeom.js (v0.65), 여기는 껍데기 ---------- */

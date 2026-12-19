@@ -502,14 +502,116 @@ function spModeBands(opt, r0, shapes, ann) {
     }
   }
 }
+/* 0.95.3: stackPlot 을 단계별로 나눔 (그림 내용 그대로). C = 그리기 문맥 (layout · 축 차례 st · 색 usedOf 등) */
+function spUsedColors(series) {      // 0.77.2: 표에 있는 신호는 고정 색 먼저. 같은 칸에 같은 색이 이미 있으면 뒤 신호는 남은 색
+  const usedP = new Map(), usedOf = x => { const k = x.panel || 1; if (!usedP.has(k)) usedP.set(k, new Set()); return usedP.get(k); };
+  for (const x of series) if (x.color) usedOf(x).add(x.color);
+  for (const x of series) { const c = x.color ? null : sigColor(x.key), u = usedOf(x); if (c && !u.has(c)) { x.color = c; u.add(c); } }
+  return usedOf;
+}
+function spLineStyle(C, P, sers, id) {      // 색 (남은 색부터) · 선 모양 (칸 전체에서 차례로). 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색 · 같은 모양이 겹치지 않게
+  const { st, usedOf } = C;
+  for (const x of sers) {
+    x.ax = id; let lap = 0;
+    if (!x.color) { const PL = seriesPal(), u = usedOf(x); let c = st.ci++; while (c < PL.length && u.has(PL[c])) c = st.ci++; x.color = PL[c % PL.length]; u.add(x.color); lap = Math.floor(c / PL.length); }
+    x.dash = DASHES[(P.pj++ + lap) % DASHES.length]; x.thin = x.dash !== 'solid' && sigNoisy(x.key); if (x.thin) x.dash = 'solid';      // 0.80.1: 잡음 큰 신호는 점선 무늬가 안 보이므로 가는 실선
+  }
+}
+function spAxTitle(sers, tf, unit, col, modeColor) {      // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) (v0.27). full = 자르지 않은 이름 (0.94.16: 내보내는 그림은 칸 위 가로 글로 옮김)
+  const one = (x, nm) => sers.length > 1 ? `<span style="color:${modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(nm)}</span>` : esc(nm);
+  const pre = tf.pre ? esc(tf.pre) : '';
+  return { ttl: pre + sers.map((x, j) => one(x, tf.names[j])).join(' · ') + unit, full: pre + sers.map(x => one(x, x.name)).join(' · ') + unit };
+}
+function spRankAx(C, ax, R) {      // 상태 신호(조종방식 · 체계모드)는 값 대신 순번으로 그려 이름 눈금이 고르게 (v0.27). R = { sers, key, vs, nm, inner }
+  R.sers.filter(x => x.key === R.key).forEach(x => { x.rank = R.vs; });
+  ax.tickmode = 'array'; ax.tickvals = R.vs.map((_, i) => i); ax.ticktext = R.vs.map(R.nm); ax.range = [-0.4, Math.max(1, R.vs.length - 1) + 0.4];
+  if (R.inner) { C.st.rankTW = Math.max(C.st.rankTW, ...ax.ticktext.map(t => textW(String(t), 10))); ax.automargin = true; ax.title.standoff = 6; }      // 0.90.5: 상태 이름 눈금 폭 → 왼쪽 여백
+}
+function spYRange(C, ax, sers, inner) {      // 세로축 범위: 상태 순번 · 0/1 신호 · 0 부터 보기 좋은 눈금
+  if (sers.some(x => x.key === 'mode') && S.modes) spRankAx(C, ax, { sers, key: 'mode', vs: S.modes.values, nm: modeName, inner });
+  else if (sers.some(x => x.key === 'sysmode') && S.sig.sysmode) spRankAx(C, ax, { sers, key: 'sysmode', vs: sysModeValues(), nm: sysModeName, inner });
+  else if (sers.every(x => ['wow_n', 'wow_l', 'wow_r', 'brake'].includes(x.key))) { ax.range = [-0.2, 1.2]; ax.dtick = 1; }
+  else if (S.cfg.yZero !== false) { const sc = niceSpan(sers, C.opt.range); if (sc) { ax._nice = sc; C.pNice.push(ax); } }
+}
+function spYAxis(C, P, a) {      // 칸 P 의 세로축 a (L1 · L2 … · R1 …) 하나
+  const { st, pAx, xDom, AXW, opt } = C, left = a[0] === 'L';
+  st.yi++;
+  const id = st.yi === 1 ? 'y' : 'y' + st.yi, sers = P.ps.filter(x => (x.axis || 'L1') === a);
+  spLineStyle(C, P, sers, id);
+  const k = (left ? pAx[P.pi].L : pAx[P.pi].R).indexOf(a);
+  const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
+  const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
+  const tf = axTitleFit(sers.map(x => x.name), unit, (P.hi - P.lo) * C.plotH + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
+  // 0.90.5 (사용자): 축 제목에는 언제나 신호 이름 (선 끝 이름 · 오른쪽 범례가 있어도). 여럿이면 선 색 · 모양 표시
+  const { ttl, full } = spAxTitle(sers, tf, unit, col, opt.modeColor);
+  const ax = { domain: [P.lo, P.hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, _ttlFull: full !== ttl ? full : undefined, tickfont: { size: FIG_FONT.tick, color: col },
+    zeroline: false, showline: true, linecolor: col, showgrid: !P.first, automargin: false, _colored: 1,
+    fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
+  if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
+  spYRange(C, ax, sers, left && k === 0);
+  if (P.first) ax.overlaying = P.first; else { P.first = id; C.firstY.push(id); }
+  C.layout[st.yi === 1 ? 'yaxis' : 'yaxis' + st.yi] = ax;
+}
+function spMargins(div, C, legP) {      // 왼쪽 = 상태 이름 눈금, 오른쪽 = 선 끝 이름 · 칸 오른쪽 범례
+  const { layout, series, opt } = C;
+  if (C.st.rankTW) layout.margin.l = Math.max(layout.margin.l, Math.ceil(C.st.rankTW) + 34);      // 0.90.5: 눈금 이름 + 축 제목 자리
+  const cutW = Math.max(40, Math.min(132, 0.22 * (div.clientWidth || 900) - 30));      // 0.90.2: 좁은 화면은 이름을 더 짧게 (그림 폭을 지킴)
+  for (const x of series) x._cut = cutW;
+  const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name, cutW))))) : 0;
+  if (!legP.length && endW) layout.margin.r += endW;
+  if (legP.length) layout.margin.r += spSideLegend(legP, C.ann, { endW, nR: C.nR, plotH: C.plotH, modeColor: opt.modeColor });
+}
+function spXAxes(C, hasTop) {      // 아래 가로축 = 시간 (이착륙 = 공통 시간축, v0.77), 위 가로축 = 경과 시각 등
+  const { layout, series, opt, xDom, firstY } = C;
+  const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
+  const ta = opt.rel ? evtXAxis(opt.rel, opt.range || tAll) : timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;
+  layout.xaxis = ta;
+  const tr0 = opt.range || tAll;
+  if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
+    title: { text: XTOP_NAME[opt.xTop], font: { size: FIG_FONT.label }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
+  return tAll;
+}
+function spEvents(div, C, E) {      // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만. E = { hasTop, mt, tAll }
+  const { opt, shapes, ann, layout } = C, tAll = E.tAll;
+  const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
+  const EV = evtMerge(opt.events || []);
+  EV.forEach(e => shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t))));     // 0.80.1: 자료 선 아래 · 흐리게
+  if (opt.evLabels === false || !EV.length) return null;
+  // 0.90.2: 위 띠는 전체 구간 · 지금 구간 중 많이 필요한 쪽으로 잡음 (확대한 채 다시 그려도 전체 보기 이름표가 들어감)
+  const base = E.hasTop ? E.mt - 8 : 0, L = evtLabelAnns(EV, opt.range || tAll, div, base), F = opt.range ? evtLabelAnns(EV, tAll, div, base) : L;
+  const cap = Math.max(1, F.more ? EVT_ROWS : F.rows, L.more ? EVT_ROWS : L.rows), hasMore = !!(F.more || L.more); ann.push(...L.ann);
+  layout.margin.t += (cap + (hasMore ? 1 : 0)) * EVT_ROW + 2;
+  return { EV, base, cap, note: hasMore };
+}
+function spPanels(series) {      // 칸 번호 순서대로 묶고, 칸마다 쓰는 세로축(좌1 · 좌2 … · 우1 …)
+  const nums = [...new Set(series.map(x => x.panel ?? 99))].sort((a, b) => a - b);
+  const panels = nums.map(n => series.filter(x => (x.panel ?? 99) === n));
+  const pAx = panels.map(ps => { const u = [...new Set(ps.map(x => x.axis || 'L1'))]; return { L: u.filter(a => a[0] === 'L').sort(), R: u.filter(a => a[0] === 'R').sort() }; });
+  return { panels, pAx };
+}
+function spAria(div, series, opt) {      // 0.90.2 접근성: 화면 읽기 프로그램이 그래프 이름을 읽음
+  div.setAttribute('role', 'figure');
+  div.setAttribute('aria-label', opt.ariaLabel || `그래프: ${[...new Set(series.map(x => x.name))].slice(0, 12).join(', ')}`);
+}
+function spYAxes(C, panels, gap) {      // 칸마다 세로축을 만들고, 오른쪽 범례를 둘 칸(legP)을 돌려줌
+  const { opt, pAx } = C, np = panels.length, legP = [];
+  // 0.79.2 (§29 안 5, MATLAB 'evtts' 와 같은 배치): 신호가 둘 이상인 칸은 오른쪽 바깥에 작은 범례 (선 모양 · 색 + 이름). 개요(opt.legend)는 위 한 줄 그대로
+  // 0.90.0 (설계 2026-12-15): 신호 2~4개인 칸은 선 오른쪽 끝에 이름 (endLabels), 5개 이상만 오른쪽 범례
+  const legOn = !opt.legend && panels.some(ps => ps.length > 1);
+  for (const ps of panels) for (const x of ps) x._endLab = !opt.legend && ps.length >= 2 && ps.length <= END_LAB_MAX;
+  panels.forEach((ps, pi) => {
+    const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
+    const P = { ps, pi, hi, lo, first: null, pj: 0 };      // 0.77.4: 선 모양은 칸 전체에서 차례로 (왼쪽 · 오른쪽 축 첫 선이 둘 다 실선이 되지 않게)
+    for (const a of [...pAx[pi].L, ...pAx[pi].R]) spYAxis(C, P, a);
+    alignNice(C.pNice.splice(0));
+    if (legOn && ps.length > END_LAB_MAX) legP.push({ hi, lo, ps });
+  });
+  return legP;
+}
 function stackPlot(div, series, opt = {}) {
   if (!series.length) { note(div, '신호를 선택하세요.'); return; }
   clearNote(div);
-  // 칸 번호 순서대로 묶고, 칸마다 쓰는 세로축(좌1·좌2…·우1…)
-  const nums = [...new Set(series.map(x => x.panel ?? 99))].sort((a, b) => a - b);
-  const panels = nums.map(n => series.filter(x => (x.panel ?? 99) === n));
-  const np = panels.length;
-  const pAx = panels.map(ps => { const u = [...new Set(ps.map(x => x.axis || 'L1'))]; return { L: u.filter(a => a[0] === 'L').sort(), R: u.filter(a => a[0] === 'R').sort() }; });
+  const { panels, pAx } = spPanels(series), np = panels.length;
   const nL = Math.max(1, ...pAx.map(p => p.L.length)), nR = Math.max(0, ...pAx.map(p => p.R.length));
   const W = Math.max(500, (div.clientWidth || 1000) - 90), AXW = 66 / W;
   const xDom = [Math.max(0, nL - 1) * AXW, 1 - Math.max(0, nR - 1) * AXW];
@@ -521,82 +623,15 @@ function stackPlot(div, series, opt = {}) {
   // 범례는 그래프 위 한 줄 (그래프 안에 두면 선을 가림, v0.27)
   const layout = { height, margin: { l: 66, r: nR ? 66 : 18, t: mt + (opt.legend ? 22 : 0), b: mb }, showlegend: !!opt.legend, legend: { orientation: 'h', x: 0, xanchor: 'left', y: 1, yanchor: 'bottom', _keep: 1 },
     shapes, annotations: ann, hovermode: S.clickMode === 'cursor' && opt.cursorEl ? 'x unified' : 'closest', dragmode: 'zoom', uirevision: Math.random() };
-  let yi = 0, ci = 0;
-  // 0.77.2: 표에 있는 신호는 고정 색 먼저 — 같은 칸에 같은 색이 이미 있으면 뒤 신호는 남은 색. 나머지는 그 칸에서 쓰이지 않은 색부터
-  const usedP = new Map(), usedOf = x => { const k = x.panel || 1; if (!usedP.has(k)) usedP.set(k, new Set()); return usedP.get(k); };
-  for (const x of series) if (x.color) usedOf(x).add(x.color);
-  for (const x of series) { const c = x.color ? null : sigColor(x.key), u = usedOf(x); if (c && !u.has(c)) { x.color = c; u.add(c); } }
-  const firstY = [], pNice = [], legP = [];
-  // 0.79.2 (§29 안 5, MATLAB 'evtts' 와 같은 배치): 신호가 둘 이상인 칸은 오른쪽 바깥에 작은 범례 (선 모양 · 색 + 이름). 개요(opt.legend)는 위 한 줄 그대로
-  // 0.90.0 (설계 2026-12-15): 신호 2~4개인 칸은 선 오른쪽 끝에 이름 (endLabels), 5개 이상만 오른쪽 범례
-  const legOn = !opt.legend && panels.some(ps => ps.length > 1);
-  let rankTW = 0;
-  for (const ps of panels) for (const x of ps) x._endLab = !opt.legend && ps.length >= 2 && ps.length <= END_LAB_MAX;
-  panels.forEach((ps, pi) => {
-    const hi = 1 - pi / np - (pi > 0 ? gap / 2 : 0), lo = 1 - (pi + 1) / np + (pi < np - 1 ? gap / 2 : 0);
-    let first = null, pj = 0;      // 0.77.4: 선 모양은 칸 전체에서 차례로 (왼쪽 · 오른쪽 축 첫 선이 둘 다 실선이 되지 않게)
-    for (const a of [...pAx[pi].L, ...pAx[pi].R]) {
-      yi++;
-      const id = yi === 1 ? 'y' : 'y' + yi;
-      const sers = ps.filter(x => (x.axis || 'L1') === a);
-      // 9번째 신호부터는 색이 다시 돌아가므로 선 모양을 한 칸 밀어 같은 색·같은 모양이 겹치지 않게
-      sers.forEach((x, j) => { x.ax = id; let lap = 0; if (!x.color) { const P = seriesPal(), u = usedOf(x); let c = ci++; while (c < P.length && u.has(P[c])) c = ci++; x.color = P[c % P.length]; u.add(x.color); lap = Math.floor(c / P.length); } x.dash = DASHES[(pj++ + lap) % DASHES.length]; x.thin = x.dash !== 'solid' && sigNoisy(x.key); if (x.thin) x.dash = 'solid'; });     // 0.80.1: 잡음 큰 신호는 점선 무늬가 안 보이므로 가는 실선
-      const left = a[0] === 'L', k = (left ? pAx[pi].L : pAx[pi].R).indexOf(a);
-      const col = sers.length === 1 ? sers[0].color : (isDark() ? '#c7c7cc' : '#48484a');
-      const unit = sers[0].unit && sers.every(x => x.unit === sers[0].unit) ? ` [${sers[0].unit}]` : '';
-      // 축 제목: 신호 이름마다 그 선 색 + 선 모양(━ ┅ ╍) — 한 축에 여럿이어도 어느 선인지 바로 (v0.27)
-      const tf = axTitleFit(sers.map(x => x.name), unit, (hi - lo) * (height - mt - mb) + 12, sers.length > 1);     // 칸 사이 틈까지 조금 넘쳐도 됨
-      // 0.79.2 (§29 안 5): 한 축에 여럿이고 칸 오른쪽 바깥 범례가 있으면 축 제목은 단위만 (단위가 다르면 이름만, 색 없이)
-      // 0.90.5 (사용자): 축 제목에는 언제나 신호 이름 (선 끝 이름 · 오른쪽 범례가 있어도). 여럿이면 선 색 · 모양 표시
-      const ttl = (tf.pre ? esc(tf.pre) : '') + sers.map((x, j) => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(tf.names[j])}</span>` : esc(tf.names[j])).join(' · ') + unit;
-      // 0.94.16: 내보내는 그림은 축 이름을 칸 위 가로 글로 옮기므로(pptx.js figTidyStack) 자르지 않은 이름도 같이 둠
-      const full = (tf.pre ? esc(tf.pre) : '') + sers.map(x => sers.length > 1 ? `<span style="color:${opt.modeColor ? col : x.color}">${DASH_GLYPH[Math.max(0, DASHES.indexOf(x.dash))]} ${esc(x.name)}</span>` : esc(x.name)).join(' · ') + unit;
-      const ax = { domain: [lo, hi], side: left ? 'left' : 'right', title: { text: ttl, font: { size: tf.fs, color: col }, standoff: 2 }, _ttlFull: full !== ttl ? full : undefined, tickfont: { size: FIG_FONT.tick, color: col },
-        zeroline: false, showline: true, linecolor: col, showgrid: !first, automargin: false, _colored: 1,
-        fixedrange: true };      // 휠·드래그 확대는 시간축만 (세로축까지 확대되면 선이 칸 밖으로 밀려 사라진 것처럼 보임)
-      if (k === 0) ax.anchor = 'x'; else { ax.anchor = 'free'; ax.position = left ? Math.max(0, xDom[0] - k * AXW) : Math.min(1, xDom[1] + k * AXW); }
-      // 상태 신호(조종방식·체계모드)는 값 대신 순번(0, 1, 2 …)으로 그려 이름 눈금이 고르게 (값이 0·1·10·100 처럼 벌어져도 겹치지 않게, v0.27)
-      const rankAx = (key, vs, nm) => { sers.filter(x => x.key === key).forEach(x => { x.rank = vs; }); ax.tickmode = 'array'; ax.tickvals = vs.map((_, i) => i); ax.ticktext = vs.map(nm); ax.range = [-0.4, Math.max(1, vs.length - 1) + 0.4];
-        if (left && k === 0) { rankTW = Math.max(rankTW, ...ax.ticktext.map(t => textW(String(t), 10))); ax.automargin = true; ax.title.standoff = 6; } };      // 0.90.5: 상태 이름 눈금 폭 → 왼쪽 여백 (축 제목이 눈금에 가리지 않게)
-      if (sers.some(x => x.key === 'mode') && S.modes) rankAx('mode', S.modes.values, modeName);
-      else if (sers.some(x => x.key === 'sysmode') && S.sig.sysmode) rankAx('sysmode', sysModeValues(), sysModeName);
-      else if (sers.every(x => ['wow_n', 'wow_l', 'wow_r', 'brake'].includes(x.key))) { ax.range = [-0.2, 1.2]; ax.dtick = 1; }
-      else if (S.cfg.yZero !== false) { const sc = niceSpan(sers, opt.range); if (sc) { ax._nice = sc; pNice.push(ax); } }
-      if (first) ax.overlaying = first; else { first = id; firstY.push(id); }
-      layout[yi === 1 ? 'yaxis' : 'yaxis' + yi] = ax;
-    }
-    alignNice(pNice.splice(0));
-    if (legOn && ps.length > END_LAB_MAX) legP.push({ hi, lo, ps });
-  });
-  if (rankTW) layout.margin.l = Math.max(layout.margin.l, Math.ceil(rankTW) + 34);      // 0.90.5: 눈금 이름 + 축 제목 자리
-  const cutW = Math.max(40, Math.min(132, 0.22 * (div.clientWidth || 900) - 30));      // 0.90.2: 좁은 화면은 이름을 더 짧게 (그림 폭을 지킴)
-  for (const x of series) x._cut = cutW;
-  const endW = series.some(x => x._endLab) ? Math.min(160, 30 + Math.max(...series.filter(x => x._endLab).map(x => labWid(labCut(x.name, cutW))))) : 0;
-  if (!legP.length && endW) layout.margin.r += endW;
-  if (legP.length) layout.margin.r += spSideLegend(legP, ann, { endW, nR, plotH: height - mt - mb, modeColor: opt.modeColor });
-  // 아래 가로축 = 시간
-  const tAll = [Math.min(...series.map(s => s.T[0])), Math.max(...series.map(s => s.T[s.T.length - 1]))];
-  const ta = opt.rel ? evtXAxis(opt.rel, opt.range || tAll) : timeAxis(opt.range); ta.domain = xDom; ta.anchor = firstY[firstY.length - 1]; ta.showspikes = false;      // v0.77: 이착륙 = 공통 시간축
-  layout.xaxis = ta;
-  const tr0 = opt.range || tAll;
-  if (hasTop) layout.xaxis2 = Object.assign({ overlaying: 'x', side: 'top', anchor: firstY[0], showgrid: false, tickmode: 'array', domain: xDom, type: ta.type, range: [tx(tr0[0]), tx(tr0[1])], autorange: false, fixedrange: true, tickangle: 0,
-    title: { text: XTOP_NAME[opt.xTop], font: { size: FIG_FONT.label }, standoff: 2 } }, secTicks(opt.range || tAll, opt.xTop, opt.rel));
-  spCritBands(series, tr0, shapes, ann);      // 판정 기준 띠 (0.80.2)
+  const C = { opt, series, layout, shapes, ann, pAx, xDom, AXW, nR, plotH: height - mt - mb, st: { yi: 0, ci: 0, rankTW: 0 }, usedOf: spUsedColors(series), firstY: [], pNice: [] };
+  spMargins(div, C, spYAxes(C, panels, gap));
+  const tAll = spXAxes(C, hasTop), firstY = C.firstY;
+  spCritBands(series, opt.range || tAll, shapes, ann);      // 판정 기준 띠 (0.80.2)
   spModeBands(opt, opt.range || tAll, shapes, ann);      // 조종방식 · 체계모드 배경
-  const vband = (t0, t1) => ({ xref: 'x', yref: 'paper', x0: tx(t0), x1: tx(t1), y0: 0, y1: 1 });
-  let evL = null;
-  {   // 이벤트 세로선 + 이름 (가까운 이름은 단을 내려 겹치지 않게, v0.27). evLabels: false = 선만
-    const EV = evtMerge(opt.events || []);
-    EV.forEach(e => shapes.push(Object.assign({ type: 'line', layer: 'below', opacity: 0.6, line: { color: e.color, width: LINE_W.aux, dash: 'dot' } }, vband(e.t, e.t))));     // 0.80.1: 자료 선 아래 · 흐리게
-    if (opt.evLabels !== false && EV.length) {      // 0.90.2: 위 띠는 전체 구간 · 지금 구간 중 많이 필요한 쪽으로 잡음 (확대한 채 다시 그려도 전체 보기 이름표가 들어감)
-      const base = hasTop ? mt - 8 : 0, L = evtLabelAnns(EV, opt.range || tAll, div, base), F = opt.range ? evtLabelAnns(EV, tAll, div, base) : L;
-      const cap = Math.max(1, F.more ? EVT_ROWS : F.rows, L.more ? EVT_ROWS : L.rows), hasMore = !!(F.more || L.more); ann.push(...L.ann);
-      layout.margin.t += (cap + (hasMore ? 1 : 0)) * EVT_ROW + 2; evL = { EV, base, cap, note: hasMore }; }
-  }
+  const evL = spEvents(div, C, { hasTop, mt, tAll });
   ann.push(...endLabels(series, layout, opt.range || tAll, nR));
   const MD = markDeco(series, opt.marks); ann.push(...MD.ann);
-  div.setAttribute('role', 'figure');      // 0.90.2 접근성: 화면 읽기 프로그램이 그래프 이름을 읽음
-  div.setAttribute('aria-label', opt.ariaLabel || `그래프: ${[...new Set(series.map(x => x.name))].slice(0, 12).join(', ')}`);
+  spAria(div, series, opt);
   const { data, reduced } = spTraces(series, opt.range, opt.modeColor);
   div._sp = { series, opt, busy: false, shapes: shapes.slice(), ann: ann.slice(), tAll, topY: firstY[0], evL };
   topDummy(data, div._sp); bandLegend(data, div._sp); data.push(...MD.tr);
@@ -605,49 +640,54 @@ function stackPlot(div, series, opt = {}) {
   div._is3d = false; ensureToolbar(div, !!opt.cursorEl);
   if (opt.hint) opt.hint.textContent = reduced ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 확대하면 원본 샘플로 다시 그립니다.' : '';
   themeLayout(layout); if (MINOR_IDS.has(div.id)) minorAxes(layout);
-  plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => {
-    if (!div.data) return;
-    renderCursor(div);
-    bindLabelClick(div);
-    screenTidy(div);
-    if (div._spBound) return;
-    div._spBound = true;
-    div.on('plotly_click', ev => {
-      const sp = div._sp; if (!sp || !sp.opt.cursorEl || S.clickMode !== 'cursor' || !ev.points || !ev.points.length) return;
-      addCursor(div, fromTx(ev.points[0].x));
-    });
-    div.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p && div._sp) setCursorTime(fromTx(p.x)); });
-    // 확대·축소·이동: 보이는 구간의 자료만 다시 그림. 그리는 중에 들어온 휠·드래그는 버리지 않고, 끝난 뒤 마지막 범위로 한 번 더 그림
-    // (버리면 화면 범위는 넓어졌는데 자료는 이전 좁은 구간만 남아 그래프가 사라진 것처럼 보였음)
-    const redraw = r => {
-      const sp = div._sp; if (!sp) return;
-      if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); renderTsSummary(r); }
-      const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
-      topDummy(rd, sp); bandLegend(rd, sp); rd.push(...markDeco(sp.series, sp.opt.marks).tr);
-      if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
-      if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
-      if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
-      { const rr = r || sp.opt.range || sp.tAll, el = endLabels(sp.series, div.layout, rr, 0, true), keep = a => !/^endLab:/.test(a.name || '');
-        div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el);
-        if (sp.evL) { const { EV, base, cap, note: hasMore } = sp.evL; let P = evtLabelAnns(EV, rr, div, base, cap); if (P.more && !hasMore) P = evtLabelAnns(EV, rr, div, base, cap - 1);
-          const L = P.ann, ke = a => a.name !== 'evLab' && a.name !== 'evMore';      // 0.90.2: 확대하면 이름표 다시 배치
-          div.layout.annotations = div.layout.annotations.filter(ke).concat(L); sp.ann = sp.ann.filter(ke).concat(L); } }
-      sp.busy = true; sp.drawn = r;
-      plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
-        sp.busy = false; screenTidy(div);
-        if (sp.pending !== undefined) { const p = sp.pending; sp.pending = undefined; if (div._sp === sp && JSON.stringify(p) !== JSON.stringify(sp.drawn)) redraw(p); }
-      }, () => { sp.busy = false; sp.pending = undefined; });
-    };
-    div.on('plotly_relayout', ev => {
-      const sp = div._sp; if (!sp) return;
-      let r;
-      if (ev['xaxis.autorange']) r = sp.opt.range || null;
-      else if (ev['xaxis.range[0]'] !== undefined) r = [fromTx(ev['xaxis.range[0]']), fromTx(ev['xaxis.range[1]'])].sort((a, b) => a - b);
-      else if (ev['xaxis.range']) r = ev['xaxis.range'].map(fromTx).sort((a, b) => a - b);
-      else return;
-      clearTimeout(sp.wheelT); sp.wheelT = setTimeout(() => { if (div._sp !== sp) return; if (sp.busy) { sp.pending = r; return; } redraw(r); }, 90);     // 휠을 연달아 굴리면 마지막 범위로 한 번 (v0.29)
-    });
+  plotOp(div, 'fig', () => Plotly.react(div, data, layout, plotConfig(div))).then(() => spAfterDraw(div));
+}
+function spAfterDraw(div) {      // 그린 뒤: 커서 · 이름표 누르기 · 글자 정리, 처음 한 번만 누르기 · 가리키기 · 확대 처리 연결
+  if (!div.data) return;
+  renderCursor(div);
+  bindLabelClick(div);
+  screenTidy(div);
+  if (div._spBound) return;
+  div._spBound = true;
+  div.on('plotly_click', ev => {
+    const sp = div._sp; if (!sp || !sp.opt.cursorEl || S.clickMode !== 'cursor' || !ev.points || !ev.points.length) return;
+    addCursor(div, fromTx(ev.points[0].x));
   });
+  div.on('plotly_hover', ev => { const p = ev.points && ev.points[0]; if (p && div._sp) setCursorTime(fromTx(p.x)); });
+  div.on('plotly_relayout', ev => {
+    const sp = div._sp; if (!sp) return;
+    let r;
+    if (ev['xaxis.autorange']) r = sp.opt.range || null;
+    else if (ev['xaxis.range[0]'] !== undefined) r = [fromTx(ev['xaxis.range[0]']), fromTx(ev['xaxis.range[1]'])].sort((a, b) => a - b);
+    else if (ev['xaxis.range']) r = ev['xaxis.range'].map(fromTx).sort((a, b) => a - b);
+    else return;
+    clearTimeout(sp.wheelT); sp.wheelT = setTimeout(() => { if (div._sp !== sp) return; if (sp.busy) { sp.pending = r; return; } spRedraw(div, r); }, 90);     // 휠을 연달아 굴리면 마지막 범위로 한 번 (v0.29)
+  });
+}
+function spRelabel(div, sp, r) {      // 확대한 구간에 맞춰 선 끝 이름 · 사건 이름표 다시 배치 (0.90.2)
+  const rr = r || sp.opt.range || sp.tAll, el = endLabels(sp.series, div.layout, rr, 0, true), keep = a => !/^endLab:/.test(a.name || '');
+  div.layout.annotations = (div.layout.annotations || []).filter(keep).concat(el); sp.ann = sp.ann.filter(keep).concat(el);
+  if (!sp.evL) return;
+  const { EV, base, cap, note: hasMore } = sp.evL; let P = evtLabelAnns(EV, rr, div, base, cap); if (P.more && !hasMore) P = evtLabelAnns(EV, rr, div, base, cap - 1);
+  const L = P.ann, ke = a => a.name !== 'evLab' && a.name !== 'evMore';
+  div.layout.annotations = div.layout.annotations.filter(ke).concat(L); sp.ann = sp.ann.filter(ke).concat(L);
+}
+/* 확대·축소·이동: 보이는 구간의 자료만 다시 그림. 그리는 중에 들어온 휠·드래그는 버리지 않고, 끝난 뒤 마지막 범위로 한 번 더 그림
+ * (버리면 화면 범위는 넓어졌는데 자료는 이전 좁은 구간만 남아 그래프가 사라진 것처럼 보였음) */
+function spRedraw(div, r) {
+  const sp = div._sp; if (!sp) return;
+  if (div.id === 'tsPlot') { setView(r, 'ts'); renderTsStats(sp.series, r); renderTsSummary(r); }
+  const { data: rd, reduced: rRed } = spTraces(sp.series, r, sp.opt.modeColor);
+  topDummy(rd, sp); bandLegend(rd, sp); rd.push(...markDeco(sp.series, sp.opt.marks).tr);
+  if (sp.opt.rel) Object.assign(div.layout.xaxis, relTicks(r || sp.opt.range || sp.tAll, sp.opt.rel));      // 확대해도 기준 초 눈금
+  if (div.layout.xaxis2 && sp.opt.xTop) { const rr = r || sp.tAll; Object.assign(div.layout.xaxis2, secTicks(rr, sp.opt.xTop, sp.opt.rel), { range: [tx(rr[0]), tx(rr[1])] }); }
+  if (sp.opt.hint) sp.opt.hint.textContent = rRed ? '긴 구간은 줄여서(구간별 최소·최대) 표시합니다. 더 확대하면 원본 샘플로 그립니다.' : '원본 샘플 해상도로 표시 중';
+  spRelabel(div, sp, r);
+  sp.busy = true; sp.drawn = r;
+  plotOp(div, 'fig', () => Plotly.react(div, rd, div.layout)).then(() => {
+    sp.busy = false; screenTidy(div);
+    if (sp.pending !== undefined) { const p = sp.pending; sp.pending = undefined; if (div._sp === sp && JSON.stringify(p) !== JSON.stringify(sp.drawn)) spRedraw(div, p); }
+  }, () => { sp.busy = false; sp.pending = undefined; });
 }
 /* 세로축 0 부터 · 칸 맞춤 (v0.26): 그 축 신호들의 (보여 줄 구간 전체) 최소·최대에 0 을 넣고 보기 좋은 눈금 간격으로 고정.
  * 휠·드래그로 시간축을 확대해도 세로축은 그대로라, 평평한 구간이 잡음 크기로 확대되거나 다른 선이 칸 밖으로 밀리지 않음 */

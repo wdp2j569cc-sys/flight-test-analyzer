@@ -28,60 +28,74 @@ function figTidyTicks(T) {     // 4) v0.87: 글자로 준 눈금(위쪽 경과 �
     ax.tickvals = ax.tickvals.filter((_, i) => i % step === 0); ax.ticktext = ax.ticktext.filter((_, i) => i % step === 0);
   }
 }
-function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 길면 칸 위 주석으로 · 칸 높이 다시
-  const { lay, w, h, px, M, yax, tText } = T;
-  const bases = yax.filter(k => !lay[k].overlaying), doms = [...new Set(bases.map(k => JSON.stringify(lay[k].domain || [0, 1])))].map(x => JSON.parse(x)).sort((a, b) => a[0] - b[0]);
-  if (doms.length >= 2) {
-    const ph = h - M.t - M.b;
-    const long = yax.some(k => { const d = lay[k].domain || [0, 1], t = tText(lay[k]); return t && textW(t, px) > (d[1] - d[0]) * ph * 0.92; });
-    if (long) {
-      // v0.87: 칸 사이 = 옮긴 축 이름 한 줄 + 눈금 글자 반 줄씩 (칸 제목이 있으면 두 줄). 예전 1.7 줄은 위 칸 맨 아래 눈금과 아래 칸 이름 · 눈금이 겹침
-      const hasPT = (lay.annotations || []).some(an => an.yref === 'paper' && an.xref === 'paper' && (an.x || 0) < 0.5 && doms.some(d => Math.abs(an.y - d[1]) < 1e-6));
-      const inGap = (lay.annotations || []).some(an => an.yref === 'paper' && typeof an.y === 'number' && doms.some((d, i) => i < doms.length - 1 && an.y > d[1] + 1e-9 && an.y < doms[i + 1][0] - 1e-9));
-      // 0.88.0: 위 칸 아래에도 가로 눈금이 있으면(바람 그림 x2) 그 글자 한 줄만큼 더
-      const midX = Object.keys(lay).some(k => /^xaxis\d+$/.test(k) && lay[k] && lay[k].anchor && lay[k].side !== 'top' && lay[k].showticklabels !== false && lay['yaxis' + lay[k].anchor.slice(1)] && (lay['yaxis' + lay[k].anchor.slice(1)].domain || [0, 1])[0] > 0.01);
-      const g = Math.min(0.24, (px * ((hasPT || inGap ? 3.3 : 2.7) + (midX ? 1.6 : 0))) / ph), av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
-      // 맨 위 칸에 세로로 쓴 사건 이름표(이륙시작 등)가 있으면 그 칸을 이름표 길이만큼 높임
-      const vlab = (lay.annotations || []).filter(an => an.yref === 'paper' && Math.abs(an.textangle || 0) === 90 && an.y >= doms[doms.length - 1][0]);
-      if (vlab.length) { const need = Math.max(...vlab.map(an => textW(an.text || '', px))) * 1.1 / (av * ph), H0 = hs.reduce((a, x) => a + x, 0), top = hs.length - 1;
-        if (hs[top] / H0 < need && need < 0.6) { const rest = H0 - hs[top]; hs[top] = need * rest / (1 - need); } }
-      const H = hs.reduce((a, x) => a + x, 0), map = new Map(); let y = 0;
-      doms.forEach((d, i) => { const nd = [y, y + hs[i] * av / H]; map.set(JSON.stringify(d), nd); y = nd[1] + g; });
-      lay.annotations = (lay.annotations || []).slice(); const n0 = lay.annotations.length, od2top = od => JSON.parse(od)[1];
-      for (const k of yax) {
-        const ax = lay[k], base = ax.overlaying ? lay['yaxis' + ax.overlaying.slice(1)] || ax : ax;
-        const od = JSON.stringify(base.domain || [0, 1]), nd = map.get(od) || base.domain || [0, 1];
-        ax.domain = nd.slice();
-        const ppx = (nd[1] - nd[0]) * ph; if (!Array.isArray(ax.tickvals)) { delete ax.dtick; delete ax.tick0; ax.tickmode = 'auto'; } ax.nticks = Math.max(4, Math.min(8, Math.floor(ppx / (px * 2.2))));
-        const t = tText(ax); if (!t) continue;
-        // 칸 위에 이미 칸 제목(종이 기준 주석)이 있으면 축 이름은 오른쪽 끝에
-        // v0.87: 오른쪽 끝에 두면 긴 칸 제목 설명과 겹침 → 축 이름은 왼쪽, 칸 제목은 한 줄 위로
-        const pt = lay.annotations.slice(0, n0).filter(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - od2top(od)) < 1e-6 && (an.x || 0) < 0.5);
-        for (const an of pt) if (!an._up) { an.yshift = (an.yshift || 0) + px * 1.45; an._up = 1; }
-        const right = ax.side === 'right';
-        // 0.94.16: 가로로 옮기면 자리가 넉넉하므로 자르지 않은 이름
-        lay.annotations.push({ xref: 'paper', yref: 'paper', x: right ? 1 : 0, xanchor: right ? 'right' : 'left', y: nd[1], yanchor: 'bottom', yshift: 1,
-          text: ax._ttlFull && textW(ax._ttlFull, px) < (w - M.l - M.r) * (right ? 0.45 : 0.6) ? ax._ttlFull : t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#1d1d1f' } });
-        ax.title = { text: '' };
-      }
-      // 칸 위·아래 끝에 붙은 종이 기준 주석(사건 이름표·칸 제목)은 옮긴 칸을 따라감
-      for (const an of lay.annotations.slice(0, n0)) {
-        if (an.yref !== 'paper' || typeof an.y !== 'number') continue;
-        // 옛 칸 안의 위치 → 새 칸 안의 같은 비율 위치 (칸 사이면 가까운 칸 끝)
-        { const ds = [...map].map(([od, nd]) => [JSON.parse(od), nd]).sort((p, q) => p[0][0] - q[0][0]);      // v0.87: 칸 사이 주석(바람 평균 구간 등)은 새 칸 사이 위쪽에 (아래 칸 축 이름과 겹치지 않게)
-          const gi = ds.findIndex((x, i) => i < ds.length - 1 && an.y > x[0][1] + 1e-9 && an.y < ds[i + 1][0][0] - 1e-9);
-          if (gi >= 0) { an.y = ds[gi + 1][1][0]; an.yanchor = 'top'; an.yshift = -2; continue; } }
-        let best = null, bd = Infinity;
-        for (const [od, nd] of map) { const d = JSON.parse(od), dist = an.y < d[0] ? d[0] - an.y : an.y > d[1] ? an.y - d[1] : 0;
-          if (dist < bd) { bd = dist; best = [d, nd]; } }
-        if (best) { const [d, nd] = best, r = d[1] > d[0] ? Math.min(1, Math.max(0, (an.y - d[0]) / (d[1] - d[0]))) : 1; an.y = nd[0] + r * (nd[1] - nd[0]); }
-      }
-      for (const k of Object.keys(lay)) if (/^xaxis\d*$/.test(k) && lay[k] && lay[k].side === 'top') Object.assign(lay[k], { anchor: 'free', position: 1 });
-      // 왼쪽 여백: 세로 이름을 뺐으므로 눈금 글자만큼
-      M.l = Math.max(Math.round(px * 4.2), Math.min(M.l, Math.round(px * 5.5)));
-      if (yax.some(k => lay[k].side === 'right')) M.r = Math.max(Math.round(px * 4.2), Math.min(M.r, Math.round(px * 5.5)));
-    }
+/* 0.95.3: figTidyStack 을 단계별로 나눔 (결과 그대로). doms = 칸 범위(아래부터), map = 옛 칸 → 새 칸 */
+function stackGap(lay, doms, px, ph) {      // v0.87: 칸 사이 = 옮긴 축 이름 한 줄 + 눈금 글자 반 줄씩 (칸 제목이 있으면 두 줄). 예전 1.7 줄은 위 칸 맨 아래 눈금과 아래 칸 이름 · 눈금이 겹침
+  const A = lay.annotations || [];
+  const hasPT = A.some(an => an.yref === 'paper' && an.xref === 'paper' && (an.x || 0) < 0.5 && doms.some(d => Math.abs(an.y - d[1]) < 1e-6));
+  const inGap = A.some(an => an.yref === 'paper' && typeof an.y === 'number' && doms.some((d, i) => i < doms.length - 1 && an.y > d[1] + 1e-9 && an.y < doms[i + 1][0] - 1e-9));
+  // 0.88.0: 위 칸 아래에도 가로 눈금이 있으면(바람 그림 x2) 그 글자 한 줄만큼 더
+  const yOf = x => lay['yaxis' + x.anchor.slice(1)];
+  const midX = Object.keys(lay).some(k => /^xaxis\d+$/.test(k) && lay[k] && lay[k].anchor && lay[k].side !== 'top' && lay[k].showticklabels !== false && yOf(lay[k]) && (yOf(lay[k]).domain || [0, 1])[0] > 0.01);
+  return Math.min(0.24, (px * ((hasPT || inGap ? 3.3 : 2.7) + (midX ? 1.6 : 0))) / ph);
+}
+function stackMap(lay, doms, px, ph, g) {      // 새 칸 범위. 맨 위 칸에 세로로 쓴 사건 이름표(이륙시작 등)가 있으면 그 칸을 이름표 길이만큼 높임
+  const av = 1 - doms.length * g, hs = doms.map(d => d[1] - d[0]);
+  const vlab = (lay.annotations || []).filter(an => an.yref === 'paper' && Math.abs(an.textangle || 0) === 90 && an.y >= doms[doms.length - 1][0]);
+  if (vlab.length) { const need = Math.max(...vlab.map(an => textW(an.text || '', px))) * 1.1 / (av * ph), H0 = hs.reduce((a, x) => a + x, 0), top = hs.length - 1;
+    if (hs[top] / H0 < need && need < 0.6) { const rest = H0 - hs[top]; hs[top] = need * rest / (1 - need); } }
+  const H = hs.reduce((a, x) => a + x, 0), map = new Map(); let y = 0;
+  doms.forEach((d, i) => { const nd = [y, y + hs[i] * av / H]; map.set(JSON.stringify(d), nd); y = nd[1] + g; });
+  return map;
+}
+function stackAxisTitle(T, ax, od, nd, n0) {      // 세로축 이름을 칸 위 가로 글로
+  const { lay, w, px, M, tText } = T, t = tText(ax); if (!t) return;
+  // 칸 위에 이미 칸 제목(종이 기준 주석)이 있으면 축 이름은 오른쪽 끝에
+  // v0.87: 오른쪽 끝에 두면 긴 칸 제목 설명과 겹침 → 축 이름은 왼쪽, 칸 제목은 한 줄 위로
+  const top = JSON.parse(od)[1];
+  const pt = lay.annotations.slice(0, n0).filter(an => an.yref === 'paper' && an.xref === 'paper' && Math.abs(an.y - top) < 1e-6 && (an.x || 0) < 0.5);
+  for (const an of pt) if (!an._up) { an.yshift = (an.yshift || 0) + px * 1.45; an._up = 1; }
+  const right = ax.side === 'right';
+  // 0.94.16: 가로로 옮기면 자리가 넉넉하므로 자르지 않은 이름
+  lay.annotations.push({ xref: 'paper', yref: 'paper', x: right ? 1 : 0, xanchor: right ? 'right' : 'left', y: nd[1], yanchor: 'bottom', yshift: 1,
+    text: ax._ttlFull && textW(ax._ttlFull, px) < (w - M.l - M.r) * (right ? 0.45 : 0.6) ? ax._ttlFull : t, showarrow: false, align: right ? 'right' : 'left', font: { size: px, color: (ax.title && ax.title.font && ax.title.font.color) || (lay.font && lay.font.color) || '#1d1d1f' } });
+  ax.title = { text: '' };
+}
+function stackAxes(T, map, ph, n0) {      // 축마다 새 칸 · 눈금 수 · 이름 옮기기
+  const { lay, px, yax } = T;
+  for (const k of yax) {
+    const ax = lay[k], base = ax.overlaying ? lay['yaxis' + ax.overlaying.slice(1)] || ax : ax;
+    const od = JSON.stringify(base.domain || [0, 1]), nd = map.get(od) || base.domain || [0, 1];
+    ax.domain = nd.slice();
+    const ppx = (nd[1] - nd[0]) * ph; if (!Array.isArray(ax.tickvals)) { delete ax.dtick; delete ax.tick0; ax.tickmode = 'auto'; } ax.nticks = Math.max(4, Math.min(8, Math.floor(ppx / (px * 2.2))));
+    stackAxisTitle(T, ax, od, nd, n0);
   }
+}
+function stackFollow(an, map) {      // 칸 위·아래 끝에 붙은 종이 기준 주석(사건 이름표·칸 제목)은 옮긴 칸을 따라감
+  if (an.yref !== 'paper' || typeof an.y !== 'number') return;
+  // 옛 칸 안의 위치 → 새 칸 안의 같은 비율 위치 (칸 사이면 가까운 칸 끝)
+  const ds = [...map].map(([od, nd]) => [JSON.parse(od), nd]).sort((p, q) => p[0][0] - q[0][0]);      // v0.87: 칸 사이 주석(바람 평균 구간 등)은 새 칸 사이 위쪽에 (아래 칸 축 이름과 겹치지 않게)
+  const gi = ds.findIndex((x, i) => i < ds.length - 1 && an.y > x[0][1] + 1e-9 && an.y < ds[i + 1][0][0] - 1e-9);
+  if (gi >= 0) { an.y = ds[gi + 1][1][0]; an.yanchor = 'top'; an.yshift = -2; return; }
+  let best = null, bd = Infinity;
+  for (const [od, nd] of map) { const d = JSON.parse(od), dist = an.y < d[0] ? d[0] - an.y : an.y > d[1] ? an.y - d[1] : 0;
+    if (dist < bd) { bd = dist; best = [d, nd]; } }
+  if (best) { const [d, nd] = best, r = d[1] > d[0] ? Math.min(1, Math.max(0, (an.y - d[0]) / (d[1] - d[0]))) : 1; an.y = nd[0] + r * (nd[1] - nd[0]); }
+}
+function figTidyStack(T) {     // 1) 쌓은 칸: 세로축 이름이 칸보다 길면 칸 위 주석으로 · 칸 높이 다시
+  const { lay, h, px, M, yax, tText } = T;
+  const bases = yax.filter(k => !lay[k].overlaying), doms = [...new Set(bases.map(k => JSON.stringify(lay[k].domain || [0, 1])))].map(x => JSON.parse(x)).sort((a, b) => a[0] - b[0]);
+  if (doms.length < 2) return;
+  const ph = h - M.t - M.b;
+  const long = yax.some(k => { const d = lay[k].domain || [0, 1], t = tText(lay[k]); return t && textW(t, px) > (d[1] - d[0]) * ph * 0.92; });
+  if (!long) return;
+  const map = stackMap(lay, doms, px, ph, stackGap(lay, doms, px, ph));
+  lay.annotations = (lay.annotations || []).slice(); const n0 = lay.annotations.length;
+  stackAxes(T, map, ph, n0);
+  for (const an of lay.annotations.slice(0, n0)) stackFollow(an, map);
+  for (const k of Object.keys(lay)) if (/^xaxis\d*$/.test(k) && lay[k] && lay[k].side === 'top') Object.assign(lay[k], { anchor: 'free', position: 1 });
+  // 왼쪽 여백: 세로 이름을 뺐으므로 눈금 글자만큼
+  M.l = Math.max(Math.round(px * 4.2), Math.min(M.l, Math.round(px * 5.5)));
+  if (yax.some(k => lay[k].side === 'right')) M.r = Math.max(Math.round(px * 4.2), Math.min(M.r, Math.round(px * 5.5)));
 }
 function figTidyWrap(T) {     // 1b) 칸 하나의 세로축 이름이 칸보다 길면 두 줄로
   const { lay, h, px, M, yax, tText } = T;
