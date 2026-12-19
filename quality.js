@@ -158,12 +158,15 @@ function qcLandingOn(D, add, fmt) {     // 착륙 접지 하중 · 바운스 · 
   }
 }
 const QC_CHECKS = [qcRollOn, qcGnssOn, qcWowRadaltOn, qcAltRefOn, qcWowFlipsOn, qcModeGapOn, qcAirspaceOn, qcEmptyOn, qcLandingOn];
+/* 0.96.1 (대용량): 신호 하나 · 점검 묶음 하나마다 멈출 수 있는 판 (analyze.js 가 사이사이 화면에 양보). 결과는 qualityOn 과 같음 */
 /** @param {FtaData} D */
-function qualityOn(D) {
+function* qualitySteps(D) {
   const rows = [], fmt = D.fmt || qualityFmt, add = (item, sig, value, status, note = '', go) => rows.push(Object.assign({ item, sig, value, status, note }, go ? { go } : {}));
-  for (const [k, s] of Object.entries(D.sig)) if (!s.derived) rows.push(qualitySignalRowOn(D, k, s));
-  for (const fn of QC_CHECKS) fn(D, add, fmt);     // v0.82.12 (기술 부채 §32 안 4): 점검 묶음마다 함수 하나, 순서 = 화면 · 기록 줄 순서
+  for (const [k, s] of Object.entries(D.sig)) if (!s.derived) { rows.push(qualitySignalRowOn(D, k, s)); yield; }
+  for (const fn of QC_CHECKS) { fn(D, add, fmt); yield; }     // v0.82.12 (기술 부채 §32 안 4): 점검 묶음마다 함수 하나, 순서 = 화면 · 기록 줄 순서
   for (const fx of D.extra || []) fx(add);        // 이중 계통 · 유효 비트 (redund.js redQuality · validity.js vbQuality, 화면 쪽이 넘김)
   const warn = rows.filter(r => r.status === '경고').length, caution = rows.filter(r => r.status === '주의').length;
   return { rows, summary: { warn, caution, items: rows.length } };
 }
+/** @param {FtaData} D */
+function qualityOn(D) { const it = qualitySteps(D); let r = it.next(); while (!r.done) r = it.next(); return r.value; }

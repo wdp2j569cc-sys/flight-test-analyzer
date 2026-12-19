@@ -194,9 +194,15 @@ async function extractPairs(F, pairs, prog) {
   }
   const cat = arrs => { if (arrs.length === 1) return arrs[0]; const n = arrs.reduce((a, x) => a + x.length, 0), out = new Float64Array(n); let o2 = 0; for (const x of arrs) { out.set(x, o2); o2 += x.length; } return out; };
   const pool = new Map();       // 0.96.0: 같은 시간 열의 시각 배열은 한 벌만 (값이 빈 줄이 없으면 열마다 같음)
-  pairs.forEach((p, k) => { fileMem(F).cache[p.key] = { t: tIntern(cat(parts.map(r => r.pairs[k].t)), pool), v: cat(parts.map(r => r.pairs[k].v)), missT: parts.reduce((a, r) => a + r.pairs[k].missT, 0), labels: codes[k].labels }; });
+  pairs.forEach((p, k) => { fileMem(F).cache[p.key] = { t: tIntern(cat(parts.map(r => r.pairs[k].t)), pool), v: cacheV(cat(parts.map(r => r.pairs[k].v)), p.f32), missT: parts.reduce((a, r) => a + r.pairs[k].missT, 0), labels: codes[k].labels }; });
   F.rowCount = parts.reduce((a, r) => a + r.rows, 0);
   if (hashP) fileHashBg(F, hashP);
+}
+/* 0.96.1 (메모리): 32비트로 둬도 되는 열(analyze.js cache32Ok)은 값이 모두 |x| < 1e5 일 때만 32비트 (buildSignal 의 32비트 기준과 같은 값). 24시간 열 48개면 약 200 MB 줄어듦 */
+function cacheV(v, f32) {
+  if (!f32 || !(v instanceof Float64Array)) return v;
+  for (let i = 0; i < v.length; i++) if (Math.abs(v[i]) >= 1e5) return v;
+  return Float32Array.from(v);
 }
 /* 0.96.0 (대용량): 파일 지문(SHA-256)은 뒤에서 계산. 3.3 GB 파일에서 값 읽기는 6 s 인데 지문이 29 s 라 분석이 지문을 기다렸음.
  * 지문이 꼭 필요한 곳(분석 기록 · MATLAB 보내기 · 보고서 · 재현 확인 · 이력 · CSV 머리)은 fileHashesReady() 를 기다림 */
@@ -365,7 +371,9 @@ function resample(sig, G, gridDt, Type = Float64Array) {
   return out;
 }
 const GRID_MAX = 2.2e6;   // 공통 시간축 최대 점 수 (0.96.0: 1.5e6 → 2.2e6, 24시간 20 Hz 자료를 줄이지 않음. 30시간이면 20 Hz)
-function buildGrid() {
+/* 0.96.1 (대용량): 신호 하나 맞출 때마다 멈출 수 있는 판 (analyze.js 가 사이사이 화면에 양보). buildGrid 는 한 번에 */
+function buildGrid() { const it = buildGridSteps(); while (!it.next().done); }
+function* buildGridSteps() {
   S._cumKm = null;                  // 거리 위 축 캐시 (자료가 바뀌면 다시, cumKmOf)
   let ts = Infinity, te = -Infinity;
   for (const s of Object.values(S.sig)) if (s.n) { ts = Math.min(ts, s.t[0]); te = Math.max(te, s.t[s.n - 1]); }
@@ -386,7 +394,7 @@ function buildGrid() {
   const G = new Float64Array(N);
   for (let i = 0; i < N; i++) G[i] = ts + i / hz;
   const v = {};
-  for (const [k, s] of Object.entries(S.sig)) v[k] = resample(s, G, 1 / hz, HIGH_PREC.has(k) || s.v instanceof Float64Array ? Float64Array : Float32Array);
+  for (const [k, s] of Object.entries(S.sig)) { v[k] = resample(s, G, 1 / hz, HIGH_PREC.has(k) || s.v instanceof Float64Array ? Float64Array : Float32Array); yield; }
   S.grid = { t: G, dt: 1 / hz, hz: +hz.toFixed(3), v, N, rawHz: Math.round(mx) };      // rawHz: 가장 빠른 원본 신호 주기 (공통 시간축이 더 성기면 알림, 0.96.0)
   S.t0 = ts;
   fillTrack();

@@ -526,7 +526,7 @@ function bindTool() {
   });
   root.addEventListener('change', async e => {
     const t = e.target;
-    if (t.dataset.perf !== undefined) { const k = t.dataset.perf, x = parseFloat(t.value); cfgSet({ [k]: isFinite(x) ? x : DEF_CFG[k] }); t.value = S.cfg[k]; recalc({ cfg: [k] }); setTimeout(renderPerf, 0); return; }
+    if (t.dataset.perf !== undefined) { const k = t.dataset.perf, x = parseFloat(t.value); cfgSet({ [k]: isFinite(x) ? x : DEF_CFG[k] }); t.value = S.cfg[k]; recalcUI({ cfg: [k] }, () => setTimeout(renderPerf, 0)); return; }
     if (t.dataset.corr !== undefined) { cfgSet({ corr: Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }) }); setTimeout(renderCorr, 0); return; }
     if (t.id === 'cmpMetric' || t.id === 'cmpTrace') { TOOL.cmpMetric = $('#cmpMetric').value; TOOL.cmpTrace = $('#cmpTrace').value; return drawCmp(); }
     if (t.id === 'cmpFile') {
@@ -544,7 +544,7 @@ function readCalc() {
   cfgPut('formulas', $$('[data-fname]').map((el, i) => ({ name: el.value.trim().replace(/[^\w가-힣]/g, '_'), unit: $(`[data-funit="${i}"]`).value.trim(), expr: $(`[data-fexpr="${i}"]`).value.trim(), on: $(`[data-fon="${i}"]`).checked })));
 }
 function applyFx() {
-  cfgSet(); recalc({ cfg: ['formulas'] }); renderCalc();      // v0.82.3: 계산 신호 단계만 (pipeline.js)
+  cfgSet(); recalcUI({ cfg: ['formulas'] }, renderCalc);      // v0.82.3: 계산 신호 단계만 (pipeline.js)
   const er = Object.entries(TOOL.fxErr || {});
   msg(er.length ? `수식 오류: ${er.map(([n, m]) => `${n}: ${m}`).join(' / ')}` : `계산 채널 ${(S.cfg.formulas || []).filter(x => x.on !== false && x.expr).length}개를 만들었습니다. 시간 그래프·X-Y 의 신호 목록에 있습니다.`, er.length ? 'err' : 'ok');
 }

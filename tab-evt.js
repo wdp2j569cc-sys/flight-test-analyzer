@@ -364,6 +364,7 @@ function copyTables(ids) {
 
 /* ---------- 6. 정보 ---------- */
 function renderInfo() {
+  if (anaLater('info', renderInfo)) return;      // 0.96.1: 분석 계산 중에는 끝난 뒤로
   for (const F of S.files) if (F._hashP && !F._hashWait) { F._hashWait = 1; F._hashP.then(() => { F._hashWait = 0; if (curTab === 'info') renderInfo(); }); }      // 0.96.0: 지문은 뒤에서 계산, 끝나면 표를 다시
   $('#infoMeta').innerHTML = `<table><tr><th>프로그램</th><td>비행시험 데이터 분석기 ${APP_VERSION}</td></tr><tr><th>프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr></table>
     <table style="margin-top:6px"><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256 (파일 지문)</th><th>시간 열 / 보정</th><th>분석에 사용</th></tr>` +
@@ -383,5 +384,5 @@ function renderInfo() {
     (DIAG.errors.length ? '<br>최근 오류: ' + esc(DIAG.errors.slice(-5).join(' / ')) : '') + '</p>');
 }
 
-function recompute(keys) { recalc({ cfg: keys }); showTab(curTab); }   // v0.82: 바뀐 설정 키에 걸린 단계만 (pipeline.js)
+function recompute(keys) { return recalcUI({ cfg: keys }, () => showTab(curTab)); }   // v0.82: 바뀐 설정 키에 걸린 단계만 (pipeline.js), 0.96.1 큰 자료는 쉬면서
 

@@ -11,7 +11,7 @@
 const ang180 = d => { if (!isFinite(d)) return NaN; d = ((d % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
 /** 계산 함수가 받는 자료 한 묶음 (v0.54~, 화면 전역 S 대신 이것만 읽음 → Node 단위 시험 · MATLAB 과 같은 값)
  * @typedef {object} Sig 원본 신호 한 개
- * @property {Float64Array} t 시각 [s] @property {Float32Array | Float64Array} v 값 (기준 단위) @property {number} [mdt] 중앙 표본 간격 [s]
+ * @property {Float64Array} t 시각 [s] @property {Float32Array | Float64Array} v 값 (기준 단위) @property {number} [mdt] 중앙 표본 간격 [s] @property {number} [n] 표본 수
  * @property {string} [kind] cont · disc @property {boolean} [deduped] 같은 값 줄 뺌 @property {boolean} [derived] 계산 신호 (원본 아님)
  *
  * @typedef {object} Grid 공통 시간축
@@ -248,6 +248,22 @@ function modeSegsOn(s) {
     if (!cur || v !== cur.v) { if (cur) cur.t1 = t; cur = { v, t0: t, t1: t }; segs.push(cur); } else cur.t1 = t;
   }
   return segs;
+}
+/* 0.96.1 (빠짐 없는 분석): 공통 시간축 칸 [i0, i1] 시간 구간의 봉우리. 원본 샘플과 공통 시간축 값 중 큰 쪽 (공통 시간축은 원본과 시각이 어긋나 보간으로 봉우리를 깎을 수 있음).
+ * abs = |값| 최대 (부호 그대로), 아니면 최댓값. 계산 신호 · 레이더 고도 상한으로 비운 신호는 공통 시간축만. 돌려줌 { v, t } */
+/** @param {FtaData & {raCut?: any}} D @param {string} key @param {number} i0 @param {number} i1 @param {boolean} [abs] */
+function sigPeakOn(D, key, i0, i1, abs = false) {
+  const g = D.grid, V = g && g.v[key], m = { v: NaN, t: NaN };
+  if (!V || !(i1 >= i0) || i0 < 0) return m;
+  const big = y => isFinite(y) && !(abs ? Math.abs(y) <= Math.abs(m.v) : y <= m.v);
+  const b = Math.min(i1, g.N - 1);
+  for (let i = i0; i <= b; i++) if (big(V[i])) { m.v = V[i]; m.t = g.t[i]; }
+  const s = D.sig && D.sig[key];
+  if (s && s.n && !s.derived && !(D.raCut && D.raCut[key])) {
+    const t1 = g.t[b];
+    for (let j = lowerBound(s.t, g.t[i0]); j < s.n && s.t[j] <= t1; j++) if (big(s.v[j]) && s.v[j] !== m.v) { m.v = s.v[j]; m.t = s.t[j]; }
+  }
+  return m;
 }
 function lowerBound(T, x) { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] < x) lo = m + 1; else hi = m; } return lo; }
 

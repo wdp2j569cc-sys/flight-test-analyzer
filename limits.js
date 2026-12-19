@@ -20,12 +20,8 @@ function trackAtOn(D, t) {      // v0.55: 자료 D 를 받는 판 (Node 시험)
   const dy = (la1 - la0) * 111320, dx = (lo1 - lo0) * 111320 * Math.cos((la0 + la1) / 2 * Math.PI / 180);
   return Math.hypot(dx, dy) > 5 ? ang360(Math.atan2(dx, dy) * 180 / Math.PI) : NaN;
 }
-/* 구간 [i0, i1] 공통 시간축에서 |값| 최대 (부호 그대로 돌려줌) */
-function gridAbsMaxOn(grid, key, i0, i1) {
-  const V = grid && grid.v[key]; if (!V || !(i1 >= i0) || i0 < 0) return { v: NaN, t: NaN };
-  let m = NaN, it = -1; for (let i = i0; i <= Math.min(i1, grid.N - 1); i++) { const y = V[i]; if (isFinite(y) && !(Math.abs(y) <= Math.abs(m))) { m = y; it = i; } }
-  return { v: m, t: it >= 0 ? grid.t[it] : NaN };
-}
+/* 구간 [i0, i1] 공통 시간축에서 |값| 최대 (부호 그대로 돌려줌). 0.96.1: 사건 자세는 원본 샘플까지 보는 sigPeakOn (core.js) */
+function gridAbsMaxOn(grid, key, i0, i1) { return sigPeakOn({ grid, sig: null, cfg: {} }, key, i0, i1, true); }
 function evAttitudeOn(e, D) {   // 이륙(부양)·착륙(접지) 순간 자세와 방향. 캐시 없음
   const g = D.grid, P = e.type === 'to' ? e.pts.L : e.pts.D, t = P ? P.t : NaN, G = e.rwy;
   const hdg = D.sig.hdg ? ang360(atOn(D, 'hdg', t) + (+D.cfg.hdgVar || 0)) : NaN, trk = trackAtOn(D, t);
@@ -34,9 +30,9 @@ function evAttitudeOn(e, D) {   // 이륙(부양)·착륙(접지) 순간 자세�
     crab: ang180(hdg - trk), hdgRwy: ang180(hdg - rwy), trkRwy: ang180(trk - rwy) };
   if (e.type === 'to') {
     const c = e.C > 0 ? e.C : e.L + Math.round(5 / g.dt);
-    a.maxPitch = gridAbsMaxOn(g, 'pitch', e.L, c); a.maxRoll = gridAbsMaxOn(g, 'roll', e.R, c);
+    a.maxPitch = sigPeakOn(D, 'pitch', e.L, c, true); a.maxRoll = sigPeakOn(D, 'roll', e.R, c, true);
   } else {
-    a.maxRoll = gridAbsMaxOn(g, 'roll', e.A > 0 ? e.A : Math.max(0, e.D - Math.round(10 / g.dt)), e.D);
+    a.maxRoll = sigPeakOn(D, 'roll', e.A > 0 ? e.A : Math.max(0, e.D - Math.round(10 / g.dt)), e.D, true);
   }
   return a;
 }

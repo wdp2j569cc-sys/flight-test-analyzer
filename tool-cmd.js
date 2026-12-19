@@ -49,5 +49,5 @@ document.addEventListener('click', e => {
 // 분석 설정의 '명령 추종 · 조종방식 전환' 값: 허용 오차는 다시 그리기만, 전환 기준은 전환 표만 다시 계산 (값 저장은 tab-verdict.js 의 바로 반영 처리)
 document.addEventListener('change', e => {
   const k = e.target && e.target.dataset && e.target.dataset.cfg; if (!k || !/^(cmdTol|mt)[A-Z]/.test(k)) return;
-  setTimeout(() => { if (!S.grid) return; if (/^mt/.test(k)) recalc({ cfg: [k] }); }, 0);
+  setTimeout(() => { if (!S.grid) return; if (/^mt/.test(k)) recalcUI({ cfg: [k] }); }, 0);
 });

@@ -394,6 +394,7 @@ function tlSelCursor(c, W, H, dark) {      // 선택 구간 (밖은 어둡게) �
   if (isFinite(S.curT)) { const x = tlX(S.curT, W); c.strokeStyle = dark ? '#fff' : '#1d1d1f'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
 }
 function drawTimeline() {
+  if (anaLater('tl', drawTimeline)) return;      // 0.96.1: 분석 계산 중(반쯤 만든 시간축)에는 끝난 뒤로
   const cv = $('#tlCanvas'); if (!cv || !S.grid || !$('#timeline').classList.contains('on') || document.body.classList.contains('tlfold')) return;
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -482,6 +483,7 @@ function toggleTlFold() {
 function openCfgAt(sel) { S._cfgBack = curTab; showTab('cfg'); const d = $(sel); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 50); } }     // 판정 요약 · 이착륙 탭 '합격 기준' 바로 가기
 function toggleCfgTab() { if (curTab === 'cfg') showTab(S._cfgBack || 'map'); else { S._cfgBack = curTab; showTab('cfg'); } }
 function showTab(t, again) {
+  if (anaLater('tab', () => showTab(t, again))) return;      // 0.96.1: 분석 계산 중에는 끝난 뒤로
   const tlWas = document.body.dataset.tab; curTab = t; { const b = $('#btnCfg'); if (b) b.classList.toggle('on', t === 'cfg'); } document.body.dataset.tab = t;
   applyTlFold(t);      // v0.56: 자료 · ICD · 품질 탭은 타임라인 숨김 (CSS)
   if (tlWas && /^(map|icd|info|cfg|tko)$/.test(tlWas) && !/^(map|icd|info|cfg|tko)$/.test(t)) requestAnimationFrame(() => drawTimeline());

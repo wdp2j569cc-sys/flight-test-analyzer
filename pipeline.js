@@ -12,7 +12,7 @@ const PIPE_STAGES = [
   { name: 'tools', label: '도구', after: ['derived'], cfg: [], data: 1, run: () => { TOOL.steady = TOOL.track = null; } },   // 새 자료일 때만
   { name: 'cmdresp', label: '명령 오차', after: ['derived'], cfg: ['mtWin', 'mtMin', 'mtNz', 'mtPitch', 'mtRoll'], run: () => { cmdRespRefresh(); } },   // 0.94.0 명령 오차 신호 e:* · 조종방식 전환 (cmdresp.js)
   { name: 'modes', label: '모드', after: ['events'], cfg: [], run: () => { computeModes(); } },
-  { name: 'quality', label: '자료 품질', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); } },
+  { name: 'quality', label: '자료 품질', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); }, steps: () => computeQualitySteps() },
 ];
 /* change = { data: true } (새로 읽은 신호) | { cfg: ['키', ...] } → 다시 돌릴 단계 이름 (표 순서) */
 function pipePlan(change, stages = PIPE_STAGES) {
@@ -30,9 +30,10 @@ function recalc(change, stages = PIPE_STAGES) {
   return plan;
 }
 /* 0.96.0 (대용량): 같은 순서로 돌되 단계 사이에 화면을 쉬게 함 (24시간 · 2GB 자료에서 한 번에 수 초씩 멈추던 것). wait(단계) 는 쉬고 진행 글을 보이는 함수 */
-async function recalcSteps(change, wait, stages = PIPE_STAGES) {
+/* drive(it, 단계) 가 있으면 steps(멈출 수 있는 판, 0.96.1)가 있는 단계는 그것으로 돌림 */
+async function recalcSteps(change, wait, stages = PIPE_STAGES, drive = null) {
   const plan = pipePlan(change, stages);
-  for (const n of plan) { const st = stages.find(s => s.name === n); await wait(st); st.run(); }
+  for (const n of plan) { const st = stages.find(s => s.name === n); await wait(st); if (drive && st.steps) await drive(st.steps(), st); else st.run(); }
   return plan;
 }
 

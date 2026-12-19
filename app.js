@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.96.0';
+const APP_VERSION = '0.96.1';
 /* 비행시험 데이터 분석기 (초안)
  * - 브라우저만으로 동작 (오프라인). 그래프: vendor/plotly.min.js
  * - 신호마다 획득 주기가 달라 CSV 칸이 비어 있는 경우를 전제로, 신호별로 (시간, 값) 샘플을 따로 뽑는다.
@@ -30,6 +30,14 @@ function viewSet(name, v, save = true) { S[name] = v; if (save) saveLS(VIEW_LS[n
 function viewPut(name, key, v, save = true) { const o = S[name]; if (v === undefined) delete o[key]; else o[key] = v; if (save) saveLS(VIEW_LS[name], o); }
 
 /* 잠금을 푼 뒤 저장된 설정을 다시 읽음 (처음 읽을 때는 잠겨 있어 기본값) */
+/* 0.96.1 분석 되돌리기: 분석 도중 실패하면 S 를 분석 전 모습으로 (반쯤 만든 신호 · 시간축 · 사건이 섞여 남지 않게).
+ * 얕은 복사라 비용이 없음 (분석 단계는 S 의 필드를 새 값으로 바꿔 넣지, 이전 값을 제자리에서 고치지 않음). 쓰기는 S 를 만든 이 파일 한 곳 */
+const STATE_KEEP = new Set(['busy', 'unitNote', '_uFixing']);
+function stateSnap() { return Object.assign({}, S); }
+function stateRestore(snap) {
+  for (const k of Object.keys(S)) if (!STATE_KEEP.has(k) && !(k in snap)) delete S[k];
+  for (const [k, v] of Object.entries(snap)) if (!STATE_KEEP.has(k)) S[k] = v;
+}
 function loadState() {
   resReset();                                     // 열 분해능: 잠금 풀린 뒤 저장값에서 다시 읽음
   Object.assign(S, { cfg: cleanCfg(migrateCfg(loadLS('fta.cfg', {}))), modeNames: loadLS('fta.modeNames', {}),

@@ -8,6 +8,7 @@ async function runAnalysis() {
   for (const d of $$('.plot')) { d._labels = []; d._frozen = null; d._cur = { pts: [] }; }      // 이전 자료의 값 표시·커서·고정 범위
   S.busy = true; $('#btnApply').disabled = true;
   const t0 = performance.now();
+  let snap = null;
   try {
     if (!S._uFixing) S.unitNote = '';
     const prevHeader = S.cfg.headerRow, prevSkip = S.cfg.skipRows, prevUnit = S.cfg.tUnit;
@@ -19,7 +20,8 @@ async function runAnalysis() {
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
     const plan = anaPlan(), ttPlan = anaTtPlan(plan);
     await anaRead(plan, ttPlan);
-    anaLock(true);                      // 0.96.0: 계산 단계 사이에 쉬는 동안 반쯤 만든 자료를 화면이 그리지 않게 입력을 막음
+    snap = stateSnap();                 // 0.96.1: 계산 중 실패하면 분석 전 상태로 되돌림 (app.js)
+    anaLock(true);                      // 0.96.0: 계산 단계 사이에 쉬는 동안 반쯤 만든 자료를 화면이 그리지 않게 입력을 막음 (0.96.1: 그리기도 끝난 뒤로 미룸)
     await anaYield('계산 중 (신호 만들기)…');
     const dayNote = anaDayAlign(ttPlan);
     await anaSignals(plan);
@@ -33,16 +35,18 @@ async function runAnalysis() {
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
     const noOv = anaNoOverlap();
     await anaYield('계산 중 (공통 시간축)…');
-    buildGrid();
+    await anaSteps(buildGridSteps(), '계산 중 (공통 시간축)…');      // 0.96.1: 신호마다 쉼 (ingest.js)
     raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
-    await recalcSteps({ data: true }, st => anaYield(`계산 중 (${st.label})…`));     // v0.82: 이착륙 → 연료 · 성능 → 계산 신호 → 모드 → 품질 (순서는 pipeline.js 표 한 곳), 0.96.0 단계 사이 쉼
+    await recalcSteps({ data: true }, st => anaYield(`계산 중 (${st.label})…`), PIPE_STAGES, (it, st) => anaSteps(it, `계산 중 (${st.label})…`));     // v0.82: 이착륙 → 연료 · 성능 → 계산 신호 → 모드 → 품질 (순서는 pipeline.js 표 한 곳), 0.96.0 단계 사이 쉼
     await anaYield('화면 준비 중…');
     anaAfter();
     if (S.pendingRecord) await fileHashesReady();      // 재현 확인은 파일 지문을 비교 (0.96.0: 지문은 뒤에서 계산)
     anaDoneMsg(t0, dayNote, noOv);
+    snap = null; anaLock(false, true);  // 다 만들었으니 미뤄 둔 그리기는 버리고 한 번에 그림
     anaShow();
   } catch (e) {
     console.error(e);
+    if (snap) { stateRestore(snap); snap = null; }      // 0.96.1: 반쯤 만든 자료를 버리고 분석 전 결과로 (미뤄 둔 그리기가 그 결과를 다시 그림)
     msg('오류: ' + (e && e.name === 'RangeError' ? '메모리가 부족합니다. 추가 신호를 줄이거나 공통 시간축 주기를 낮춰 보세요. (' + e.message + ')' : e.message), 'err');
   } finally {
     anaLock(false);
@@ -52,8 +56,39 @@ async function runAnalysis() {
 
 /* 0.96.0 (대용량): 계산 단계 사이 쉼. 쉬는 동안 S.grid · S.sig 가 반쯤 바뀐 상태라 마우스 · 키 입력을 막는다 (style.css body.ana-lock) */
 function anaYield(t) { if (t) msg(t); return new Promise(r => { setTimeout(r, 0); }); }
-function anaLock(on) { document.body.classList.toggle('ana-lock', !!on); }
-for (const ev of ['keydown', 'wheel']) window.addEventListener(ev, e => { if (document.body.classList.contains('ana-lock')) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true, passive: false });
+/* 0.96.1: 멈출 수 있는 계산(generator)을 40 ms 씩 돌리고 쉼 */
+async function anaSteps(it, label) {
+  let t = performance.now();
+  for (;;) { const r = it.next(); if (r.done) return r.value; if (performance.now() - t > 40) { await anaYield(label); t = performance.now(); } }
+}
+/* 잠그는 동안 들어온 그리기(창 크기 · 지문 끝 · 시간 맞춘 그리기)는 anaLater 로 미뤘다가 풀 때 한 번씩. done = 다 만들어 어차피 새로 그리므로 버림 */
+const ANA_LATER = new Map();
+function anaLocked() { return document.body.classList.contains('ana-lock'); }
+function anaLater(k, fn) { if (!anaLocked()) return false; ANA_LATER.set(k, fn); return true; }
+function anaLock(on, done = false) {
+  document.body.classList.toggle('ana-lock', !!on);
+  if (on) return;
+  const L = [...ANA_LATER.values()]; ANA_LATER.clear();
+  if (!done) for (const fn of L) { try { fn(); } catch (e) { console.error(e); } }
+}
+for (const ev of ['keydown', 'wheel']) window.addEventListener(ev, e => { if (anaLocked()) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true, passive: false });
+
+/* 0.96.1: 설정을 바꿔 다시 계산 (화면 쪽 입구). 공통 시간축이 RECALC_BIG 점 이상이면 분석처럼 단계 사이에 쉬고 입력을 막음
+ * (24시간 자료에서 이착륙 방식을 바꾸면 모든 단계가 다시 돌아 약 3 s). 작은 자료는 전처럼 바로 (결과를 곧바로 읽는 곳이 그대로 맞게).
+ * after = 다 끝난 뒤 그리기. 돌려줌 Promise(다시 돌린 단계 이름) */
+const RECALC_BIG = 3e5;
+async function recalcUI(change, after = null) {
+  if (!S.grid || S.grid.N < RECALC_BIG || S.busy) { const p = recalc(change); if (after) after(); return p; }
+  const snap = stateSnap(); busySet(true); anaLock(true);
+  let p = [], ok = false;
+  try {
+    p = await recalcSteps(change, st => anaYield(`다시 계산 중 (${st.label})…`), PIPE_STAGES, (it, st) => anaSteps(it, `다시 계산 중 (${st.label})…`));
+    ok = true;
+  } catch (e) { console.error(e); stateRestore(snap); msg('오류: ' + e.message, 'err'); }      // 실패하면 다시 계산 전 결과로
+  finally { busySet(false); anaLock(false, ok); }
+  if (ok) { if (p.length) msg(`다시 계산했습니다: ${p.map(n => PIPE_STAGES.find(s => s.name === n).label).join(' · ')}`); if (after) after(); }
+  return p;
+}
 
 /* ---------- 분석 단계 (v0.82.8, 기술 부채 §31 안 5: runAnalysis 를 단계별 함수로 나눔, 동작 · 순서는 그대로) ---------- */
 function anaTimeIdx(u, tref) {       // 신호의 시간 열 (따로 지정 없으면 파일 기본 시간 열)
@@ -91,13 +126,18 @@ function anaTtPlan(plan) {           // 한 파일(묶음) 안에서 시간 열�
   }
   return ttPlan;
 }
+/* 0.96.1 (메모리): 원본 값 캐시를 32비트로 둬도 신호 값이 예전과 비트까지 같은 열. 신호는 위경도 · 큰 값이 아니면 어차피 32비트로 줄이므로(buildSignal),
+ * 단위 변환이 없으면 같은 값. 단위 변환이 있거나 위경도 · 시간 열이면 64비트 그대로 (ingest.js extractPairs 가 값 크기 1e5 이상도 64비트로 둠) */
+function cache32Ok(p) { return p.kind !== 'tt' && !HIGH_PREC.has(p.key) && !p.conv; }
 async function anaRead(plan, ttPlan) {   // 파일마다 필요한 열만 한 번에 읽기 (이미 읽은 열은 재사용)
   for (const [fi, F] of S.files.entries()) {
     const mine = [...plan, ...ttPlan].filter(p => members(p.F).includes(F));
     const keep = new Set(mine.map(p => pairKey(p.ci, p.tci, p.kind)));
     const C = fileMem(F).cache; for (const k of Object.keys(C)) if (!keep.has(k)) delete C[k];
+    const wide = new Set(mine.filter(p => !cache32Ok(p)).map(p => pairKey(p.ci, p.tci, p.kind)));      // 0.96.1: 이 열을 쓰는 신호 하나라도 64비트가 필요하면 64비트로
+    for (const k of wide) if (C[k] && C[k].v instanceof Float32Array) delete C[k];      // 단위 변환을 새로 고른 열은 64비트로 다시 읽음 (처음 읽은 것과 같은 값)
     const need = [...new Map(mine.filter(p => !C[pairKey(p.ci, p.tci, p.kind)])
-      .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc', tt: p.kind === 'tt' }])).values()];
+      .map(p => [pairKey(p.ci, p.tci, p.kind), { key: pairKey(p.ci, p.tci, p.kind), ci: p.ci, tci: p.tci, disc: p.kind === 'disc', tt: p.kind === 'tt', f32: !wide.has(pairKey(p.ci, p.tci, p.kind)) }])).values()];
     if (need.length) await extractPairs(F, need, x => msg(`읽는 중 (${fi + 1}/${S.files.length}) ${F.name} · ${fmtSize(F.blob.size)} · ${Math.round(x * 100)}%`));
   }
 }

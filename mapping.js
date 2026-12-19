@@ -366,6 +366,7 @@ function qualityData() {
     extra: [redQuality, vbQuality] });
 }
 function computeQuality() { S.quality = qualityOn(qualityData()); }
+function* computeQualitySteps() { S.quality = yield* qualitySteps(qualityData()); }      // 0.96.1: 분석 때 신호마다 쉬는 판 (pipeline.js steps)
 // 0.90.1: 시각 있는 품질 항목 → 그 구간 시간 그래프 단추 (tab-ts.js goTsRange)
 const qGoBtn = (g, nm = '') => g ? ` <button type="button" class="small" data-tsgo="${esc([g.t0, g.t1].join(':'))}:${esc(g.keys.join(','))}" title="눌러서 그 구간 그래프 보기"
   aria-label="${esc(nm)} 그래프 보기">그래프</button>` : '';

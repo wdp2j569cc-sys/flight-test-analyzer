@@ -1,5 +1,6 @@
 'use strict';
 const QUIET = process.env.FTA_QUIET === '1' || process.argv.includes('--quiet');     // 실패 줄 · 합계만 (npm run check)
+const SLOW_MS = process.env.FTA_COVERAGE ? 40000 : 20000;     // 0.96.1: 한 사례 시간 상한. 커버리지 계측은 약 2배 느리고, 시간이 망가져 24~33시간처럼 보이는 사례는 공통 시간축 220만 점(0.96.0)이라 계측 때만 넉넉히
 /* 동적 시험 — 무작위 입력(퍼징)·차분 시험: node tests/reliability/fuzz.js [반복 배수]
  *  A. 망가진 CSV: 줄 삭제·중복·잘림, 쓰레기 값, 극단값, 시간 역순·음수, 열 이름 중복, BOM/CRLF … → 멈추지 않고 끝나며, 결과가 서로 맞아야 함(불변식)
  *  B. 수식 해석기: 무작위 산술식은 JavaScript 계산과 같아야 하고, 무작위 글자는 오류로만 끝나야 함(멈춤·충돌 없음)
@@ -75,14 +76,14 @@ function mangle(F) {
         for (const t of ['ov', 'ts', 'trk', 'xy', 'evt', 'info']) showTab(t);
         return { m, ev: true, bad };
       }, { txt, RUNWAYS });
-      const dt = Date.now() - t0; if (dt > 20000) slow++;
+      const dt = Date.now() - t0; if (dt > SLOW_MS) slow++;
       if (r.ev) { done++; if (r.bad.length) ok(`A${k} 불변식 [ops ${ops}]`, false, r.bad.join(', ')); }
       else if (/^오류:|열을|지정|시간 열/.test(r.m)) graceful++;
       else ok(`A${k} 알 수 없는 끝남 [ops ${ops}]`, false, r.m.slice(0, 120));
     }
     ok(`A 망가진 CSV ${N}개: JS 오류 없음`, errs.length === 0, errs.slice(0, 3).join(' | '));
     ok(`A 망가진 CSV: 분석 완료 ${done} + 안내 메시지로 끝남 ${graceful} = ${N}`, done + graceful === N);
-    ok('A 20초 넘게 걸린 경우 없음', slow === 0, `${slow}회`);
+    ok(`A ${SLOW_MS / 1000}초 넘게 걸린 경우 없음`, slow === 0, `${slow}회`);
     await page.close();
   }
   /* ---------- B·C·D·E: 같은 페이지에서 함수 단위 ---------- */

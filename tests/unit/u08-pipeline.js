@@ -72,6 +72,8 @@ section('quality.js 데이터 품질 점검 qualityOn(D) (v0.82.6, 기술 부채
   is('값 0개 열은 경고 줄 · 합계 = 경고 2 · 주의 0', [Q.rows.some(x => x.sig === '빈 열 (X)' && x.status === '경고'), Q.summary.warn, Q.summary.caution], [true, 2, 0]);
   const Q2 = X.qualityOn(Object.assign({}, D, { icdLim: k => k === 'gs' ? [0, 150, 'km/h'] : null, extra: [add => add('교차', '추가 점검', '-', '주의', '시험')], fmt: t => 'T' + t }));
   is('ICD 범위 · 덧붙인 점검 · 시각 글 fmt 를 D 로 받음', [/ICD 범위 0~150 km\/h 밖/.test(Q2.rows[0].note), Q2.rows.some(x => x.sig === '추가 점검'), /처음 T12/.test(Q2.rows[0].note)], [true, true, true]);
+  { const D2 = Object.assign({}, D, { icdLim: k => k === 'gs' ? [0, 150, 'km/h'] : null, fmt: t => 'T' + t }), it = X.qualitySteps(D2); let n = 0, r2 = it.next(); while (!r2.done) { n++; r2 = it.next(); }
+    is('qualitySteps (0.96.1): 신호 · 점검 묶음마다 멈춤 · 결과는 qualityOn 과 같음', [n >= X.QC_CHECKS.length, JSON.stringify(r2.value) === JSON.stringify(X.qualityOn(D2))], [true, true]); }
 }
 
 section('전역 S · 화면 없이 돎');

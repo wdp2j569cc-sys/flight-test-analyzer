@@ -1,6 +1,6 @@
 {
   "type": "flight-test-analysis-record",
-  "appVersion": "0.94.1",
+  "appVersion": "0.96.1",
   "created": "2026-12-15T00:00:00.000Z",
   "files": [
     {
@@ -44,7 +44,7 @@
     "type": "flight-test-analyzer-profile",
     "name": "(저장 안 한 설정)",
     "rev": null,
-    "appVersion": "0.94.1",
+    "appVersion": "0.96.1",
     "saved": "2026-12-15T00:00:00.000Z",
     "cfg": {
       "headerRow": 1,
@@ -937,7 +937,7 @@
           "headingMinusRunway": 0,
           "trackMinusRunway": -0.014,
           "maxRoll": 0.1,
-          "maxPitch": 8.01
+          "maxPitch": 8.07
         },
         "takeoffInfo": {
           "from": "자동이륙 시작",
@@ -2568,7 +2568,7 @@
     {
       "ev": "착륙 #1",
       "item": "접지 하중 nz",
-      "value": 1.44,
+      "value": 1.47,
       "u95": null,
       "unit": "g",
       "limit": "< 1.7",

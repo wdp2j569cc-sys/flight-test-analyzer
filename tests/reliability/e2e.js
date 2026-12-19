@@ -311,14 +311,61 @@ async function scenario(browser, theme) {
   await ctx.close();
 }
 
+/* 0.96.1 큰 자료 (CI 용): 5시간 · 열 124개(약 300 MB) 넓은 파일. 분석 도중 창 크기 바꾸기 · 설정 바꿔 다시 계산(쉬면서) · 계산 실패 되돌리기 · 멈춤 시간 상한.
+ * 24시간 3.2 GB 는 npm run perf (CI 에서 돌리지 않음). FTA_E2E_NO_BIG=1 이면 건너뜀 */
+async function bigScenario(browser) {
+  const results = byTheme.big = []; let step = '';
+  const ok = (name, cond, info = '') => results.push({ step, name, ok: !!cond, info });
+  const file = path.join(TMP, 'flight_5h_wide.csv'), info = require('../longflight').writeLongFlight(file, 5, 20261204, { extra: 60 });
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 } }), page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push(`[${step}] ${e.message}`)); page.on('dialog', d => d.accept());
+  const S = async (name, fn) => { step = `큰 자료: ${name}`; const n0 = errs.length;
+    try { await fn(); } catch (e) { ok(name, false, e.message.split('\n')[0]); return; } ok(name, errs.length === n0, errs.slice(n0).join(' | ')); };
+  const LT = 'window.__LT = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__LT.push(e.duration); }).observe({ entryTypes: ["longtask"] });';
+  const maxLT = () => page.evaluate(() => { const a = window.__LT; window.__LT = []; return Math.max(0, ...a); });
+  await page.goto(URL); await page.evaluate(LT);
+  await S(`파일 열기 (${(info.size / 1048576).toFixed(0)} MB · 열 ${info.cols}개)`, async () => {
+    await page.setInputFiles('#file', file); await page.waitForFunction(() => S.files.length === 1 && !$('#btnRun').disabled, null, { timeout: 120000 }); });
+  await S('분석 도중 창 크기를 바꿔도 반쯤 만든 자료를 그리지 않음 · 끝나면 개요', async () => {
+    await maxLT(); await page.evaluate(() => { $('#btnRun').click(); });
+    await page.waitForFunction(() => anaLocked(), null, { timeout: 120000, polling: 10 });
+    await page.setViewportSize({ width: 1300, height: 900 }); await page.evaluate(() => { window.dispatchEvent(new Event('resize')); showTab('ts'); renderInfo(); });
+    const mid = await page.evaluate(() => ({ lock: anaLocked(), later: ANA_LATER.size }));
+    await page.waitForFunction(() => S.ev && !S.busy, null, { timeout: 180000 });
+    const r = await page.evaluate(() => ({ tab: curTab, lock: anaLocked(), later: ANA_LATER.size, hz: S.grid.hz, raw: S.grid.rawHz, N: S.grid.N, TO: S.ev.TO.length, LD: S.ev.LD.length }));
+    const lt = await maxLT();
+    ok('계산 중 그리기 요청은 미뤄짐 (탭 · 타임라인 · 자료 탭)', mid.lock && mid.later >= 2, JSON.stringify(mid));
+    ok('분석 끝: 개요 탭 · 잠금 풀림 · 미룬 그리기 없음 · 이륙 1 · 접지 1 · 공통 시간축 = 원본', r.tab === 'ov' && !r.lock && r.later === 0 && r.TO === 1 && r.LD === 1 && r.hz >= r.raw, JSON.stringify(r));
+    ok('분석 중 가장 긴 멈춤 3 s 안 (전역 상태 감시 켠 채)', lt < 3000, `${(lt / 1000).toFixed(2)} s`); });
+  await S('설정 바꿔 다시 계산: 큰 자료는 쉬면서 · 잠금 · 끝나면 다시 그림', async () => {
+    await maxLT();
+    const r = await page.evaluate(async () => { const ev0 = S.ev; cfgSet({ atoMode: '2' }); const p = recompute(['atoMode']); const lock = anaLocked(), busy = S.busy; const plan = await p;
+      return { lock, busy, plan, after: anaLocked() || S.busy, newEv: S.ev !== ev0, TO: S.ev.TO.length }; });
+    const lt = await maxLT();
+    ok('다시 계산: 도는 동안 잠금 · 끝나면 풀림 · 이착륙부터 품질까지 · 사건 새로', r.lock && r.busy && !r.after && r.newEv && r.plan[0] === 'events' && r.plan.includes('quality'), JSON.stringify(r));
+    ok('다시 계산 중 가장 긴 멈춤 3 s 안', lt < 3000, `${(lt / 1000).toFixed(2)} s`); });
+  await S('계산 도중 실패하면 분석 전 결과로 되돌림', async () => {
+    const r = await page.evaluate(async () => { const g = S.grid, ev = S.ev, sig = S.sig, q = S.quality, keep = computeModes;
+      window.computeModes = () => { throw new Error('시험용 실패'); };
+      try { await runAnalysis(); } finally { window.computeModes = keep; }
+      return { same: S.grid === g && S.ev === ev && S.sig === sig && S.quality === q, msg: $('#msg').textContent.slice(0, 20), lock: anaLocked(), busy: S.busy }; });
+    ok('실패 뒤: 시간축 · 사건 · 신호 · 품질이 분석 전 그대로 · 오류 알림 · 잠금 풀림', r.same && /^오류: 시험용 실패/.test(r.msg) && !r.lock && !r.busy, JSON.stringify(r));
+    await page.evaluate(() => { showTab('ts'); showTab('info'); showTab('ov'); }); });
+  await S('원본 값 캐시: 위경도 · 시간 맞춤 열만 64비트, 나머지는 32비트', async () => {
+    const r = await page.evaluate(() => { const C = Object.values(fileMem(S.files[0]).cache); return { f32: C.filter(c => c.v instanceof Float32Array).length, f64: C.filter(c => c.v instanceof Float64Array).length }; });
+    ok('캐시 32비트 열이 대부분 (64비트는 위경도 · 큰 값 · 단위 변환 열)', r.f32 > r.f64 && r.f64 >= 2, JSON.stringify(r)); });
+  await ctx.close(); fs.rmSync(file, { force: true });
+}
+
 (async () => {
   const t0 = Date.now();
   // 로캘이 없는 리눅스(LANG 비어 있음)에서는 한글 파일 이름이 'download' 로 바뀌므로 UTF-8 로캘로 띄움
   const browser = require('../testpw').arm(await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) }));
-  const THEMES = ['light', 'dark'];
+  const THEMES = process.env.FTA_E2E_ONLY_BIG ? [] : ['light', 'dark'];      // FTA_E2E_ONLY_BIG=1: 큰 자료 단계만 (0.96.1)
   if (JOBS > 1) await Promise.all(THEMES.map(th => scenario(browser, th)));
   else for (const th of THEMES) await scenario(browser, th);
-  const results = THEMES.flatMap(th => byTheme[th] || []);      // 보고는 늘 라이트 → 다크 순서
+  if (!process.env.FTA_E2E_NO_BIG) await bigScenario(browser);
+  const results = [...THEMES, 'big'].flatMap(th => byTheme[th] || []);      // 보고는 늘 라이트 → 다크 → 큰 자료 순서
   await browser.close();
   for (const m of require('../testpw').guardLog) if (!m.includes('s-guard-probe.js')) results.push({ ok: false, step: '전역 상태 S 실행 중 확인', name: m });
   console.log('■ 시스템(E2E) 시험');

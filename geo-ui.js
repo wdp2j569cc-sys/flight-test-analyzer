@@ -143,7 +143,7 @@ function geoRefresh() {
   if (curTab === 'trk') renderTrack();
   if (curTab === 'ov') renderOverview();
   if (curTab === 'evt') renderEvt();
-  if (S.ev) { recalc({ cfg: ['airspaces'] }); if (curTab === 'info') renderQuality(); }      // v0.82.3: 품질 단계만 (pipeline.js)
+  if (S.ev) recalcUI({ cfg: ['airspaces'] }, () => { if (curTab === 'info') renderQuality(); });      // v0.82.3: 품질 단계만 (pipeline.js)
 }
 function renderGeoUI() {
   const el = $('#geoBox'); if (!el) return;

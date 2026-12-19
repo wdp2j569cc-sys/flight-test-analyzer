@@ -69,6 +69,10 @@ section('limits.js 자세 · 한계 초과 (자료를 인자로)');
     is('excResultOn: 원본 끊김(5 s > maxGap 1 s)에서 구간을 끊음 → 1.00~2.00 · 7.00~8.00 s 2건', R2[0].eps.map(x => `${+x.t0.toFixed(6)}~${+x.t1.toFixed(6)}`), ['1~2', '7~8']);
     const st = new Int8Array(N).fill(1); st[3] = 0;
     is('excResultOn: 공중만 → 공통 시간축 3 s 칸만 공중이면 2.5 s 봉우리(가장 가까운 칸 3)는 공중', X.excResultOn({ grid: gg, sig: { nz: s }, cfg: { excTable: 'nz, , 10, 0, 공중' }, st })[0].n, 1);
+    // 0.96.1 원본 봉우리: 공통 시간축 1 Hz 는 2.50 s 의 12 를 못 봄 → sigPeakOn 은 원본까지 보고 큰 쪽
+    is('sigPeakOn: 공통 시간축만이면 최대 2 · 원본 신호가 있으면 2.50 s 의 12 · 계산 신호는 공통 시간축만', [X.sigPeakOn({ grid: gg }, 'nz', 0, 10).v, X.sigPeakOn({ grid: gg, sig: { nz: s } }, 'nz', 0, 10).v, X.sigPeakOn({ grid: gg, sig: { nz: s } }, 'nz', 0, 10).t, X.sigPeakOn({ grid: gg, sig: { nz: Object.assign({}, s, { derived: true }) } }, 'nz', 0, 10).v], [2, 12, 2.5, 2]);
+    const Vn = V.slice(); Vn[700] = -20; const sn = Object.assign({}, s, { v: Vn });
+    is('sigPeakOn: abs 면 |값| 최대 부호 그대로 (7 s −20) · 구간 [0, 5 s] 밖 봉우리는 안 봄 · 범위 거꾸로 NaN', [X.sigPeakOn({ grid: gg, sig: { nz: sn } }, 'nz', 0, 10, true).v, X.sigPeakOn({ grid: gg, sig: { nz: sn } }, 'nz', 0, 5, true).v, X.sigPeakOn({ grid: gg, sig: { nz: sn } }, 'nz', 5, 3).v], [-20, 12, NaN]);
   }
 }
 

@@ -204,7 +204,7 @@ function landingEventOn(K, D, k) {
   let sink = NaN;
   if (h && D - kk >= 0) { const a = h(D - kk), b = h(D); if (isFinite(a) && isFinite(b)) sink = (a - b) / (kk * dt); }
   // 접지 하중: 접지 −0.5 s ~ +1 s 의 nz 최대 (v0.31)
-  let nzPk = NaN; if (V.nz) for (let i = Math.max(0, D - Math.round(0.5 / dt)); i <= Math.min(N - 1, D + Math.round(1 / dt)); i++) if (isFinite(V.nz[i]) && !(V.nz[i] <= nzPk)) nzPk = V.nz[i];
+  const nzPk = V.nz ? sigPeakOn(dat, 'nz', Math.max(0, D - Math.round(0.5 / dt)), Math.min(N - 1, D + Math.round(1 / dt))).v : NaN;      // 0.96.1: 원본 nz 샘플까지 (짧은 접지 충격)
   // 완전 정지 (인증 착륙거리 = 50 ft 높이 ~ 완전 정지, v0.31): 활주 끝(GS < stopGs) 뒤 20 s 안에 GS < fullStopGs 가 1 s 이어지면
   let S0 = -1;
   if (gs && !rollTrunc) { const hold = Math.max(1, Math.round(1 / dt)), lim = Math.min(nextL - 1, E + Math.round(20 / dt));
