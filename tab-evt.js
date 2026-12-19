@@ -36,6 +36,7 @@ function renderEvt() {
   evtTsPlot(e, i0, i1, range, G, rwyName);
   renderSideProfile(e, i0, i1);
   renderEvtWind(e, i0, i1);
+  renderEvtPerf(e);      // 0.97.0: 성능 해석 6칸 (MATLAB fta_plot 'perf' 와 같은 그림)
 }
 function evtWeightSec(e, sec, kv) {     // 중량 (이륙 시작 · 접지 시각): 이륙 · 착륙 같은 표
   const c = S.cfg;

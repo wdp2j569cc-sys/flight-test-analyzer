@@ -145,6 +145,17 @@ async function scenario(browser, theme) {
     await page.evaluate(() => { $('#tkoPrev').closest('details').open = true; });
     ok('보낼 값 표', /시험 ID[\s\S]*-TO1/.test(await page.textContent('#tkoPrev')));
   });
+  await S('이착륙: 성능 해석 6칸 (0.97.0, MATLAB fta_plot perf 와 같은 그림)', async () => {
+    await tab('evt'); await wait(300);
+    for (const ty of ['to', 'ld']) {
+      const v = (await page.$$eval('#evtSel option', o => o.map(x => x.value))).find(x => x.startsWith(ty + ':')); if (!v) { ok(`${ty} 이벤트 있음`, false); continue; }
+      await page.selectOption('#evtSel', v); await page.waitForFunction(() => { const d = $('#evtPerf'); return d && d._fullLayout && d._perf; }, null, { timeout: 20000 }); await wait(300);
+      const r = await page.evaluate(() => { const d = $('#evtPerf'), L = d._fullLayout; return { ax: Object.keys(L).filter(k => /^xaxis\d*$/.test(k)).length, title: L.title.text, ann: L.annotations.map(a => a.text).join('|'), I: d._perf }; });
+      ok(`${ty}: 6칸 · 제목`, r.ax === 6 && (ty === 'to' ? /이륙 #\d+ 성능 해석/ : /착륙 #\d+ 성능 해석/).test(r.title), `${r.ax} ${r.title}`);
+      if (ty === 'to') ok('이륙: 속도 · 피치 · 높이–거리 · 가속도–속도 · 거리 · 바람 칸 · 평균 가속도 값', ['속도 – 시간', '피치각 – 시간', '높이 – 거리', '가속도 – 속도', '거리 – 시간', '바람'].every(x => r.ann.includes(x)) && r.I.accMean > 0, String(r.I.accMean));
+      else ok('착륙: 접근 경로 · 강하율 · 속도 · 하중/피치 · 감속도–속도 · 바람 칸 · 감속도 · 착륙 거리', ['접근 경로', '강하율 – 시간', '속도 – 시간', '감속도 – 속도', '바람'].every(x => r.ann.includes(x)) && r.I.decMean > 0 && r.I.landingDist > r.I.rollGS, JSON.stringify([r.I.decMean, r.I.landingDist]));
+    }
+  });
   await S('이착륙: 접지점 분산 · 목표 상자 · 표 복사', async () => {
     await tab('evt'); await wait(300); await page.fill('[data-cfg=tdBoxAlong]', '200'); await page.dispatchEvent('[data-cfg=tdBoxAlong]', 'change'); await wait(300); await page.click('#tdCopy');
   });
@@ -261,6 +272,7 @@ async function scenario(browser, theme) {
     const names = await page.evaluate(() => S._lastDeck.names || []);
     ok('그래프 zip > 300 KB, 파일 이름 = 시험 번호_순번_그림', n > 300000 && names.length >= 8 && names.every(x => /^FT_9_1_\d\d_[a-z0-9_]+\.png$/.test(x)), names.join(' '));
     ok('그래프 zip 에 이착륙 바람', names.some(x => /_wind\.png$/.test(x)));
+    ok('그래프 zip 에 이착륙 성능 해석 6칸 (0.97.0)', names.some(x => /_perf\.png$/.test(x)));
     await page.evaluate(p => { for (const [k, v] of Object.entries(p)) { const el = document.createElement('input'); el.dataset.ti = k; el.value = v; document.body.appendChild(el); el.dispatchEvent(new Event('input', { bubbles: true })); el.remove(); } }, prev);
   });
   await S('내보낸 그림 글자 겹침 없음 (보고서 · 낱장 크기)', async () => {     // 0.94.16

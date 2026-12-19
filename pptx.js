@@ -346,6 +346,7 @@ async function deckFigs({ sel, add, pic, evs, figs }) {
       const side = await pic('#evtProf', 1600, 760); if (side) add({ title: `${nm} 측면 프로필`, sub: '높이 vs 활주로 시단 거리 · 색 = 조종방식', img: side }, `${e.type}${e.k}_side`);
       const ts = await pic('#evtTs', 1600, 840); if (ts) add({ title: `${nm} 시간 그래프`, img: ts }, `${e.type}${e.k}_timeseries`);
       const wd = figs ? await pic('#evtWind', 1600, 760) : null; if (wd) add({ title: `${nm} 바람`, img: wd }, `${e.type}${e.k}_wind`);      // 바람은 zip 에만 (발표 자료는 그대로)
+      const pf = figs ? await pic('#evtPerf', 1600, 880) : null; if (pf) add({ title: `${nm} 성능 해석`, img: pf }, `${e.type}${e.k}_perf`);      // 0.97.0 성능 해석 6칸도 zip 에만
     }
   }
 }
