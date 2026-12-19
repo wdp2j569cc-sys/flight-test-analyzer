@@ -29,27 +29,43 @@ function placeLegend(L, dark, line) {
 }
 /* macOS 시스템 색 (라이트 · 다크): 그래프 선 순서 — 파랑 · 주황 · 초록 · 빨강 · 보라 · 청록 · 분홍 · 남색 · 갈색 · 민트 · 노랑 · 회색 (v0.45) */
 const MAC_COLORS = SERIES_COLORS;     // Plotly 기본 색 순서도 같은 8색 (v0.47)
-function themeLayout(L) {
-  const dark = isDark(), fg = dark ? '#e5e5ea' : '#1d1d1f', grid = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
+/* 0.95.4: themeLayout 을 단계별로 나눔 (결과 그대로). P = 테마 색 { dark, fg, grid, line } */
+function themeColors() {
+  const dark = isDark();
+  return { dark, fg: dark ? '#e5e5ea' : '#1d1d1f', grid: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', line: dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)' };
+}
+function themeBase(L, P) {      // 바탕 · 색 순서 · 글꼴 · 마우스 설명 상자
+  const { dark, fg } = P;
   L.paper_bgcolor = 'rgba(0,0,0,0)'; if (!L.plot_bgcolor) L.plot_bgcolor = 'rgba(0,0,0,0)';      // 바탕 지도 칸 색(geo.js)은 그대로
   if (!L.colorway) L.colorway = MAC_COLORS[dark ? 'dark' : 'light'];
   L.font = Object.assign({ family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', size: FIG_FONT.label }, L.font || {}, { color: fg });
   L.hoverlabel = Object.assign({ bgcolor: dark ? 'rgba(44,44,46,0.96)' : 'rgba(255,255,255,0.97)', bordercolor: dark ? '#48484a' : '#d1d1d6', font: { color: fg, family: L.font.family, size: FIG_FONT.label } }, L.hoverlabel || {});
-  placeLegend(L, dark, line);
+}
+function themeLegendTitle(L, P) {      // 범례 · 그래프 제목
+  const { fg } = P;
+  placeLegend(L, P.dark, P.line);
   if (L.legend) L.legend.font = Object.assign({}, L.legend.font || {}, { color: fg });
   if (L.legend && L.legend.orientation !== 'h' && L.legend.tracegroupgap === undefined) L.legend.tracegroupgap = 2;      // 0.80.2: 항목마다 묶음(legendgroup)이면 Plotly 기본 10 px 틈 → 범례가 길어져 빈 자리에 못 들어가던 것
   if (L.legend) L.legend.font = Object.assign({ size: FIG_FONT.label }, L.legend.font || {});
   if (typeof L.title === 'string') L.title = { text: L.title };      // 0.94.14 공통 양식: 그래프 제목 크기 한 가지 (제목 글만 준 그래프도)
   if (L.title && typeof L.title === 'object') L.title.font = Object.assign({ size: FIG_FONT.title }, L.title.font || {}, { color: fg });
+}
+function themeAxis(a, P) {      // 축 하나: 격자 · 선 · 눈금 · 이름 글자
+  const { dark, fg } = P;
+  a.gridcolor = P.grid; a.zerolinecolor = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'; if (!a.linecolor || a.linecolor === '#c7c7cc' || a.linecolor === '#505055') a.linecolor = P.line;
+  if (a.ticks === undefined) a.ticks = ''; if (a.exponentformat === undefined) a.exponentformat = 'power'; if (a.title && typeof a.title === 'object') a.title.standoff = a.title.standoff ?? 6;     // 0.80.2 exponentformat: 800n · 2µ 같은 SI 접두어 대신 10의 거듭제곱 (단위 km/h · m 와 헷갈림)
+  if (typeof a.title === 'string') a.title = { text: a.title };
+  const tt = a.title && typeof a.title === 'object';
+  a.tickfont = Object.assign({ size: FIG_FONT.tick }, a.tickfont || {}); if (tt) a.title.font = Object.assign({ size: FIG_FONT.label }, a.title.font || {});      // 0.94.14 공통 양식: 눈금 10 · 축 이름 11 (따로 정한 칸은 그대로)
+  if (!a._colored) { a.tickfont.color = fg; if (tt) a.title.font.color = fg; }
+}
+function themeLayout(L) {
+  const P = themeColors();
+  themeBase(L, P);
+  themeLegendTitle(L, P);
   if (!Object.keys(L).some(k => /^[xy]axis\d*$/.test(k)) && !L.scene) { L.xaxis = {}; L.yaxis = {}; }
-  for (const k of Object.keys(L)) if (/^[xy]axis\d*$/.test(k) && L[k]) {
-    const a = L[k]; a.gridcolor = grid; a.zerolinecolor = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'; if (!a.linecolor || a.linecolor === '#c7c7cc' || a.linecolor === '#505055') a.linecolor = line;
-    if (a.ticks === undefined) a.ticks = ''; if (a.exponentformat === undefined) a.exponentformat = 'power'; if (a.title && typeof a.title === 'object') a.title.standoff = a.title.standoff ?? 6;     // 0.80.2 exponentformat: 800n · 2µ 같은 SI 접두어 대신 10의 거듭제곱 (단위 km/h · m 와 헷갈림)
-    if (typeof a.title === 'string') a.title = { text: a.title };
-    a.tickfont = Object.assign({ size: FIG_FONT.tick }, a.tickfont || {}); if (a.title && typeof a.title === 'object') a.title.font = Object.assign({ size: FIG_FONT.label }, a.title.font || {});      // 0.94.14 공통 양식: 눈금 10 · 축 이름 11 (따로 정한 칸은 그대로)
-    if (!a._colored) { a.tickfont.color = fg; if (a.title && typeof a.title === 'object') a.title.font.color = fg; }
-  }
-  if (L.scene) for (const k of ['xaxis', 'yaxis', 'zaxis']) { L.scene[k] = Object.assign({ exponentformat: 'power' }, L.scene[k] || {}, { gridcolor: grid, color: fg, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }); }
+  for (const k of Object.keys(L)) if (/^[xy]axis\d*$/.test(k) && L[k]) themeAxis(L[k], P);
+  if (L.scene) for (const k of ['xaxis', 'yaxis', 'zaxis']) { L.scene[k] = Object.assign({ exponentformat: 'power' }, L.scene[k] || {}, { gridcolor: P.grid, color: P.fg, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }); }
   return L;
 }
 
@@ -199,26 +215,40 @@ function ovWeightKpis(TO, LD, kp) {      // 개요 카드: 첫 이륙 · 마지�
   };
   return one(TO, true) + one(LD, false);
 }
-function renderOverview() {
-  const g = S.grid, V = g.v, FL = flightList(), Q = S.quality;
-  const ft = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
-  const TO = S.ev.TO, LD = S.ev.LD;
-  const kp = (lab, val, sub = '', cls = '') => `<div class="${cls}"><span>${lab}</span><b>${val}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
+/* 0.95.4: renderOverview 를 칸별로 나눔 (화면 그대로) */
+const ovKp = (lab, val, sub = '', cls = '') => `<div class="${cls}"><span>${lab}</span><b>${val}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
+function ovToKpi(TO, kp) {      // 이륙 지상활주 카드
+  const e = TO[0], why = e ? rollRefTxt(e) : null;
+  const sub = e ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, x) => a + x.rollGS, 0) / TO.length, 0)} m` : `${f(e.rollT, 1)} s`,
+    isFinite(e.totGS) ? `이륙완료까지 ${f(e.totGS, 0)} m` : '', why.ok ? '' : '⚠ ' + why.txt].filter(Boolean).join(' · ') : '';
+  return kp('이륙 지상활주 (브레이크 해제~이륙)', e ? `${f(e.rollGS, 0)} m` : '-', sub, TO.some(x => !rollRefTxt(x).ok) ? 'warn' : '');
+}
+function ovFuelKpi(kp) {      // 0.87.0 연료 소모 카드
+  const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight');
+  return fl ? kp('연료 소모 (비행 전체)', `${f(fl.kg, 1)} kg`, `평균 ${f(fl.kgh, 0)} kg/h${isFinite(fl.gauge) ? ` · 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}`) : '';
+}
+function ovQualKpi(Q, kp) {
+  return kp('데이터 품질', Q ? (Q.summary.warn ? `경고 ${Q.summary.warn}` : '양호') : '-', Q ? `주의 ${Q.summary.caution} · 점검 ${Q.summary.items}항목` : '', Q ? (Q.summary.warn ? 'bad' : Q.summary.caution ? 'warn' : 'good') : '');
+}
+function ovVerdictCard(TO, LD) {      // v0.46: 맨 앞 = 시험 판정 (누르면 판정 요약으로). 다른 카드의 warn/bad 와 섞이지 않게 vk- 색 이름
+  const vn = verdictCount(verdictRows()), noEv = !TO.length && !LD.length, vo = noEv ? 'na' : verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
+  return `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${noEv ? '판정 없음' : VD_ST[vo][0]}</b><i>${noEv ? '이착륙 0회 · ' : ''}${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
+}
+function ovKpis(ft, FL) {      // 맨 위 카드 줄
+  const g = S.grid, TO = S.ev.TO, LD = S.ev.LD, Q = S.quality, kp = ovKp;
   const maxSink = LD.length ? Math.max(...LD.map(e => isFinite(e.sink) ? e.sink : -Infinity)) : NaN;
   const nb = LD.reduce((a, e) => a + (e.bounce ? e.bounce.n : 0), 0);
-  // v0.46: 맨 앞 = 시험 판정 (누르면 판정 요약으로). 다른 카드의 warn/bad 와 섞이지 않게 vk- 색 이름
-  const vn = verdictCount(verdictRows()), noEv = !TO.length && !LD.length, vo = noEv ? 'na' : verdictOverall(vn), vk = vn.bad + vn.hold + vn.warn;
-  const vcard = `<div class="vk vk-${vo}" role="button" tabindex="0" data-flow="res" title="눌러서 시험 판정 요약 보기"><span>시험 판정</span><b>${noEv ? '판정 없음' : VD_ST[vo][0]}</b><i>${noEv ? '이착륙 0회 · ' : ''}${vk ? `확인 필요 ${vk} · ` : ''}적합 ${vn.ok} · 기준 없음 ${vn.na}</i></div>`;
-  $('#ovKpis').innerHTML = vcard + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])}`) +
+  $('#ovKpis').innerHTML = ovVerdictCard(TO, LD) + kp('시험 시간', hms(g.t[g.N - 1] - g.t[0], 0), `${fmtClock(g.t[0])}~${fmtClock(g.t[g.N - 1])}`) +
     kp('비행', `${FL.length}회`, `총 비행시간 ${hms(ft, 0)}`) +
-    kp('이륙 지상활주 (브레이크 해제~이륙)', TO.length ? `${f(TO[0].rollGS, 0)} m` : '-', TO.length ? [TO.length > 1 ? `${TO.length}회 평균 ${f(TO.reduce((a, e) => a + e.rollGS, 0) / TO.length, 0)} m` : `${f(TO[0].rollT, 1)} s`,
-      isFinite(TO[0].totGS) ? `이륙완료까지 ${f(TO[0].totGS, 0)} m` : '', rollRefTxt(TO[0]).ok ? '' : '⚠ ' + rollRefTxt(TO[0]).txt].filter(Boolean).join(' · ') : '', TO.some(e => !rollRefTxt(e).ok) ? 'warn' : '') +
+    ovToKpi(TO, kp) +
     kp('착륙 지상활주', LD.length ? `${f(LD[0].rollGS, 0)} m` : '-', LD.length ? `접지 GS ${f(LD[0].pts.D.gs, 0)} km/h` : '') +
     kp('최대 접지 강하율', isFinite(maxSink) ? `${f(maxSink, 2)} m/s` : '-', `바운스 ${nb}회`, isFinite(maxSink) && maxSink > 2 ? 'warn' : '') +
-    (() => { const fl = S.fuel && S.fuel.rows.find(x => x.kind === 'flight'); return fl ? kp('연료 소모 (비행 전체)', `${f(fl.kg, 1)} kg`, `평균 ${f(fl.kgh, 0)} kg/h${isFinite(fl.gauge) ? ` · 연료량 감소 ${f(fl.gauge, 1)} kg` : ''}`) : ''; })() +      // 0.87.0
+    ovFuelKpi(kp) +
     ovWeightKpis(TO, LD, kp) +      // 0.92.1 (사용자): 이륙 · 착륙 중량
-    kp('데이터 품질', Q ? (Q.summary.warn ? `경고 ${Q.summary.warn}` : '양호') : '-', Q ? `주의 ${Q.summary.caution} · 점검 ${Q.summary.items}항목` : '', Q ? (Q.summary.warn ? 'bad' : Q.summary.caution ? 'warn' : 'good') : '');
-  const { a, b } = viewIdx();
+    ovQualKpi(Q, kp);
+}
+function ovMapPlot(a, b) {
+  const g = S.grid, V = g.v;
   // 비행경로 + 커서 점
   const md = $('#ovMap');
   if (V.lat && V.lon) {
@@ -234,6 +264,9 @@ function renderOverview() {
     mapImages(lay);
     drawPlot(md, data, lay);
   } else note(md, '위도·경도 열이 없습니다.');
+}
+function ovAltPlot(a, b) {
+  const g = S.grid;
   // 고도·속도 (시간 = 가로축): 왼쪽 세로축 = 고도, 오른쪽 = 속도 (칩으로 바꿈)
   if (!S.ovAxes) viewSet('ovAxes', { L: [S.sig.alt_msl ? 'alt_msl' : S.sig.alt_wgs ? 'alt_wgs' : 'radalt', 'radalt'].filter((k, j, arr) => S.sig[k] && arr.indexOf(k) === j), R: [S.sig.eas ? 'eas' : 'cas', 'gs'].filter(k => S.sig[k]), ra: 1 }, false);
   if (!S.ovAxes.ra && S.sig.radalt) { if (!S.ovAxes.L.includes('radalt') && !S.ovAxes.R.includes('radalt')) viewPut('ovAxes', 'L', S.ovAxes.L.concat(['radalt']), false); viewPut('ovAxes', 'ra', 1); }     // v0.26: 레이더 고도 함께
@@ -243,6 +276,9 @@ function renderOverview() {
   // v0.27: 배경 = 체계모드만 (조종방식 띠·이벤트 이름 글씨 없음, 이벤트는 점선만)
   stackPlot($('#ovAlt'), ser, { height: 460, bands: false, sysBands: !!S.sig.sysmode, events: [], range: S.view ? range : null, legend: true });     // v0.28: 이벤트 점선도 없음
   { const colOf = Object.fromEntries(ser.map(x => [x.key, x.color])); axisChips($('#ovAxEd'), S.ovAxes, m => { viewSet('ovAxes', m); renderOverview(); }, { color: k => colOf[k] }); }
+}
+function ovEventCards() {
+  const TO = S.ev.TO, LD = S.ev.LD;
   // 이착륙 카드
   const evs = [...TO.map(e => ['to', e]), ...LD.map(e => ['ld', e])].sort((x, y) => (x[1].pts.L || x[1].pts.D).t - (y[1].pts.L || y[1].pts.D).t);
   $('#ovEvents').innerHTML = evs.map(([ty, e]) => ty === 'to'
@@ -252,25 +288,43 @@ function renderOverview() {
     : `<div class="evcard" data-ev="ld:${S.ev.LD.indexOf(e)}"><span class="t" style="color:${EVC().D}">▼ 착륙 #${e.k}</span> <span class="pill">${fmtT(e.pts.D.t)}</span>${e.rwy ? ` <span class="pill">${esc(e.rwy.label)}</span>` : ''}
        <div class="v">강하율 <b>${f(e.sink, 2)} m/s</b> · 접지 GS ${f(e.pts.D.gs, 0)} km/h · 바운스 ${e.bounce && e.bounce.n ? e.bounce.n + '회' : '없음'}${isFinite(e.pts.D.along) ? ` · 시단 ${f(e.pts.D.along, 0)} m, 편차 ${f(e.pts.D.cross, 1)} m` : ''} · 활주 ${f(e.rollGS, 0)} m</div></div>`).join('')
     || '<div class="hint">이착륙이 없습니다 (WOW 확인).</div>';
+}
+function ovModeTable() {
   // 조종방식 요약
   if (S.modes) {
     const M = S.modes, tot = M.allTot || 1;
     $('#ovModes').innerHTML = '<table>' + M.values.map(v => { const s = M.stat[v]; return `<tr><td><span class="sw" style="background:${modeColor(v)}"></span>${esc(modeName(v))}</td>
       <td style="width:42%"><div style="height:7px;border-radius:4px;background:${modeColor(v)};width:${Math.max(2, 100 * s.tot / tot)}%"></div></td><td class="num">${hms(s.tot, 0)}</td><td class="num">${f(100 * s.tot / tot, 1)}%</td></tr>`; }).join('') + '</table>';
   } else $('#ovModes').innerHTML = '<div class="hint">비행조종방식 열이 없습니다.</div>';
-  { const FH = flightSummaryHtml(); $('#ovFlights').innerHTML = FH || '<div class="hint">이륙이 없습니다 (지상 시험이거나 공중에서 시작한 자료).</div>'; $('#ovFlCopy').hidden = !FH; }
+}
+function ovSysList(ft) {
   // 체계모드: 모드별 유지 시간 + 구간별 시작·종료
   const SH = sysModeHtml();
   $('#ovSys').innerHTML = SH ? `<div class="hint" style="margin-bottom:6px">기록 ${fmtT(SH.M.t0)}~${fmtT(SH.M.t1)} (${hms(SH.M.tot, 0)}) · 총 비행시간 ${hms(ft, 0)}. 위에서 아래로 = 수행한 순서, 비행 경과 = 첫 이륙(비행 시작) 기준. 흐린 행 = 비행 전·후. 행을 누르면 그 시각으로 커서가 갑니다.</div>
     <div style="max-height:420px;overflow:auto">${SH.seg}</div><details style="margin-top:8px"><summary>모드별 합계 (유지 시간 · 횟수)</summary>${SH.sum}</details>` : '<div class="hint">체계모드 열이 없습니다.</div>';
-  renderOvFuel();
-  renderMarks();
+}
+function ovQualityList(Q) {
   // 품질
   if (Q) {
     const bad = Q.rows.filter(r => r.status !== '정상').slice(0, 6);
     $('#ovQuality').innerHTML = (bad.length ? '<table>' + bad.map(r => `<tr><td style="color:${r.status === '경고' ? 'var(--bad)' : 'var(--warn)'};font-weight:600">${r.status}</td><td>${esc(r.sig)}</td><td class="hint">${esc(r.note)}</td></tr>`).join('') + '</table>'
       : '<div style="color:var(--ok);font-weight:600">✔ 점검 항목 모두 정상</div>') + `<div class="hint" style="margin-top:6px">자세한 내용: 품질 · 분석 정보 (7)</div>` + cfgDiffHtml();
   }
+}
+function renderOverview() {
+  const FL = flightList(), Q = S.quality;
+  const ft = FL.reduce((a, x) => a + (isFinite(x.t1) ? x.t1 - x.t0 : 0), 0);
+  ovKpis(ft, FL);
+  const { a, b } = viewIdx();
+  ovMapPlot(a, b);
+  ovAltPlot(a, b);
+  ovEventCards();
+  ovModeTable();
+  { const FH = flightSummaryHtml(); $('#ovFlights').innerHTML = FH || '<div class="hint">이륙이 없습니다 (지상 시험이거나 공중에서 시작한 자료).</div>'; $('#ovFlCopy').hidden = !FH; }
+  ovSysList(ft);
+  renderOvFuel();
+  renderMarks();
+  ovQualityList(Q);
   renderVerdict();
   if (isFinite(S.curT)) updateOvCursor(S.curT);
 }
@@ -296,28 +350,24 @@ function renderMarks() {
 let tl = { drag: null };
 function tlX(t, w) { const g = S.grid, t0 = g.t[0], t1 = g.t[g.N - 1]; return (t - t0) / Math.max(1e-9, t1 - t0) * w; }
 function tlT(x, w) { const g = S.grid, t0 = g.t[0], t1 = g.t[g.N - 1]; return t0 + Math.max(0, Math.min(1, x / w)) * (t1 - t0); }
-function drawTimeline() {
-  const cv = $('#tlCanvas'); if (!cv || !S.grid || !$('#timeline').classList.contains('on') || document.body.classList.contains('tlfold')) return;
-  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  const g = S.grid, dark = isDark(), mu = dark ? '#98989f' : '#86868b';
-  c.fillStyle = dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.035)'; c.fillRect(0, 0, W, H);
-  // 고도 윤곽 (0~34 px)
-  const alt = g.v.alt_msl || g.v.alt_wgs || g.v.radalt;
-  if (alt) {
-    let mn = Infinity, mx = -Infinity; const st = Math.max(1, Math.floor(g.N / (W * 2)));
-    for (let i = 0; i < g.N; i += st) { const v = alt[i]; if (isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } }
-    c.beginPath(); c.moveTo(0, 34);
-    for (let i = 0; i < g.N; i += st) { const v = alt[i]; if (!isFinite(v)) continue; c.lineTo(tlX(g.t[i], W), 34 - 30 * (v - mn) / Math.max(1, mx - mn)); }
-    c.lineTo(W, 34); c.closePath(); c.fillStyle = dark ? 'rgba(10,132,255,.22)' : 'rgba(0,122,255,.14)'; c.fill();
-    c.strokeStyle = dark ? 'rgba(10,132,255,.7)' : 'rgba(0,122,255,.55)'; c.lineWidth = 1; c.stroke();
-  }
-  // 조종방식 띠 (37~47) · 비행구간 띠 (49~54)
+/* 0.95.4: drawTimeline 을 층별로 나눔 (그림 그대로). c = 캔버스 2D, W = 폭 */
+function tlAlt(c, W, dark) {      // 고도 윤곽 (0~34 px)
+  const g = S.grid, alt = g.v.alt_msl || g.v.alt_wgs || g.v.radalt;
+  if (!alt) return;
+  let mn = Infinity, mx = -Infinity; const st = Math.max(1, Math.floor(g.N / (W * 2)));
+  for (let i = 0; i < g.N; i += st) { const v = alt[i]; if (isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } }
+  c.beginPath(); c.moveTo(0, 34);
+  for (let i = 0; i < g.N; i += st) { const v = alt[i]; if (!isFinite(v)) continue; c.lineTo(tlX(g.t[i], W), 34 - 30 * (v - mn) / Math.max(1, mx - mn)); }
+  c.lineTo(W, 34); c.closePath(); c.fillStyle = dark ? 'rgba(10,132,255,.22)' : 'rgba(0,122,255,.14)'; c.fill();
+  c.strokeStyle = dark ? 'rgba(10,132,255,.7)' : 'rgba(0,122,255,.55)'; c.lineWidth = 1; c.stroke();
+}
+function tlBands(c, W) {      // 조종방식 띠 (37~47) · 비행구간 띠 (49~54)
+  const g = S.grid;
   if (S.modes) for (const sg of S.modes.segs) { c.fillStyle = modeColor(sg.val); c.fillRect(tlX(g.t[sg.s], W), 37, Math.max(1, tlX(g.t[sg.e] + g.dt, W) - tlX(g.t[sg.s], W)), 10); }
   let s0 = 0;
   for (let i = 1; i <= g.N; i++) if (i === g.N || S.ev.ph[i] !== S.ev.ph[s0]) { c.fillStyle = phColor(S.ev.ph[s0]); c.fillRect(tlX(g.t[s0], W), 49, Math.max(1, tlX(g.t[i - 1], W) - tlX(g.t[s0], W)), 5); s0 = i; }
-  // 이착륙 (▲ ▼) · 시험점 (깃발)
+}
+function tlMarks(c, W) {      // 이착륙 (▲ ▼) · 시험점 (깃발)
   const tri = (x, up, col) => { c.fillStyle = col; c.beginPath(); if (up) { c.moveTo(x, 56); c.lineTo(x - 5, 64); c.lineTo(x + 5, 64); } else { c.moveTo(x, 64); c.lineTo(x - 5, 56); c.lineTo(x + 5, 56); } c.fill(); };
   for (const e of S.ev.TO) tri(tlX(e.pts.L.t, W), true, EVC().L);
   for (const e of S.ev.LD) tri(tlX(e.pts.D.t, W), false, EVC().D);
@@ -333,15 +383,27 @@ function drawTimeline() {
     c.fillRect(x, 0, Math.min(90, c.measureText(m.name).width + 6), 12);
     c.fillStyle = '#fff';
     c.fillText(m.name, x + 3, 9); }
-  // 선택 구간 (밖은 어둡게)
+}
+function tlSelCursor(c, W, H, dark) {      // 선택 구간 (밖은 어둡게) · 커서
   const r = tl.drag ? [tl.drag.t0, tl.drag.t1] : S.view;
   if (r) {
     const x0 = tlX(Math.min(r[0], r[1]), W), x1 = tlX(Math.max(r[0], r[1]), W);
     c.fillStyle = dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.62)'; c.fillRect(0, 0, x0, H); c.fillRect(x1, 0, W - x1, H);
     c.strokeStyle = '#007aff'; c.lineWidth = 1.5; c.strokeRect(x0, 0.75, Math.max(1, x1 - x0), H - 1.5);
   }
-  // 커서
   if (isFinite(S.curT)) { const x = tlX(S.curT, W); c.strokeStyle = dark ? '#fff' : '#1d1d1f'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+}
+function drawTimeline() {
+  const cv = $('#tlCanvas'); if (!cv || !S.grid || !$('#timeline').classList.contains('on') || document.body.classList.contains('tlfold')) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const g = S.grid, dark = isDark(), mu = dark ? '#98989f' : '#86868b';
+  c.fillStyle = dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.035)'; c.fillRect(0, 0, W, H);
+  tlAlt(c, W, dark);
+  tlBands(c, W);
+  tlMarks(c, W);
+  tlSelCursor(c, W, H, dark);
   // 시각 눈금 (양 끝)
   c.fillStyle = mu; c.fillText(fmtClock(g.t[0]) || '', 3, 33); const end = fmtClock(g.t[g.N - 1]) || ''; c.fillText(end, W - c.measureText(end).width - 3, 33);
 }

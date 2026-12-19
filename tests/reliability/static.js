@@ -19,6 +19,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const FILES = ['core.js', 'runway.js', 'events.js', 'vault.js', 'xls.js', 'params.js', 'icd.js', 'icd-ui.js', 'geo.js', 'geo-ui.js', 'cfg.js', 'cmdresp.js', 'figtidy.js', 'pptx.js', 'tools.js', 'gnss.js', 'plan.js', 'valid.js', 'tool-valid.js', 'modea.js', 'modea-ui.js', 'verdict.js', 'mapstate.js', 'redund.js', 'validity.js', 'limits.js', 'usar2.js', 'evtgeom.js', 'tkolink.js', 'fuel.js', 'perf.js', 'tool-perf.js', 'tool-plan.js', 'tool-cmd.js', 'record.js', 'app.js', 'ingest.js', 'quality.js', 'mapping.js', 'report.js', 'pipeline.js', 'analyze.js', 'plot.js', 'plot-tools.js', 'modeview.js', 'tab-ts.js', 'tab-trk.js', 'tab-evt.js', 'tab-verdict.js', 'tab-tko.js', 'shell.js', 'sample.js', 'main.js', 'mlink.js'];          // index.html 이 읽는 순서
 const VENDOR_GLOBALS = { Plotly: 'readonly', readMdb: 'readonly', MDBReader: 'readonly', PPTX_TPL: 'readonly' };
 const LIMITS = { complexity: 20, depth: 5, params: 6, lines: 150 };                          // 기준 (넘으면 '검토 필요')
+// 0.95.4: 복잡도 기준(20) 넘는 함수 수의 상한. 늘면 실패, 줄면 이 숫자를 낮춤 (새 함수는 20 이하로)
+const MAX_OVER = 86;
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 const src = Object.fromEntries(FILES.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
@@ -216,6 +218,8 @@ for (const e of errors.slice(0, 40)) console.log(`    ✖ ${e.file}:${e.line} [$
 for (const e of warns.slice(0, 20)) console.log(`    △ ${e.file}:${e.line} [${e.rule}] ${e.msg}`);
 console.log(`  순환 복잡도: 평균 ${result.functions.mean}, 중앙 ${result.functions.median}, 90% ${result.functions.p90}, 최대 ${result.functions.max}, 기준(${LIMITS.complexity}) 초과 ${over.length}개`);
 for (const o of over.slice(0, 30)) console.log(`    · ${o.file}:${o.line} ${o.name} = ${o.complexity}`);
+const overCap = over.length > MAX_OVER;
+console.log(`  복잡도 상한: 기준 초과 ${over.length}개 / 상한 ${MAX_OVER}개 → ${overCap ? '✖ 늘었음 (새로 넘은 함수를 나누세요)' : over.length < MAX_OVER ? `통과 (줄었으니 MAX_OVER 를 ${over.length} 로 낮추세요)` : '통과'}`);
 console.log(`  기타 지표 초과(깊이 ${LIMITS.depth}·매개변수 ${LIMITS.params}·길이 ${LIMITS.lines}): ${metricMsgs.length}건`);
 for (const m of metricMsgs.slice(0, 30)) console.log(`    · ${m.file}:${m.line} [${m.rule}] ${m.msg}`);
 console.log(`  파일 사이 전역 이름 충돌: ${collisions.length}건`); for (const [n, w] of collisions) console.log(`    ✖ ${n}: ${w.join(', ')}`);
@@ -229,4 +233,4 @@ console.log(`  전역 상태 주인 밖 쓰기 (S 필드 ${sFields}개 · 주인
 console.log(`  층 방향 (계산 · 상태 파일 ${LAYER_CALC.length}개 → 화면 파일 부름): ${layerBad.length}곳, 이유 있는 예외 ${layerSeen.size}곳`); for (const b of [...new Set(layerBad)]) console.log(`    ✖ ${b}`);
 console.log(`  JSDoc 형식 검사 (계산 · 상태 파일 ${LAYER_CALC.length}개 @ts-check): 빠진 파일 ${tsNoCheck.length} · 형식 오류 ${tsBad.length}`); for (const b of [...tsNoCheck.map(f => `${f}: 맨 위에 // @ts-check 없음`), ...tsBad.slice(0, 30)]) console.log(`    ✖ ${b}`);
 console.log(`  그래프 공통 양식 (글자 크기 FIG_FONT · 선 굵기 LINE_W, 숫자 직접 씀): ${figBad.length}곳`); for (const b of figBad.slice(0, 30)) console.log(`    ✖ ${b}`);
-process.exit(figBad.length || tsNoCheck.length || tsBad.length || layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);
+process.exit(overCap || figBad.length || tsNoCheck.length || tsBad.length || layerBad.length || errors.length || collisions.length || hidden.length || longOver || ownerBad.length || newHtml.length || execUse.length ? 1 : 0);

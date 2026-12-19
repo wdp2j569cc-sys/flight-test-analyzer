@@ -180,81 +180,111 @@ function figLinePts(gd) {      // 선 · 점 자리 (자료 위 이름표가 선
   }
   return out;
 }
-function figPlace(gd, B, anns, W, H, screen = false) {      // 이름표마다 옮길 거리 { i: { dx, dy } } (화면 px, 아래 = +) 와 필요한 위 높이
-  const moves = {}, kindOf = b => anns[b.i] ? figMoveKind(anns[b.i], screen) : null, plots = figPlotBoxes(gd);
-  const stampB = B.ann.filter(b => anns[b.i] && anns[b.i].name === 'figStamp'), stampBot = stampB.length ? Math.max(...stampB.map(b => b.y1)) + 2 : 0;
-  const isT = b => b.k === 'title' && b.cls === 'gtitle', gT = B.fixed.find(isT);
-  const placed = B.fixed.filter(b => !isT(b)).concat(B.ann.filter(b => !kindOf(b) && !stampB.includes(b)), B.legend ? [B.legend] : []);
-  // 1) 사건 이름표: 칸 위(위 눈금 · 칸 제목 · 오른쪽 축 이름 위)에 줄을 맞춰 다시 쌓음
+/* 0.95.4: figPlace · figDeclutter 를 단계별로 나눔 (결과 그대로). P = 자리 문맥 { B, anns, W, H, kindOf, plots, placed, moves, stampBot } */
+function placeEvents(P) {      // 1) 사건 이름표: 칸 위(위 눈금 · 칸 제목 · 오른쪽 축 이름 위)에 줄을 맞춰 다시 쌓음. 가장 위 끝을 돌려줌
+  const { B, anns, kindOf, plots, placed, moves, stampBot } = P;
   const ev = B.ann.filter(b => kindOf(b) === 'ev'), topPlot = plots.length ? Math.min(...plots.map(p => p.y0)) : 0;
   let evTop = Infinity;
-  if (ev.length) {
-    const obs = placed.filter(b => b.y1 <= topPlot + 3 && b.y0 >= stampBot - 1);
-    const ceil = Math.min(topPlot - 2, ...obs.map(b => b.y0 - 2)), rowH = Math.max(...ev.map(b => b.y1 - b.y0)) + 2, ends = [];
-    const main = ev.filter(b => anns[b.i].name === 'evLab').sort((a, b) => (a.x0 + a.x1) - (b.x0 + b.x1)), more = ev.filter(b => anns[b.i].name === 'evMore');
-    for (const b of main) { let k = ends.findIndex(e => b.x0 >= e + 4); if (k < 0) k = ends.length; ends[k] = b.x1;
-      const y1 = ceil - k * rowH; moves[b.i] = { dx: 0, dy: y1 - b.y1 }; placed.push({ x0: b.x0, x1: b.x1, y0: y1 - (b.y1 - b.y0), y1 }); evTop = Math.min(evTop, y1 - (b.y1 - b.y0)); }
-    for (const b of more) { const y1 = ceil - ends.length * rowH; moves[b.i] = { dx: 0, dy: y1 - b.y1 }; evTop = Math.min(evTop, y1 - (b.y1 - b.y0)); }
-  }
-  // 2) 선 끝 이름: 그 칸 높이(칸 사이 반까지) 안에서 차례대로 펴고, 모자라면 글자를 줄임 (70 % 까지)
-  const ends = B.ann.filter(b => kindOf(b) === 'end'), byP = new Map();
+  if (!ev.length) return evTop;
+  const obs = placed.filter(b => b.y1 <= topPlot + 3 && b.y0 >= stampBot - 1);
+  const ceil = Math.min(topPlot - 2, ...obs.map(b => b.y0 - 2)), rowH = Math.max(...ev.map(b => b.y1 - b.y0)) + 2, ends = [];
+  const main = ev.filter(b => anns[b.i].name === 'evLab').sort((a, b) => (a.x0 + a.x1) - (b.x0 + b.x1)), more = ev.filter(b => anns[b.i].name === 'evMore');
+  for (const b of main) { let k = ends.findIndex(e => b.x0 >= e + 4); if (k < 0) k = ends.length; ends[k] = b.x1;
+    const y1 = ceil - k * rowH; moves[b.i] = { dx: 0, dy: y1 - b.y1 }; placed.push({ x0: b.x0, x1: b.x1, y0: y1 - (b.y1 - b.y0), y1 }); evTop = Math.min(evTop, y1 - (b.y1 - b.y0)); }
+  for (const b of more) { const y1 = ceil - ends.length * rowH; moves[b.i] = { dx: 0, dy: y1 - b.y1 }; evTop = Math.min(evTop, y1 - (b.y1 - b.y0)); }
+  return evTop;
+}
+function placeEndColumn(P, L, lo, hi) {      // 한 칸의 선 끝 이름들을 [lo, hi] 안에 차례대로
+  const need = L.reduce((a, b) => a + (b.y1 - b.y0) + 2, 0), sc = need > hi - lo ? Math.max(0.7, (hi - lo) / need) : 1;
+  L.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+  const hs = L.map(b => (b.y1 - b.y0) * sc), y = []; let prev = -Infinity;
+  L.forEach((b, j) => { const c = (b.y0 + b.y1) / 2; y[j] = Math.max(c - hs[j] / 2, prev + 2, lo); prev = y[j] + hs[j]; });
+  const over = prev - hi; if (over > 0) for (let j = L.length - 1, lim = hi; j >= 0; j--) { y[j] = Math.max(lo, Math.min(y[j], lim - hs[j])); lim = y[j] - 2; }
+  L.forEach((b, j) => { const c0 = (b.y0 + b.y1) / 2, c1 = y[j] + hs[j] / 2; P.moves[b.i] = { dx: 0, dy: c1 - c0, sc }; P.placed.push({ x0: b.x0, x1: b.x0 + (b.x1 - b.x0) * sc, y0: y[j], y1: y[j] + hs[j] }); });
+}
+function placeEnds(P) {      // 2) 선 끝 이름: 그 칸 높이(칸 사이 반까지) 안에서 차례대로 펴고, 모자라면 글자를 줄임 (70 % 까지)
+  const { B, H, kindOf, plots } = P, ends = B.ann.filter(b => kindOf(b) === 'end'), byP = new Map();
   const ps = plots.slice().sort((a, b) => a.y0 - b.y0), band = ps.map((p, i) => [i ? (ps[i - 1].y1 + p.y0) / 2 : p.y0 - 4, i < ps.length - 1 ? (p.y1 + ps[i + 1].y0) / 2 : Math.min(H, p.y1 + 4)]);
   for (const b of ends) { const c = (b.y0 + b.y1) / 2; let k = ps.findIndex((p, i) => c >= band[i][0] && c <= band[i][1]); if (k < 0) k = ps.reduce((m, p, i) => Math.abs((p.y0 + p.y1) / 2 - c) < Math.abs((ps[m].y0 + ps[m].y1) / 2 - c) ? i : m, 0);
     if (!byP.has(k)) byP.set(k, []); byP.get(k).push(b); }
-  for (const [k, L] of byP) {
-    const [lo, hi] = band[k] || [0, H], need = L.reduce((a, b) => a + (b.y1 - b.y0) + 2, 0), sc = need > hi - lo ? Math.max(0.7, (hi - lo) / need) : 1;
-    L.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
-    const hs = L.map(b => (b.y1 - b.y0) * sc), y = []; let prev = -Infinity;
-    L.forEach((b, j) => { const c = (b.y0 + b.y1) / 2; y[j] = Math.max(c - hs[j] / 2, prev + 2, lo); prev = y[j] + hs[j]; });
-    const over = prev - hi; if (over > 0) for (let j = L.length - 1, lim = hi; j >= 0; j--) { y[j] = Math.max(lo, Math.min(y[j], lim - hs[j])); lim = y[j] - 2; }
-    L.forEach((b, j) => { const c0 = (b.y0 + b.y1) / 2, c1 = y[j] + hs[j] / 2; moves[b.i] = { dx: 0, dy: c1 - c0, sc }; placed.push({ x0: b.x0, x1: b.x0 + (b.x1 - b.x0) * sc, y0: y[j], y1: y[j] + hs[j] }); });
-  }
-  // 3) 자료 위 이름표(판정 지점 · 제한선 이름 등): 글자와 선을 피해 가까운 빈자리, 없으면 글자만 피함
+  for (const [k, L] of byP) { const [lo, hi] = band[k] || [0, H]; placeEndColumn(P, L, lo, hi); }
+}
+function placeFreeOne(P, b, pts) {      // 자료 위 이름표 하나: 글자와 선을 피해 가까운 빈자리, 없으면 글자만 피함
+  const { W, H, plots, placed, stampBot } = P;
+  const hgt = b.y1 - b.y0, wid = b.x1 - b.x0, step = Math.max(3, Math.round(hgt / 2)), ys = [0], xs = [0, wid / 2, -wid / 2, wid, -wid];
+  for (let k = 1; k <= 24; k++) ys.push(-k * step, k * step);
+  const inP = c => plots.some(p => c.x0 >= p.x0 - 2 && c.x1 <= p.x1 + 2 && c.y0 >= p.y0 - 2 && c.y1 <= p.y1 + 2) || !plots.some(p => boxHit(c, p));
+  const ok = c => !(c.y0 < stampBot || c.y1 > H || c.x0 < 0 || c.x1 > W || !inP(c));
+  for (const avoid of [placed.concat(pts), placed]) for (const d of ys) for (const dx of xs) { const c = { x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + d, y1: b.y1 + d };
+    if (ok(c) && !avoid.some(p => boxHit(c, p))) return { dx, dy: d }; }
+  return { dx: 0, dy: 0 };
+}
+function placeFree(P, gd) {      // 3) 자료 위 이름표(판정 지점 · 제한선 이름 등)
   const pts = figLinePts(gd);
-  for (const b of B.ann.filter(x => kindOf(x) === 'free')) {
-    const hgt = b.y1 - b.y0, wid = b.x1 - b.x0, step = Math.max(3, Math.round(hgt / 2)), ys = [0], xs = [0, wid / 2, -wid / 2, wid, -wid];
-    for (let k = 1; k <= 24; k++) ys.push(-k * step, k * step);
-    const inP = c => plots.some(p => c.x0 >= p.x0 - 2 && c.x1 <= p.x1 + 2 && c.y0 >= p.y0 - 2 && c.y1 <= p.y1 + 2) || !plots.some(p => boxHit(c, p));
-    let mv = null;
-    for (const avoid of [placed.concat(pts), placed]) { for (const d of ys) { for (const dx of xs) { const c = { x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + d, y1: b.y1 + d };
-      if (c.y0 < stampBot || c.y1 > H || c.x0 < 0 || c.x1 > W || !inP(c)) continue;
-      if (!avoid.some(p => boxHit(c, p))) { mv = { dx, dy: d }; break; } } if (mv) break; } if (mv) break; }
-    mv = mv || { dx: 0, dy: 0 }; placed.push({ x0: b.x0 + mv.dx, x1: b.x1 + mv.dx, y0: b.y0 + mv.dy, y1: b.y1 + mv.dy }); if (mv.dx || mv.dy) moves[b.i] = mv;
+  for (const b of P.B.ann.filter(x => P.kindOf(x) === 'free')) {
+    const mv = placeFreeOne(P, b, pts);
+    P.placed.push({ x0: b.x0 + mv.dx, x1: b.x1 + mv.dx, y0: b.y0 + mv.dy, y1: b.y1 + mv.dy }); if (mv.dx || mv.dy) P.moves[b.i] = mv;
   }
+}
+function figPlace(gd, B, anns, W, H, screen = false) {      // 이름표마다 옮길 거리 { i: { dx, dy } } (화면 px, 아래 = +) 와 필요한 위 높이
+  const kindOf = b => anns[b.i] ? figMoveKind(anns[b.i], screen) : null, plots = figPlotBoxes(gd);
+  const stampB = B.ann.filter(b => anns[b.i] && anns[b.i].name === 'figStamp'), stampBot = stampB.length ? Math.max(...stampB.map(b => b.y1)) + 2 : 0;
+  const isT = b => b.k === 'title' && b.cls === 'gtitle', gT = B.fixed.find(isT);
+  const placed = B.fixed.filter(b => !isT(b)).concat(B.ann.filter(b => !kindOf(b) && !stampB.includes(b)), B.legend ? [B.legend] : []);
+  const P = { B, anns, W, H, kindOf, plots, placed, moves: {}, stampBot };
+  const evTop = placeEvents(P);
+  placeEnds(P);
+  placeFree(P, gd);
   // 위에 필요한 높이: 머리줄 · 그림 제목 아래에 사건 이름표
-  const needTop = isFinite(evTop) ? stampBot + (gT ? gT.y1 - gT.y0 + 4 : 0) + 2 - evTop : 0;
-  return { moves, placed, needTop, stampH: stampBot, titleH: gT ? gT.y1 - gT.y0 : 0 };
+  const tH = gT ? gT.y1 - gT.y0 : 0;
+  const needTop = isFinite(evTop) ? stampBot + (gT ? tH + 4 : 0) + 2 - evTop : 0;
+  return { moves: P.moves, placed, needTop, stampH: stampBot, titleH: tH };
+}
+function declMoves(moves, anns, px) {      // 옮길 거리를 주석에 적용. 바뀐 것이 있으면 true
+  let changed = false;
+  for (const [i, { dx, dy, sc }] of Object.entries(moves)) { const A = anns[+i];
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !(sc < 1)) continue; changed = true;
+    if (A.showarrow) { A.ay = (A.ay ?? -30) + dy; A.ax = (A.ax ?? 0) + dx; } else { A.yshift = (A.yshift || 0) - dy; A.xshift = (A.xshift || 0) + dx; }
+    if (sc < 1) A.font = Object.assign({}, A.font, { size: Math.round(((A.font && A.font.size) || px) * sc * 10) / 10 }); }
+  return changed;
+}
+function declMargins(D, all, needTop) {      // 그림 밖으로 나간 글자 → 그 쪽 여백 (위는 머리줄 · 제목 · 사건 이름표 높이까지)
+  const { M, W, H, screen, m0 } = D, pad = 3;
+  const ext = { t: Math.max(needTop, pad - Math.min(...all.map(b => b.y0))), b: Math.max(...all.map(b => b.y1)) - H + pad, l: pad - Math.min(...all.map(b => b.x0)), r: Math.max(...all.map(b => b.x1)) - W + pad };
+  // 화면: 좌우 여백은 늘리지 않음 (칸보다 긴 종이 기준 글은 여백을 늘려도 못 맞추고 칸만 좁아짐), 위아래는 그림 높이의 1/5 까지
+  let changed = false;
+  for (const s of screen ? ['t', 'b'] : ['t', 'b', 'l', 'r']) { const cap = screen ? H * 0.2 - (M[s] - ((m0 && m0[s]) ?? M[s])) : Infinity, d = Math.min(ext[s], cap);
+    if (d > 0.5) { M[s] = Math.round(M[s] + d); changed = true; } }
+  return changed;
+}
+function declLegend(gd, D, B, placed, upd) {      // 범례가 축 이름 · 눈금 · 이름표에 닿으면 옮김. 바뀐 것이 있으면 true
+  const L = gd.layout, M = D.M;
+  const ya = L.legend && (L.legend.yanchor || (gd._fullLayout.legend || {}).yanchor);      // 0.95.0: 'auto' 면 Plotly 가 정한 쪽 (화면 바람 그래프)
+  if (!B.legend || !L.legend) return false;
+  const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
+  if (!hit.length) return false;
+  if ((!D.screen || L.legend.y < 0) && ya === 'top') {      // 아래로 (아래 여백도 그만큼). 화면은 그래프 아래 범례만 (칸 안 · 오른쪽 범례는 fitLegend)
+    const d = Math.max(...hit.map(p => p.y1)) - B.legend.y0 + 4; upd.legend = Object.assign({}, L.legend, { y: L.legend.y - d / gd._fullLayout._size.h }); M.b = Math.round(M.b + d); return true; }
+  if (ya === 'bottom' && L.legend.y >= 1) {      // 그래프 위 가로 범례 (y ≥ 1, 아래 끝 기준)는 위로 (위 여백도 그만큼)
+    const d = B.legend.y1 - Math.min(...hit.map(p => p.y0)) + 3; upd.legend = Object.assign({}, L.legend, { y: L.legend.y + d / gd._fullLayout._size.h }); M.t = Math.round(M.t + d); return true; }
+  return false;
+}
+function declStamp(L, upd, anns, D, R) {      // 위 여백이 바뀌면 머리줄 · 그림 제목 자리를 다시 (종이 기준 자리라 칸 높이를 따라 움직이므로)
+  const { M, H } = D, { stampH, titleH } = R, ph = Math.max(1, H - M.t - M.b);
+  for (const A of anns) if (A.name === 'figStamp') A.y = 1 + (M.t - 3) / ph;
+  if (stampH) upd.shapes = (L.shapes || []).map(sh => sh.name === 'figStampLine' ? Object.assign({}, sh, { y0: 1 + (M.t - stampH + 2) / ph, y1: 1 + (M.t - stampH + 2) / ph }) : sh);
+  if (titleH && L.title && L.title.text) upd.title = Object.assign({}, L.title, { yref: 'container', y: 1 - (stampH + titleH / 2 + 2) / H, yanchor: 'middle' });
 }
 async function figDeclutter(gd, W, H, px, { screen = false, m0 = null } = {}) {      // screen: 화면 그래프 (범례는 fitLegend 가 맡음, 2번까지)
   for (let pass = 0; pass < (screen ? 2 : 4); pass++) {
     const L = gd.layout, anns = (L.annotations || []).map(a => Object.assign({}, a)), M = Object.assign({}, gd._fullLayout.margin), B = figBoxes(gd);
-    const { moves, placed, needTop, stampH, titleH } = figPlace(gd, B, anns, W, H, screen);
-    let changed = false;
-    for (const [i, { dx, dy, sc }] of Object.entries(moves)) { const A = anns[+i];
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !(sc < 1)) continue; changed = true;
-      if (A.showarrow) { A.ay = (A.ay ?? -30) + dy; A.ax = (A.ax ?? 0) + dx; } else { A.yshift = (A.yshift || 0) - dy; A.xshift = (A.xshift || 0) + dx; }
-      if (sc < 1) A.font = Object.assign({}, A.font, { size: Math.round(((A.font && A.font.size) || px) * sc * 10) / 10 }); }
-    // 그림 밖으로 나간 글자 → 그 쪽 여백 (위는 머리줄 · 제목 · 사건 이름표 높이까지)
-    const all = placed.concat(B.ann.filter(b => anns[b.i] && anns[b.i].name !== 'figStamp')), pad = 3;
-    const ext = { t: Math.max(needTop, pad - Math.min(...all.map(b => b.y0))), b: Math.max(...all.map(b => b.y1)) - H + pad, l: pad - Math.min(...all.map(b => b.x0)), r: Math.max(...all.map(b => b.x1)) - W + pad };
-    // 화면: 좌우 여백은 늘리지 않음 (칸보다 긴 종이 기준 글은 여백을 늘려도 못 맞추고 칸만 좁아짐), 위아래는 그림 높이의 1/5 까지
-    for (const s of screen ? ['t', 'b'] : ['t', 'b', 'l', 'r']) { const cap = screen ? H * 0.2 - (M[s] - ((m0 && m0[s]) ?? M[s])) : Infinity, d = Math.min(ext[s], cap);
-      if (d > 0.5) { M[s] = Math.round(M[s] + d); changed = true; } }
-    const upd = {};
-    // 범례가 축 이름 · 눈금 · 이름표와 겹치면 아래로 (아래 여백도 그만큼)
-    const ya = L.legend && (L.legend.yanchor || (gd._fullLayout.legend || {}).yanchor);      // 0.95.0: 'auto' 면 Plotly 가 정한 쪽 (화면 바람 그래프)
-    if ((!screen || L.legend && L.legend.y < 0) && B.legend && L.legend && ya === 'top') {      // 화면은 그래프 아래 범례만 (칸 안 · 오른쪽 범례는 fitLegend)
-      const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
-      if (hit.length) { const d = Math.max(...hit.map(p => p.y1)) - B.legend.y0 + 4; upd.legend = Object.assign({}, L.legend, { y: L.legend.y - d / gd._fullLayout._size.h }); M.b = Math.round(M.b + d); changed = true; } }
-    // 그래프 위 가로 범례 (y ≥ 1, 아래 끝 기준)가 눈금 · 글자에 닿으면 위로 (위 여백도 그만큼)
-    else if (B.legend && L.legend && ya === 'bottom' && L.legend.y >= 1) { const hit = placed.filter(p => p !== B.legend && boxHit(B.legend, p));
-      if (hit.length) { const d = B.legend.y1 - Math.min(...hit.map(p => p.y0)) + 3; upd.legend = Object.assign({}, L.legend, { y: L.legend.y + d / gd._fullLayout._size.h }); M.t = Math.round(M.t + d); changed = true; } }
+    const R = figPlace(gd, B, anns, W, H, screen), D = { M, W, H, screen, m0 }, upd = {};
+    const all = R.placed.concat(B.ann.filter(b => anns[b.i] && anns[b.i].name !== 'figStamp'));
+    let changed = declMoves(R.moves, anns, px);
+    changed = declMargins(D, all, R.needTop) || changed;
+    changed = declLegend(gd, D, B, R.placed, upd) || changed;
     if (!changed) return;
-    // 위 여백이 바뀌면 머리줄 · 그림 제목 자리를 다시 (종이 기준 자리라 칸 높이를 따라 움직이므로)
-    const ph = Math.max(1, H - M.t - M.b);
-    for (const A of anns) if (A.name === 'figStamp') A.y = 1 + (M.t - 3) / ph;
-    if (stampH) upd.shapes = (L.shapes || []).map(sh => sh.name === 'figStampLine' ? Object.assign({}, sh, { y0: 1 + (M.t - stampH + 2) / ph, y1: 1 + (M.t - stampH + 2) / ph }) : sh);
-    if (titleH && L.title && L.title.text) upd.title = Object.assign({}, L.title, { yref: 'container', y: 1 - (stampH + titleH / 2 + 2) / H, yanchor: 'middle' });
+    declStamp(L, upd, anns, D, R);
     upd.annotations = anns; upd.margin = { t: M.t, b: M.b, l: M.l, r: M.r, pad: M.pad || 0 };
     await Plotly.relayout(gd, upd);
   }

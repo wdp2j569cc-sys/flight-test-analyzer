@@ -5,6 +5,7 @@
   README·`docs/` 만 바꾼 경우에는 `npm run static` · `npm test` · `npm run fuzz` · `npm run e2e` · `npm run perf` · `npm run coverage` 를 돌리지 않는다 (GitHub Actions 도 같은 조건, `test.yml` 의 `paths`).
 - 코드를 바꾸면: `npm run static` → `npm test` → `npm run fuzz` → `npm run e2e` 를 모두 통과시킨 뒤 커밋한다. 성능·커버리지(`perf`, `coverage`)는 계산 로직이나 대용량 처리를 바꿨을 때 돌린다.
 - 시험 결과 수치가 바뀌면 `README.md` 시험 표와 `docs/reliability-report.md` 를 갱신하고, 버전을 올리면 `docs/changes.md` 에 적는다.
+- 정적 시험은 복잡도 20 넘는 함수 수가 `tests/reliability/static.js` 의 `MAX_OVER` 를 넘으면 실패한다. 새 함수는 20 이하로 나누고, 줄었으면 `MAX_OVER` 를 그 수로 낮춘다.
 - 한 번에 돌리기: `npm run check -- --accept-html` (static → unit+회귀 → fuzz → e2e, 실패 줄 · 합계만 보이고 처음 실패에서 멈춤, 모든 줄은 `--verbose`). 개별 시험도 `FTA_QUIET=1` 이면 실패 줄 · 합계만 보인다.
 
 - **사용 환경은 PC(데스크톱 브라우저 · MATLAB)뿐이다.** 휴대폰 · 좁은 화면은 설계 · 검토 · 시험에서 고려하지 않는다 (사용자 지시, 2026. 12. 15.). 휴대폰 배치 · 좁은 화면 코드와 시험은 0.90.3 에서 지웠다.
