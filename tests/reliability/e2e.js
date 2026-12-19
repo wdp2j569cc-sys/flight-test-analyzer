@@ -423,6 +423,15 @@ async function bigScenario(browser) {
   await S('원본 값 캐시: 위경도 · 시간 맞춤 열만 64비트, 나머지는 32비트', async () => {
     const r = await page.evaluate(() => { const C = Object.values(fileMem(S.files[0]).cache); return { f32: C.filter(c => c.v instanceof Float32Array).length, f64: C.filter(c => c.v instanceof Float64Array).length }; });
     ok('캐시 32비트 열이 대부분 (64비트는 위경도 · 큰 값 · 단위 변환 열)', r.f32 > r.f64 && r.f64 >= 2, JSON.stringify(r)); });
+  await S('5시간 임무 샘플 (0.99.0): 파일 5개 · 명령 열 자동 지정 · 이륙 1 · 접지 1 · 복행 1 · 명령 튐 없음', async () => {
+    await page.evaluate(() => { window.confirm = () => false; $('#btnSampleMission').click(); });
+    await page.waitForFunction(() => S.files.length === 5 && S.files.every(F => F.isSample) && !$('#btnRun').disabled, null, { timeout: 120000 });
+    const m = await page.evaluate(() => ['cmd_alt', 'cmd_spd', 'cmd_vs', 'cmd_hdg', 'cmd_thr', 'cmd_mode', 'mode', 'sysmode', 'rssi', 'deice'].filter(k => !S.map[k]));
+    ok('통제명령 · 조종방식 · 체계모드 · 링크 · 제빙 열 모두 자동 지정', m.length === 0, m.join(', '));
+    await page.evaluate(() => $('#btnRun').click()); await page.waitForFunction(() => S.ev && !S.busy && S.files.length === 5 && S.grid.N > 100000, null, { timeout: 180000 });
+    const r = await page.evaluate(() => ({ h: (S.grid.t[S.grid.N - 1] - S.grid.t[0]) / 3600, TO: S.ev.TO.length, LD: S.ev.LD.length, GA: (S.ev.GA || []).length,
+      modes: new Set(Array.from(S.sig.mode.v)).size, warn: S.quality.summary.warn, cmdSpike: S.quality.rows.filter(q => /명령/.test(q.sig) && /튐/.test(q.note)).length }));
+    ok('약 5시간 · 이륙 1 · 접지 1 · 복행 1 · 조종방식 13가지 · 품질 경고 0 · 명령 튐 0', r.h > 4.8 && r.h < 5.2 && r.TO === 1 && r.LD === 1 && r.GA === 1 && r.modes === 13 && r.warn === 0 && r.cmdSpike === 0, JSON.stringify(r)); });
   await ctx.close(); fs.rmSync(file, { force: true });
 }
 

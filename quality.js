@@ -7,7 +7,7 @@
 const LIMITS = { lat: [-90, 90], lon: [-180, 180], eas: [-20, 1500], gs: [-20, 1500], alt_msl: [-500, 20000], alt_wgs: [-500, 20000], radalt: [-5, 3000],
   wow_n: [0, 1], wow_l: [0, 1], wow_r: [0, 1], brake: [0, 1], cas: [-20, 1500], tas: [-20, 2500], mach: [-0.05, 5], aoa: [-90, 90], aos: [-90, 90],
   pitch: [-90, 90], roll: [-180, 180], hdg: [-180, 360], vs: [-200, 200], nz: [-10, 15], oat: [-90, 80] };
-const CIRCULAR = new Set(['hdg', 'wdir', 'roll', 'lon', 'trk']);
+const CIRCULAR = new Set(['hdg', 'wdir', 'roll', 'lon', 'trk', 'cmd_hdg', 'cmd_roll']);      // 0.99.0 방위 · 롤 명령도
 const qualityFmt = t => isFinite(t) ? f(t, 1) + ' s' : '-';      // fmt 를 안 주면 (시험) 초
 /* 신호 하나 점검의 단계 (0.94.4, qualitySignalRowOn 에서 떼어 냄, 기술 부채 §39 항목 7, 점검 그대로)
  * qsGaps: 공백 · 주기 흔들림 (레이더 고도 측정 상한 넘어 뺀 구간은 rcN 으로 따로) · qsRange: 물리 범위(LIMITS) 밖
@@ -40,7 +40,7 @@ function qsIcd(D, k, s) {      // ICD 최소 · 최대 (ICD 단위 → 분석 �
   }
   return o;
 }
-function qsSpikes(k, s) {      // 튐: 차분의 상위 1% 크기의 10배 넘게 튀었다 돌아오는 점
+function qsSpikes(k, s) {      // 튐: 차분의 상위 1% 크기의 10배 넘게 튀었다 돌아오는 점 (0.99.0: 앞뒤 값 차이가 튄 크기의 절반 아래여야 함. 계단 명령은 튐 아님)
   const Y = s.v, n = s.n, o = { spikes: 0, spikeAt: NaN };
   if (!(s.kind === 'cont' && n > 20)) return o;
   // 방위·풍향·롤각·경도는 한 바퀴 도는 값: 359.9° → 0.1° 는 0.2° 차이 (튐 아님, v0.29)
@@ -51,7 +51,7 @@ function qsSpikes(k, s) {      // 튐: 차분의 상위 1% 크기의 10배 넘�
   const thr = 10 * (ds[Math.floor(ds.length * 0.99)] || ds[ds.length - 1] || 0);
   if (thr > 0) for (let i = 1; i < n - 1; i++) {
     const a = dif(Y[i], Y[i - 1]), b = dif(Y[i + 1], Y[i]);
-    if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b)) { o.spikes++; if (!isFinite(o.spikeAt)) o.spikeAt = s.t[i]; }
+    if (Math.abs(a) > thr && Math.abs(b) > thr && Math.sign(a) !== Math.sign(b) && Math.abs(dif(Y[i + 1], Y[i - 1])) < 0.5 * Math.min(Math.abs(a), Math.abs(b))) { o.spikes++; if (!isFinite(o.spikeAt)) o.spikeAt = s.t[i]; }
   }
   return o;
 }

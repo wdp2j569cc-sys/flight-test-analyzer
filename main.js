@@ -289,6 +289,14 @@ function bindFileUI() {
     return loadSample(smp, [['long_fcc.csv', smp.fcc], ['long_eng.csv', smp.eng], ['long_gps.csv', smp.gps, 'GPS_TIME', -18]], String(LONG_MODES.ato), String(LONG_MODES.ald),
       '긴 샘플 3개 파일(약 76분: 비행제어 20 Hz · 엔진/연료 2 Hz · GNSS 5 Hz, GNSS 는 GPS 시각이라 -18 s 보정)을 불러왔습니다. 임무 중 노브 · 점항법 · 자동임무 · 카메라 유도, 복행 한 번, ' +
       '체계모드 · 연료 · GNSS 품질 · 엔진 열이 모두 들어 있습니다. 샘플용 설정은 실제 자료를 열면 원래대로 되돌립니다.'); });
+  $('#btnSampleMission').addEventListener('click', async () => {
+    msg('5시간 임무 샘플을 만드는 중입니다 (몇 초 걸립니다).', ''); await new Promise(r => { setTimeout(r, 30); });
+    const smp = makeSampleMission();
+    return loadSample(smp, [['mis_fcc.csv', smp.fcc], ['mis_cmd.csv', smp.cmd], ['mis_status.csv', smp.stat], ['mis_eng.csv', smp.eng], ['mis_gps.csv', smp.gps, 'GPS_TIME', -18]],
+      String(MIS_MODES.ato), String(MIS_MODES.ald),
+      '5시간 임무 샘플 5개 파일(약 4시간 55분: 비행제어 10 Hz · 통제명령 5 Hz · 상태정보 1 Hz · 엔진/연료 2 Hz · GNSS 5 Hz, GNSS 는 GPS 시각이라 -18 s 보정)을 불러왔습니다. ' +
+      '최고 5000 m, 점검 · 노브 시험 카드 · 점항법 · 자동임무 · 카메라 유도 · 자동귀환 · 복행 한 번이 들어 있습니다. 샘플용 설정은 실제 자료를 열면 원래대로 되돌립니다.');
+  });
   $('#btnApply').addEventListener('click', runAnalysis);
 }
 /* 분석 실행 · 탭 이동 · 시간 그래프 · 궤적 · X-Y · 이착륙 · 조종방식 표 · 내보내기 — v0.75.1 에 init 에서 나눔 (등록 순서 그대로) */
