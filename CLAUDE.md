@@ -1,6 +1,7 @@
 # 작업 규칙
 
 - 사용자에게는 한국어로 답한다.
+- **배포는 사용자가 '배포해줘' 하고 요청할 때만 한다** (사용자 지시, 2026. 12. 19.). 그 전에는 `npm run dist` · `npm run single` · 단일 HTML · MATLAB zip 만들기와 파일 보내기를 하지 않는다. 시험 · 커밋은 평소대로.
 - **신뢰성 시험은 코드가 바뀌었을 때만 돌린다.** 코드 = 저장소 맨 위 `*.js`, `index.html`, `tsconfig.json` · `globals.d.ts`, `vendor/`, `scripts/`, `tests/`, `package*.json`, `.github/workflows/test.yml`.
   README·`docs/` 만 바꾼 경우에는 `npm run static` · `npm test` · `npm run fuzz` · `npm run e2e` · `npm run perf` · `npm run coverage` 를 돌리지 않는다 (GitHub Actions 도 같은 조건, `test.yml` 의 `paths`).
 - 코드를 바꾸면: `npm run static` → `npm test` → `npm run fuzz` → `npm run e2e` 를 모두 통과시킨 뒤 커밋한다. 성능·커버리지(`perf`, `coverage`)는 계산 로직이나 대용량 처리를 바꿨을 때 돌린다.
