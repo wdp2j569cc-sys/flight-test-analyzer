@@ -57,6 +57,19 @@ section('limits.js 자세 · 한계 초과 (자료를 인자로)');
   is('excParse: "gs,,100,1,공중,주의" → gs ≤ 100 · 1 s · 공중 · 주의 / 모르는 항목은 오류', [P.length, P[0].key, P[0].hi, P[0].dur, P[0].ph, P[0].lv, !!P[1].err], [2, 'gs', 100, 1, 'air', 'warn', true]);
   const R = X.excResultOn({ grid: g, cfg: { excTable: 'roll, -5, 5, 0' }, st: null });
   is('excResultOn: "roll, -5, 5" → 45 s −7° (아래) · 47 s 6° (위) 2건', [R.length, R[0].n, R[0].eps.map(x => x.side).join()], [1, 2, 'lo,hi']);
+  { // 0.96.0 빠짐 없는 분석: 원본 100 Hz 신호의 0.03 s 봉우리(12)는 1 Hz 공통 시간축에서는 안 보이지만 원본 샘플 판정은 잡음
+    const n = 1001, T = Float64Array.from({ length: n }, (_, i) => i / 100), V = new Float64Array(n).fill(2); V[250] = V[251] = V[252] = 12;
+    const s = { t: T, v: V, n, mdt: 0.01, hz: 100, kind: 'cont' }, N = 11, gt = Float64Array.from({ length: N }, (_, i) => i);
+    const gg = { t: gt, dt: 1, hz: 1, N, v: { nz: Float64Array.from(gt, x => V[x * 100]) } }, cfg = { excTable: 'nz, , 10, 0' };
+    const Rg = X.excResultOn({ grid: gg, cfg, st: null }), Rr = X.excResultOn({ grid: gg, sig: { nz: s }, cfg, st: null });
+    is('excResultOn: 공통 시간축만 있으면 0건 · 원본 신호가 있으면 2.50~2.53 s 최대 12 로 1건', [Rg[0].n, Rr[0].n, Rr[0].eps[0].t0, Rr[0].eps[0].t1, Rr[0].eps[0].peak, Rr[0].raw], [0, 1, 2.5, 2.53, 12, true], 1e-9);
+    is('excResultOn: 계산 신호(derived) · 레이더 고도 상한으로 비운 신호는 공통 시간축으로', [X.excResultOn({ grid: gg, sig: { nz: Object.assign({}, s, { derived: true }) }, cfg, st: null })[0].n, X.excResultOn({ grid: gg, sig: { nz: s }, raCut: { nz: {} }, cfg, st: null })[0].n], [0, 0]);
+    const V2 = V.slice(), T2 = T.slice(); V2.fill(12, 100, 300); for (let i = 200; i < n; i++) T2[i] += 5;      // 1~3 s 초과, 2 s 뒤 5 s 끊김
+    const R2 = X.excResultOn({ grid: gg, sig: { nz: Object.assign({}, s, { t: T2, v: V2 }) }, cfg: { excTable: 'nz, , 10, 0', maxGap: 1 }, st: null });
+    is('excResultOn: 원본 끊김(5 s > maxGap 1 s)에서 구간을 끊음 → 1.00~2.00 · 7.00~8.00 s 2건', R2[0].eps.map(x => `${+x.t0.toFixed(6)}~${+x.t1.toFixed(6)}`), ['1~2', '7~8']);
+    const st = new Int8Array(N).fill(1); st[3] = 0;
+    is('excResultOn: 공중만 → 공통 시간축 3 s 칸만 공중이면 2.5 s 봉우리(가장 가까운 칸 3)는 공중', X.excResultOn({ grid: gg, sig: { nz: s }, cfg: { excTable: 'nz, , 10, 0, 공중' }, st })[0].n, 1);
+  }
 }
 
 section('verdict.js 판정 숫자 (VR · 속도 · 방향 조종 · 중량)');

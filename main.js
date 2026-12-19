@@ -346,11 +346,11 @@ function bindTabUI() {
   $('#mtMin').addEventListener('input', renderModeTimes);
   $('#ovFlCopy').addEventListener('click', () => copyTables(['#ovFlTable']));
   $('#mtCopy').addEventListener('click', () => copyTables(['#mtFlights table', '#mtTable'].filter(id => $(id))));
-  $('#btnExpGrid').addEventListener('click', exportGrid);
+  $('#btnExpGrid').addEventListener('click', () => fileHashesReady().then(exportGrid));
   $('#btnFigZip').addEventListener('click', () => makeDeck('figs'));
-  $('#btnExpEv').addEventListener('click', exportEvents);
-  $('#btnExpMode').addEventListener('click', exportModes);
-  $('#btnRecSave').addEventListener('click', async () => { const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); pendingWarn(); });
+  $('#btnExpEv').addEventListener('click', () => fileHashesReady().then(exportEvents));
+  $('#btnExpMode').addEventListener('click', () => fileHashesReady().then(exportModes));
+  $('#btnRecSave').addEventListener('click', async () => { await fileHashesReady(); const t = await sealExport(JSON.stringify(analysisRecord(), null, 2), 'record'); if (t != null) download(`${base()}_record.json`, t, 'application/json'); pendingWarn(); });
   $('#btnReport').addEventListener('click', () => { flowReported(); renderFlow(); return makeReport(); });
   $('#ovKpis').addEventListener('click', e => { if (e.target.closest('[data-flow]')) flowGo('res'); });
   $('#flow').addEventListener('click', e => { const b = e.target.closest('[data-flow]'); if (b && b.getAttribute('aria-disabled') !== 'true') flowGo(b.dataset.flow); });

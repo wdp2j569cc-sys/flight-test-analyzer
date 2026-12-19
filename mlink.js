@@ -32,6 +32,7 @@ function mlPayload() {
 const mlSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
 async function mlSend() {
+  await fileHashesReady();
   if (!S.grid || S.busy) return;
   const port = mlPort(), body = mlPayload();
   msg(`MATLAB 으로 보내는 중… (${mlSize(body.length)}, 이 PC 의 127.0.0.1:${port})`);
@@ -60,6 +61,7 @@ async function mlClipText() {
 const ML_CLIP_MAX = 200 * 1048576;
 async function mlCopy() {
   if (!S.grid || S.busy) return;
+  await fileHashesReady();
   msg('MATLAB 용으로 압축하는 중…');
   const t = await mlClipText();
   if (t.length > ML_CLIP_MAX) { msg(`자료가 커서(${mlSize(t.length)}) 클립보드로 넘기기 어렵습니다. 'MATLAB 으로 바로 보내기' 를 쓰세요.`, 'err'); return false; }

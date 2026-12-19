@@ -17,7 +17,7 @@ const res = []; const ok = (n, c, info = '') => { res.push(!!c); console.log(`  
   ok('맞는 암호 → 앱 시작(앱 암호 설정 화면)', await p.evaluate(() => typeof Plotly === 'object' && typeof VAULT === 'object'), `${Date.now() - t} ms`);
   await p.fill('#p1', 'Gx7!kd9#Lq2v'); await p.fill('#p2', 'Gx7!kd9#Lq2v'); await p.click('#lb'); await p.waitForFunction(() => VAULT.isUnlocked());
   await p.evaluate(() => document.getElementById('btnSample').click()); await p.waitForFunction(() => S.files.length === 2 && !document.getElementById('btnRun').disabled, null, { timeout: 30000 });
-  await p.evaluate(() => document.getElementById('btnRun').click()); await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 60000 });
+  await p.evaluate(() => document.getElementById('btnRun').click()); await p.waitForFunction(() => S.grid && S.ev && !S.busy, null, { timeout: 60000 });
   ok('샘플 분석: 이륙 1 · 착륙 1', await p.evaluate(() => S.ev.TO.length === 1 && S.ev.LD.length === 1));
   await p.reload(); await p.waitForSelector('#lock #p1', { timeout: 30000 });
   ok("'이 PC 에서 기억' → 다시 열면 공유 암호 묻지 않음 (앱 암호만)", true);

@@ -228,7 +228,7 @@ function bindValid() {
     if (b.id === 'valCsv') return download(`${base()}_검증_결과.csv`, valResultCsv());
     if (b.id === 'valCopy') return copyTables(['#valTable', '#valStat', '#valStatAll'].filter(x => $(x)));
     if (b.id === 'valClear') { if (!confirm('넣은 기존 방법 값을 모두 지울까요?')) return; VAL.ref = {}; return renderValid(); }
-    if (b.id === 'valHist') { const rec = analysisRecord(); TOOL.hist.push(histClean(histEntryFromRecord(rec, (VAL.method ? `검증(${VAL.method}) ` : '검증 ') + base()))); await histSave(); msg('검증 결과를 이력에 넣었습니다. 아래 누적 표와 "비행 비교 · 추세" 에 나옵니다.', 'ok'); return renderValid(); }
+    if (b.id === 'valHist') { await fileHashesReady(); const rec = analysisRecord(); TOOL.hist.push(histClean(histEntryFromRecord(rec, (VAL.method ? `검증(${VAL.method}) ` : '검증 ') + base()))); await histSave(); msg('검증 결과를 이력에 넣었습니다. 아래 누적 표와 "비행 비교 · 추세" 에 나옵니다.', 'ok'); return renderValid(); }
     // 사용성
     if (b.id === 'uxStart') { const pid = $('#uxPid').value.trim() || 'P1'; saveLS('fta.uxPid', pid); UX.cur = { pid, method: $('#uxMethod').value, task: $('#uxTask').value, t0: Date.now(), start: new Date().toISOString(), cnt: {} }; UX.lastCfg = null; return renderUx(); }
     if (b.id === 'uxCancel') { UX.cur = null; return renderUx(); }

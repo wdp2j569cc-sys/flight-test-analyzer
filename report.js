@@ -17,6 +17,7 @@ function evtTsSize() {        // 이착륙 시간 그래프: 칸 수만큼 세�
   const d = $('#evtTs'), L = d && d._fullLayout; return L ? Math.round(Math.min(1400, Math.max(650, L.height * 1000 / Math.max(500, L.width)))) : 650;
 }
 async function makeReport() {
+  await fileHashesReady();
   const w = window.open('', '_blank');
   if (!w) { msg('팝업이 차단되었습니다. 브라우저에서 이 페이지의 팝업을 허용하세요.', 'err'); return; }
   w.document.write('<meta charset="utf-8"><p style="font-family:sans-serif">보고서를 만드는 중입니다… (그림을 그리느라 잠시 걸립니다)</p>');

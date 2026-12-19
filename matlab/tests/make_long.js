@@ -26,7 +26,7 @@ const norm = s => s.replace(/"appVersion": "[^"]*"/g, '"appVersion": ""');
   await p.waitForFunction(() => S.files.length === 3 && !document.getElementById('btnRun').disabled, null, { timeout: 180000 });
   await p.evaluate(([info, acc]) => { Object.assign(S.cfg, acc); saveLS('fta.cfg', S.cfg); cfgToUI(); S.testInfo = info; saveLS('fta.testInfo', info); }, [INFO, ACC]);
   await p.evaluate(() => document.getElementById('btnRun').click());
-  await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 300000 }); await p.waitForTimeout(800);
+  await p.waitForFunction(() => S.grid && S.ev && !S.busy, null, { timeout: 300000 }); await p.waitForTimeout(800);
   const out = await p.evaluate(async () => {
     let grid = null; const keep = window.saveBlob; window.saveBlob = (name, blob) => { grid = blob; }; exportGrid(); window.saveBlob = keep;
     const rec = analysisRecord(); rec.created = '2026-12-15T00:00:00.000Z'; if (rec.profile) rec.profile.saved = rec.created;   // 다시 만들어도 같은 파일

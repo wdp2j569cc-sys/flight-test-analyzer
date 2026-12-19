@@ -1,5 +1,5 @@
 'use strict';
-/* 12시간 장기 체공 무인기 비행시험 가상 자료 (CSV) — node tests/longflight.js [출력.csv] [시간] [씨앗]
+/* 12시간 장기 체공 무인기 비행시험 가상 자료 (CSV) — node tests/longflight.js [출력.csv] [시간] [씨앗] [더 붙일 열 수]
  * 실제 비행시험 자료처럼: 열 64개, 기록 주기가 열마다 다름(20 / 10 / 5 / 1 Hz, 느린 열은 빈 칸), 이중 계통 ADS 1·2, RALT_alitu(1500 m 위는 빈 칸).
  * 비행: 지상 활주 → 이륙 → 6000 m 상승 → 진출 → 시험점(고도 바꾸기·360° 선회·속도 바꾸기·옆미끄럼) 반복 + 경주로 선회
  *       → 귀환(활주로 남쪽 15 km 접근 시작점) → 600 m 강하 → 3° 최종 접근 → 접지(활주로 시단 부근) → 감속 → 지상 활주.
@@ -31,13 +31,16 @@ const CI = Object.fromEntries(COLS.map(([n], i) => [n, i]));
 const TP = ['level', 'climb', 'turn', 'speed', 'slip', 'descend'];
 const WP = [[35000, 45000], [80000, 50000]];      // 시험 공역 경주로 A · B (활주로 시단 기준 동·북 m)
 
-function writeLongFlight(file, hours = 12, seed = 20261204) {
+function writeLongFlight(file, hours = 12, seed = 20261204, { extra = 0 } = {}) {      // extra: 분석에 안 쓰는 계측 열을 더 붙임 (2 GB 넘는 넓은 파일 시험, 0.96.0)
+  const XN = Array.from({ length: extra }, (_, j) => `AUX_${String(j + 1).padStart(3, '0')}`);
+  const XP = (() => { const R2 = rng(seed + 7), a = []; for (let j = 0; j < 4096; j++) a.push((R2() * 2000 - 1000).toFixed(3)); return a; })();
+  let xk = 0;
   const R = rng(seed), nz = (a = 1) => (R() + R() + R() - 1.5) * a;     // 좁은 잡음
   const TOTAL = hours * 3600, CRUISE_ALT = 6000, V_R = 42, V_CR = 65, V_APP = 38;
   // 진출·귀환 시간을 빼고 남는 시간이 순항(시험점·경주로)
   const st = { ph: 'parked', v: 0, h: 0, vs: 0, hdg: 0, x: -400, y: -60, bank: 0, slip: 0, fuel: 520, tPh: 0, tgtH: CRUISE_ALT, tgtV: V_CR, tp: -1 };
   const out = fs.openSync(file, 'w');
-  fs.writeSync(out, COLS.map(c => c[0]).join(',') + '\n');
+  fs.writeSync(out, COLS.map(c => c[0]).concat(XN).join(',') + '\n');
   const t0 = 6 * 3600 + 30 * 60;                                       // 06:30 시작
   const n = Math.round(TOTAL / DT);
   let buf = [], pathBack = false, done = false, prevBank = 0, prevPitch = 0, prevHdg = 0, tTD = null, tLO = null;
@@ -172,18 +175,19 @@ function writeLongFlight(file, hours = 12, seed = 20261204) {
       put('FCS_MODE', String(fcs)); put('SYS_MODE', sysm); put('GEAR_DN', '1'); put('AVB_TEMP_C', 35 - (air ? st.h / 400 : 0) + nz(0.2), 1);
     }
     prevBank = st.bank; prevPitch = pitch; prevHdg = st.hdg;
+    if (extra) { for (let j = 0; j < extra; j++) r.push(XP[(xk = (xk + 2654435761) >>> 0) & 4095]); }
     buf.push(r.join(','));
     if (buf.length >= 20000) { fs.writeSync(out, buf.join('\n') + '\n'); buf = []; }
     if (done && st.ph === 'end' && t - st.tPh > 60) break;
   }
   if (buf.length) fs.writeSync(out, buf.join('\n') + '\n');
   fs.closeSync(out);
-  return { cols: COLS.length, size: fs.statSync(file).size, tLO, tTD, end: st.ph, dur: tTD };
+  return { cols: COLS.length + extra, size: fs.statSync(file).size, tLO, tTD, end: st.ph, dur: tTD };
 }
 module.exports = { writeLongFlight, LONG_COLS: COLS.map(c => c[0]), LONG_RWY: { lat: LAT0, lon: LON0, hdg: 0, elev: ELEV } };
 
 if (require.main === module) {
-  const f = process.argv[2] || 'flight-12h.csv', h = +process.argv[3] || 12, s = +process.argv[4] || 20261204;
-  const t = Date.now(), r = writeLongFlight(f, h, s);
+  const f = process.argv[2] || 'flight-12h.csv', h = +process.argv[3] || 12, s = +process.argv[4] || 20261204, x = +process.argv[5] || 0;
+  const t = Date.now(), r = writeLongFlight(f, h, s, { extra: x });
   console.log(`${f}: ${h} h, 열 ${r.cols}개, ${(r.size / 1048576).toFixed(0)} MB, 이륙 ${clock(6.5 * 3600 + r.tLO)}, 접지 ${r.tTD !== null ? clock(6.5 * 3600 + r.tTD) : '없음'}, 마지막 단계 ${r.end}, ${((Date.now() - t) / 1000).toFixed(1)} s`);
 }

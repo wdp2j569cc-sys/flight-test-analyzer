@@ -5,14 +5,14 @@
  * 새 설정 키가 어느 단계를 다시 돌려야 하면 그 단계의 cfg 에 넣는다. 아무 단계도 안 가진 키는 지금처럼 화면만 다시 그림 · 다시 분석 알림. */
 const PIPE_STAGES = [
   // v0.82.7: 이착륙 → 연료 → 성능 → 계산 신호 (사용자 식이 최종 ff_kg · p:* 를 보게). 이착륙 · 모드 · 품질은 원래 신호만 읽음
-  { name: 'events', after: [], cfg: ['atoMode'], run: () => { computeEvents(); } },
-  { name: 'fuel', after: ['events'], cfg: [], run: () => { fuelRefresh(); } },        // 연료 유량 ff_kg (비행 전체 구간 = 이착륙 탭 방식)
-  { name: 'perf', after: ['events', 'fuel'], cfg: ['cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'], run: () => { perfRefresh(); } },   // 성능 탭 입력 (cfg.js '성능:'), 중량에 ff_kg
-  { name: 'derived', after: ['fuel', 'perf'], cfg: ['formulas'], run: () => { computeDerived(); } },   // 바람 · 사용자 식 (식이 ff_kg · p:* 를 쓸 수 있음)
-  { name: 'tools', after: ['derived'], cfg: [], data: 1, run: () => { TOOL.steady = TOOL.track = null; } },   // 새 자료일 때만
-  { name: 'cmdresp', after: ['derived'], cfg: ['mtWin', 'mtMin', 'mtNz', 'mtPitch', 'mtRoll'], run: () => { cmdRespRefresh(); } },   // 0.94.0 명령 오차 신호 e:* · 조종방식 전환 (cmdresp.js)
-  { name: 'modes', after: ['events'], cfg: [], run: () => { computeModes(); } },
-  { name: 'quality', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); } },
+  { name: 'events', label: '이착륙 사건', after: [], cfg: ['atoMode'], run: () => { computeEvents(); } },
+  { name: 'fuel', label: '연료', after: ['events'], cfg: [], run: () => { fuelRefresh(); } },        // 연료 유량 ff_kg (비행 전체 구간 = 이착륙 탭 방식)
+  { name: 'perf', label: '비행 성능', after: ['events', 'fuel'], cfg: ['cruVs', 'cruDv', 'cruDh', 'cruMin', 'clbMin', 'clbDur', 'clbBin', 'perfWref', 'engBin'], run: () => { perfRefresh(); } },   // 성능 탭 입력 (cfg.js '성능:'), 중량에 ff_kg
+  { name: 'derived', label: '계산 신호', after: ['fuel', 'perf'], cfg: ['formulas'], run: () => { computeDerived(); } },   // 바람 · 사용자 식 (식이 ff_kg · p:* 를 쓸 수 있음)
+  { name: 'tools', label: '도구', after: ['derived'], cfg: [], data: 1, run: () => { TOOL.steady = TOOL.track = null; } },   // 새 자료일 때만
+  { name: 'cmdresp', label: '명령 오차', after: ['derived'], cfg: ['mtWin', 'mtMin', 'mtNz', 'mtPitch', 'mtRoll'], run: () => { cmdRespRefresh(); } },   // 0.94.0 명령 오차 신호 e:* · 조종방식 전환 (cmdresp.js)
+  { name: 'modes', label: '모드', after: ['events'], cfg: [], run: () => { computeModes(); } },
+  { name: 'quality', label: '자료 품질', after: ['events', 'modes'], cfg: ['airspaces'], run: () => { computeQuality(); } },
 ];
 /* change = { data: true } (새로 읽은 신호) | { cfg: ['키', ...] } → 다시 돌릴 단계 이름 (표 순서) */
 function pipePlan(change, stages = PIPE_STAGES) {
@@ -29,6 +29,12 @@ function recalc(change, stages = PIPE_STAGES) {
   for (const n of plan) stages.find(s => s.name === n).run();
   return plan;
 }
+/* 0.96.0 (대용량): 같은 순서로 돌되 단계 사이에 화면을 쉬게 함 (24시간 · 2GB 자료에서 한 번에 수 초씩 멈추던 것). wait(단계) 는 쉬고 진행 글을 보이는 함수 */
+async function recalcSteps(change, wait, stages = PIPE_STAGES) {
+  const plan = pipePlan(change, stages);
+  for (const n of plan) { const st = stages.find(s => s.name === n); await wait(st); st.run(); }
+  return plan;
+}
 
 /* 계산 기억 (v0.82.1): 사건 · 분석 하나에 매단 계산 결과를 한 규칙으로 — 같은 시간축 · 신호 · 지상/공중 상태이고
  * 아래 표의 설정 값이 같을 때만 다시 씀. 표의 키 = 그 계산이 실제로 읽는 설정 (단위 시험이 읽는 키를 추적해 표와 맞춤).
@@ -37,7 +43,7 @@ const PIPE_MEMOS = {
   unc: ['gsBridge', 'sinkWin', 'uGs', 'uHt', 'uPos'],     // valid.js eventUncOn
   att: ['hdgVar'],                                        // limits.js evAttitudeOn
   dyn: ['hdgVar', 'porpAmp'],                             // usar2.js ldDynOn
-  exc: ['excTable'],                                      // limits.js excResultOn
+  exc: ['excTable', 'maxGap'],                            // limits.js excResultOn (0.96.0 원본 샘플 끊김 기준 maxGap)
   acw: ['gustSec', 'toRef', 'windAdsH', 'windH'],         // evtgeom.js acWindCalc (이착륙 바람, AC 25-7D; v0.82.2)
 };
 const PIPE_MEMO = new WeakMap();      // 기억 주인(사건 e · 전역 S) → { 이름: { g, s, st, k, v } } (사건 객체에 칸을 더하지 않아 기록 · JSON 에 안 섞임)

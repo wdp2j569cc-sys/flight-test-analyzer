@@ -20,6 +20,7 @@ section('pipeline.js 다시 계산 순서 (v0.82)');
   const S0 = X.PIPE_STAGES, names = S0.map(s => s.name), spec = vm.runInContext('CFG_SPEC', ctx);
   is('단계 표: 이름 겹침 없음 · after 는 앞 단계만 · cfg 키는 모두 CFG_SPEC 에 있음 (사용자 식 formulas 는 cfg.js cleanCfg 가 따로 다룸)',
     [new Set(names).size === names.length, S0.every((s, i) => s.after.every(a => names.indexOf(a) > -1 && names.indexOf(a) < i)), S0.every(s => s.cfg.every(k => k in spec || k === 'formulas'))], [true, true, true]);
+  is('단계 표: 모든 단계에 진행 글(label, 0.96.0 단계 사이 쉼에서 보임)', S0.every(s => typeof s.label === 'string' && s.label.length > 0), true);
   const log = [], st = [{ name: 'a', after: [], cfg: ['x'], run: () => log.push('a') }, { name: 'b', after: ['a'], cfg: [], run: () => log.push('b') }, { name: 'c', after: [], cfg: ['y'], run: () => log.push('c') }];
   is('recalc: 고른 단계만 표 순서대로 부르고 이름을 돌려줌', JSON.stringify([X.recalc({ cfg: ['x'] }, st), log]), '[["a","b"],["a","b"]]');
   // v0.82.1 계산 기억: 각 계산이 실제로 읽는 설정 키(Proxy 로 추적) ⊆ PIPE_MEMOS 표 — 빠뜨리면 설정을 바꿔도 낡은 결과가 남음

@@ -518,7 +518,7 @@ function bindTool() {
     // ④
     if (b.id === 'corrCopy') return copyTables(['#corrTable']);
     // ⑤
-    if (b.id === 'cmpAdd') { const rec = analysisRecord(); TOOL.hist.push(histClean(histEntryFromRecord(rec, $('#cmpName').value.trim() || base()))); await histSave(); msg('지금 분석을 이력에 넣었습니다.', 'ok'); return renderCmp(); }
+    if (b.id === 'cmpAdd') { await fileHashesReady(); const rec = analysisRecord(); TOOL.hist.push(histClean(histEntryFromRecord(rec, $('#cmpName').value.trim() || base()))); await histSave(); msg('지금 분석을 이력에 넣었습니다.', 'ok'); return renderCmp(); }
     if (b.dataset.hdel !== undefined) { if (!confirm('이 이력을 지울까요?')) return; TOOL.hist.splice(+b.dataset.hdel, 1); await histSave(); return renderCmp(); }
     if (b.dataset.hup !== undefined) { const i = +b.dataset.hup; if (i > 0) { [TOOL.hist[i - 1], TOOL.hist[i]] = [TOOL.hist[i], TOOL.hist[i - 1]]; await histSave(); } return renderCmp(); }
     if (b.id === 'cmpExport') return download('비행시험_이력.json', JSON.stringify({ type: 'flight-test-history', ver: 1, items: TOOL.hist }), 'application/json');

@@ -71,7 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     S.files[1].tcol = 'GPS_TIME'; S.files[1].toff = -18; S.cfg.aldMode = '9'; cfgToUI(); filesChanged();
   });
   await p.evaluate(() => document.getElementById('btnRun').click());
-  await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 180000 }); await p.waitForTimeout(500);
+  await p.waitForFunction(() => S.grid && S.ev && !S.busy, null, { timeout: 180000 }); await p.waitForTimeout(500);
   // v0.63: HTML 에서 '논산 · 포천 활주로 넣기' → 포천 1번 끝 위도를 측량값처럼 고침 → MATLAB 이 그 값을 받는지
   await p.evaluate(() => { document.getElementById('rwyPreset').click(); const k = S.cfg.runways.findIndex(r => r.name === '포천 G-217');
     document.querySelector(`[data-rwy="${k}:lat1"]`).value = '37.8627'; cfgFromUI(); });

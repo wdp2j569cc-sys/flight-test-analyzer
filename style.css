@@ -402,3 +402,6 @@ body.noFiles #tab-map > .row { justify-content:center; } body.noFiles #tab-map >
 .colpick-list { overflow:auto; display:flex; flex-direction:column; }
 .colpick-list button { text-align:left; background:none; border:0; border-radius:4px; padding:3px 6px; color:inherit; font:inherit; cursor:pointer; }
 .colpick-list button:hover, .colpick-list button:focus { background:var(--line2); outline:none; }
+/* 0.96.0 (대용량): 분석 계산 단계 사이 쉬는 동안 입력 막기 (analyze.js anaLock) */
+body.ana-lock { cursor: progress; }
+body.ana-lock * { pointer-events: none !important; }

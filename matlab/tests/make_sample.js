@@ -20,7 +20,7 @@ const ACC = { accToRoll: 450, accLdRoll: 400, accCross: 20, accBounce: 1, accXwi
   await p.waitForFunction(() => S.files.length === 2 && !document.getElementById('btnRun').disabled, null, { timeout: 120000 });
   await p.evaluate(([info, acc]) => { Object.assign(S.cfg, acc); saveLS('fta.cfg', S.cfg); cfgToUI(); S.testInfo = info; saveLS('fta.testInfo', info); }, [INFO, ACC]);
   await p.evaluate(() => document.getElementById('btnRun').click());
-  await p.waitForFunction(() => S.grid && S.ev, null, { timeout: 180000 }); await p.waitForTimeout(500);
+  await p.waitForFunction(() => S.grid && S.ev && !S.busy, null, { timeout: 180000 }); await p.waitForTimeout(500);
   const out = await p.evaluate(async () => {
     let grid = null; const keep = window.saveBlob; window.saveBlob = (name, blob) => { grid = blob; }; exportGrid(); window.saveBlob = keep;
     const rec = analysisRecord(); rec.created = '2026-12-05T00:00:00.000Z';   // 다시 만들어도 같은 파일

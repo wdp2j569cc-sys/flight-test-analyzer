@@ -364,9 +364,10 @@ function copyTables(ids) {
 
 /* ---------- 6. 정보 ---------- */
 function renderInfo() {
+  for (const F of S.files) if (F._hashP && !F._hashWait) { F._hashWait = 1; F._hashP.then(() => { F._hashWait = 0; if (curTab === 'info') renderInfo(); }); }      // 0.96.0: 지문은 뒤에서 계산, 끝나면 표를 다시
   $('#infoMeta').innerHTML = `<table><tr><th>프로그램</th><td>비행시험 데이터 분석기 ${APP_VERSION}</td></tr><tr><th>프로파일</th><td>${esc(loadLS('fta.profileCur', '') || '(저장 안 한 설정)')}</td></tr></table>
     <table style="margin-top:6px"><tr><th>파일</th><th class="num">크기</th><th class="num">행</th><th>SHA-256 (파일 지문)</th><th>시간 열 / 보정</th><th>분석에 사용</th></tr>` +
-    S.files.map(F => `<tr><td>${esc(F.name)}</td><td class="num">${fmtSize(F.blob.size)}</td><td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '-'}</td><td style="font-family:monospace;font-size:11px">${F.sha256 || '-'}</td><td>${
+    S.files.map(F => `<tr><td>${esc(F.name)}</td><td class="num">${fmtSize(F.blob.size)}</td><td class="num">${F.rowCount !== null ? F.rowCount.toLocaleString() : '-'}</td><td style="font-family:monospace;font-size:11px">${F.sha256 || (F._hashP ? '<span class="hint">계산 중…</span>' : '-')}</td><td>${
         esc(F.tcol || '-')} / ${F.toff || 0} s${(d => d ? ` (${d > 0 ? '+' : ''}${d / 86400}일)` : '')(fileAlign(F).dayShift)}</td><td>${fileAlign(F).range ? '예' : '아니오'}</td></tr>`).join('')
         + '</table>' +
     (S.repro ? `<h2 style="margin-top:10px">재현 확인 ${S.repro.ok ? '<span style="color:#248a3d">✔ 일치</span>' : '<span style="color:#d70015">✖ 차이 있음</span>'}</h2><p class="hint">분석 기록 ${esc(S.repro.recCreated)}과 비교, 결과 ${S.repro.n}개 항목</p>` +
@@ -374,7 +375,7 @@ function renderInfo() {
   $('#infoTable').innerHTML = `<tr><th>신호</th><th>값 열</th><th>시간 열</th><th class="num">샘플 수</th><th class="num">주기 (Hz)</th><th class="num">간격 중앙값 (s)</th><th class="num">최대 공백 (s)</th><th>시작</th><th>끝</th></tr>` +
     Object.values(S.sig).map(s => `<tr><td>${esc(s.label)}</td><td>${esc(s.col)}</td><td>${esc(s.tcol)}</td><td class="num">${s.n.toLocaleString()}</td>
       <td class="num">${f(s.hz, 2)}</td><td class="num">${f(s.mdt, 4)}</td><td class="num">${f(s.maxGap, 2)}</td><td>${fmtT(s.t[0])}</td><td>${fmtT(s.t[s.n - 1])}</td></tr>`).join('') +
-    `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])}~${fmtT(S.grid.t[S.grid.N - 1])}</td></tr>`;
+    `<tr><td colspan="9" class="muted">공통 시간축: ${S.grid.hz} Hz, ${S.grid.N.toLocaleString()}점, ${fmtT(S.grid.t[0])}~${fmtT(S.grid.t[S.grid.N - 1])}${gridCoarse() ? `. ${gridCoarseTxt()}.` : ''}</td></tr>`;
   $('#infoMeta').insertAdjacentHTML('beforeend',
       `<p class="hint" id="drawDiag">그리기 상태: 그리기 ${DIAG.draws.toLocaleString()}번 · 겹친 요청 합침 ${DIAG.merged.toLocaleString()} · 빠진 선 다시 그림 ${DIAG.retried.toLocaleString()} · 다시 그려도 실패 ${DIAG.failed.toLocaleString()} · 오류 뒤 탭 복구 ${
           DIAG.rebuilt.toLocaleString()} · 탭 열 때 고쳐 그림 ${DIAG.tabFix.toLocaleString()}`

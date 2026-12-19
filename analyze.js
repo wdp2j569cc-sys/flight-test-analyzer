@@ -19,9 +19,10 @@ async function runAnalysis() {
     if (!S.files.length) throw new Error('CSV 파일을 여세요.');
     const plan = anaPlan(), ttPlan = anaTtPlan(plan);
     await anaRead(plan, ttPlan);
-    msg('계산 중…'); await new Promise(r => { setTimeout(r, 0); });
+    anaLock(true);                      // 0.96.0: 계산 단계 사이에 쉬는 동안 반쯤 만든 자료를 화면이 그리지 않게 입력을 막음
+    await anaYield('계산 중 (신호 만들기)…');
     const dayNote = anaDayAlign(ttPlan);
-    anaSignals(plan);
+    await anaSignals(plan);
     if (anaUnitFix()) {                 // 단위를 바꿔 처음부터 다시 읽음 (한 번만)
       renderMapping(); S.busy = false; S._uFixing = true;
       try { await runAnalysis(); } finally { S._uFixing = false; }
@@ -31,19 +32,28 @@ async function runAnalysis() {
     S.modeEnum = !!(um && stanagMatch(um.h) && stanagMatch(um.h).e[2] === 'mode');
     if (!Object.keys(S.sig).length) throw new Error('값을 읽은 신호가 없습니다. 열 지정·시간 형식을 확인하세요.');
     const noOv = anaNoOverlap();
+    await anaYield('계산 중 (공통 시간축)…');
     buildGrid();
     raGridMask();       // 레이더 고도 측정 상한 넘은 구간은 공통 시간축에서도 비움 (v0.49)
-    recalc({ data: true });             // v0.82: 이착륙 → 연료 · 성능 → 계산 신호 → 모드 → 품질 (v0.82.7 순서) (순서는 pipeline.js 표 한 곳)
+    await recalcSteps({ data: true }, st => anaYield(`계산 중 (${st.label})…`));     // v0.82: 이착륙 → 연료 · 성능 → 계산 신호 → 모드 → 품질 (순서는 pipeline.js 표 한 곳), 0.96.0 단계 사이 쉼
+    await anaYield('화면 준비 중…');
     anaAfter();
+    if (S.pendingRecord) await fileHashesReady();      // 재현 확인은 파일 지문을 비교 (0.96.0: 지문은 뒤에서 계산)
     anaDoneMsg(t0, dayNote, noOv);
     anaShow();
   } catch (e) {
     console.error(e);
     msg('오류: ' + (e && e.name === 'RangeError' ? '메모리가 부족합니다. 추가 신호를 줄이거나 공통 시간축 주기를 낮춰 보세요. (' + e.message + ')' : e.message), 'err');
   } finally {
+    anaLock(false);
     S.busy = false; $('#btnApply').disabled = $('#btnRun').disabled = !S.files.length; $('#btnRun').title = S.files.length ? '열 지정 적용 & 분석 (Ctrl+Enter)' : '먼저 파일을 여세요 (열기 · 끌어 놓기 · 샘플)';
   }
 }
+
+/* 0.96.0 (대용량): 계산 단계 사이 쉼. 쉬는 동안 S.grid · S.sig 가 반쯤 바뀐 상태라 마우스 · 키 입력을 막는다 (style.css body.ana-lock) */
+function anaYield(t) { if (t) msg(t); return new Promise(r => { setTimeout(r, 0); }); }
+function anaLock(on) { document.body.classList.toggle('ana-lock', !!on); }
+for (const ev of ['keydown', 'wheel']) window.addEventListener(ev, e => { if (document.body.classList.contains('ana-lock')) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true, passive: false });
 
 /* ---------- 분석 단계 (v0.82.8, 기술 부채 §31 안 5: runAnalysis 를 단계별 함수로 나눔, 동작 · 순서는 그대로) ---------- */
 function anaTimeIdx(u, tref) {       // 신호의 시간 열 (따로 지정 없으면 파일 기본 시간 열)
@@ -122,10 +132,12 @@ function anaDayAlign(ttPlan) {       // 시간 열 맞춤 · 자정 넘김 · �
   }
   return dayNote;
 }
-function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 → 신호 고치기(sigFixOn) → GS 합성
+async function anaSignals(plan) {          // 신호 만들기 → 빈 신호 빼기 → 신호 고치기(sigFixOn) → GS 합성
   for (const F of S.files) fileAlign(F).range = null;
   S.sig = {};
-  for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p);
+  const pool = new Map();             // 0.96.0: 같은 시각 배열 한 벌 (ingest.js tIntern)
+  for (const p of plan) S.sig[p.key] = buildSignal(members(p.F), p, pool);
+  await anaYield('계산 중 (신호 고치기)…');        // 0.96.0: 24시간 자료에서 신호 만들기 · 고치기가 각각 1 s 가까이
   S.emptySig = []; for (const [k, s] of Object.entries(S.sig)) if (!s.n) { S.emptySig.push(s.label + ' (' + s.col + ')'); delete S.sig[k]; }
   { // 신호 고치기 (v0.74.1): 순서는 redund.js sigFixOn 한 곳 — 무효·값 고정 샘플 빼기 → 이중 계통 합치기. S.sig 에는 여기서만 넣음
     // v0.82.5 (기술 부채 §31 안 2): 공통 시간축은 아직 안 만들었으므로 grid 없이. 전에는 이전 분석의 시간축을 받아,
@@ -173,6 +185,7 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
     + (WHEELS.some(([k]) => S.sig[k]) ? '' : '. WOW 열이 없어 지상/공중 구분이 부정확할 수 있습니다.')
     + (S.ev.rwys.length ? `, 활주로 ${S.ev.rwys.map(G => G.label).join(', ')}` : '') + dayNote + (S.unitNote ? ' · ' + S.unitNote : '') + (S.posFill ? ` · 성긴 위경도 ${S.posFill.dr + S.posFill.hermite}구간을 ${S.posFill.dr ? '속도 적분으로' : '곡선으로'} 채움` : '')
     + (S.files.some(F => fileAlign(F).range && F.toff) ? ` · 시각 보정: ${S.files.filter(F => fileAlign(F).range && F.toff).map(F => `${F.name} ${F.toff > 0 ? '+' : ''}${F.toff} s${F.toffMem ? '(기억된 값)' : ''}`).join(', ')}` : ''), 'ok');
+  if (gridCoarse()) msg($('#msg').textContent + ` · ${gridCoarseTxt()}`);
   if (S.quality.summary.warn || S.quality.summary.caution) msg($('#msg').textContent + ` · 데이터 품질: 경고 ${S.quality.summary.warn} · 주의 ${S.quality.summary.caution} (7번 탭)`, S.quality.summary.warn ? 'err' : 'ok');
   const miss = Object.values(S.sig).filter(s => s.missT > 0.05 * (s.n + s.missT));
   if (miss.length) msg($('#msg').textContent + ` ⚠ 값은 있는데 시간 칸이 비어 빠진 샘플이 많은 항목: ${miss.map(s => `${s.label}(${Math.round(100 * s.missT / (s.n + s.missT))}%)`).join(', ')}. 그 항목의 시간 열을 확인하세요.`, 'err');
@@ -184,6 +197,9 @@ function anaDoneMsg(t0, dayNote, noOv) {   // 분석 완료 알림 (+ 품질 · 
     msg($('#msg').textContent + (S.repro.ok ? ` ✔ 재현 확인: 분석 기록(${S.repro.recCreated.slice(0, 16).replace('T', ' ')})과 결과 ${S.repro.n}개 항목이 모두 같습니다.` : ` ✖ 재현 확인: 분석 기록과 다른 점 ${S.repro.rows.filter(r => !r[4]).length}개. 7번 탭에서 확인하세요.`), S.repro.ok ? 'ok' : 'err');
   }
 }
+/* 0.96.0: 공통 시간축이 원본보다 성긴지 (긴 비행 · 설정 gridHz). 한계 초과는 원본 샘플로 보므로 빠지지 않음을 알림 */
+function gridCoarse(g = S.grid) { return !!(g && g.rawHz && g.hz < g.rawHz * 0.95); }
+function gridCoarseTxt(g = S.grid) { return `공통 시간축 ${g.hz} Hz가 원본(최대 ${g.rawHz} Hz)보다 성깁니다. 그래프는 이 간격으로 그리고, 한계 초과 판정은 원본 샘플로 계산합니다`; }
 function anaShow() {                 // 결과 보기 단추 · 타임라인 · 개요 탭
   $('#btnRecSave').disabled = false; $('#btnReport').disabled = false; $('#btnDeck').disabled = false; $('#btnFigZip').disabled = false;
   viewReset(); $('#timeline').classList.add('on'); $('#tlNow').textContent = '드래그 = 구간 선택 · 클릭 = 커서 · 더블클릭 = 전체 · 마우스를 올리면 그 시각의 값';

@@ -9,7 +9,7 @@ module.exports = {
       const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } }); const pe = []; pg.on('pageerror', e => pe.push(e.message)); pg.on('dialog', d => d.dismiss()); await pg.goto(URL);
       await pg.evaluate(() => { (localStorage.clear(), VAULT._testClear()); document.getElementById('btnSample').click(); });
       await pg.waitForFunction(() => S.files.length === 2 && !document.getElementById('btnRun').disabled, null, { timeout: 120000 });
-      await pg.evaluate(() => document.getElementById('btnRun').click()); await pg.waitForFunction(() => S.ev, null, { timeout: 120000 });
+      await pg.evaluate(() => document.getElementById('btnRun').click()); await pg.waitForFunction(() => S.ev && !S.busy, null, { timeout: 120000 });
       const r = await pg.evaluate(async () => {
         const o = {}, ths = id => [...document.querySelectorAll(`#${id}CurTbl tr:first-child th`)].map(x => x.textContent.replace('✕', '').trim());
         o.names = [0, 1, 25, 26, 27, 51].map(curName);

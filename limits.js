@@ -119,8 +119,36 @@ function excRunOn(L, grid, st) {   // 한계 한 줄 L 을 공통 시간축 grid
   close(g.N);
   return { n: eps.length, eps };
 }
-function excResultOn(D) { return D.grid ? excParse(D.cfg.excTable || '').map(L => Object.assign(L, L.err ? { n: 0, eps: [] } : excRunOn(L, D.grid, D.st))) : []; }
-function excResult() { return pipeMemo(S, 'exc', dataOf(), excResultOn); }
+/* 0.96.0 (빠짐 없는 분석): 원본 신호가 있으면 원본 샘플로 판정. 공통 시간축은 긴 비행에서 성기게 줄여(GRID_MAX) 짧은 봉우리를 놓칠 수 있음.
+ * 구간(지상/공중)은 가장 가까운 공통 시간축 칸의 상태. 끊김(gap 넘는 샘플 간격)에서 구간을 끊음 (resample 과 같은 기준). 계산 신호 · 레이더 고도 상한으로 비운 신호는 공통 시간축 그대로 */
+function excRawOk(s, key, D) { return !!(s && s.n > 1 && !s.derived && !(D.raCut && D.raCut[key])); }
+function excRunRaw(L, s, g, st, gap) {
+  const T = s.t, V = s.v, n = s.n, eps = [], dt = isFinite(s.mdt) && s.mdt > 0 ? s.mdt : g.dt;
+  let a = -1, last = -1, side = '', pk = NaN;
+  const close = tEnd => { if (a < 0) return; const t0 = T[a]; if (tEnd - t0 >= L.dur - 1e-9) eps.push({ t0, t1: tEnd, side, peak: pk }); a = -1; side = ''; };
+  const phOk = t => { if (L.ph === 'all' || !st) return true; const k = Math.min(g.N - 1, Math.max(0, Math.round((t - g.t[0]) / g.dt))); return L.ph === 'air' ? st[k] === 0 : st[k] === 1; };
+  for (let i = 0; i < n; i++) {
+    const y = V[i], t = T[i];
+    if (a >= 0 && t - T[last] > gap && !(s.deduped && V[last] === y)) close(T[last] + dt);
+    const sd = !isFinite(y) || !phOk(t) ? '' : isFinite(L.hi) && y > L.hi ? 'hi' : isFinite(L.lo) && y < L.lo ? 'lo' : '';
+    if (sd !== side || !sd) { close(t); if (sd) { a = last = i; side = sd; pk = y; } continue; }
+    last = i;
+    if (sd === 'hi' ? y > pk : y < pk) pk = y;
+  }
+  close(n ? T[last] + dt : 0);
+  return { n: eps.length, eps, raw: true };
+}
+function excResultOn(D) {
+  if (!D.grid) return [];
+  return excParse(D.cfg.excTable || '').map(L => {
+    if (L.err) return Object.assign(L, { n: 0, eps: [] });
+    const s = D.sig && D.sig[L.key];
+    if (!excRawOk(s, L.key, D)) return Object.assign(L, excRunOn(L, D.grid, D.st));
+    const gap = D.cfg.maxGap > 0 ? D.cfg.maxGap : Math.max(5 * (s.mdt || 0), 2 * D.grid.dt);
+    return Object.assign(L, excRunRaw(L, s, D.grid, D.st, gap));
+  });
+}
+function excResult() { return pipeMemo(S, 'exc', Object.assign(dataOf(), { raCut: S.raCut }), excResultOn); }      // 0.96.0: 레이더 고도 상한으로 비운 신호는 공통 시간축으로
 const EXC_PHN = { all: '전체', air: '공중', ground: '지상' };
 function excLimTxt(L) { const u = FIELD[L.key] ? FIELD[L.key].unit : ''; return `${isFinite(L.lo) ? L.lo : '-∞'}~${isFinite(L.hi) ? L.hi : '∞'}${u ? ' ' + u : ''}${L.dur ? ` · ${L.dur} s 이상` : ''} · ${EXC_PHN[L.ph]}`; }
 /* 판정 요약 줄 */
