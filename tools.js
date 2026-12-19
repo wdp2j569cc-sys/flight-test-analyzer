@@ -261,7 +261,7 @@ function histEntryFromRecord(rec, name) {
   const R = rec.results || {};
   return { id: 'h' + Date.now() + Math.random().toString(36).slice(2, 6), name: name || (rec.files || []).filter(x => x.used !== false).map(x => x.name).join(', ').slice(0, 60) || '기록',
     created: rec.created, files: (rec.files || []).map(x => x.name), clockStart: R.takeoffs && R.takeoffs[0] && R.takeoffs[0].liftoff ? R.takeoffs[0].liftoff.clock : '',
-    takeoffs: R.takeoffs || [], landings: R.landings || [], flights: R.flights || [], modes: R.modes || {}, quality: R.quality, corr: rec.corr || null, traces: rec.traces || null, steady: rec.steady || null, validation: rec.validation || null };
+    takeoffs: R.takeoffs || [], landings: R.landings || [], flights: R.flights || [], modes: R.modes || {}, quality: R.quality, corr: rec.corr || null, traces: rec.traces || null, steady: rec.steady || null, ti: rec.testInfo || null, overall: vdOverallOf(rec.verdict), validation: rec.validation || null };
 }
 function histClean(h) {
   if (!h || typeof h !== 'object') return null;
@@ -270,7 +270,12 @@ function histClean(h) {
   return { id: String(h.id || 'h' + Date.now() + Math.random()).slice(0, 40), name: String(h.name ?? '기록').slice(0, 100), created: h.created ? String(h.created).slice(0, 40) : '',
     files: arr(h.files).length ? [] : (Array.isArray(h.files) ? h.files.map(x => String(x)).slice(0, 50) : []), clockStart: String(h.clockStart ?? '').slice(0, 20),
     takeoffs: arr(h.takeoffs), landings: arr(h.landings), flights: arr(h.flights), modes: h.modes && typeof h.modes === 'object' ? h.modes : {}, quality: q,
-    corr: arr(h.corr), traces: h.traces && typeof h.traces === 'object' ? { to: arr(h.traces.to), ld: arr(h.traces.ld) } : null, steady: Array.isArray(h.steady) ? h.steady : null, validation: valClean(h.validation) };
+    corr: arr(h.corr), traces: h.traces && typeof h.traces === 'object' ? { to: arr(h.traces.to), ld: arr(h.traces.ld) } : null, steady: Array.isArray(h.steady) ? h.steady : null,
+    ...histVdClean(h), validation: valClean(h.validation) };
+}
+/** 0.98.1 요약표용 시험 정보 · 종합 판정 */
+function histVdClean(h) {
+  return { ti: h.ti && typeof h.ti === 'object' ? testInfoOn(h.ti) : null, overall: ['부적합', '판정 보류', '주의', '적합'].includes(h.overall) ? h.overall : '' };
 }
 async function histLoad() { TOOL.hist = ((await idbGet('history')) || []).map(histClean).filter(Boolean); }
 async function histSave() { await idbPut('history', TOOL.hist); }
@@ -460,8 +465,8 @@ function renderCmp() {
   $('#tool-cmp').innerHTML = `<div class="card"><h2>비행 비교 · 추세 <span class="hint">분석 결과를 이력에 모아 시험 회차별로 비교합니다. 이력은 이 PC 에 저장됩니다.</span></h2>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <input type="text" id="cmpName" placeholder="이름 (예: 3차 시험 2호기)" style="width:220px" value="${S.grid ? esc(base()) : ''}"><button class="btn" id="cmpAdd"${S.grid ? '' : ' disabled'}>지금 분석을 이력에 추가</button>
-      <label class="btn sub">분석 기록(.json) 가져오기<input type="file" id="cmpFile" accept=".json" multiple hidden></label>
-      <button class="btn sub" id="cmpExport"${H.length ? '' : ' disabled'}>이력 파일로 저장</button><button class="btn sub" id="cmpCopy"${H.length ? '' : ' disabled'}>표 복사</button></div>
+      <label class="btn sub">분석 기록(.json) 가져오기<input type="file" id="cmpFile" accept=".json" multiple hidden></label><label class="btn sub" title="고른 폴더 안의 .json 을 모두 읽고, 분석 기록 · 이력 파일이 아닌 것과 이미 있는 기록은 건너뜁니다.">폴더에서 모두 가져오기<input type="file" id="cmpDir" webkitdirectory multiple hidden></label>
+      <button class="btn sub" id="cmpExport"${H.length ? '' : ' disabled'}>이력 파일로 저장</button><button class="btn sub" id="cmpCopy"${H.length ? '' : ' disabled'}>표 복사</button><button class="btn sub" id="cmpCsv"${H.length ? '' : ' disabled'} title="이착륙 한 번에 한 줄: 시험 정보 · 지상활주 · 강하율 · 접지 위치 · 종합 판정">요약표 CSV 저장</button></div>
     <div style="overflow:auto;margin-top:8px">${H.length ? `<table id="cmpTable"><tr><th>#</th><th>이름</th><th>첫 이륙</th>${CMP_METRICS.map(m => `<th class="num">${m[1]}</th>`).join('')}<th>품질</th><th></th></tr>
       ${H.map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}<br><span class="hint">${esc((h.files || []).join(', ').slice(0, 60))}</span></td><td>${esc(h.clockStart || '')}</td>${CMP_METRICS.map(m => `<td class="num">${
           val(h, m[0]).map(v => f(v, m[0] === 'sink' ? 2 : 1)).join(' / ') || '-'}</td>`).join('')}
@@ -523,22 +528,33 @@ function bindTool() {
     if (b.dataset.hup !== undefined) { const i = +b.dataset.hup; if (i > 0) { [TOOL.hist[i - 1], TOOL.hist[i]] = [TOOL.hist[i], TOOL.hist[i - 1]]; await histSave(); } return renderCmp(); }
     if (b.id === 'cmpExport') return download('비행시험_이력.json', JSON.stringify({ type: 'flight-test-history', ver: 1, items: TOOL.hist }), 'application/json');
     if (b.id === 'cmpCopy') return copyTables(['#cmpTable']);
+    if (b.id === 'cmpCsv') return download(`비행시험_요약_${new Date().toISOString().slice(0, 10)}.csv`, histSumCsvOn(TOOL.hist), 'text/csv');
   });
   root.addEventListener('change', async e => {
     const t = e.target;
     if (t.dataset.perf !== undefined) { const k = t.dataset.perf, x = parseFloat(t.value); cfgSet({ [k]: isFinite(x) ? x : DEF_CFG[k] }); t.value = S.cfg[k]; recalcUI({ cfg: [k] }, () => setTimeout(renderPerf, 0)); return; }
     if (t.dataset.corr !== undefined) { cfgSet({ corr: Object.assign(corrCfg(), { [t.dataset.corr]: t.value === '' ? '' : t.value }) }); setTimeout(renderCorr, 0); return; }
     if (t.id === 'cmpMetric' || t.id === 'cmpTrace') { TOOL.cmpMetric = $('#cmpMetric').value; TOOL.cmpTrace = $('#cmpTrace').value; return drawCmp(); }
-    if (t.id === 'cmpFile') {
-      let n = 0;
-      for (const fl of t.files) { try { const d = JSON.parse(await fl.text());
-        if (d.type === 'flight-test-history' && Array.isArray(d.items)) { const it = d.items.map(histClean).filter(Boolean); TOOL.hist.push(...it); n += it.length; }
-        else if (d.type === 'flight-test-analysis-record') { TOOL.hist.push(histClean(histEntryFromRecord(d, fl.name.replace(/\.json$/i, '')))); n++; } } catch (x) { msg(`${fl.name}: ${x.message}`, 'err'); } }
-      t.value = ''; await histSave(); msg(`이력 ${n}개를 가져왔습니다.`, 'ok'); return renderCmp();
-    }
+    if (t.id === 'cmpFile' || t.id === 'cmpDir') { const fs = [...t.files]; t.value = ''; return cmpImport(fs, t.id === 'cmpDir'); }
     if (t.dataset.fon !== undefined) { readCalc(); return applyFx(); }
   });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.fexpr !== undefined) { readCalc(); applyFx(); } });
+}
+/** 분석 기록 · 이력 파일 여러 개 → 이력 (같은 기록은 건너뜀, 0.98.1 폴더 가져오기) */
+async function cmpImport(files, dir) {
+  const have = new Set(TOOL.hist.map(histKeyOf).filter(Boolean)), c = { n: 0, dup: 0, skip: 0, bad: 0 };
+  const put = h => { const k = histKeyOf(h); if (k && have.has(k)) { c.dup++; return; } if (k) have.add(k); TOOL.hist.push(h); c.n++; };
+  for (const fl of files) {
+    if (!/\.json$/i.test(fl.name)) { c.skip++; continue; }
+    try { const d = JSON.parse(await fl.text());
+      if (d.type === 'flight-test-history' && Array.isArray(d.items)) d.items.map(histClean).filter(Boolean).forEach(put);
+      else if (d.type === 'flight-test-analysis-record') put(histClean(histEntryFromRecord(d, fl.name.replace(/\.json$/i, ''))));
+      else c.skip++; } catch (x) { c.bad++; if (!dir) msg(`${fl.name}: ${x.message}`, 'err'); } }
+  await histSave();
+  const sk = [c.dup && `이미 있는 기록 ${c.dup}개`, c.skip && `분석 기록이 아닌 파일 ${c.skip}개`, c.bad && `읽지 못한 파일 ${c.bad}개`].filter(Boolean);
+  msg(`이력 ${c.n}개를 가져왔습니다${sk.length ? ` (건너뜀: ${sk.join(' · ')})` : ''}.`, c.bad ? 'warn' : 'ok');
+  renderCmp();
+  return c;
 }
 function readCalc() {
   cfgPut('formulas', $$('[data-fname]').map((el, i) => ({ name: el.value.trim().replace(/[^\w가-힣]/g, '_'), unit: $(`[data-funit="${i}"]`).value.trim(), expr: $(`[data-fexpr="${i}"]`).value.trim(), on: $(`[data-fon="${i}"]`).checked })));

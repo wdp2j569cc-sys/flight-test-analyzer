@@ -3,7 +3,7 @@
  *   이륙: 이륙거리 판정 화면(tab-tko.js tkoGet → 'fta-tko-data')의 비행시험 표 전체 + 엔진 진단 (기준자료 예측 대비 %).
  *   착륙: 이 PC 브라우저 저장소 fta.accum.ld (잠근 배포판은 금고가 암호화), JSON 내보내기 · 가져오기.
  *   무인기 고르기는 fta.accum.ac 하나 (이착륙 탭 · 이륙거리 판정 탭 · 이 화면이 같이 씀). */
-const ACC = { data: null, err: '' };
+const ACC = { data: null, err: '', view: null };       // view = 지금 화면의 {kind, rows} (CSV 저장)
 const ACC_KEY = 'fta.accum.ld', ACC_UI0 = { kind: 'to', wBin: 100, tBin: 10, ftaOnly: false };
 const accUi = () => Object.assign({}, ACC_UI0, loadLS('fta.accum.ui', {}));
 const accUiSet = o => saveLS('fta.accum.ui', Object.assign(accUi(), o));
@@ -38,7 +38,9 @@ function accHead(u) {
       <label class="chk">무인기 <select id="accAc"></select></label><div class="seg" id="accKind">${seg}</div>
       <label class="chk">중량 구간 <input type="number" id="accW" value="${u.wBin}" min="1" step="any" style="width:64px"> <span class="hint">kg</span></label>
       <label class="chk">기온 구간 <input type="number" id="accT" value="${u.tBin}" min="1" step="any" style="width:52px"> <span class="hint">°C</span></label>
-      <button class="btn sub" id="accReload">다시 읽기</button>${io}</div><div id="accNote" class="hint" style="margin-top:6px"></div></div>
+      <button class="btn sub" id="accReload">다시 읽기</button>${io}
+      <button class="btn sub" id="accCsv" title="구간별 통계와 시험별 표를 한 CSV 로 저장합니다 (보고서 첨부용).">표 CSV 저장</button>
+      <button class="btn sub" id="accPng" title="위 그래프 두 개를 PNG 로 저장합니다 (머리줄: 무인기 · 그림 이름 · 저장 일자).">그래프 PNG 저장</button></div><div id="accNote" class="hint" style="margin-top:6px"></div></div>
     <div class="card"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 480px;min-width:0"><div id="accP1" class="plot" style="height:420px"></div></div><div style="flex:1 1 480px;min-width:0"><div id="accP2" class="plot" style="height:420px"></div></div></div></div>
     <div class="card"><h2>중량 · 기온 구간별</h2><div id="accBins" style="overflow:auto"></div></div>
     <div class="card"><h2>시험별</h2><div id="accRows" style="overflow:auto"></div></div>`;
@@ -49,11 +51,13 @@ function accBind(u) {
   const num = (id, key) => { $(id).onchange = () => { const v = parseFloat($(id).value); accUiSet({ [key]: v > 0 ? v : ACC_UI0[key] }); renderAccum(); }; };
   num('#accW', 'wBin'); num('#accT', 'tBin');
   $('#accReload').onclick = () => { ACC.data = null; renderAccum(); };
+  $('#accCsv').onclick = accCsvSave; $('#accPng').onclick = accPngSave;
   if (u.kind === 'ld') { $('#accExp').onclick = accExport; $('#accImp').onchange = accImport; }
   else $('#accFta').onchange = () => { accUiSet({ ftaOnly: $('#accFta').checked }); renderAccum(); };
 }
 async function renderAccum() {
   const el = $('#tool-accum'), u = accUi();
+  ACC.view = null;
   el.innerHTML = accHead(u); accBind(u);
   if (u.kind === 'ld') return accDrawLd(u);
   if (!ACC.data) {
@@ -89,15 +93,14 @@ function accPlot(div, tr, ytitle, zero) {
   if (!tr.length) { $(div).style.height = 'auto'; $(div).innerHTML = '<div class="hint" style="padding:16px">그릴 점이 없습니다 (중량과 값이 모두 있는 줄이 없음).</div>'; return; }
   drawPlot($(div), tr, lay);
 }
-function accBinsTbl(cols, rows, u) {
-  const B = cols.map(c => ({ c, B: accBinsOn(rows, c.key, u.wBin, u.tBin, c.pick) })), keys = new Map();
-  for (const x of B) for (const b of x.B) keys.set(`${b.wLo}|${b.tLo}`, b);
-  if (!keys.size) return '<span class="hint">통계에 넣을 줄이 없습니다 (중량 · 기온 · 값이 모두 있고 사용 칸이 1 인 줄).</span>';
-  const ks = [...keys.values()].sort((a, b) => a.wLo - b.wLo || a.tLo - b.tLo);
-  const cell = (x, k) => { const b = x.B.find(q => q.wLo === k.wLo && q.tLo === k.tLo); return b ? `<td class="num">${b.n}</td><td class="num">${accN(b.mean, x.c.d)}</td><td class="num">${accN(b.sd, x.c.d)}</td><td class="num">${accN(b.min, x.c.d)}~${accN(b.max, x.c.d)}</td>` : '<td class="num">0</td><td></td><td></td><td></td>'; };
-  return `<table id="accBinTbl"><tr><th rowspan="2">중량 kg</th><th rowspan="2">기온 °C</th>${B.map(x => `<th colspan="4">${esc(x.c.name)}</th>`).join('')}</tr>
-    <tr>${B.map(() => '<th class="num">n</th><th class="num">평균</th><th class="num">표준편차</th><th class="num">범위</th>').join('')}</tr>` +
-    ks.map(k => `<tr><td>${f(k.wLo, 0)}~${f(k.wLo + u.wBin, 0)}</td><td>${f(k.tLo, 0)}~${f(k.tLo + u.tBin, 0)}</td>${B.map(x => cell(x, k)).join('')}</tr>`).join('') + '</table>';
+function accBinsTbl(kind, rows, u) {
+  const T = accBinTable(kind, rows, u.wBin, u.tBin);
+  if (!T.keys.length) return '<span class="hint">통계에 넣을 줄이 없습니다 (중량 · 기온 · 값이 모두 있고 사용 칸이 1 인 줄).</span>';
+  const cell = (c, k) => { const b = c.B.find(q => q.wLo === k.wLo && q.tLo === k.tLo);
+    return b ? `<td class="num">${b.n}</td><td class="num">${accN(b.mean, c.d)}</td><td class="num">${accN(b.sd, c.d)}</td><td class="num">${accN(b.min, c.d)}~${accN(b.max, c.d)}</td>` : '<td class="num">0</td><td></td><td></td><td></td>'; };
+  return `<table id="accBinTbl"><tr><th rowspan="2">중량 kg</th><th rowspan="2">기온 °C</th>${T.cols.map(c => `<th colspan="4">${esc(c.name)}</th>`).join('')}</tr>
+    <tr>${T.cols.map(() => '<th class="num">n</th><th class="num">평균</th><th class="num">표준편차</th><th class="num">범위</th>').join('')}</tr>` +
+    T.keys.map(k => `<tr><td>${f(k.wLo, 0)}~${f(k.wLo + u.wBin, 0)}</td><td>${f(k.tLo, 0)}~${f(k.tLo + u.tBin, 0)}</td>${T.cols.map(c => cell(c, k)).join('')}</tr>`).join('') + '</table>';
 }
 function accDrawTo(u) {
   if (ACC.err) { $('#accNote').textContent = `이륙거리 판정 화면을 읽지 못했습니다: ${ACC.err}`; return; }
@@ -105,12 +108,10 @@ function accDrawTo(u) {
   $('#accNote').textContent = `${accNames()[k]}: 비행시험 ${all.length}줄${u.ftaOnly ? ` 중 분석기 자료 ${rows.length}줄` : ''}` + (wait ? ` · 확인 전 ${wait}줄 (사용 0, 이륙거리 판정 탭에서 값을 확인한 뒤 1 로 바꾸세요)` : '') + '.';
   accPlot('#accP1', accTraces(rows, 'w', 'roll', u, ACC_PICK.meas, 'm'), '실측 지상활주 (m)');
   accPlot('#accP2', accTraces(rows, 'w', 'pct', u, ACC_PICK.pred, '%'), '기준자료 예측 대비 (%)', true);
-  $('#accBins').innerHTML = accBinsTbl([{ name: '실측 지상활주 m', key: 'roll', d: 0, pick: ACC_PICK.meas }, { name: '15 m 거리 m', key: 'd15', d: 0, pick: ACC_PICK.meas },
-    { name: '예측 대비 %', key: 'pct', d: 1, pick: ACC_PICK.pred }], rows, u);
-  const src = { fta: '분석기', hand: '직접 입력' };
+  $('#accBins').innerHTML = accBinsTbl('to', rows, u); ACC.view = { kind: 'to', rows };
   $('#accRows').innerHTML = rows.length ? `<table id="accRowTbl"><tr><th>시험 ID</th><th>날짜</th><th>호기</th><th>출처</th><th class="num">사용</th><th class="num">중량 kg</th><th class="num">기온 °C</th><th class="num">정풍 m/s</th>
       <th class="num">실측 m</th><th class="num">무풍 환산 m</th><th class="num">예측 m</th><th class="num">예측 대비 %</th><th>이륙거리 판정</th></tr>` +
-    rows.map(r => `<tr><td>${esc(r.id)}</td><td>${r.date ? esc(ofcDate(r.date)) : '-'}</td><td>${esc(r.tail) || '-'}</td><td>${src[r.src]}</td><td class="num">${accN(r.use, 0)}</td><td class="num">${accN(r.w, 0)}</td><td class="num">${accN(r.t, 1)}</td>
+    rows.map(r => `<tr><td>${esc(r.id)}</td><td>${r.date ? esc(ofcDate(r.date)) : '-'}</td><td>${esc(r.tail) || '-'}</td><td>${ACC_SRC[r.src]}</td><td class="num">${accN(r.use, 0)}</td><td class="num">${accN(r.w, 0)}</td><td class="num">${accN(r.t, 1)}</td>
       <td class="num">${accN(r.head, 1)}</td><td class="num">${accN(r.roll, 0)}</td><td class="num">${accN(r.s0, 0)}</td><td class="num">${accN(r.dm, 0)}</td><td class="num">${accN(r.pct, 1)}</td><td class="hint">${esc(r.note)}</td></tr>`).join('') + '</table>'
     : '<span class="hint">이 무인기의 비행시험 줄이 없습니다. 이착륙 탭에서 이륙을 고르고 [이륙거리 판정으로 보내기]를 누르세요.</span>';
 }
@@ -119,9 +120,7 @@ function accDrawLd(u) {
   $('#accNote').textContent = `${accNames()[k]}: 착륙 ${rows.length}줄 (모든 무인기 ${all.length}줄)` + (off ? ` · 사용 안 함 ${off}줄` : '') + '.';
   accPlot('#accP1', accTraces(rows, 'w', 'dist', u, ACC_PICK.meas, 'm'), '착륙 거리 (m)');
   accPlot('#accP2', accTraces(rows, 'w', 'sink', u, ACC_PICK.meas, 'm/s'), '접지 강하율 (m/s)');
-  const M = ACC_PICK.meas;
-  $('#accBins').innerHTML = accBinsTbl([{ name: '착륙 거리 m', key: 'dist', d: 0, pick: M }, { name: '착륙활주 m', key: 'roll', d: 0, pick: M },
-    { name: '접지 강하율 m/s', key: 'sink', d: 2, pick: M }, { name: '접지 하중 g', key: 'nz', d: 2, pick: M }], rows, u);
+  $('#accBins').innerHTML = accBinsTbl('ld', rows, u); ACC.view = { kind: 'ld', rows };
   $('#accRows').innerHTML = rows.length ? `<table id="accRowTbl"><tr><th>사용</th><th>시험 ID</th><th>날짜</th><th>호기</th><th class="num">중량 kg</th><th class="num">기온 °C</th><th class="num">정풍 m/s</th>
       <th class="num">접지 속도 km/h</th><th class="num">강하율 m/s</th><th class="num">접지 하중 g</th><th class="num">공중 m</th><th class="num">착륙활주 m</th><th class="num">착륙 거리 m</th><th></th></tr>` +
     rows.map(r => `<tr><td><input type="checkbox" data-accuse="${esc(r.id)}"${r.use === 1 ? ' checked' : ''}></td><td>${esc(r.id)}</td><td>${r.date ? esc(ofcDate(r.date)) : '-'}</td><td>${esc(r.tail) || '-'}</td>
@@ -145,4 +144,28 @@ async function accImport(ev) {
   const m = ldStoreMerge(accLd(), r.rows); saveLS(ACC_KEY, m.list);
   msg(`착륙 누적 가져오기: 새 줄 ${m.added} · 고친 줄 ${m.updated}${r.bad ? ` · 버린 줄 ${r.bad}` : ''}.`, r.bad ? 'warn' : 'ok');
   renderAccum();
+}
+/* ---- 보고서 첨부 (0.98.1): 표 CSV · 그래프 PNG ---- */
+const accToday = () => new Date().toISOString().slice(0, 10);
+const accKindName = k => (k === 'to' ? '이륙' : '착륙');
+function accCsvSave() {
+  const V = ACC.view, u = accUi();
+  if (!V) { msg('저장할 표가 없습니다. 이륙거리 판정 화면을 다 읽은 뒤 다시 누르세요.', 'warn'); return; }
+  const ac = accNames()[tkoAc()];
+  download(`이착륙누적_${accKindName(V.kind)}_${ac.replace(/\s+/g, '')}_${accToday()}.csv`, accCsvOn(V.kind, V.rows, u.wBin, u.tBin, ac), 'text/csv');
+}
+async function accPngSave() {
+  const kind = accUi().kind, ac = accNames()[tkoAc()], plots = () => ['#accP1', '#accP2'].map(id => $(id)).filter(d => d && d.data && !d.dataset.note);
+  if (!plots().length) { msg('저장할 그래프가 없습니다 (그릴 점이 없음).', 'warn'); return; }
+  let n = 0;
+  await withLight(async () => {
+    for (const div of plots()) {
+      const nm = `${accKindName(kind)} ${div.layout && div.layout.yaxis && div.layout.yaxis.title ? div.layout.yaxis.title.text : '누적'}`;
+      const w = div.clientWidth || 800, h = (div._fullLayout && div._fullLayout.height) || div.clientHeight || 420;
+      const url = await presImage(div, w, h, { placeIn: w / FIG_DPI, keepTitle: true, format: 'png', scale: 2, stamp: { left: `${ac} │ 이착륙 실측 누적 · ${nm}`, right: ofcDate(new Date(), true) } });
+      if (!url) continue;
+      saveBlob(`이착륙누적_${nm.replace(/[\s()%/]+/g, '_').replace(/_+$/, '')}_${ac.replace(/\s+/g, '')}_${accToday()}.png`, new Blob([dataUrlBytes(url)], { type: 'image/png' })); n++;
+    }
+  }, renderAccum);
+  msg(n ? `그래프 ${n}개를 PNG 로 저장했습니다.` : '그래프를 그림으로 만들지 못했습니다.', n ? 'ok' : 'warn');
 }

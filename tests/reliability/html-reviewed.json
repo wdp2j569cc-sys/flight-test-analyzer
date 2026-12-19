@@ -1,6 +1,7 @@
 {
  "note": "정적 시험 HTML 주입 경로: 사람이 검토해 문제없다고 본 값 (숫자·고정 문구·escape 된 조각). 새 값이 생기면 static.js 가 실패하고, 검토 뒤 --accept-html 로 갱신",
  "reviewed": [
+  "accum.js|{ cols, keys: [...K.values()].sort((a, b) => a.wLo - b.wLo || a.tLo - b.tLo) }",
   "core.js|ENUM_CACHE.get(txt)",
   "core.js|m",
   "fuel.js|{ name, kind, v, n: segs.length, t: acc.t, cover: acc.t > 0 ? acc.tOk / acc.t : NaN, lph: h > 0 ? acc.L / h : ",
@@ -158,8 +159,8 @@
   "tab-verdict.js|k",
   "tab-verdict.js|nm",
   "tab-verdict.js|rows",
+  "tool-accum.js|ACC_SRC[r.src]",
   "tool-accum.js|o",
-  "tool-accum.js|src[r.src]",
   "tool-cmd.js|MT_SETTLE.pitch",
   "tool-cmd.js|MT_SETTLE.roll",
   "tool-cmd.js|head",

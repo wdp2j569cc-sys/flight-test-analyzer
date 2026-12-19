@@ -84,3 +84,65 @@ function accFitOn(rows, xKey, yKey) {
   const se = Y.reduce((a, y, i) => a + (y - L.a - L.b * X[i]) ** 2, 0);
   return { a: L.a, b: L.b, n: P.length, r2: ss > 0 ? 1 - se / ss : NaN };
 }
+
+/* ---- 보고서 첨부 CSV (0.98.1). 화면 표와 같은 칸 (tool-accum.js 가 이 표를 씀) ---- */
+/** 구간 통계 칸: [이름, 키, 소수 자리, 고르기 ACC_PICK] */
+const ACC_BIN_COLS = {
+  to: [['실측 지상활주 m', 'roll', 0, 'meas'], ['15 m 거리 m', 'd15', 0, 'meas'], ['예측 대비 %', 'pct', 1, 'pred']],
+  ld: [['착륙 거리 m', 'dist', 0, 'meas'], ['착륙활주 m', 'roll', 0, 'meas'], ['접지 강하율 m/s', 'sink', 2, 'meas'], ['접지 하중 g', 'nz', 2, 'meas']] };
+/** 시험별 칸: [이름, 키] */
+const ACC_ROW_COLS = {
+  to: [['시험 ID', 'id'], ['날짜', 'date'], ['호기', 'tail'], ['출처', 'src'], ['사용', 'use'], ['중량 kg', 'w'], ['기온 °C', 't'], ['기압고도 m', 'pa'], ['정풍 m/s', 'head'],
+    ['실측 지상활주 m', 'roll'], ['15 m 거리 m', 'd15'], ['무풍 환산 m', 's0'], ['예측 m', 'dm'], ['예측 대비 %', 'pct'], ['이륙거리 판정', 'note']],
+  ld: [['시험 ID', 'id'], ['날짜', 'date'], ['호기', 'tail'], ['사용', 'use'], ['중량 kg', 'w'], ['기온 °C', 't'], ['정풍 m/s', 'head'], ['접지 속도 km/h', 'vtd'],
+    ['접지 강하율 m/s', 'sink'], ['접지 하중 g', 'nz'], ['공중 m', 'air'], ['착륙활주 m', 'roll'], ['착륙 거리 m', 'dist']] };
+const ACC_SRC = { fta: '분석기', hand: '직접 입력' };
+/** 여러 값의 구간 통계를 한 표로: keys = 모든 칸에 나온 (중량, 기온) 구간, cols[i].B = 그 칸의 구간 통계
+ * @param {'to'|'ld'} kind @param {any[]} rows @param {number} wBin @param {number} tBin */
+function accBinTable(kind, rows, wBin, tBin) {
+  const cols = ACC_BIN_COLS[kind].map(([name, key, d, pk]) => ({ name, key, d, B: accBinsOn(rows, key, wBin, tBin, ACC_PICK[pk]) })), K = new Map();
+  for (const c of cols) for (const b of c.B) K.set(`${b.wLo}|${b.tLo}`, { wLo: b.wLo, tLo: b.tLo });
+  return { cols, keys: [...K.values()].sort((a, b) => a.wLo - b.wLo || a.tLo - b.tLo) };
+}
+/** 누적 화면 → CSV 글 (BOM 없음, download 가 붙임). 날짜는 다시 읽기 쉽게 ISO 그대로
+ * @param {'to'|'ld'} kind @param {any[]} rows @param {number} wBin @param {number} tBin @param {string} acName */
+function accCsvOn(kind, rows, wBin, tBin, acName) {
+  const line = (/** @type {any[]} */ a) => a.map(v => (typeof v === 'number' && !isFinite(v) ? '' : csvCell(v))).join(',');
+  const T = accBinTable(kind, rows, wBin, tBin), L = ['[이착륙 실측 누적]', line(['구분', kind === 'to' ? '이륙' : '착륙']), line(['무인기', acName]),
+    line(['중량 구간 kg', wBin]), line(['기온 구간 °C', tBin]), '', '[중량 · 기온 구간별]',
+    line(['중량 하한 kg', '중량 상한 kg', '기온 하한 °C', '기온 상한 °C', ...T.cols.flatMap(c => ['n', '평균', '표준편차', '최소', '최대'].map(s => `${c.name} ${s}`))])];
+  for (const k of T.keys) L.push(line([k.wLo, k.wLo + wBin, k.tLo, k.tLo + tBin, ...T.cols.flatMap(c => {
+    const b = c.B.find(q => q.wLo === k.wLo && q.tLo === k.tLo);
+    return b ? [b.n, ACC_R(b.mean, c.d + 1), ACC_R(b.sd, c.d + 1), b.min, b.max] : [0, NaN, NaN, NaN, NaN];
+  })]));
+  const C = ACC_ROW_COLS[kind];
+  L.push('', '[시험별]', line(C.map(c => c[0])));
+  for (const r of rows || []) L.push(line(C.map(([, k]) => (k === 'src' ? ACC_SRC[r.src] || '' : r[k]))));
+  return L.join('\n') + '\n';
+}
+
+/* ---- 비행 비교 · 추세 요약표 (0.98.1, MATLAB fta_batch 요약 CSV 와 같은 칸) ---- */
+/** 기록 verdict 줄 → 종합 판정 (부적합 > 판정 보류 > 주의 > 적합, 없으면 '')
+ * @param {any} vd */
+function vdOverallOf(vd) {
+  const s = new Set((Array.isArray(vd) ? vd : []).map(r => r && r.verdict));
+  return ['부적합', '판정 보류', '주의', '적합'].find(x => s.has(x)) || '';
+}
+const HIST_SUM_HEAD = ['이름', '시험 번호', '시험 일자', '기체', '시험 장소', '구분', '번호', '활주로', '지상활주 m', '지상활주 U95 m', '활주 시간 s',
+  '접지 강하율 m/s', '강하율 U95 m/s', '튐 횟수', '접지 시단 거리 m', '접지 중심선 거리 m', '종합 판정'];
+/** 이력 → 요약표 CSV 글 (이착륙 한 번에 한 줄)
+ * @param {any[]} H 이력 (histClean 모양) */
+function histSumCsvOn(H) {
+  const line = (/** @type {any[]} */ a) => a.map(v => (v === null || v === undefined || (typeof v === 'number' && !isFinite(v)) ? '' : csvCell(v))).join(',');
+  const L = [line(HIST_SUM_HEAD)];
+  for (const h of H || []) {
+    const ti = h.ti || {}, b = [h.name, ti.no, ti.date, ti.ac, ti.site];
+    for (const e of h.takeoffs || []) L.push(line([...b, '이륙', e.k, e.runway, e.rollGS, e.rollU, e.rollTime, null, null, null, null, null, h.overall]));
+    for (const e of h.landings || []) L.push(line([...b, '착륙', e.k, e.runway, e.rollGS, e.rollU, e.rollTime, e.sink, e.sinkU, e.bounces,
+      e.touchdown && e.touchdown.along, e.touchdown && e.touchdown.cross, h.overall]));
+  }
+  return L.join('\n') + '\n';
+}
+/** 같은 분석 기록인지 보는 열쇠 (만든 시각 + 파일 이름). 둘 다 없으면 '' (중복으로 안 봄)
+ * @param {any} h */
+function histKeyOf(h) { return h && h.created ? `${h.created}|${(h.files || []).join(',')}` : ''; }

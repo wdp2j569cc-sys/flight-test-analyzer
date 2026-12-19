@@ -3,7 +3,7 @@
 /* eslint-disable no-unused-vars */
 module.exports = H => {
   const { X, is, section, grid, DT, at, RWY, cfg0 } = H;
-section('accum.js 이착륙 실측 누적 (0.98.0) — 착륙 한 줄 · 저장 합치기 · JSON · 구간 통계 · 직선 맞춤');
+section('accum.js 이착륙 실측 누적 (0.98.0) — 착륙 한 줄 · 저장 합치기 · JSON · 구간 통계 · 직선 맞춤 · 보고서 CSV · 비교 요약표 (0.98.1)');
 {
   // 착륙: u13 과 같은 3° 경로 · 2 m/s² 감속 (외기 온도 15 °C, 중량 신호 없음)
   const xF = t => t <= 26 ? -1000 + 50 * t : 300 + 50 * (t - 26) - (t - 26) ** 2, vF = t => t <= 26 ? 50 : Math.max(0, 50 - 2 * (t - 26)), tan3 = Math.tan(3 * Math.PI / 180);
@@ -49,5 +49,31 @@ section('accum.js 이착륙 실측 누적 (0.98.0) — 착륙 한 줄 · 저장 
   is('accFitOn: 점 2개면 null', X.accFitOn([{ x: 0, y: 1 }, { x: 1, y: 3 }], 'x', 'y'), null);
   const F = X.accFitOn([{ x: 0, y: 1 }, { x: 1, y: 3 }, { x: 2, y: 5 }, { x: NaN, y: 9 }], 'x', 'y');
   is('accFitOn: y = 1 + 2x · 점 3 · r² 1 (빈 값 빠짐)', [F.a, F.b, F.n, F.r2], [1, 2, 3, 1], 1e-12);
+}
+{
+  // 0.98.1 보고서 첨부 CSV
+  const R = [{ id: 'T1', date: '2026-12-01', tail: '1호기', src: 'fta', use: 1, w: 1610, t: 21, pa: 30, head: 2, roll: 360, d15: 520, s0: 380, dm: 370, pct: 2.7, status: 'used', note: '' },
+    { id: 'T2,a', date: '2026-12-02', tail: '=1+1', src: 'hand', use: 1, w: 1650, t: 22, pa: NaN, head: NaN, roll: 380, d15: NaN, s0: NaN, dm: NaN, pct: NaN, status: '', note: '' }];
+  const L = X.accCsvOn('to', R, 100, 10, 'A 무인기').split('\n');
+  is('accCsvOn: 머리 · 구간 폭 · 구간 표 머리 첫 칸', [L[0], L[1], L[2], L[3], L[6], L[7].split(',').slice(0, 5).join(',')],
+    ['[이착륙 실측 누적]', '구분,이륙', '무인기,A 무인기', '중량 구간 kg,100', '[중량 · 기온 구간별]', '중량 하한 kg,중량 상한 kg,기온 하한 °C,기온 상한 °C,실측 지상활주 m n']);
+  is('accCsvOn: 구간 1600 kg × 20 °C 한 줄 · 실측 n 2 평균 370 · 예측 대비 n 1 평균 2.7', L[8].split(',').slice(0, 7).concat(L[8].split(',').slice(14, 16)), ['1600', '1700', '20', '30', '2', '370', '14.1', '1', '2.7']);
+  const i = L.indexOf('[시험별]');
+  is('accCsvOn: 시험별 머리 · 출처 이름 · 빈 값은 빈 칸 · 쉼표 따옴표 · 수식 막기', [L[i + 1].split(',')[3], L[i + 2].split(',')[3], L[i + 3].startsWith('"T2,a",2026-12-02,\'=1+1,직접 입력,1,1650,22,,')],
+    ['출처', '분석기', true]);
+  const D = X.accCsvOn('ld', [], 50, 5, 'B').split('\n');
+  is('accCsvOn: 착륙 · 빈 목록 → 표 머리만', [D[1], D.includes('[시험별]'), D[D.indexOf('[시험별]') + 1].split(',').length, D[D.length - 1]], ['구분,착륙', true, 13, '']);
+}
+{
+  // 0.98.1 비행 비교 요약표
+  is('vdOverallOf: 부적합 > 판정 보류 > 주의 > 적합 · 없으면 빈 값', [X.vdOverallOf([{ verdict: '적합' }, { verdict: '주의' }]), X.vdOverallOf([{ verdict: '판정 보류' }, { verdict: '부적합' }]),
+    X.vdOverallOf([{ verdict: '기준 없음' }]), X.vdOverallOf(null)], ['주의', '부적합', '', '']);
+  const H = [{ name: '3차', ti: { no: 'FT-3', date: '2026-12-01', ac: '2호기', site: 'X' }, overall: '적합', takeoffs: [{ k: 1, runway: '09', rollGS: 361.2, rollU: 4.1, rollTime: 14.2 }],
+    landings: [{ k: 1, runway: '27', rollGS: 512, rollU: null, rollTime: 30, sink: 1.2, sinkU: 0.1, bounces: 0, touchdown: { along: 210, cross: -1.5 } }] }, { name: '빈', takeoffs: [], landings: [] }];
+  const L = X.histSumCsvOn(H).split('\n');
+  is('histSumCsvOn: 머리 17칸 · 이륙 줄 · 착륙 줄 · 이착륙 없는 이력은 줄 없음', [L[0].split(',').length, L[1], L[2], L.length],
+    [17, '3차,FT-3,2026-12-01,2호기,X,이륙,1,09,361.2,4.1,14.2,,,,,,적합', '3차,FT-3,2026-12-01,2호기,X,착륙,1,27,512,,30,1.2,0.1,0,210,-1.5,적합', 4]);
+  is('histKeyOf: 만든 시각 + 파일 · 만든 시각 없으면 빈 값', [X.histKeyOf({ created: '2026-12-01T00:00:00Z', files: ['a.csv', 'b.csv'] }), X.histKeyOf({ files: ['a'] })],
+    ['2026-12-01T00:00:00Z|a.csv,b.csv', '']);
 }
 };

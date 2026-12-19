@@ -175,6 +175,14 @@ async function scenario(browser, theme) {
     const sz = await dl(() => page.click('#accExp')); ok('착륙 누적 JSON 내보내기', sz > 0 && /FtaLandingAccum/.test(fs.readFileSync(lastDl, 'utf8')));
     await page.click('[data-accdel]'); await wait(300); ok('지우기 (확인 창) → 줄 없음', !(await page.$('#accRowTbl')));
     await page.setInputFiles('#accImp', lastDl); await wait(400); ok('JSON 가져오기 → 다시 1줄', (await page.$$('#accRowTbl tr')).length === 2);
+    await dl(() => page.click('#accCsv')); const lc = fs.readFileSync(lastDl, 'utf8');
+    ok('착륙 누적 표 CSV (0.98.1): 구분 · 구간 표 · 시험별 1줄', /구분,착륙/.test(lc) && /\[중량 · 기온 구간별\]/.test(lc) && /\n\[시험별\]\n시험 ID,/.test(lc) && /-LD1,/.test(lc));
+    await page.click('#accKind [data-acck=to]'); await page.waitForFunction(() => /비행시험 \d+줄/.test($('#accNote').textContent), null, { timeout: 20000 });
+    await dl(() => page.click('#accCsv')); const tc = fs.readFileSync(lastDl, 'utf8');
+    ok('이륙 누적 표 CSV: 가상 줄 · 출처 · 예측 대비 칸', /구분,이륙/.test(tc) && /E2E-ACC-1,2026-12-01,1호기,직접 입력,1,1600,22,/.test(tc) && /예측 대비 %/.test(tc));
+    const pn = await page.$$eval('#accP1, #accP2', D => D.filter(d => d.data).length);
+    if (pn) { const pz = await dl(() => page.click('#accPng')); ok('그래프 PNG 저장 (0.98.1): PNG 파일', pz > 1000 && fs.readFileSync(lastDl).slice(1, 4).toString() === 'PNG'); await wait(2500); }
+    else { await page.click('#accPng'); ok('그릴 점이 없으면 PNG 저장 안내', /저장할 그래프가 없습니다/.test(await page.textContent('#msg'))); }
     await page.evaluate(() => { saveLS('fta.accum.ac', 0); accAcFill(); });
   });
   await S('이착륙: 성능 해석 6칸 (0.97.0, MATLAB fta_plot perf 와 같은 그림)', async () => {
@@ -256,6 +264,16 @@ async function scenario(browser, theme) {
     await page.selectOption('#cmpMetric', 'sink'); await page.selectOption('#cmpTrace', 'ld:eas'); await page.click('[data-hup="1"]'); await page.click('#cmpCopy');
     const n = await dl(() => page.click('#cmpExport')); ok('이력 파일 > 0', n > 100);
     await page.setInputFiles('#cmpFile', lastDl); await wait(300);
+    ok('이력 파일 다시 가져오기 → 같은 기록 건너뜀 (0.98.1)', /이력 0개를 가져왔습니다 \(건너뜀: 이미 있는 기록 2개\)/.test(await page.textContent('#msg')), await page.textContent('#msg'));
+    const dir = path.join(TMP, `${theme}_cmpdir`); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'rec1.json'), await page.evaluate(async () => { await fileHashesReady(); return JSON.stringify(analysisRecord()); }));
+    fs.writeFileSync(path.join(dir, 'other.json'), '{"a":1}'); fs.writeFileSync(path.join(dir, 'raw.csv'), 't,a\n0,1\n');
+    await page.setInputFiles('#cmpDir', dir); await wait(500);
+    ok('폴더에서 모두 가져오기: 분석 기록 1 · 다른 파일 2 건너뜀', /이력 1개를 가져왔습니다 \(건너뜀: 분석 기록이 아닌 파일 2개\)/.test(await page.textContent('#msg')) && (await page.$$('[data-hdel]')).length === 3, await page.textContent('#msg'));
+    await page.setInputFiles('#cmpDir', dir); await wait(500); ok('같은 폴더 다시 → 이미 있는 기록 1 건너뜀', /이미 있는 기록 1개/.test(await page.textContent('#msg')) && (await page.$$('[data-hdel]')).length === 3);
+    await dl(() => page.click('#cmpCsv')); const csv = fs.readFileSync(lastDl, 'utf8').replace(/^\uFEFF/, '').split('\n');
+    ok('요약표 CSV: 머리 17칸 · 이륙 줄 · 착륙 줄 · 종합 판정 칸', csv[0].split(',').length === 17 && /^이름,시험 번호/.test(csv[0]) && csv.some(l => /,이륙,1,/.test(l)) && csv.some(l => /,착륙,1,/.test(l))
+      && /,(적합|주의|부적합|판정 보류)$/.test(csv[1]), csv.slice(0, 2).join(' / '));
     while (await page.$('[data-hdel]')) { await page.click('[data-hdel]'); await wait(100); }
   });
   await S('검증 · 기존 방법 비교 · 사용성 측정 (v0.20)', async () => {
