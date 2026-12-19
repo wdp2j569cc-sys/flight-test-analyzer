@@ -3358,13 +3358,32 @@ var SELFTEST = {"tests": [[[1600, 22, 0, 1.5, 0.3, 368, 1, 1], [1650, 30, 0, 0, 
   $('ver').textContent = E.VERSION;
   S = load(); rebuild(); applyFont(); render();
   // ------------------------------------------------------------ 비행시험 데이터 분석기에서 받기 (분석기 0.95.0 에서 더함, 엔진은 그대로)
-  // 분석기 '이착륙' 탭의 [이륙거리 판정 자료로 보내기] : 시험 한 줄(18칸) + 시험 기록(6칸). 같은 시험 ID 는 새 줄이 아니라 그 줄을 고침.
-  // 사용 칸은 분석기가 0 으로 보냄 (담당자가 확인한 뒤 1 로). 지금 고른 무인기에 넣음.
+  // 분석기 '이착륙' 탭의 [이륙거리 판정으로 보내기] : 시험 한 줄(18칸) + 시험 기록(6칸). 같은 시험 ID 는 새 줄이 아니라 그 줄을 고침.
+  // 사용 칸은 분석기가 0 으로 보냄 (담당자가 확인한 뒤 1 로). 분석기가 고른 무인기(m.ac, 0.98.0), 없으면 지금 고른 무인기에 넣음.
+  // 0.98.0 'fta-tko-get' : 분석기 '이착륙 실측 누적' 화면이 비행시험 표 전체와 엔진 진단(corrFromTests, 기준자료 예측 대비)을 받아 감.
+  function ftaNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function ftaDg(k) {
+    var X = S.Tests[k] || [];
+    if (!Ms[k] || !Ms[k].ok) return X.map(function () { return { s0: null, dm: null, pct: null, status: 'refError', note: '기준자료 오류' }; });
+    var Dg = E.corrFromTests(Ms[k], X, S.Cfg).Dg;
+    return X.map(function (x, i) {
+      var r = Dg.r[i], s0 = Dg.Sstd[i], ok = isFinite(r) && isFinite(s0);
+      return { s0: ftaNum(s0), dm: ok ? s0 / Math.exp(r) : null, pct: ok ? 100 * (Math.exp(r) - 1) : null, status: Dg.status[i], note: Dg.note[i] };
+    });
+  }
+  function ftaData() {
+    var K = [0, 1, 2];
+    return { k: S.UI.ac, names: K.map(function (k) { return S.Ref[k].Name; }),
+      tests: K.map(function (k) { return (S.Tests[k] || []).map(function (x) { return x.map(ftaNum); }); }),
+      info: K.map(function (k) { return (S.Info[k] || []).map(function (q) { return q.slice(); }); }), dg: K.map(ftaDg) };
+  }
   window.addEventListener('message', function (ev) {
     if (window.parent === window || ev.source !== window.parent) return;
-    var m = ev.data; if (!m || m.type !== 'fta-tko-add' || !Array.isArray(m.rows)) return;
-    var k = S.UI.ac, rows = m.rows.filter(function (r) { return r && Array.isArray(r.row) && r.row.length === 18 && Array.isArray(r.info) && r.info.length === 6; });
-    var reply = function (o) { o.type = 'fta-tko-added'; ev.source.postMessage(o, '*'); };
+    var m = ev.data; if (!m) return;
+    if (m.type === 'fta-tko-get') { var d = ftaData(); d.type = 'fta-tko-data'; ev.source.postMessage(d, '*'); return; }
+    if (m.type !== 'fta-tko-add' || !Array.isArray(m.rows)) return;
+    var k = m.ac === 0 || m.ac === 1 || m.ac === 2 ? m.ac : S.UI.ac, rows = m.rows.filter(function (r) { return r && Array.isArray(r.row) && r.row.length === 18 && Array.isArray(r.info) && r.info.length === 6; });
+    var reply = function (o) { o.type = 'fta-tko-added'; o.k = k; ev.source.postMessage(o, '*'); };
     if (!rows.length) return reply({ added: 0, updated: 0, ac: S.Ref[k].Name, err: '보낼 줄이 없습니다' });
     var dup = rows.filter(function (r) { return S.Info[k].some(function (q) { return q[0] === String(r.info[0]); }); }).length;
     if (!m.quiet && !confirm(S.Ref[k].Name + ' 비행시험에 ' + rows.length + '줄을 넣을까요?' + (dup ? ' (같은 시험 ID ' + dup + '줄은 고침)' : '') +
@@ -3375,6 +3394,7 @@ var SELFTEST = {"tests": [[[1600, 22, 0, 1.5, 0.3, 368, 1, 1], [1650, 30, 0, 0, 
       var i = S.Info[k].findIndex(function (q) { return q[0] === info[0]; });
       if (i >= 0) { S.Tests[k][i] = x; S.Info[k][i] = info; u++; } else { S.Tests[k].push(x); S.Info[k].push(info); n++; }
     });
+    if (k !== S.UI.ac) { S.UI.ac = k; if (typeof render === 'function') render(); }
     corrKey = null; save(true); setPage('tests');
     toast(S.Ref[k].Name + ' 비행시험: 새 줄 ' + n + ' · 고친 줄 ' + u + ' (사용 0)');
     reply({ added: n, updated: u, ac: S.Ref[k].Name });

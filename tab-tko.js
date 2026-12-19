@@ -28,12 +28,22 @@ async function tkoSend(rows, quiet = false) {
   const r = await new Promise(res => {
     const on = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.type !== 'fta-tko-added') return; window.removeEventListener('message', on); res(ev.data); };
     window.addEventListener('message', on);
-    f.contentWindow.postMessage({ type: 'fta-tko-add', quiet, rows: rows.map(x => ({ row: x.row.map(v => (isFinite(v) ? v : null)), info: x.info })) }, '*');
+    f.contentWindow.postMessage({ type: 'fta-tko-add', ac: tkoAc(), quiet, rows: rows.map(x => ({ row: x.row.map(v => (isFinite(v) ? v : null)), info: x.info })) }, '*');
   });
   if (r.err) msg('이륙거리 판정: ' + r.err, 'warn');
   else if (r.cancel) msg('이륙거리 판정으로 보내기를 취소했습니다.');
   else msg(`이륙거리 판정 (${r.ac}): 새 줄 ${r.added} · 고친 줄 ${r.updated}. 사용 칸은 0 이니 값을 확인한 뒤 1 로 바꾸세요.`, 'ok');
   return r;
+}
+/** 0.98.0: 이륙거리 판정 화면의 비행시험 표 전체 + 엔진 진단 ('fta-tko-get' → 'fta-tko-data'). 화면을 바꾸지 않고 뒤에서 읽음 */
+async function tkoGet() {
+  const f = await tkoFrame();
+  return new Promise((res, rej) => {
+    const on = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.type !== 'fta-tko-data') return; clearTimeout(to); window.removeEventListener('message', on); res(ev.data); };
+    const to = setTimeout(() => { window.removeEventListener('message', on); rej(new Error('20 초 안에 답이 없습니다')); }, 20000);
+    window.addEventListener('message', on);
+    f.contentWindow.postMessage({ type: 'fta-tko-get' }, '*');
+  });
 }
 const TKO_HEAD = ['시험 ID', '중량 kg', '기온 °C', '고도 m', '정풍 m/s', '지상활주 m', '이륙속도 km/h', '15 m 거리 m', '확인할 것'];
 function renderTko() {
@@ -42,9 +52,11 @@ function renderTko() {
   $('#tkoPrev').innerHTML = rows.length ? `<table><tr>${TKO_HEAD.map(h => `<th>${h}</th>`).join('')}</tr>` +
     rows.map(x => `<tr><td>${esc(x.info[0])}</td>${[0, 1, 2, 3, 5, 10, 17].map(i => `<td class="num">${isFinite(x.row[i]) ? x.row[i] : '-'}</td>`).join('')}<td class="hint">${esc(x.notes.join(' · '))}</td></tr>`).join('') + '</table>'
     : '<span class="hint">자료를 열고 분석하면 이륙마다 보낼 값이 여기에 나옵니다.</span>';
-  tkoFrame();
+  accAcFill(); tkoFrame();
 }
 function bindTko() {
+  accAcBind($('#tkoAcSel')); accAcBind($('#evtAc'));
+  $('#evtAcc').addEventListener('click', () => { const [ty, i] = String($('#evtSel').value).split(':'); if (ty === 'ld' && S.ev && S.ev.LD[+i]) ldSave(S.ev.LD[+i]); });
   $('#tkoAll').addEventListener('click', () => tkoSend(tkoRows()));
   $('#evtTko').addEventListener('click', () => {
     const [ty, i] = String($('#evtSel').value).split(':');

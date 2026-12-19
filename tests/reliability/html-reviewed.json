@@ -158,6 +158,8 @@
   "tab-verdict.js|k",
   "tab-verdict.js|nm",
   "tab-verdict.js|rows",
+  "tool-accum.js|o",
+  "tool-accum.js|src[r.src]",
   "tool-cmd.js|MT_SETTLE.pitch",
   "tool-cmd.js|MT_SETTLE.roll",
   "tool-cmd.js|head",

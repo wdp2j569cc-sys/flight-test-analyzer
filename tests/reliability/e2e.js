@@ -145,6 +145,38 @@ async function scenario(browser, theme) {
     await page.evaluate(() => { $('#tkoPrev').closest('details').open = true; });
     ok('보낼 값 표', /시험 ID[\s\S]*-TO1/.test(await page.textContent('#tkoPrev')));
   });
+  await S('이착륙 실측 누적 (0.98.0): 무인기 골라 이륙 보내기 · 착륙 저장 · 누적 화면 · 예측 대비 % = 엔진 · JSON 왕복', async () => {
+    await tab('evt'); await wait(300); await page.selectOption('#evtAc', '1');
+    const to = await page.$$eval('#evtSel option', o => o.map(x => x.value).filter(v => /^to:/.test(v))); await page.selectOption('#evtSel', to[0]); await wait(300);
+    await page.click('#evtTko'); await page.waitForFunction(() => /이륙거리 판정 \(.+\): /.test($('#msg').textContent), null, { timeout: 20000 });
+    const fr = page.frames().find(f => f !== page.mainFrame() && /TakeoffLearn|srcdoc/.test(f.url()));
+    const nm = await fr.evaluate(() => window.__app.state().Ref[1].Name);
+    ok('고른 무인기(두 번째)에 들어감 · 알림에 그 이름', (await fr.evaluate(() => window.__app.state().Tests[1].length)) >= 1 && (await page.textContent('#msg')).includes(nm));
+    await page.evaluate(async () => {     // 예측 비교가 되는 가상 줄 (중량 · 기온 · 고도 · 정풍 · 경사 · 지상활주 · 사용 1)
+      const f = await tkoFrame();
+      f.contentWindow.postMessage({ type: 'fta-tko-add', ac: 1, quiet: true, rows: [{ row: [1600, 22, 0, 1.5, 0.3, 368, 1, 1, 0, 0, null, 1, 10, null, null, null, 0, null], info: ['E2E-ACC-1', '2026-12-01', '1호기', '', '줄자', ''] }] }, '*');
+    });
+    await wait(600);
+    await tab('evt'); const ld = await page.$$eval('#evtSel option', o => o.map(x => x.value).filter(v => /^ld:/.test(v))); await page.selectOption('#evtSel', ld[0]); await wait(300);
+    ok('착륙을 고르면 착륙 누적 단추 · 이륙 보내기 숨김', await page.evaluate(() => !$('#evtAcc').hidden && $('#evtTko').hidden));
+    await page.click('#evtAcc'); ok('착륙 누적 저장 알림', /착륙 누적 \(.+\): 새 줄 1/.test(await page.textContent('#msg')));
+    await tab('tool'); await page.click('#toolSeg [data-sub=accum]'); await page.click('#accKind [data-acck=to]');
+    await page.waitForFunction(() => /비행시험 \d+줄/.test($('#accNote').textContent), null, { timeout: 20000 });
+    const n = await fr.evaluate(() => window.__app.state().Tests[1].length);
+    ok('이륙 누적: 줄 표 = 이륙거리 판정 표 전체', (await page.$$('#accRowTbl tr')).length - 1 === n);
+    const want = await fr.evaluate(() => { const S = window.__app.state(), Dg = window.TakeoffEngine.corrFromTests(window.__app.models()[1], S.Tests[1], S.Cfg).Dg, i = S.Info[1].findIndex(q => q[0] === 'E2E-ACC-1'); return 100 * (Math.exp(Dg.r[i]) - 1); });
+    const got = await page.$$eval('#accRowTbl tr', R => { const r = R.find(x => /E2E-ACC-1/.test(x.textContent)); return r ? r.children[11].textContent : ''; });
+    ok('예측 대비 % = 엔진 corrFromTests (소수 1자리)', isFinite(want) && Math.abs(parseFloat(got) - want) <= 0.051, `${got} / ${want}`);
+    ok('출처 칸: 분석기 · 직접 입력', /분석기/.test(await page.textContent('#accRowTbl')) && /직접 입력/.test(await page.textContent('#accRowTbl')));
+    await page.check('#accFta'); await wait(300); ok('분석기 자료만 거르기', !/E2E-ACC-1/.test(await page.textContent('#accRowTbl')));
+    await page.uncheck('#accFta'); await wait(300);
+    await page.click('#accKind [data-acck=ld]'); await wait(400);
+    ok('착륙 누적: 줄 1 (-LD)', (await page.$$('#accRowTbl tr')).length === 2 && /-LD1/.test(await page.textContent('#accRowTbl')));
+    const sz = await dl(() => page.click('#accExp')); ok('착륙 누적 JSON 내보내기', sz > 0 && /FtaLandingAccum/.test(fs.readFileSync(lastDl, 'utf8')));
+    await page.click('[data-accdel]'); await wait(300); ok('지우기 (확인 창) → 줄 없음', !(await page.$('#accRowTbl')));
+    await page.setInputFiles('#accImp', lastDl); await wait(400); ok('JSON 가져오기 → 다시 1줄', (await page.$$('#accRowTbl tr')).length === 2);
+    await page.evaluate(() => { saveLS('fta.accum.ac', 0); accAcFill(); });
+  });
   await S('이착륙: 성능 해석 6칸 (0.97.0, MATLAB fta_plot perf 와 같은 그림)', async () => {
     await tab('evt'); await wait(300);
     for (const ty of ['to', 'ld']) {
